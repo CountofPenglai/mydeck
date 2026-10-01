@@ -500,9 +500,10 @@ func resolve_equipment_slot(context: Dictionary = {}) -> String:
 	return fixed_slot if not fixed_slot.is_empty() else equipment_slot
 
 
-func get_effective_range(user = null, equipment_slot: String = "") -> int:
-	equipment_slot = resolve_equipment_slot({"user": user, "equipment_slot": equipment_slot})
-	var orientation := _resolve_druid_orientation(user, {})
+func get_effective_range(user = null, equipment_slot: String = "", context: Dictionary = {}) -> int:
+	var range_context := context.merged({"user": user, "equipment_slot": equipment_slot}, true)
+	equipment_slot = resolve_equipment_slot(range_context)
+	var orientation := _resolve_druid_orientation(user, range_context)
 	var result := 0
 	if orientation == CardEnums.DruidOrientation.INVERTED:
 		if inverted_override_range:

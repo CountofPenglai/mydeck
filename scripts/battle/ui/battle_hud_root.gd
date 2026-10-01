@@ -22,6 +22,7 @@ var _equipment_column_count := 2
 var _equipment_actions: Array[Dictionary] = []
 var _equipment_action_unit: BattleUnitState
 var _message_serial := 0
+var _card_hover_serial := 0
 
 @onready var turn_order_bar: Control = %TurnOrderBar
 @onready var deployment_panel: Control = %DeploymentPanel
@@ -109,13 +110,15 @@ func get_battle_safe_rect() -> Rect2:
 
 
 func clear_detail_inspection() -> void:
+	_card_hover_serial += 1
 	equipment_popup.call("close")
-	detail_panel.call("clear_preview")
-	detail_panel.call("clear_lock")
+	detail_panel.call("dismiss")
 	_apply_responsive_layout()
 
 
 func preview_unit(unit: BattleUnitState, lock: bool = false) -> void:
+	if not lock and detail_panel.call("protects_card_reading"):
+		return
 	detail_panel.call("preview_unit", unit)
 	if lock:
 		detail_panel.call("lock_current")
@@ -123,6 +126,8 @@ func preview_unit(unit: BattleUnitState, lock: bool = false) -> void:
 
 
 func preview_object(object_state: BattleObjectState, lock: bool = false) -> void:
+	if not lock and detail_panel.call("protects_card_reading"):
+		return
 	detail_panel.call("preview_object", object_state)
 	if lock:
 		detail_panel.call("lock_current")
@@ -130,11 +135,15 @@ func preview_object(object_state: BattleObjectState, lock: bool = false) -> void
 
 
 func preview_terrain(cell: Vector2i, detail_text: String) -> void:
+	if detail_panel.call("protects_card_reading"):
+		return
 	detail_panel.call("preview_terrain", cell, detail_text)
 	_apply_responsive_layout()
 
 
 func clear_detail_preview() -> void:
+	if detail_panel.call("protects_card_reading"):
+		return
 	detail_panel.call("clear_preview")
 	_apply_responsive_layout()
 
@@ -186,7 +195,7 @@ func _refresh_bottom_hud() -> void:
 	_refresh_equipment_actions(display_unit)
 	var cards: Array[CardData] = []
 	var costs: Array[int] = []
-	if interactive:
+	if controller.phase == BattleController.Phase.BATTLE and display_unit != null and display_unit.faction == BattleUnitState.Faction.PLAYER:
 		cards = display_unit.hand
 		for card in cards:
 			costs.append(controller.get_card_ap_cost(display_unit, card, {
@@ -194,7 +203,8 @@ func _refresh_bottom_hud() -> void:
 				"user": display_unit,
 				"card": card,
 			}))
-	bottom_hud.call("bind_hand", cards, costs, interactive)
+	bottom_hud.call("bind_hand", cards, costs, interactive, battle_scene.pending_card if battle_scene != null else null)
+	detail_panel.call("refresh_hand_inspection", display_unit, cards, _card_context)
 
 
 func _get_display_unit() -> BattleUnitState:
@@ -222,6 +232,8 @@ func _connect_bottom_hud(scene: BattleScene) -> void:
 		var callable: Callable = bindings[signal_name]
 		if not bottom_hud.is_connected(signal_name, callable):
 			bottom_hud.connect(signal_name, callable)
+	if not bottom_hud.is_connected("card_inspected", inspect_card):
+		bottom_hud.connect("card_inspected", inspect_card)
 	if not bottom_hud.is_connected("card_pressed", _on_card_pressed):
 		bottom_hud.connect("card_pressed", _on_card_pressed)
 	if not bottom_hud.is_connected("card_hovered", _on_card_hovered):
@@ -244,26 +256,63 @@ func _connect_turn_order() -> void:
 
 
 func _on_card_hovered(card: CardData) -> void:
-	detail_panel.call("preview_card", card, {"user": _get_display_unit()})
+	_card_hover_serial += 1
+	var serial := _card_hover_serial
+	await get_tree().create_timer(0.15).timeout
+	if not is_inside_tree() or serial != _card_hover_serial:
+		return
+	var unit := _get_display_unit()
+	if unit != null and unit.hand.has(card):
+		detail_panel.call("preview_card", card, _card_context(card))
 
 
 func _on_card_unhovered(_card: CardData) -> void:
-	detail_panel.call("clear_preview")
+	_card_hover_serial += 1
+	detail_panel.call("request_clear_preview")
+
+
+func inspect_card(card: CardData) -> void:
+	if card == null:
+		return
+	_card_hover_serial += 1
+	detail_panel.call("inspect_card", card, _card_context(card))
+	_apply_responsive_layout()
+
+
+func dismiss_detail() -> bool:
+	_card_hover_serial += 1
+	if not detail_panel.visible:
+		return false
+	detail_panel.call("dismiss")
+	return true
+
+
+func _card_context(card: CardData) -> Dictionary:
+	var unit := _get_display_unit()
+	var context := {"user": unit, "controller": controller, "card": card, "hand_inspection": true}
+	if unit != null and controller != null:
+		context["effective_ap_cost"] = controller.get_card_ap_cost(unit, card, context)
+		var playable := controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.NORMAL) \
+			or controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.COMBO) \
+			or controller.can_use_druid_twin_spell_entry(unit, card)
+		context["playable"] = playable
+		if not playable:
+			context["unavailable_reason"] = "当前条件不满足，无法打出"
+	return context
 
 
 func _on_card_pressed(card: CardData) -> void:
-	detail_panel.call("preview_card", card, {"user": _get_display_unit()})
-	detail_panel.call("lock_current")
+	inspect_card(card)
 	if battle_scene != null:
 		battle_scene._select_card(card)
 
 
 func _on_unit_hovered(unit: BattleUnitState) -> void:
-	detail_panel.call("preview_unit", unit)
+	preview_unit(unit)
 
 
 func _on_unit_unhovered(_unit: BattleUnitState) -> void:
-	detail_panel.call("clear_preview")
+	clear_detail_preview()
 
 
 func _on_unit_pressed(unit: BattleUnitState) -> void:
@@ -406,10 +455,10 @@ func _apply_responsive_layout() -> void:
 	)
 	battle_message_panel.size = Vector2(message_width, 38.0)
 
-	var detail_width := 260.0 if _compact_mode else clampf(size.x * 0.19, 260.0, 300.0)
-	detail_panel.size = Vector2(detail_width, minf(420.0, bottom_hud.position.y - 28.0))
-	detail_panel.position = Vector2(size.x - detail_width - 16.0, 16.0 if not _compact_mode else maxf(96.0, bottom_hud.position.y - detail_panel.size.y - 12.0))
-	detail_panel.z_index = 30 if _compact_mode else 10
+	var detail_width := clampf(roundf(size.x * 0.2625), 336.0, 384.0)
+	detail_panel.size = Vector2(detail_width, minf(680.0, floorf(bottom_hud.position.y - 108.0)))
+	detail_panel.position = Vector2(size.x - detail_width - 16.0, 96.0)
+	detail_panel.z_index = 30
 
 	layout_changed.emit(get_battle_safe_rect())
 

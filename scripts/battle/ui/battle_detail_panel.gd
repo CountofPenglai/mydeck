@@ -6,6 +6,11 @@ signal lock_changed(locked: bool)
 var _preview_model: Dictionary = {}
 var _locked_model: Dictionary = {}
 var _showing_locked := false
+const CARD_CONTENT := preload("res://scripts/battle/ui/card_inspection_content.gd")
+var card_content := CARD_CONTENT.new()
+var _clear_serial := 0
+var _pointer_inside := false
+var _card_grace_until := 0
 
 @onready var art_rect: TextureRect = %DetailArt
 @onready var title_label: Label = %DetailTitle
@@ -16,7 +21,12 @@ var _showing_locked := false
 
 
 func _ready() -> void:
-	close_button.pressed.connect(clear_lock)
+	close_button.pressed.connect(dismiss)
+	add_child(card_content)
+	card_content.attach_rules_button(resolution_rules_button)
+	card_content.pin_requested.connect(_toggle_pin)
+	card_content.close_requested.connect(dismiss)
+	card_content.face_requested.connect(_toggle_card_face)
 	resolution_rules_button.pressed.connect(toggle_resolution_rules)
 	visible = false
 
@@ -27,6 +37,8 @@ func preview_card(card: CardData, context: Dictionary = {}) -> void:
 		return
 	_show_preview({
 		"kind": "card",
+		"context": context.duplicate(),
+		"source_context": context.duplicate(),
 		"identity": card,
 		"title": card.get_display_name_for_context(context),
 		"subtitle": card.get_druid_orientation_label(context) if card.is_druid_dual_card else "卡牌",
@@ -141,6 +153,109 @@ func is_locked() -> bool:
 	return not _locked_model.is_empty()
 
 
+func inspect_card(card: CardData, context: Dictionary = {}) -> void:
+	preview_card(card, context)
+	lock_current()
+
+
+func refresh_card_context(card: CardData, context: Dictionary) -> void:
+	for model in [_locked_model, _preview_model]:
+		if model.get("kind") == "card" and model.get("identity") == card:
+			model["source_context"] = context.duplicate()
+			var display_context := context.duplicate()
+			if model.get("context", {}).has("inspection_orientation"):
+				display_context["inspection_orientation"] = model.context.inspection_orientation
+				display_context["druid_orientation"] = model.context.inspection_orientation
+				display_context.erase("unavailable_reason")
+				display_context["playable"] = true
+				var controller := display_context.get("controller") as BattleController
+				var user := display_context.get("user") as BattleUnitState
+				display_context["effective_ap_cost"] = controller.get_card_ap_cost(user, card, display_context) if controller != null and user != null else card.get_ap_cost_for_context(display_context)
+			model["context"] = display_context
+			model["title"] = card.get_display_name_for_context(display_context)
+			model["body"] = RulesTextFormatter.format_card(card, display_context)
+			model["resolution_rules"] = card.get_resolution_rules_for_context(display_context)
+	if not _locked_model.is_empty():
+		_render_locked()
+	elif not _preview_model.is_empty():
+		_render_preview()
+
+
+func _toggle_card_face() -> void:
+	var model := _locked_model if is_locked() else _preview_model
+	var card := model.get("identity") as CardData
+	if card == null or not card.is_druid_dual_card:
+		return
+	var context: Dictionary = model.get("context", {}).duplicate()
+	var source_context: Dictionary = model.get("source_context", {}).duplicate()
+	if context.has("inspection_orientation"):
+		context.erase("inspection_orientation")
+		context.erase("druid_orientation")
+		context.erase("effective_ap_cost")
+	else:
+		context["inspection_orientation"] = 1 - card._resolve_druid_orientation(context.get("user"), context)
+	# Keep the two models in sync when they refer to the same card.
+	for active in [_locked_model, _preview_model]:
+		if active.get("identity") == card:
+			active["context"] = context.duplicate()
+			active["rules_expanded"] = false
+	refresh_card_context(card, source_context)
+
+
+func refresh_hand_inspection(unit: BattleUnitState, cards: Array[CardData], context_provider: Callable) -> void:
+	var active := _locked_model if is_locked() else _preview_model
+	if active.get("kind") != "card" or not active.get("context", {}).get("hand_inspection", false):
+		return
+	var card := active.get("identity") as CardData
+	if active.get("context", {}).get("user") != unit or not cards.has(card):
+		dismiss()
+		return
+	refresh_card_context(card, context_provider.call(card))
+
+
+func dismiss() -> void:
+	_clear_serial += 1
+	_preview_model.clear()
+	_locked_model.clear()
+	_showing_locked = false
+	visible = false
+	lock_changed.emit(false)
+
+
+func request_clear_preview() -> void:
+	_card_grace_until = Time.get_ticks_msec() + 250
+	_clear_serial += 1
+	var serial := _clear_serial
+	await get_tree().create_timer(0.25).timeout
+	if not is_inside_tree() or serial != _clear_serial:
+		return
+	if visible and get_global_rect().has_point(get_global_mouse_position()):
+		return
+	clear_preview()
+
+
+func protects_card_reading() -> bool:
+	var model := _locked_model if is_locked() else _preview_model
+	return visible and model.get("kind") == "card" and (
+		Time.get_ticks_msec() < _card_grace_until or get_global_rect().has_point(get_global_mouse_position()))
+
+
+func _process(_delta: float) -> void:
+	var inside := visible and get_global_rect().has_point(get_global_mouse_position())
+	if inside and not _pointer_inside:
+		_clear_serial += 1
+	elif _pointer_inside and not inside and not is_locked():
+		request_clear_preview()
+	_pointer_inside = inside
+
+
+func _toggle_pin() -> void:
+	if is_locked():
+		clear_lock()
+	else:
+		lock_current()
+
+
 func get_display_title() -> String:
 	return title_label.text
 
@@ -162,8 +277,10 @@ func toggle_resolution_rules() -> void:
 
 
 func _show_preview(model: Dictionary) -> void:
+	_clear_serial += 1
 	_preview_model = model
-	_render_preview()
+	if _locked_model.is_empty():
+		_render_preview()
 
 
 func _render_preview() -> void:
@@ -181,6 +298,10 @@ func _render(model: Dictionary) -> void:
 		visible = false
 		return
 	visible = true
+	var is_card: bool = model.get("kind") == "card"
+	card_content.visible = is_card
+	$Margin.visible = not is_card
+	%DetailArtwork.visible = not is_card
 	title_label.text = str(model.get("title", "详情"))
 	subtitle_label.text = str(model.get("subtitle", ""))
 	art_rect.texture = model.get("art") as Texture2D
@@ -193,6 +314,9 @@ func _render(model: Dictionary) -> void:
 	body_label.text = str(model.get("body", ""))
 	if rules_expanded:
 		body_label.text += "\n\n详细裁定\n" + rules
+	if is_card:
+		card_content.configure(model.identity, model.get("context", {}), rules_expanded)
+		card_content.set_pinned(is_locked())
 
 
 func _build_enemy_intent(unit: BattleUnitState) -> String:

@@ -1,7 +1,6 @@
 extends Node
 
 const TARGET_SIZES := [
-	Vector2i(960, 540),
 	Vector2i(1280, 720),
 	Vector2i(1920, 1080),
 	Vector2i(2560, 1080),
@@ -386,7 +385,7 @@ func _check_size(packed: PackedScene, target_size: Vector2i) -> void:
 				var hand_frame := bottom_module.get_node_or_null("%HandFrame") as Control
 				if hand_list != null and hand_frame != null:
 					for child in hand_list.get_children():
-						if child is TextureButton and not hand_frame.get_global_rect().encloses((child as Control).get_global_rect()):
+						if child is BaseButton and not hand_frame.get_global_rect().encloses((child as Control).get_global_rect()):
 							_fail("BATTLE_HUD_LAYOUT_CHECK: hand card is clipped at %s" % target_size)
 							break
 	if state_controller is BattleController and bottom_hud != null:

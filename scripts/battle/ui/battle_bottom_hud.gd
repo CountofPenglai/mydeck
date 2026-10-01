@@ -2,6 +2,7 @@ extends Control
 class_name BattleBottomHud
 
 signal card_pressed(card: CardData)
+signal card_inspected(card: CardData)
 signal card_hovered(card: CardData)
 signal card_unhovered(card: CardData)
 signal move_pressed
@@ -13,7 +14,7 @@ signal enchant_pressed
 signal equipment_pressed
 signal class_action_pressed(action_id: StringName, unit: BattleUnitState)
 
-const HAND_CARD_SLOT_TEXTURE := preload("res://assets/art/ui/hand_card_slot.png")
+const HAND_CARD := preload("res://scripts/battle/ui/battle_hand_card.gd")
 const AP_SLOT_FRAME_TEXTURE := preload("res://assets/art/ui/ap_slot_frame.png")
 const AP_ORB_FULL_TEXTURE := preload("res://assets/art/ui/ap_orb_full.png")
 const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd")
@@ -123,15 +124,33 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 	discard_button.call("set_pile", "弃牌", unit.discard_pile.size(), EQUIPMENT_ACCENT)
 
 
-func bind_hand(cards: Array[CardData], costs: Array[int], interactive: bool) -> void:
-	_clear_children(hand_list)
+func bind_hand(cards: Array[CardData], costs: Array[int], interactive: bool, selected_card: CardData = null) -> void:
+	# Keep slots alive on refresh so keyboard focus and reading gestures survive.
+	if hand_list.get_child_count() > 0 and not hand_list.get_child(0) is BattleHandCard:
+		_clear_children(hand_list)
+	var displayed := 0
 	for index in range(cards.size()):
 		var card := cards[index]
 		if card == null:
 			continue
-		var cost := costs[index] if index < costs.size() else card.ap_cost
-		hand_list.add_child(_create_card_button(card, cost, interactive))
-	if cards.is_empty():
+		if displayed >= hand_list.get_child_count():
+			hand_list.add_child(_create_card_button())
+		var slot := hand_list.get_child(displayed) as BattleHandCard
+		var context := {"user": bound_unit, "controller": bound_controller,
+			"interactive": interactive, "selected": card == selected_card,
+			"effective_ap_cost": costs[index] if index < costs.size() else card.ap_cost}
+		var playable := interactive and bound_controller != null and (
+			bound_controller.can_play_card_with_mode(bound_unit, card, CardEnums.CardPlayMode.NORMAL)
+			or bound_controller.can_play_card_with_mode(bound_unit, card, CardEnums.CardPlayMode.COMBO)
+			or bound_controller.can_use_druid_twin_spell_entry(bound_unit, card))
+		context["unavailable_reason"] = "当前条件不满足，无法打出" if interactive else "当前不能行动"
+		slot.bind_card(card, context, playable)
+		displayed += 1
+	while hand_list.get_child_count() > displayed:
+		var removed := hand_list.get_child(hand_list.get_child_count() - 1)
+		hand_list.remove_child(removed)
+		removed.queue_free()
+	if displayed == 0:
 		var empty_label := Label.new()
 		empty_label.custom_minimum_size = Vector2(220.0, 86.0)
 		empty_label.text = "当前没有可显示的手牌"
@@ -225,32 +244,14 @@ func get_class_action_count() -> int:
 	return resource_action_list.get_child_count()
 
 
-func _create_card_button(card: CardData, cost: int, interactive: bool) -> TextureButton:
-	var button := TextureButton.new()
-	button.texture_normal = HAND_CARD_SLOT_TEXTURE
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	button.custom_minimum_size = Vector2(96.0, 116.0)
-	button.tooltip_text = "%s\n%s" % [card.card_name, RulesTextFormatter.format_card(card, {
-		"user": bound_unit,
-		"effective_ap_cost": cost,
-	})]
-	button.disabled = not interactive
-	button.set_meta("card", card)
-	button.pressed.connect(func() -> void: card_pressed.emit(card))
-	button.mouse_entered.connect(func() -> void: card_hovered.emit(card))
-	button.mouse_exited.connect(func() -> void: card_unhovered.emit(card))
-
-	var label := Label.new()
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.text = "%s\n%d AP" % [card.card_name, cost]
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 11)
-	label.add_theme_color_override("font_color", PARCHMENT_TEXT)
-	button.add_child(label)
+func _create_card_button() -> BattleHandCard:
+	var button := HAND_CARD.new()
+	button.play_requested.connect(func(card: CardData) -> void: card_pressed.emit(card))
+	button.inspect_requested.connect(func(card: CardData) -> void: card_inspected.emit(card))
+	button.mouse_entered.connect(func() -> void: card_hovered.emit(button.card))
+	button.mouse_exited.connect(func() -> void: card_unhovered.emit(button.card))
+	button.focus_entered.connect(func() -> void: card_hovered.emit(button.card))
+	button.focus_exited.connect(func() -> void: card_unhovered.emit(button.card))
 	return button
 
 

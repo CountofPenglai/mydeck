@@ -198,6 +198,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		defeat_all_enemies_confirmation.hide()
 	elif restart_confirmation.visible:
 		restart_confirmation.hide()
+	elif not battle_menu.visible and battle_hud_root.call("dismiss_detail"):
+		pass
 	else:
 		_set_battle_menu_visible(not battle_menu.visible)
 	get_viewport().set_input_as_handled()

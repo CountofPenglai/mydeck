@@ -16,6 +16,30 @@ static func format_card_summary(card: CardData, context: Dictionary = {}) -> Str
 	return _card_header(card, context)
 
 
+static func card_sections(card: CardData, context: Dictionary = {}) -> Dictionary:
+	if card == null:
+		return {"facts": "", "body": "", "runtime": ""}
+	var facts := _card_header(card, context)
+	var tags := _card_tag_line(card)
+	if not tags.is_empty():
+		facts += "\n" + tags
+	var body := card.get_description_for_context(context).strip_edges()
+	if card.is_druid_dual_card and not context.has("druid_orientation") and context.get("user") == null:
+		body = "正位\n%s\n\n逆位\n%s" % [
+			card.get_description_for_context({"druid_orientation": CardEnums.DruidOrientation.UPRIGHT}),
+			card.get_description_for_context({"druid_orientation": CardEnums.DruidOrientation.INVERTED}),
+		]
+	var runtime := PackedStringArray()
+	if context.has("inspection_orientation"):
+		runtime.append("另一牌面预览；不会改变卡牌朝向或执行效果。")
+	var base_cost := card.get_ap_cost_for_context(context)
+	if context.has("effective_ap_cost") and int(context.effective_ap_cost) != base_cost:
+		runtime.append("费用修正：%d → %d AP（当前战斗状态）" % [base_cost, int(context.effective_ap_cost)])
+	if not str(context.get("unavailable_reason", "")).is_empty():
+		runtime.append(str(context.unavailable_reason))
+	return {"facts": facts, "body": body, "runtime": "\n".join(runtime)}
+
+
 static func format_equipment(equipment: EquipmentData) -> String:
 	if equipment == null:
 		return ""
@@ -213,7 +237,7 @@ static func _card_range_label(card: CardData, context: Dictionary, target_type: 
 		return "无需范围"
 	var user = context.get("user")
 	if user != null:
-		return "范围 %d" % card.get_effective_range(user, str(context.get("equipment_slot", "")))
+		return "范围 %d" % card.get_effective_range(user, str(context.get("equipment_slot", "")), context)
 	var inverted := int(context.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.INVERTED
 	if inverted and card.inverted_override_range:
 		return "固定范围 %d" % card.inverted_card_range

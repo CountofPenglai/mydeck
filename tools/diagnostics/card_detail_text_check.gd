@@ -79,6 +79,8 @@ func _test_detail_rules_toggle_and_preview_state() -> void:
 	second_card.card_text = "次张卡面效果。"
 	second_card.resolution_rules = "次张详细裁定。"
 	panel.preview_card(second_card)
+	_expect(panel.get_display_body().contains("首张详细裁定。"), "hover must preserve pinned rules")
+	panel.inspect_card(second_card)
 	_expect(not panel.get_display_body().contains("首张详细裁定。"), "switching cards leaks prior rules")
 	_expect(not panel.get_display_body().contains("次张详细裁定。"), "switching cards leaves rules expanded")
 	panel.clear_preview()
