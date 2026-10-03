@@ -15,22 +15,13 @@ signal equipment_pressed
 signal class_action_pressed(action_id: StringName, unit: BattleUnitState)
 
 const HAND_CARD := preload("res://scripts/battle/ui/battle_hand_card.gd")
-const AP_SLOT_FRAME_TEXTURE := preload("res://assets/art/ui/ap_slot_frame.png")
-const AP_ORB_FULL_TEXTURE := preload("res://assets/art/ui/ap_orb_full.png")
+const MOVE_CARD := preload("res://scripts/battle/ui/movement_action_card.gd")
+var movement_card := MOVE_CARD.new()
 const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd")
 const AP_SLOT_LIMIT := 8
-const AP_BANK_SIZE := Vector2(94.0, 30.0)
-const AP_BANK_GAP := 3.0
-const AP_ORB_SIZE := Vector2(22.0, 22.0)
 const AP_SLOT_CENTER_RATIOS: Array[float] = [0.207, 0.408, 0.609, 0.811]
-const STATUS_GROUP_GAP := 4.0
-const STANDARD_VITALS_SIZE := Vector2(286.0, 92.0)
-const COMPACT_VITALS_SIZE := Vector2(270.0, 92.0)
 const ALLY_ACCENT := Color(0.22, 0.84, 0.49, 1.0)
-const ENCHANT_ACCENT := Color(0.22, 0.82, 0.88, 1.0)
 const EQUIPMENT_ACCENT := Color(0.94, 0.65, 0.22, 1.0)
-const CURSE_ACCENT := Color(0.86, 0.25, 0.72, 1.0)
-const PARCHMENT_TEXT := Color(0.16, 0.09, 0.035, 1.0)
 
 var bound_unit: BattleUnitState
 var bound_controller: BattleController
@@ -59,18 +50,21 @@ var _compact_mode := false
 @onready var enchant_label: Label = %EnchantLabel
 @onready var curse_label: Label = %CurseLabel
 @onready var hand_list: HBoxContainer = %HandList
-@onready var move_button: Button = %HudMoveButton
 @onready var end_turn_button: Button = %HudEndTurnButton
 @onready var equipment_button: Button = %EquipmentButton
 @onready var enchant_button: Button = %EnchantButton
 @onready var curse_button: Button = %HudCurseButton
-@onready var deck_button: TextureButton = %HudDeckButton
-@onready var discard_button: TextureButton = %HudDiscardButton
+@onready var deck_button: Button = %HudDeckButton
+@onready var discard_button: Button = %HudDiscardButton
 
 
 func _ready() -> void:
-	left_status_group.move_child(curse_region, 0)
-	move_button.pressed.connect(func() -> void: move_pressed.emit())
+	theme = BattleTheme.create()
+	add_child(movement_card)
+	movement_card.position = Vector2(12,76)
+	movement_card.move_requested.connect(func() -> void: move_pressed.emit())
+	health_bar.add_theme_stylebox_override("background", BattleTheme.panel(BattleTheme.SLATE_LIGHT))
+	health_bar.add_theme_stylebox_override("fill", BattleTheme.panel(Color("539d78"), Color.TRANSPARENT, 0))
 	end_turn_button.pressed.connect(func() -> void: end_turn_pressed.emit())
 	deck_button.pressed.connect(func() -> void: deck_pressed.emit())
 	discard_button.pressed.connect(func() -> void: discard_pressed.emit())
@@ -112,11 +106,15 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 	var max_ap := unit.get_max_ap(controller.config) if controller != null else 0
 	ap_label.text = "AP"
 	_refresh_ap_orbs(unit.current_ap, max_ap)
-	portrait_rect.texture = _get_portrait(unit)
+	portrait_rect.texture = BattleTheme.portrait_crop(_get_portrait(unit))
 	character_resource_label.text = _build_resource_summary(unit)
+	character_resource_label.tooltip_text = character_resource_label.text
+	if unit.is_druid():
+		character_resource_label.tooltip_text += "\n变形：回合结束支付1法力。人形：回合开始产法，结束清空。"
 	status_label.text = _build_status_summary(unit)
 	_refresh_class_actions(unit, controller, interactive)
 	equipment_label.text = _build_equipment_summary(unit, controller)
+	equipment_label.tooltip_text = equipment_label.text
 	enchant_label.text = _build_zone_summary("附魔", unit.enchant_zone)
 	curse_label.text = "%s\n咒波 %d" % [_build_zone_summary("诅咒", unit.curse_zone, false), unit.curse_wave]
 	_set_interactive(interactive)
@@ -161,16 +159,6 @@ func bind_hand(cards: Array[CardData], costs: Array[int], interactive: bool, sel
 
 func set_compact(compact: bool) -> void:
 	_compact_mode = compact
-	character_resource_label.add_theme_font_size_override("font_size", 10 if compact else 11)
-	status_label.add_theme_font_size_override("font_size", 10 if compact else 11)
-	equipment_label.add_theme_font_size_override("font_size", 11 if compact else 13)
-	vitals_region.custom_minimum_size = COMPACT_VITALS_SIZE if compact else STANDARD_VITALS_SIZE
-	equipment_region.custom_minimum_size = Vector2(100.0 if compact else 136.0, 76.0)
-	enchant_region.custom_minimum_size = Vector2(104.0 if compact else 108.0, 76.0)
-	curse_region.custom_minimum_size = Vector2(104.0 if compact else 108.0, 76.0)
-	command_region.custom_minimum_size = Vector2(42.0, 76.0)
-	character_resource_region.custom_minimum_size = Vector2(112.0 if compact else 132.0, 76.0)
-	status_region.custom_minimum_size = character_resource_region.custom_minimum_size
 	_queue_status_layout()
 
 
@@ -183,25 +171,14 @@ func _queue_status_layout() -> void:
 func _layout_status_groups() -> void:
 	if not is_instance_valid(status_row) or status_row.size.x <= 0.0:
 		return
-	var vitals_size := vitals_region.custom_minimum_size
-	vitals_region.offset_left = -vitals_size.x * 0.5
-	vitals_region.offset_top = -vitals_size.y
-	vitals_region.offset_right = vitals_size.x * 0.5
-	vitals_region.offset_bottom = 0.0
-
+	vitals_region.position = Vector2.ZERO
+	vitals_region.size = Vector2(260,64)
 	var left_size := left_status_group.get_combined_minimum_size()
 	var right_size := right_status_group.get_combined_minimum_size()
+	left_status_group.position = Vector2(264,0)
 	left_status_group.size = left_size
-	right_status_group.size = right_size
-	var vitals_rect := vitals_region.get_rect()
-	left_status_group.position = Vector2(
-		vitals_rect.position.x - STATUS_GROUP_GAP - left_size.x,
-		status_row.size.y - left_size.y
-	)
-	right_status_group.position = Vector2(
-		vitals_rect.end.x + STATUS_GROUP_GAP,
-		status_row.size.y - right_size.y
-	)
+	right_status_group.position = Vector2(268 + left_size.x,0)
+	right_status_group.size = Vector2(maxf(right_size.x,status_row.size.x - right_status_group.position.x),64)
 
 
 func set_equipment_actions(action_count: int, direct_label: String = "", direct_enabled: bool = true) -> void:
@@ -257,46 +234,21 @@ func _create_card_button() -> BattleHandCard:
 
 func _refresh_ap_orbs(current_ap: int, max_ap: int) -> void:
 	_clear_children(ap_orb_layer)
-	var available := clampi(current_ap, 0, AP_SLOT_LIMIT)
-	var capacity := clampi(maxi(max_ap, available), 0, AP_SLOT_LIMIT)
-	for bank_index in range(2):
-		var bank := TextureRect.new()
-		bank.position = Vector2(bank_index * (AP_BANK_SIZE.x + AP_BANK_GAP), 0.0)
-		bank.size = AP_BANK_SIZE
-		bank.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bank.texture = AP_SLOT_FRAME_TEXTURE
-		bank.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		bank.stretch_mode = TextureRect.STRETCH_SCALE
-		bank.set_meta("ap_bank", bank_index)
-		ap_orb_layer.add_child(bank)
-
 	for index in range(AP_SLOT_LIMIT):
-		var slot := Control.new()
-		var bank_index: int = index / 4
-		var slot_in_bank: int = index % 4
-		var center_x: float = AP_BANK_SIZE.x * AP_SLOT_CENTER_RATIOS[slot_in_bank]
-		slot.position = Vector2(
-			bank_index * (AP_BANK_SIZE.x + AP_BANK_GAP) + center_x - AP_ORB_SIZE.x * 0.5,
-			(AP_BANK_SIZE.y - AP_ORB_SIZE.y) * 0.5
-		)
-		slot.size = AP_ORB_SIZE
-		var state := "filled" if index < available else ("empty" if index < capacity else "locked")
-		slot.set_meta("ap_state", state)
-		slot.tooltip_text = "可用 AP" if state == "filled" else ("空 AP 槽" if state == "empty" else "未解锁 AP 槽")
-		if state != "empty":
-			var orb := TextureRect.new()
-			orb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			orb.texture = AP_ORB_FULL_TEXTURE
-			orb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			orb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			orb.modulate = Color.WHITE if state == "filled" else Color(0.14, 0.13, 0.12, 0.82)
-			slot.add_child(orb)
-			orb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var slot := Panel.new()
+		slot.position = Vector2(index * 19, 1)
+		slot.size = Vector2(14,14)
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var state := "filled" if index < current_ap else ("empty" if index < max_ap else "locked")
+		slot.set_meta("ap_state",state)
+		var style := BattleTheme.panel(BattleTheme.SELECTED if state == "filled" else BattleTheme.SLATE,
+			BattleTheme.EDGE if state != "locked" else BattleTheme.SLATE_LIGHT)
+		style.set_corner_radius_all(7)
+		slot.add_theme_stylebox_override("panel",style)
 		ap_orb_layer.add_child(slot)
 
 
 func _set_interactive(interactive: bool) -> void:
-	move_button.disabled = not interactive
 	end_turn_button.disabled = not interactive
 	deck_button.disabled = not interactive
 	discard_button.disabled = not interactive
@@ -312,8 +264,11 @@ func _refresh_class_actions(unit: BattleUnitState, controller: BattleController,
 	for hand_card in unit.hand:
 		if hand_card != null and hand_card.get_twin_spell_face() >= 0:
 			var twin_hint := Label.new()
-			twin_hint.text = "双生入区：从手牌点选双生法术，可免费置入法力区并检索相反牌面。"
-			twin_hint.tooltip_text = "仅实际查看牌库时洗牌；只查看弃牌堆不洗牌。"
+			twin_hint.text = "双生：点选手牌"
+			twin_hint.add_theme_font_size_override("font_size",13)
+			twin_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			twin_hint.custom_minimum_size = Vector2(104,20)
+			twin_hint.tooltip_text = "从手牌点选双生法术，可免费置入法力区并检索相反牌面。仅实际查看牌库时洗牌；只查看弃牌堆不洗牌。"
 			twin_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			resource_action_list.add_child(twin_hint)
 			break
@@ -362,7 +317,14 @@ func _add_class_action(
 	button.tooltip_text = tooltip
 	button.disabled = not enabled
 	button.flat = true
-	button.add_theme_font_size_override("font_size", 10)
+	button.add_theme_font_size_override("font_size", 13)
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		var style := BattleTheme.panel(BattleTheme.SLATE_LIGHT,BattleTheme.EDGE)
+		style.content_margin_left = 4
+		style.content_margin_right = 4
+		style.content_margin_top = 0
+		style.content_margin_bottom = 0
+		button.add_theme_stylebox_override(state,style)
 	button.pressed.connect(func() -> void: class_action_pressed.emit(action_id, unit))
 	resource_action_list.add_child(button)
 
@@ -372,7 +334,7 @@ func _build_resource_summary(unit: BattleUnitState) -> String:
 	if unit.get_character_class() == CardEnums.CardClass.WARRIOR:
 		parts.append("势 %d/5" % unit.get_class_resource_value(BattleController.WARRIOR_MOMENTUM_RESOURCE))
 	if unit.is_druid():
-		parts.append("法力 %d  法力区 %d张\n%s" % [unit.get_available_mana(), unit.mana_zone.size(), "变形：回合结束支付1法力" if unit.druid_transformed else "人形：回合开始产法，结束清空"])
+		parts.append("法力 %d  法力区 %d张\n%s" % [unit.get_available_mana(), unit.mana_zone.size(), "变形" if unit.druid_transformed else "人形"])
 	if unit.is_ranger():
 		parts.append("元素 %s" % unit.ranger_state.get_summary())
 		parts.append("连击 %d  %s" % [unit.ranger_state.combo_points, "潜行" if unit.is_stealthed() else "显形"])

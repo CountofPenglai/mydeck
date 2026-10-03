@@ -14,6 +14,11 @@ var _show_weapon_details := false
 @onready var action_grid: GridContainer = %EquipmentActionGrid
 
 
+func _ready() -> void:
+	theme = BattleTheme.create()
+	add_theme_stylebox_override("panel",BattleTheme.panel())
+
+
 func set_actions(
 	unit: BattleUnitState,
 	new_actions: Array,

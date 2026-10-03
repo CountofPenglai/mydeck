@@ -14,6 +14,7 @@ var _active_zone: String = ""
 
 
 func _ready() -> void:
+	theme = BattleTheme.create()
 	title = "选择卡牌"
 	exclusive = true
 	popup_hide.connect(_on_popup_hidden)

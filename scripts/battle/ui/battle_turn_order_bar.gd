@@ -5,13 +5,10 @@ signal unit_hovered(unit: BattleUnitState)
 signal unit_unhovered(unit: BattleUnitState)
 signal unit_pressed(unit: BattleUnitState)
 
-const ALLY_COLOR := Color(0.18, 0.78, 0.46, 1.0)
-const ENEMY_COLOR := Color(0.84, 0.19, 0.22, 1.0)
-const CURRENT_COLOR := Color(1.0, 0.66, 0.18, 1.0)
-const ACTED_MODULATE := Color(0.48, 0.48, 0.48, 0.72)
-const CURRENT_FRAME := preload("res://assets/art/ui/battle_hud/current_unit_ring.png")
-const ALLY_FRAME := preload("res://assets/art/ui/battle_hud/turn_ally_frame.png")
-const ENEMY_FRAME := preload("res://assets/art/ui/battle_hud/turn_enemy_frame.png")
+const ALLY_COLOR := BattleTheme.MOVE
+const ENEMY_COLOR := BattleTheme.DANGER
+const CURRENT_COLOR := BattleTheme.SELECTED
+const ACTED_MODULATE := Color(0.78, 0.78, 0.78, 1.0)
 
 @onready var order_scroll: ScrollContainer = %OrderScroll
 @onready var order_list: HBoxContainer = %OrderList
@@ -28,13 +25,13 @@ func bind_round(order: Array[BattleUnitState], current_index: int, round_number:
 		order_list.add_child(_create_entry(unit, index, current_index))
 
 
-func set_compact(compact: bool) -> void:
-	order_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if compact else ScrollContainer.SCROLL_MODE_DISABLED
+func set_compact(_compact: bool) -> void:
+	order_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 
 
 func _create_entry(unit: BattleUnitState, index: int, current_index: int) -> Button:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(68.0, 62.0)
+	button.custom_minimum_size = Vector2(56.0, 52.0)
 	button.text = ""
 	button.tooltip_text = "%s\n生命 %d/%d" % [unit.get_display_name(), unit.get_current_health(), unit.get_max_health()]
 	button.set_meta("unit", unit)
@@ -44,33 +41,30 @@ func _create_entry(unit: BattleUnitState, index: int, current_index: int) -> But
 	var faction_color := ALLY_COLOR if unit.faction == BattleUnitState.Faction.PLAYER else ENEMY_COLOR
 	if current_index >= 0 and index < current_index:
 		button.modulate = ACTED_MODULATE
-	var portrait := _get_portrait(unit)
+	var portrait := BattleTheme.portrait_crop(_get_portrait(unit))
 	var portrait_rect := TextureRect.new()
 	portrait_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	portrait_rect.offset_left = 13.0
-	portrait_rect.offset_top = 7.0
-	portrait_rect.offset_right = -13.0
-	portrait_rect.offset_bottom = -13.0
+	portrait_rect.offset_left = 3.0
+	portrait_rect.offset_top = 3.0
+	portrait_rect.offset_right = -3.0
+	portrait_rect.offset_bottom = -17.0
 	portrait_rect.texture = portrait
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(portrait_rect)
 
-	var frame_rect := TextureRect.new()
-	frame_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	frame_rect.texture = CURRENT_FRAME if index == current_index else (ALLY_FRAME if unit.faction == BattleUnitState.Faction.PLAYER else ENEMY_FRAME)
-	frame_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	frame_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	frame_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(frame_rect)
-	button.set_meta("frame_texture_bound", frame_rect.texture != null)
+	var edge := CURRENT_COLOR if index == current_index else faction_color
+	button.add_theme_stylebox_override("normal", BattleTheme.panel(BattleTheme.SLATE,edge,2 if index == current_index else 1))
+	button.add_theme_stylebox_override("hover", BattleTheme.panel(BattleTheme.SLATE_LIGHT,edge,2))
+	button.add_theme_stylebox_override("focus", BattleTheme.panel(Color.TRANSPARENT,BattleTheme.SELECTED,2))
+	button.set_meta("frame_texture_bound", false)
 
 	var name_label := Label.new()
 	name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	name_label.offset_top = -17.0
 	name_label.offset_bottom = 0.0
-	name_label.text = unit.get_display_name()
+	name_label.text = ("▶ " if index == current_index else ("✓ " if index < current_index else "")) + unit.get_display_name()
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.add_theme_font_size_override("font_size", 10)

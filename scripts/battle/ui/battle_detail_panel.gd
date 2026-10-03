@@ -22,6 +22,8 @@ var _card_grace_until := 0
 
 
 func _ready() -> void:
+	theme = BattleTheme.create()
+	add_theme_stylebox_override("panel", BattleTheme.panel(BattleTheme.PAPER))
 	close_button.pressed.connect(dismiss)
 	add_child(card_content)
 	card_content.attach_rules_button(resolution_rules_button)
@@ -48,6 +50,35 @@ func preview_card(card: CardData, context: Dictionary = {}) -> void:
 		"resolution_rules": card.get_resolution_rules_for_context(context),
 		"rules_expanded": false,
 	})
+
+
+func preview_movement(unit: BattleUnitState, controller: BattleController) -> void:
+	var interactive := controller != null and unit != null and controller.current_unit == unit \
+		and unit.faction == BattleUnitState.Faction.PLAYER and controller.phase == BattleController.Phase.BATTLE \
+		and controller.turn_flow_state == BattleController.TurnFlowState.ACTIVE and not controller.is_resolving_actions()
+	var reason := MovementActionCard.unavailable_reason(unit, controller, interactive)
+	var body := "点击移动卡进入选点，不立即移动或支付 AP。地图边界显示各档 AP 可达区域；悬停落点查看实际路线与费用，点击合法落点后结算。\n\n路线费用遵循地形、障碍与占格、进入后停止、飞行，以及当前敏捷、装备和状态修正。"
+	if unit != null and controller != null:
+		body += "\n\n当前 AP：%d\n每 AP 基础可移动距离：%d 格（实际落点以路径费用为准）" % [unit.current_ap,unit.get_move_distance_per_ap(controller.config)]
+		var bonus := unit.get_next_move_distance_bonus({"controller":controller,"config":controller.config})
+		if bonus > 0: body += "\n下次移动距离加值：%d" % bonus
+	body += "\n\n" + ("当前可移动。若修正允许免费移动，0 AP 也可选择对应落点。" if reason.is_empty() else "不可用：" + reason)
+	body += "\n\n右键 / F1：固定查看。Esc：按当前操作顺序关闭详情或取消选点。查看不消耗移动增益或 AP。"
+	_show_preview({"kind":"movement", "identity":unit,"title":"移动", "subtitle":"基础操作 · 选择落点后支付实际 AP", "art":MovementActionCard.ART, "body":body,"available":reason.is_empty()})
+
+
+func refresh_movement_inspection(unit: BattleUnitState, controller: BattleController) -> void:
+	var active := _locked_model if is_locked() else _preview_model
+	if active.get("kind") != "movement": return
+	if active.get("identity") != unit or controller == null or controller.phase != BattleController.Phase.BATTLE:
+		dismiss()
+		return
+	var was_locked := is_locked()
+	var previous_scroll := card_content.scroll.scroll_vertical
+	_locked_model.clear()
+	preview_movement(unit,controller)
+	if was_locked: lock_current()
+	card_content._restore_scroll.call_deferred(previous_scroll,card_content._serial)
 
 
 func preview_equipment(equipment: EquipmentData, unit: BattleUnitState = null) -> void:
@@ -237,7 +268,7 @@ func request_clear_preview() -> void:
 
 func protects_card_reading() -> bool:
 	var model := _locked_model if is_locked() else _preview_model
-	return visible and model.get("kind") == "card" and (
+	return visible and model.get("kind") in ["card", "movement"] and (
 		Time.get_ticks_msec() < _card_grace_until or get_global_rect().has_point(get_global_mouse_position()))
 
 
@@ -299,10 +330,9 @@ func _render(model: Dictionary) -> void:
 		visible = false
 		return
 	visible = true
-	var is_card: bool = model.get("kind") == "card"
+	var is_card: bool = model.get("kind") in ["card", "movement"]
 	card_content.visible = is_card
 	$Margin.visible = not is_card
-	%DetailArtwork.visible = not is_card
 	title_label.text = str(model.get("title", "详情"))
 	subtitle_label.text = str(model.get("subtitle", ""))
 	art_rect.texture = model.get("art") as Texture2D
@@ -316,7 +346,10 @@ func _render(model: Dictionary) -> void:
 	if rules_expanded:
 		body_label.text += "\n\n详细裁定\n" + rules
 	if is_card:
-		card_content.configure(model.identity, model.get("context", {}), rules_expanded)
+		if model.get("kind") == "movement":
+			card_content.configure_action(model)
+		else:
+			card_content.configure(model.identity, model.get("context", {}), rules_expanded)
 		card_content.set_pinned(is_locked())
 
 

@@ -1,36 +1,10 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/battle/ui/battle_hud_root.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/battle/ui/battle_turn_order_bar.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/battle/battle_bottom_hud.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/ui/battle/battle_detail_panel.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/ui/battle/battle_equipment_actions_popup.tscn" id="5"]
-[ext_resource type="Texture2D" path="res://assets/art/ui/battle_hud/turn_order_rail.png" id="6"]
-[ext_resource type="Texture2D" path="res://assets/art/ui/battle_hud/panel_frame.png" id="7"]
-
-[sub_resource type="StyleBoxFlat" id="PanelDark"]
-bg_color = Color(0.075, 0.065, 0.055, 0.94)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.66, 0.44, 0.19, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="PanelGreen"]
-bg_color = Color(0.055, 0.12, 0.095, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.18, 0.72, 0.43, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
 
 [node name="BattleHudRoot" type="Control"]
 unique_name_in_owner = true
@@ -59,16 +33,6 @@ offset_left = 16.0
 offset_top = 96.0
 offset_right = 236.0
 offset_bottom = 366.0
-theme_override_styles/panel = SubResource("PanelGreen")
-
-[node name="DeploymentArtwork" type="NinePatchRect" parent="DeploymentPanel"]
-layout_mode = 2
-mouse_filter = 2
-texture = ExtResource("7")
-patch_margin_left = 64
-patch_margin_top = 64
-patch_margin_right = 64
-patch_margin_bottom = 64
 
 [node name="Margin" type="MarginContainer" parent="DeploymentPanel"]
 layout_mode = 2
@@ -102,18 +66,7 @@ offset_left = 330.0
 offset_top = 12.0
 offset_right = 950.0
 offset_bottom = 88.0
-theme_override_styles/panel = SubResource("PanelDark")
 script = ExtResource("2")
-
-[node name="TurnRailArtwork" type="NinePatchRect" parent="TurnOrderBar"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-texture = ExtResource("6")
-patch_margin_left = 128
-patch_margin_top = 48
-patch_margin_right = 128
-patch_margin_bottom = 48
 
 [node name="Margin" type="MarginContainer" parent="TurnOrderBar"]
 layout_mode = 2
@@ -156,7 +109,6 @@ unique_name_in_owner = true
 visible = false
 z_index = 20
 mouse_filter = 2
-theme_override_styles/panel = SubResource("PanelDark")
 
 [node name="BattleMessageLabel" type="Label" parent="BattleMessagePanel"]
 unique_name_in_owner = true

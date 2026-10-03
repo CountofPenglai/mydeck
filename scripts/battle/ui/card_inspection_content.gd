@@ -6,7 +6,7 @@ signal close_requested
 signal face_requested
 
 const FACE := preload("res://scripts/battle/ui/card_face.gd")
-const INK := Color(0.18,0.12,0.065)
+const INK := BattleTheme.INK
 var face := FACE.new()
 var title := Label.new()
 var pin_button := Button.new()
@@ -28,13 +28,14 @@ var _serial := 0
 
 func _init() -> void:
 	name = "CardInspectionContent"
+	theme = BattleTheme.create()
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	var backdrop := Panel.new()
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.82,0.75,0.61)
-	panel_style.border_color = Color(0.39,0.29,0.18)
-	panel_style.set_border_width_all(2)
+	panel_style.bg_color = BattleTheme.PAPER
+	panel_style.border_color = BattleTheme.EDGE
+	panel_style.set_border_width_all(1)
 	panel_style.set_corner_radius_all(5)
 	backdrop.add_theme_stylebox_override("panel", panel_style)
 	add_child(backdrop)
@@ -59,8 +60,8 @@ func _init() -> void:
 	rules_background.name = "RulesBackground"
 	rules_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var paper := StyleBoxFlat.new()
-	paper.bg_color = Color(0.95,0.90,0.78)
-	paper.border_color = Color(0.65,0.54,0.36)
+	paper.bg_color = BattleTheme.PAPER
+	paper.border_color = BattleTheme.EDGE
 	paper.set_border_width_all(1)
 	rules_background.add_theme_stylebox_override("panel", paper)
 	add_child(rules_background)
@@ -75,7 +76,7 @@ func _init() -> void:
 	scrollbar.custom_minimum_size.x = 12
 	for style_name in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.70,0.61,0.44) if style_name == "scroll" else Color(0.40,0.30,0.18)
+		style.bg_color = Color("c7c5b7") if style_name == "scroll" else Color("627075")
 		style.content_margin_left = 6
 		style.content_margin_right = 6
 		scrollbar.add_theme_stylebox_override(style_name, style)
@@ -128,6 +129,22 @@ func configure(card: CardData, context: Dictionary, expanded: bool) -> void:
 	_layout()
 	_serial += 1
 	_restore_scroll.call_deferred(0 if changed else previous_scroll, _serial)
+
+
+func configure_action(model: Dictionary) -> void:
+	_card = null
+	_context.clear()
+	title.text = model.get("title", "移动")
+	face.bind_action(title.text, model.get("art"), false, model.get("available", false))
+	facts.text = model.get("subtitle", "基础操作 · 选择落点后支付实际 AP")
+	main_rules.text = model.get("body", "")
+	runtime.visible = false
+	face_button.visible = false
+	detailed_rules.visible = false
+	if rules_button != null: rules_button.visible = false
+	_layout()
+	_serial += 1
+	_restore_scroll.call_deferred(0, _serial)
 
 
 func set_pinned(pinned: bool) -> void:

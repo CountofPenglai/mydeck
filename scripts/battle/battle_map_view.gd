@@ -9,7 +9,7 @@ const MOVE_BLUE := Color(0.48, 0.72, 0.9, 0.95)
 const MOVEMENT_STATE_POLL_INTERVAL := 0.15
 
 const DRAG_THRESHOLD := 8.0
-const FIT_PADDING := 32.0
+const FIT_PADDING := 16.0
 const LEGAL_FILL := Color(0.52, 1.0, 0.6, 0.22)
 const LEGAL_STROKE := Color(0.62, 1.0, 0.68, 0.82)
 const INVALID_DIM := Color(0.0, 0.0, 0.0, 0.18)
@@ -260,6 +260,8 @@ func _draw_background() -> void:
 
 
 func _draw_static_zones() -> void:
+	if controller.phase != BattleController.Phase.DEPLOYMENT:
+		return
 	for cell in controller.map_data.get_all_cells():
 		if controller.map_data.is_player_deployment_cell(cell):
 			_draw_hex_cell(cell, Color(0.15, 0.45, 0.8, 0.18), Color(0.25, 0.6, 0.95, 0.55))
@@ -671,7 +673,7 @@ func _draw_units() -> void:
 				if cell != unit.cell:
 					var center := controller.map_data.cell_to_map(cell)
 					draw_circle(center, 4.0 / view_zoom, color)
-		UnitPortraitToken.draw_token(self, unit, unit.position, unit.token_radius, color, unit == controller.current_unit, unit == inspected_enemy)
+		UnitPortraitToken.draw_token(self, unit, unit.position, _display_token_radius(unit), color, unit == controller.current_unit, unit == inspected_enemy)
 		# The current operation owns the tactical overlay intensity.
 		if unit == controller.current_unit and (battle_scene == null or battle_scene.input_mode == BattleScene.InputMode.NONE):
 			_draw_range_cells(unit.cell, unit.get_attack_range(), false, Color(color.r, color.g, color.b, 0.24))
@@ -694,6 +696,12 @@ func _draw_hex_cell(cell: Vector2i, fill: Color, stroke: Color) -> void:
 	draw_polyline(polygon + PackedVector2Array([polygon[0]]), stroke, 1.5, true)
 
 
+func _display_token_radius(unit: BattleUnitState) -> float:
+	# Keep portrait identity readable at the minimum supported viewport.
+	# Cell occupation and targeting continue to use the unit's actual geometry.
+	return maxf(unit.token_radius,20.0 / maxf(view_zoom,0.01))
+
+
 func _draw_screen_space_unit_labels() -> void:
 	var font := get_theme_default_font()
 	if font == null:
@@ -712,11 +720,13 @@ func _draw_enemy_intent_badge(unit: BattleUnitState, font: Font) -> void:
 		return
 	var plan := unit.enemy_state.intent_plan
 	var text := plan.get_compact_execution_display()
+	while font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x > 118 and text.length() > 2:
+		text = text.left(text.length() - 2) + "…"
 	var font_size := 12
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, font_size)
 	var panel_size := text_size + Vector2(14.0, 7.0)
-	var center := map_to_screen(unit.position) - Vector2(0.0, unit.token_radius * view_zoom + panel_size.y + 7.0)
-	var rect := Rect2(center - Vector2(panel_size.x * 0.5, 0.0), panel_size)
+	var center := map_to_screen(unit.position) + Vector2(_display_token_radius(unit) * view_zoom + 8.0, -panel_size.y * 0.5)
+	var rect := Rect2(center, panel_size)
 	draw_rect(rect, Color(0.1, 0.12, 0.13, 0.94), true)
 	draw_rect(rect, Color(0.58, 0.43, 0.32, 0.85), false, 1.0)
 	draw_string(font, rect.position + Vector2(7.0, panel_size.y - 4.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color(0.98, 0.89, 0.72, 1.0))
@@ -724,7 +734,7 @@ func _draw_enemy_intent_badge(unit: BattleUnitState, font: Font) -> void:
 
 func _draw_unit_label(unit: BattleUnitState, font: Font) -> void:
 	var screen_position := map_to_screen(unit.position)
-	var label_position := screen_position + Vector2(0.0, unit.token_radius * view_zoom + 8.0)
+	var label_position := screen_position + Vector2(0.0, _display_token_radius(unit) * view_zoom + 8.0)
 	var hand_count := unit.hand.size()
 	var text := "%d/%d · %d牌" % [unit.get_current_health(), unit.get_max_health(), hand_count]
 	var font_size := 12

@@ -5,15 +5,15 @@ signal layout_changed(safe_rect: Rect2)
 signal deployment_unit_selected(unit: BattleUnitState)
 signal start_battle_pressed
 
-const COMPACT_WIDTH := 1100.0
+const COMPACT_WIDTH := 1400.0
 const WIDE_WIDTH := 1600.0
 const BOTTOM_HEIGHT_RATIO := 0.26
-const BOTTOM_MIN_HEIGHT := 176.0
+const BOTTOM_MIN_HEIGHT := 196.0
 const BOTTOM_MAX_HEIGHT := 196.0
 const WIDE_BOTTOM_MAX_WIDTH := 1560.0
 const MAP_HORIZONTAL_INSET := 24.0
 const MAP_VERTICAL_SHIFT_RATIO := 0.42
-const VITALS_OVERFLOW_HEIGHT := 72.0
+const VITALS_OVERFLOW_HEIGHT := 0.0
 
 var battle_scene: BattleScene
 var controller: BattleController
@@ -38,6 +38,7 @@ var _card_hover_serial := 0
 
 
 func _ready() -> void:
+	theme = BattleTheme.create()
 	resized.connect(_apply_responsive_layout)
 	start_battle_button.pressed.connect(func() -> void: start_battle_pressed.emit())
 	call_deferred("_apply_responsive_layout")
@@ -53,6 +54,9 @@ func bind_battle(scene: BattleScene, battle_controller: BattleController) -> voi
 	if not menu_button.pressed.is_connected(scene._open_battle_menu):
 		menu_button.pressed.connect(scene._open_battle_menu)
 	_connect_bottom_hud(scene)
+	bottom_hud.movement_card.inspect_requested.connect(inspect_movement)
+	bottom_hud.movement_card.preview_requested.connect(_preview_movement)
+	bottom_hud.movement_card.preview_ended.connect(func() -> void: detail_panel.call("request_clear_preview"))
 	_connect_turn_order()
 	if not equipment_popup.is_connected("action_selected", _on_equipment_action_selected):
 		equipment_popup.connect("action_selected", _on_equipment_action_selected)
@@ -99,14 +103,8 @@ func append_log_message(message: String) -> void:
 func get_battle_safe_rect() -> Rect2:
 	if not is_node_ready():
 		return Rect2(Vector2.ZERO, size)
-	var vertical_shift := bottom_hud.size.y * MAP_VERTICAL_SHIFT_RATIO
-	return Rect2(
-		Vector2(MAP_HORIZONTAL_INSET, -vertical_shift),
-		Vector2(
-			maxf(1.0, size.x - MAP_HORIZONTAL_INSET * 2.0),
-			size.y
-		)
-	)
+	return Rect2(Vector2(MAP_HORIZONTAL_INSET,88), Vector2(
+		maxf(1,size.x - MAP_HORIZONTAL_INSET * 2), maxf(1,bottom_hud.position.y - 96)))
 
 
 func clear_detail_inspection() -> void:
@@ -192,6 +190,8 @@ func _refresh_bottom_hud() -> void:
 		and display_unit.faction == BattleUnitState.Faction.PLAYER \
 		and not controller.is_resolving_actions()
 	bottom_hud.call("bind_unit", display_unit, controller, interactive)
+	refresh_movement_action()
+	detail_panel.call("refresh_movement_inspection", display_unit, controller)
 	_refresh_equipment_actions(display_unit)
 	var cards: Array[CardData] = []
 	var costs: Array[int] = []
@@ -205,6 +205,16 @@ func _refresh_bottom_hud() -> void:
 			}))
 	bottom_hud.call("bind_hand", cards, costs, interactive, battle_scene.pending_card if battle_scene != null else null)
 	detail_panel.call("refresh_hand_inspection", display_unit, cards, _card_context)
+
+
+func refresh_movement_action() -> void:
+	if not is_node_ready(): return
+	var unit := _get_display_unit()
+	var interactive := controller != null and unit != null and unit == controller.current_unit \
+		and unit.faction == BattleUnitState.Faction.PLAYER and controller.phase == BattleController.Phase.BATTLE \
+		and controller.turn_flow_state == BattleController.TurnFlowState.ACTIVE and not controller.is_resolving_actions()
+	bottom_hud.movement_card.bind_action(unit,controller,interactive,
+		battle_scene != null and battle_scene.input_mode == BattleScene.InputMode.MOVE)
 
 
 func _get_display_unit() -> BattleUnitState:
@@ -269,6 +279,22 @@ func _on_card_hovered(card: CardData) -> void:
 func _on_card_unhovered(_card: CardData) -> void:
 	_card_hover_serial += 1
 	detail_panel.call("request_clear_preview")
+
+
+func _preview_movement() -> void:
+	_card_hover_serial += 1
+	if detail_panel.call("protects_card_reading"):
+		return
+	detail_panel.call("preview_movement", _get_display_unit(), controller)
+	_apply_responsive_layout()
+
+func inspect_movement() -> void:
+	_card_hover_serial += 1
+	# Explicit inspection replaces a prior pinned card just like inspect_card.
+	detail_panel.call("dismiss")
+	detail_panel.call("preview_movement", _get_display_unit(), controller)
+	detail_panel.call("lock_current")
+	_apply_responsive_layout()
 
 
 func inspect_card(card: CardData) -> void:

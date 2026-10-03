@@ -102,6 +102,8 @@ var _menu_return: BattleReturnMenu
 var _adventure_battle_bound := false
 
 @onready var map_view: BattleMapView = %MapView
+var _movement_action_unit: BattleUnitState
+
 @onready var battle_hud_root: Control = %BattleHudRoot
 @onready var battle_menu: Control = %BattleMenu
 @onready var resume_battle_button: Button = %ResumeBattleButton
@@ -112,6 +114,15 @@ var _adventure_battle_bound := false
 
 
 func _ready() -> void:
+	theme = BattleTheme.create()
+	var backdrop := ColorRect.new()
+	backdrop.color = Color("1d262a")
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	move_child(backdrop,0)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for panel in battle_menu.find_children("*", "PanelContainer", true, false):
+		panel.add_theme_stylebox_override("panel", BattleTheme.panel())
 	controller.log_message.connect(_append_log)
 	controller.state_changed.connect(_schedule_refresh)
 	controller.battle_finished.connect(_on_battle_finished)
@@ -200,6 +211,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		restart_confirmation.hide()
 	elif not battle_menu.visible and battle_hud_root.call("dismiss_detail"):
 		pass
+	elif not battle_menu.visible and input_mode != InputMode.NONE:
+		_clear_input()
+		map_view.invalidate_preview_cache()
+		map_view.queue_redraw()
 	else:
 		_set_battle_menu_visible(not battle_menu.visible)
 	get_viewport().set_input_as_handled()
@@ -498,10 +513,12 @@ func _on_start_pressed() -> void:
 
 
 func _on_move_pressed() -> void:
-	if _actions_locked():
+	if _actions_locked() or MovementActionCard.unavailable_reason(controller.current_unit, controller, not _actions_locked()) != "":
 		return
 	_clear_input()
 	input_mode = InputMode.MOVE
+	_movement_action_unit = controller.current_unit
+	battle_hud_root.refresh_view()
 	_append_log("请选择移动位置。")
 	map_view.invalidate_preview_cache()
 	map_view.queue_redraw()
@@ -752,6 +769,7 @@ func _begin_card_targeting(card: CardData, play_mode: int = CardEnums.CardPlayMo
 
 func _clear_input() -> void:
 	input_mode = InputMode.NONE
+	_movement_action_unit = null
 	pending_card = null
 	pending_play_mode = CardEnums.CardPlayMode.NORMAL
 	pending_equipment_slot = ""
@@ -760,6 +778,8 @@ func _clear_input() -> void:
 	_druid_prepare_hand_choice_active = false
 	_pending_curse = null
 	_pending_curse_action_id = ""
+	if is_instance_valid(battle_hud_root):
+		battle_hud_root.call("refresh_movement_action")
 
 
 func _select_druid_prepare_card(card: CardData) -> void:
@@ -801,6 +821,10 @@ func _refresh() -> void:
 	_refresh_scheduled = false
 	if not is_inside_tree():
 		return
+	if input_mode == InputMode.MOVE and (controller.current_unit != _movement_action_unit \
+		or controller.phase != BattleController.Phase.BATTLE \
+		or controller.turn_flow_state != BattleController.TurnFlowState.ACTIVE):
+		_clear_input()
 	if _actions_locked():
 		_hide_action_popups()
 	_refresh_hand_card_choice_popup()

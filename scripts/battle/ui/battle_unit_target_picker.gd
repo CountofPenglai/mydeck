@@ -9,6 +9,7 @@ var _scroll := ScrollContainer.new()
 var _choice
 
 func _ready() -> void:
+	theme = BattleTheme.create()
 	title = "选择打击目标"
 	exclusive = true
 	popup_hide.connect(_on_popup_hidden)
