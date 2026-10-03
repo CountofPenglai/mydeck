@@ -3,6 +3,10 @@ class_name BattleMapView
 
 const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd")
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
+const MovementContours = preload("res://scripts/battle/ui/movement_contours.gd")
+const UnitPortraitToken = preload("res://scripts/battle/ui/unit_portrait_token.gd")
+const MOVE_BLUE := Color(0.48, 0.72, 0.9, 0.95)
+const MOVEMENT_STATE_POLL_INTERVAL := 0.15
 
 const DRAG_THRESHOLD := 8.0
 const FIT_PADDING := 32.0
@@ -22,7 +26,12 @@ var _is_panning := false
 var _user_adjusted_view := false
 var _press_position := Vector2.ZERO
 var _last_position := Vector2.ZERO
-var _move_preview_cells: Array[Vector2i] = []
+var _move_preview_costs: Dictionary = {}
+var _move_contour_layers: Array[Dictionary] = []
+var _move_preview_signature: Array = []
+var _move_hover_cell := BattleHexGrid.INVALID_CELL
+var _move_hover_path: Array[Vector2i] = []
+var _movement_state_poll_elapsed := 0.0
 var _move_preview_valid := false
 var _card_target_preview_units: Array[BattleUnitState] = []
 var _card_target_preview_valid := false
@@ -38,6 +47,8 @@ func setup(scene: BattleScene, battle_controller: BattleController) -> void:
 	controller = battle_controller
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
+	if not mouse_exited.is_connected(_clear_movement_hover):
+		mouse_exited.connect(_clear_movement_hover)
 	if not mouse_exited.is_connected(scene.handle_map_hover_exit):
 		mouse_exited.connect(scene.handle_map_hover_exit)
 	call_deferred("_reset_view_to_fit")
@@ -58,7 +69,10 @@ func set_fit_safe_rect(value: Rect2) -> void:
 
 
 func invalidate_preview_cache() -> void:
-	_move_preview_cells.clear()
+	_move_preview_costs.clear()
+	_move_contour_layers.clear()
+	_move_preview_signature.clear()
+	_move_hover_path.clear()
 	_move_preview_valid = false
 	_card_target_preview_units.clear()
 	_card_target_preview_valid = false
@@ -66,6 +80,42 @@ func invalidate_preview_cache() -> void:
 	_card_area_preview_valid = false
 	_card_landing_preview_cells.clear()
 	_card_landing_preview_valid = false
+
+
+func _process(delta: float) -> void:
+	if battle_scene == null or controller == null:
+		return
+	if battle_scene.input_mode != BattleScene.InputMode.MOVE:
+		if _move_preview_valid or not _move_contour_layers.is_empty():
+			invalidate_preview_cache()
+			_clear_movement_hover()
+			queue_redraw()
+		return
+	_movement_state_poll_elapsed += delta
+	if _movement_state_poll_elapsed >= MOVEMENT_STATE_POLL_INTERVAL:
+		_movement_state_poll_elapsed = 0.0
+		if _ensure_movement_preview():
+			queue_redraw()
+
+
+func _clear_movement_hover() -> void:
+	_move_hover_cell = BattleHexGrid.INVALID_CELL
+	_move_hover_path.clear()
+	queue_redraw()
+
+
+func _update_movement_hover(local_position: Vector2) -> void:
+	if battle_scene == null or battle_scene.input_mode != BattleScene.InputMode.MOVE:
+		return
+	_ensure_movement_preview()
+	var cell := controller.map_data.map_to_cell(screen_to_map(local_position))
+	if cell == _move_hover_cell:
+		return
+	_move_hover_cell = cell
+	_move_hover_path.clear()
+	if _move_preview_costs.has(cell):
+		_move_hover_path = controller.get_movement_path(controller.current_unit, cell)
+	queue_redraw()
 
 
 func screen_to_map(local_position: Vector2) -> Vector2:
@@ -107,6 +157,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 
 func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 	if not _pointer_down:
+		_update_movement_hover(event.position)
 		if battle_scene != null:
 			battle_scene.handle_map_hover(screen_to_map(event.position))
 		return
@@ -174,6 +225,7 @@ func _draw() -> void:
 
 	_draw_map_space()
 	_draw_screen_space_unit_labels()
+	_draw_movement_labels()
 
 
 func _draw_map_space() -> void:
@@ -286,17 +338,127 @@ func _draw_target_preview() -> void:
 			_draw_card_landing_preview(preview)
 
 
-func _draw_move_preview() -> void:
+func _ensure_movement_preview() -> bool:
+	var signature := _movement_state_signature()
+	if _move_preview_valid and signature == _move_preview_signature:
+		return false
+	_move_preview_signature = signature
+	_move_preview_costs = controller.get_movement_ap_costs(controller.current_unit)
 	var unit := controller.current_unit
-	if unit == null:
-		return
+	_move_contour_layers = MovementContours.build_layers(
+		controller.map_data,
+		_move_preview_costs,
+		unit.current_ap if unit != null else 0,
+		unit.cell if unit != null else BattleHexGrid.INVALID_CELL
+	)
+	_move_preview_valid = true
+	_move_hover_path.clear()
+	if _move_preview_costs.has(_move_hover_cell):
+		_move_hover_path = controller.get_movement_path(controller.current_unit, _move_hover_cell)
+	return true
 
-	if not _move_preview_valid:
-		_move_preview_cells = controller.get_reachable_cells(unit)
-		_move_preview_valid = true
-	for cell in _move_preview_cells:
-		if cell != unit.cell:
-			_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
+
+func _movement_state_signature() -> Array:
+	var unit := controller.current_unit
+	if unit == null or controller.map_data == null:
+		return [null]
+	var signature: Array = [
+		unit.get_instance_id(), unit.cell, unit.current_ap, unit.is_deployed, unit.is_alive(),
+		controller.phase, controller.turn_flow_state, controller.is_resolving_actions(),
+		controller.resolution_state_notification_active, controller.internal_action_submission_depth,
+		unit.can_start_voluntary_movement(),
+		unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": controller, "phase": "action"}),
+		unit.is_flying(), controller.druid_element_rules.is_surface_protected(unit),
+		controller.map_data.grid_columns, controller.map_data.grid_rows,
+		controller.map_data.hex_size, controller.map_data.grid_origin,
+	]
+	var max_step_cost := 1
+	for cell in controller.map_data.get_all_cells():
+		var step_cost := controller.surface_state.get_movement_cost(cell) if controller.surface_state != null else 1
+		max_step_cost = maxi(max_step_cost, step_cost)
+		signature.append([cell, controller.targeting.is_unit_cell_clear(unit, cell, false), step_cost, controller.surface_state.stops_movement_on_entry(cell) if controller.surface_state != null else false])
+	# Compare the rule's observable cost curve, including mutable equipment/runtime,
+	# curse and status fields. This is cheap rule reading, never path searching.
+	# A shortest nonnegative path uses at most all map cells once.
+	for distance in range(1, controller.map_data.grid_columns * controller.map_data.grid_rows * max_step_cost + 1):
+		signature.append(unit.get_move_ap_cost(distance, controller.config))
+	return signature
+
+
+func _draw_move_preview() -> void:
+	_ensure_movement_preview()
+	if not _move_contour_layers.is_empty():
+		# Fill the cumulative region once, so nested budgets do not stack opacity.
+		for cell in _move_contour_layers.back().cells:
+			draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color(MOVE_BLUE, 0.055))
+	var drawn_edges := {}
+	for index in range(_move_contour_layers.size()):
+		var color := MOVE_BLUE.lightened(float(index) * 0.08)
+		for segment in _move_contour_layers[index].segments:
+			for edge_index in range(segment.size() - 1):
+				var a: Vector2 = segment[edge_index]
+				var b: Vector2 = segment[edge_index + 1]
+				var edge := [Vector2i((a * 100.0).round()), Vector2i((b * 100.0).round())]
+				if drawn_edges.has(edge) or drawn_edges.has([edge[1], edge[0]]):
+					continue
+				drawn_edges[edge] = true
+				draw_line(a, b, color, 1.6 / view_zoom, true)
+	if _move_preview_costs.has(_move_hover_cell):
+		for index in range(1, _move_hover_path.size()):
+			draw_dashed_line(
+				controller.map_data.cell_to_map(_move_hover_path[index - 1]),
+				controller.map_data.cell_to_map(_move_hover_path[index]),
+				Color(0.88, 0.94, 0.98), 2.0 / view_zoom, 7.0 / view_zoom, true
+			)
+		_draw_hex_cell(_move_hover_cell, Color(MOVE_BLUE, 0.12), Color(0.9, 0.96, 1.0))
+	elif controller.map_data.is_valid_cell(_move_hover_cell):
+		var center := controller.map_data.cell_to_map(_move_hover_cell)
+		var extent := 7.0 / view_zoom
+		draw_line(center - Vector2(extent, extent), center + Vector2(extent, extent), Color(0.85, 0.43, 0.32), 2.0 / view_zoom, true)
+		draw_line(center - Vector2(extent, -extent), center + Vector2(extent, -extent), Color(0.85, 0.43, 0.32), 2.0 / view_zoom, true)
+
+
+func _draw_movement_labels() -> void:
+	if battle_scene == null or battle_scene.input_mode != BattleScene.InputMode.MOVE:
+		return
+	var font := get_theme_default_font()
+	var occupied: Array[Rect2] = []
+	for unit in controller.units:
+		if unit.is_deployed and unit.is_alive():
+			var center := map_to_screen(unit.position)
+			occupied.append(Rect2(center - Vector2(65, 65), Vector2(130, 125)))
+	for layer in _move_contour_layers:
+		var position := map_to_screen(layer.label_position) + Vector2(0, -8)
+		position = _place_movement_label(position, occupied)
+		_draw_movement_label(font, position, "%d AP" % layer.ap_cost, MOVE_BLUE)
+	if controller.map_data.is_valid_cell(_move_hover_cell):
+		var text := "%d AP" % int(_move_preview_costs[_move_hover_cell]) if _move_preview_costs.has(_move_hover_cell) else "无法移动"
+		var position := map_to_screen(controller.map_data.cell_to_map(_move_hover_cell)) + Vector2(0, 30)
+		_draw_movement_label(font, _place_movement_label(position, occupied), text, Color(0.92, 0.96, 1.0))
+
+
+func _place_movement_label(position: Vector2, occupied: Array[Rect2]) -> Vector2:
+	var candidate := position
+	for attempt in range(16):
+		var rect := Rect2(candidate - Vector2(34, 12), Vector2(68, 24))
+		var overlaps := false
+		for other in occupied:
+			if rect.intersects(other):
+				overlaps = true
+				break
+		if not overlaps:
+			occupied.append(rect)
+			return candidate
+		candidate = position + Vector2(float((attempt % 4) - 1) * 45.0, float(attempt / 4 + 1) * 24.0)
+	occupied.append(Rect2(candidate - Vector2(34, 12), Vector2(68, 24)))
+	return candidate
+
+
+func _draw_movement_label(font: Font, center: Vector2, text: String, color: Color) -> void:
+	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, 13)
+	var rect := Rect2(center - (text_size + Vector2(12, 6)) * 0.5, text_size + Vector2(12, 6))
+	draw_rect(rect, Color(0.08, 0.12, 0.15, 0.93))
+	draw_string(font, rect.position + Vector2(6, rect.size.y - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
 
 
 func _draw_basic_attack_preview() -> void:
@@ -492,27 +654,22 @@ func _draw_units() -> void:
 	for unit in controller.units:
 		if not unit.is_deployed or not unit.is_alive():
 			continue
-
-		var color := Color(0.25, 0.55, 0.95, 1)
+		var color := Color(0.45, 0.67, 0.79)
 		if unit.faction == BattleUnitState.Faction.ENEMY:
-			color = Color(0.9, 0.28, 0.18, 1)
-
-		for occupied_cell in unit.get_occupied_cells():
-			var token_position := controller.map_data.cell_to_map(occupied_cell)
-			if unit == controller.current_unit:
-				draw_circle(token_position, unit.token_radius + 6.0, Color(1.0, 0.9, 0.35, 0.45))
-
-			var token_rect := Rect2(token_position - Vector2(unit.token_radius, unit.token_radius), Vector2(unit.token_radius * 2.0, unit.token_radius * 2.0))
-			var battle_texture := unit.get_battle_texture()
-			if battle_texture != null:
-				draw_texture_rect(battle_texture, token_rect, false)
-				draw_arc(token_position, unit.token_radius, 0.0, TAU, 48, color, 3.0)
-			else:
-				draw_circle(token_position, unit.token_radius, color)
-			if unit == inspected_enemy:
-				draw_arc(token_position, unit.token_radius + 10.0, 0.0, TAU, 48, Color(0.96, 0.76, 0.36, 0.95), 3.0)
-
-		if unit == controller.current_unit:
+			color = Color(0.78, 0.38, 0.3)
+		var occupied := unit.get_occupied_cells()
+		if occupied.size() > 1:
+			for cell in occupied:
+				draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color(color, 0.13))
+			for segment in MovementContours.boundary_segments(controller.map_data, occupied):
+				draw_polyline(segment, color, 2.0 / view_zoom, true)
+			for cell in occupied:
+				if cell != unit.cell:
+					var center := controller.map_data.cell_to_map(cell)
+					draw_circle(center, 4.0 / view_zoom, color)
+		UnitPortraitToken.draw_token(self, unit, unit.position, unit.token_radius, color, unit == controller.current_unit, unit == inspected_enemy)
+		# The current operation owns the tactical overlay intensity.
+		if unit == controller.current_unit and (battle_scene == null or battle_scene.input_mode == BattleScene.InputMode.NONE):
 			_draw_range_cells(unit.cell, unit.get_attack_range(), false, Color(color.r, color.g, color.b, 0.24))
 			for origin in unit.get_alternate_range_origins({"controller": controller}):
 				_draw_range_cells(origin, unit.get_attack_range(), false, Color(color.r, color.g, color.b, 0.18))
@@ -556,8 +713,8 @@ func _draw_enemy_intent_badge(unit: BattleUnitState, font: Font) -> void:
 	var panel_size := text_size + Vector2(14.0, 7.0)
 	var center := map_to_screen(unit.position) - Vector2(0.0, unit.token_radius * view_zoom + panel_size.y + 7.0)
 	var rect := Rect2(center - Vector2(panel_size.x * 0.5, 0.0), panel_size)
-	draw_rect(rect, Color(0.12, 0.08, 0.07, 0.9), true)
-	draw_rect(rect, Color(0.78, 0.48, 0.27, 0.9), false, 1.0)
+	draw_rect(rect, Color(0.1, 0.12, 0.13, 0.94), true)
+	draw_rect(rect, Color(0.58, 0.43, 0.32, 0.85), false, 1.0)
 	draw_string(font, rect.position + Vector2(7.0, panel_size.y - 4.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color(0.98, 0.89, 0.72, 1.0))
 
 
@@ -565,8 +722,8 @@ func _draw_unit_label(unit: BattleUnitState, font: Font) -> void:
 	var screen_position := map_to_screen(unit.position)
 	var label_position := screen_position + Vector2(0.0, unit.token_radius * view_zoom + 8.0)
 	var hand_count := unit.hand.size()
-	var text := "%d/%d  手牌 %d" % [unit.get_current_health(), unit.get_max_health(), hand_count]
-	var font_size := 13
+	var text := "%d/%d · %d牌" % [unit.get_current_health(), unit.get_max_health(), hand_count]
+	var font_size := 12
 	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, font_size)
 	var panel_size := text_size + Vector2(14.0, 8.0)
 	var panel_rect := Rect2(label_position - Vector2(panel_size.x * 0.5, 0.0), panel_size)

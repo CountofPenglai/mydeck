@@ -1912,34 +1912,57 @@ func get_reachable_cells(unit: BattleUnitState, ap_budget: int = -1) -> Array[Ve
 	return get_reachable_cells_for_ap(unit, available_ap, true)
 
 
+# Basic movement presentation is read-only and shares execution's action gates.
+# Card movement deliberately keeps its separate reachability/category semantics.
+func get_movement_ap_costs(unit: BattleUnitState) -> Dictionary:
+	var result := {}
+	if not _can_submit_turn_action(unit, "移动", false) or not unit.is_deployed:
+		return result
+	if not unit.can_start_voluntary_movement() \
+			or not unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": self, "phase": "action"}):
+		return result
+	var movement_costs := _get_movement_path_costs(unit)
+	for cell in movement_costs:
+		if cell == unit.cell:
+			continue
+		var ap_cost := _get_budgeted_movement_ap_cost(unit, int(movement_costs[cell]), true)
+		if ap_cost <= unit.current_ap:
+			result[cell] = ap_cost
+	return result
+
+
 func get_reachable_cells_for_ap(unit: BattleUnitState, ap_budget: int, apply_ap_cost_modifiers: bool = true, agility_modifier: int = 0) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
+	var movement_costs := _get_movement_path_costs(unit)
+	var available_ap := maxi(0, ap_budget)
+	for cell in movement_costs:
+		if _get_budgeted_movement_ap_cost(unit, int(movement_costs[cell]), apply_ap_cost_modifiers, agility_modifier) <= available_ap:
+			result.append(cell)
+	return result
+
+
+func _get_movement_path_costs(unit: BattleUnitState) -> Dictionary:
+	var result := {}
 	if unit == null or map_data == null or not map_data.is_valid_cell(unit.cell):
 		return result
-	var available_ap := maxi(0, ap_budget)
 	var blocked_cells := _get_blocked_movement_cells(unit)
-	if unit.is_flying():
-		for cell in map_data.get_all_cells():
-			if blocked_cells.has(cell):
-				continue
-			var movement_cost := BattleHexGrid.distance(unit.cell, cell)
-			if _get_budgeted_movement_ap_cost(unit, movement_cost, apply_ap_cost_modifiers, agility_modifier) <= available_ap:
-				result.append(cell)
-		return result
-	var movement_costs := BattlePathfinder.find_reachable_costs(
-		map_data,
-		surface_state,
-		unit.cell,
-		func(candidate: Vector2i) -> bool: return not blocked_cells.has(candidate),
-		druid_element_rules.is_surface_protected(unit)
-	)
+	var movement_costs := {}
+	var flying := unit.is_flying()
+	if not flying:
+		movement_costs = BattlePathfinder.find_reachable_costs(
+			map_data,
+			surface_state,
+			unit.cell,
+			func(candidate: Vector2i) -> bool: return not blocked_cells.has(candidate),
+			druid_element_rules.is_surface_protected(unit)
+		)
+	# Keep the stable map order used by card movement and existing diagnostics.
 	for cell in map_data.get_all_cells():
-		if not movement_costs.has(cell):
-			continue
-		var movement_cost := int(movement_costs[cell])
-		if _get_budgeted_movement_ap_cost(unit, movement_cost, apply_ap_cost_modifiers, agility_modifier) > available_ap:
-			continue
-		result.append(cell)
+		if flying:
+			if not blocked_cells.has(cell):
+				result[cell] = BattleHexGrid.distance(unit.cell, cell)
+		elif movement_costs.has(cell):
+			result[cell] = int(movement_costs[cell])
 	return result
 
 
