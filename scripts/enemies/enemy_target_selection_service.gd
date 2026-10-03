@@ -1,0 +1,64 @@
+extends RefCounted
+class_name EnemyTargetSelectionService
+
+# 在调用方提供的合法候选中，按仇恨、距离和条件倾向选敌对目标；支持角色及敌方陷阱。
+# 不负责射程／卡牌合法性过滤，也不以目标评分重写已声明的招式。
+
+static func is_hostile(unit: BattleUnitState, target: Variant) -> bool:
+	if target is BattleUnitState:
+		return target.is_alive() and target.faction != unit.faction
+	if target is BattleObjectState:
+		return target.is_targetable() and target.is_trap and target.owner_faction != unit.faction
+	return false
+
+
+static func score(controller: BattleController, unit: BattleUnitState, target: Variant) -> float:
+	return 20.0 * target.get_threat_level() - 2.0 * controller.map_data.get_distance(unit.cell, target.cell) \
+		+ EnemyTendencyRules.target_modifier(unit, target)
+
+
+static func precedes(controller: BattleController, unit: BattleUnitState, a: Variant, b: Variant) -> bool:
+	var a_score := score(controller, unit, a)
+	var b_score := score(controller, unit, b)
+	if not is_equal_approx(a_score, b_score):
+		return a_score > b_score
+	if a.get_threat_level() != b.get_threat_level():
+		return a.get_threat_level() > b.get_threat_level()
+	var ad := controller.map_data.get_distance(unit.cell, a.cell)
+	var bd := controller.map_data.get_distance(unit.cell, b.cell)
+	if ad != bd:
+		return ad < bd
+	# Stable namespaces prevent unit/object IDs colliding.
+	if (a is BattleUnitState) != (b is BattleUnitState):
+		return a is BattleUnitState
+	return a.unit_id < b.unit_id if a is BattleUnitState else a.object_id < b.object_id
+
+
+static func select(controller: BattleController, unit: BattleUnitState, legal_targets: Array) -> Variant:
+	# 合法目标即使总分为负也可入选；这里不同于意图候选的“零权重不可选”规则。
+	var best: Variant = null
+	for target in legal_targets:
+		if is_hostile(unit, target) and (best == null or precedes(controller, unit, target, best)):
+			best = target
+	return best
+
+
+static func select_action(controller: BattleController, unit: BattleUnitState, actions: Array[EnemyIntentAction]) -> EnemyIntentAction:
+	# 先为每张实体牌选敌对目标，再比较卡牌收益；友方／自身行动保留原有收益评分。
+	var per_card: Dictionary = {}
+	var candidates: Array[EnemyIntentAction] = []
+	for action in actions:
+		if action.targets.size() != 1 or not is_hostile(unit, action.targets[0]):
+			candidates.append(action)
+			continue
+		var key := action.card.get_instance_id() if action.card != null else -1
+		var old := per_card.get(key) as EnemyIntentAction
+		if old == null or precedes(controller, unit, action.targets[0], old.targets[0]):
+			per_card[key] = action
+	for action in per_card.values():
+		candidates.append(action)
+	var best: EnemyIntentAction
+	for action in candidates:
+		if best == null or action.score > best.score or (is_equal_approx(action.score, best.score) and action.ap_cost < best.ap_cost):
+			best = action
+	return best

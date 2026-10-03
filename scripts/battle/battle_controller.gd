@@ -1,6 +1,7 @@
 extends RefCounted
 class_name BattleController
 
+# 战斗主流程与各规则服务的接线入口；敌人意图的筛选、评分、移动规划和执行进度交给独立模块。
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
 const BattleDangerService = preload("res://scripts/adventure/adventure_battle_danger_service.gd")
 const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd")
@@ -344,16 +345,30 @@ func start_battle() -> bool:
 
 	phase = Phase.BATTLE
 	turn_flow_state = TurnFlowState.IDLE
+	return push_action_frame(BattleActionFrame.create(
+		Callable(self, "_resolve_battle_start_action"), [], 0, "战斗开始"
+	))
+
+
+# 开战触发可能继续生成行动；先完整结算，再由屏障后的回调制定首轮意图。
+func _resolve_battle_start_action() -> void:
 	for unit in units:
 		unit.notify_equipment_battle_started({"controller": self, "phase": "battle_start"})
 		unit.notify_curse_battle_started({"controller": self, "phase": "battle_start"})
 	EnemyRuleDispatcher.on_battle_started(self)
+	push_action_frame(BattleActionFrame.create(
+		Callable(self, "_finish_battle_start_action"), [], 0, "开战效果结算后指定意图"
+	).after_settlement())
+
+
+func _finish_battle_start_action() -> void:
+	if phase != Phase.BATTLE:
+		return
 	_rebuild_turn_order()
 	_lock_all_enemy_intents()
 	_emit_log("战斗开始。")
 	current_turn_index = -1
 	advance_turn()
-	return true
 
 
 func advance_turn() -> void:
@@ -678,6 +693,13 @@ func _finish_turn_end_action(unit: BattleUnitState) -> void:
 		DruidTurnRules.resolve_turn_end(self, unit, {"controller": self, "phase": "turn_end"})
 		unit.remove_expired_statuses()
 	EnemyRuleDispatcher.on_turn_ended(self, unit)
+	# 回合末钩子可能追加伤害、治疗或抽牌；连同 AP 收尾全部完成后再制定下一轮意图。
+	push_action_frame(BattleActionFrame.create(
+		Callable(self, "_advance_after_turn_end_action"), [unit], 0, "回合结束后指定意图"
+	).after_settlement())
+
+
+func _advance_after_turn_end_action(unit: BattleUnitState) -> void:
 	if unit != null and unit.faction == BattleUnitState.Faction.ENEMY:
 		_lock_enemy_intent(unit)
 	if current_unit == unit:
@@ -3853,9 +3875,12 @@ func get_nearest_legal_hostile_attack_target(unit: BattleUnitState):
 	return nearest
 
 
-func can_basic_attack_target(attacker: BattleUnitState, target) -> bool:
+# origin 仅供只读可达性评估；假想起点同样受攻击权限、潜行、射程与视线约束。
+func can_basic_attack_target(attacker: BattleUnitState, target, origin: Vector2i = BattleHexGrid.INVALID_CELL) -> bool:
 	if attacker == null or target == null or not attacker.is_alive():
 		return false
+	if origin == BattleHexGrid.INVALID_CELL:
+		origin = attacker.cell
 	var target_cell: Vector2i
 	if target is BattleUnitState:
 		if not target.is_alive() or (attacker.faction != target.faction and is_unit_concealed(target)):
@@ -3863,11 +3888,11 @@ func can_basic_attack_target(attacker: BattleUnitState, target) -> bool:
 		target_cell = target.cell
 		if not attacker.can_use_attack_mode("", {"controller": self, "target": target}):
 			return false
-		if attacker.get_range_distance_to(target, {"controller": self, "equipment_slot": ""}) > get_effective_attack_range_against(attacker, target):
+		if BattleTargetProjection.distance(self, attacker, target, origin, {"controller": self, "equipment_slot": ""}) > BattleTargetProjection.attack_range(self, attacker, target.cell, "", origin, target):
 			return false
 		var unit_profile := attacker.build_strike_profile_object()
 		return unit_profile.primary_range_type != EquipmentData.WeaponRangeType.RANGED \
-			or targeting.has_line_of_sight_between_units(attacker, target)
+			or BattleTargetProjection.has_sight(self, attacker, target, origin)
 	elif target is BattleObjectState:
 		if not target.is_targetable() or not target.can_be_damaged():
 			return false
@@ -3876,11 +3901,11 @@ func can_basic_attack_target(attacker: BattleUnitState, target) -> bool:
 		return false
 	if not attacker.can_use_attack_mode("", {"controller": self, "target_object": target}):
 		return false
-	if map_data.get_distance(attacker.cell, target_cell) > get_effective_attack_range_at_cell(attacker, target_cell):
+	if map_data.get_distance(origin, target_cell) > BattleTargetProjection.attack_range(self, attacker, target_cell, "", origin):
 		return false
 	var profile := attacker.build_strike_profile_object()
 	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
-		return targeting.has_line_of_sight(attacker.cell, target_cell)
+		return targeting.has_line_of_sight(origin, target_cell)
 	return true
 
 
@@ -4070,6 +4095,7 @@ func _begin_enemy_turn(unit: BattleUnitState) -> void:
 	_queue_enemy_decision(unit)
 
 
+# 下一次决策也是结算屏障，不能越过上一行动新排入队列的派生帧。
 func _queue_enemy_decision(unit: BattleUnitState) -> void:
 	if not _is_active_enemy_turn(unit):
 		return
@@ -4087,7 +4113,7 @@ func _queue_enemy_decision(unit: BattleUnitState) -> void:
 		{"unit": unit, "decision_index": enemy_decision_count},
 		Callable(self, "_finish_enemy_decision_action"),
 		[unit, decision_result]
-	)):
+	).after_settlement()):
 		_complete_enemy_turn(unit)
 
 
@@ -4151,6 +4177,8 @@ func _lock_enemy_intent(unit: BattleUnitState) -> void:
 
 
 func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, write_log: bool = true, equipment_slot: String = "", play_mode: int = CardEnums.CardPlayMode.NORMAL, extra_context: Dictionary = {}) -> bool:
+	# 仅替换几何计算的起点，后续卡牌和目标权限校验仍走同一条路径，不改 user.cell。
+	var origin: Vector2i = extra_context.get("targeting_origin", user.cell)
 	equipment_slot = card.resolve_equipment_slot({
 		"controller": self,
 		"user": user,
@@ -4213,15 +4241,11 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 					equipment_slot,
 					{"controller": self}
 				)
-				object_range += get_effective_attack_range_at_cell(
-					user,
-					target_object.cell,
-					equipment_slot
-				) - targetless_weapon_range
+				object_range += BattleTargetProjection.attack_range(self, user, target_object.cell, equipment_slot, origin) - targetless_weapon_range
 				if object_profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
-						and not targeting.has_line_of_sight(user.cell, target_object.cell):
+						and not targeting.has_line_of_sight(origin, target_object.cell):
 					return false
-			if map_data.get_distance(user.cell, target_object.cell) > object_range:
+			if map_data.get_distance(origin, target_object.cell) > object_range:
 				return false
 			continue
 		if not (target is BattleUnitState) or not target.is_alive():
@@ -4254,15 +4278,15 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 				_emit_log("%s 位于隐蔽地表，不能被敌方单体效果指定。" % target.get_display_name())
 			return false
 
-		var distance := user.get_range_distance_to(target, {"controller": self, "equipment_slot": equipment_slot, "card": card})
+		var distance := BattleTargetProjection.distance(self, user, target, origin, {"controller": self, "equipment_slot": equipment_slot, "card": card})
 		var card_range := card.get_effective_range(user, equipment_slot)
 		if card.effect != null and card.effect.uses_strike:
 			var profile := user.build_strike_profile_object(equipment_slot, {"controller": self, "target": target})
-			var effective_weapon_range := get_effective_attack_range_against(user, target, equipment_slot)
+			var effective_weapon_range := BattleTargetProjection.attack_range(self, user, target.cell, equipment_slot, origin, target)
 			var targetless_weapon_range := user.get_attack_range(equipment_slot, {"controller": self})
 			card_range += effective_weapon_range - targetless_weapon_range
 			if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
-					and not targeting.has_line_of_sight_between_units(user, target):
+					and not BattleTargetProjection.has_sight(self, user, target, origin):
 				if write_log:
 					_emit_log("%s \u4e0e %s \u4e4b\u95f4\u7684\u89c6\u7ebf\u88ab\u963b\u6321\u3002" % [
 						user.get_display_name(),

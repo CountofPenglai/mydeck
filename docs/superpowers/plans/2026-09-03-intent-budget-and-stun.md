@@ -1,5 +1,7 @@
 # Intent Budget and Stun Implementation Plan
 
+> **2026-10-02 设计替代说明：**本文件保留旧预算与眩晕实施历史。相邻同类主意图合并为“大意图”及所有主槽统一 2 AP 的规则已由[意图方案与自由意图设计](../specs/2026-10-02-enemy-intent-schemes-design.md)覆盖：固定方案显式分配 3＋1、4＋0 等预算，自由方案默认 2＋2，两者均不自动合并。相关旧合并测试需在后续实施时迁移；新设计尚未修改运行时代码，眩晕规则不受影响。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:executing-plans` to implement this plan task by task, and use `superpowers:test-driven-development` for every behavior change.
 
 **Goal:** Implement independent enemy-intent AP budgets, adjacent-intent merging, a reusable Ranger intent-AP theft API, and the redesigned persistent stun rules without changing Ranger card definitions or stun-card stack values yet.

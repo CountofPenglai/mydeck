@@ -1,6 +1,8 @@
 extends Resource
 class_name EnemyIntentPlan
 
+# 保存公开意图、干扰账目、执行预算及进度；决策与实际行动由规划器和执行器负责。
+# 当前仍保留固定单槽上限及兼容合并；方案的 3＋1／4＋0 预算尚未在此实现。
 # Kept for the unprepared-plan UI and the legacy executor until it migrates to
 # execution groups. Prepared plans use `current_group_index` instead.
 const STAGE_PRIMARY_ONE := 0
@@ -35,9 +37,25 @@ var stage_action_count: int = 0
 var stage_start_ap: int = -1
 var active_combo_tags: PackedStringArray = []
 var _execution_finished: bool = true
+var declarations: Array[EnemyIntentDeclaration] = []
+var fallback_declaration: EnemyIntentDeclaration
+var opening_movement_started: bool = false
+var turn_started: bool = false
+# 已提交的行动等待完整结算后再完成声明；不能把提交成功当成效果已经生效。
+var pending_declaration: EnemyIntentDeclaration
+var pending_action: EnemyIntentAction
+# 本次执行回合已结算的连携条件，供后续主意图及备用意图读取，跨执行组保留。
+var settled_combo_tags: PackedStringArray = []
 
 
 func configure(primary_categories: Variant, fallback: int, locked_round: int, legacy_locked_round: int = -1) -> void:
+	settled_combo_tags.clear()
+	declarations.clear()
+	fallback_declaration = null
+	opening_movement_started = false
+	turn_started = false
+	pending_declaration = null
+	pending_action = null
 	# The optional fourth argument keeps existing callers operational while the
 	# planner/behavior migration is split into later tasks. New callers pass the
 	# typed PackedInt32Array form described by the public API.
@@ -62,7 +80,9 @@ func configure(primary_categories: Variant, fallback: int, locked_round: int, le
 	_reset_stage_runtime()
 
 
-func prepare_execution(total_ap: int) -> void:
+# 新执行入口在开场移动及其派生效果结束后调用；已在移动前扣除的偷取量不能再次扣除。
+func prepare_execution(total_ap: int, theft_already_applied: bool = false) -> void:
+	settled_combo_tags.clear()
 	primary_allocations.clear()
 	execution_groups.clear()
 	current_group_index = 0
@@ -71,7 +91,7 @@ func prepare_execution(total_ap: int) -> void:
 	current_stage = STAGE_PRIMARY_ONE
 	_reset_stage_runtime()
 
-	var pool := maxi(0, total_ap) - maxi(0, stolen_ap_total)
+	var pool := maxi(0, total_ap) - (0 if theft_already_applied else maxi(0, stolen_ap_total))
 	pool = maxi(0, pool)
 	for slot in range(primary_intents.size()):
 		var reduction := maxi(0, primary_ap_reductions[slot]) if slot < primary_ap_reductions.size() else 0
@@ -123,6 +143,13 @@ func reduce_public_intent_budget(
 
 
 func clear() -> void:
+	settled_combo_tags.clear()
+	declarations.clear()
+	fallback_declaration = null
+	pending_declaration = null
+	pending_action = null
+	opening_movement_started = false
+	turn_started = false
 	round_locked = 0
 	primary_intents.clear()
 	primary_ap_reductions.clear()
@@ -189,6 +216,7 @@ func complete_current_group() -> void:
 	if group.is_fallback:
 		finish()
 		return
+	# 剩余预算只回残余池，不能扩大后续主意图已分配的额度；最终供备用意图使用。
 	residual_ap += group.remaining_ap
 	group.remaining_ap = 0
 	current_group_index += 1
@@ -199,7 +227,8 @@ func complete_current_group() -> void:
 func _add_primary_slot_to_group(category: int, slot: int, allocation: int) -> void:
 	if not execution_groups.is_empty():
 		var previous: EnemyIntentExecutionGroup = execution_groups.back()
-		if not previous.is_fallback and previous.category == category and previous.last_slot == slot - 1:
+		var compatible := declarations.is_empty() or (slot < declarations.size() and declarations[slot - 1].compatible_with(declarations[slot]))
+		if compatible and not previous.is_fallback and previous.category == category and previous.last_slot == slot - 1:
 			previous.last_slot = slot
 			previous.allocated_ap += allocation
 			previous.remaining_ap += allocation
@@ -271,6 +300,8 @@ func get_primary_slot_display(index: int) -> String:
 	if index < 0 or index >= primary_intents.size():
 		return ""
 	var label := EnemyIntentCategory.get_label(primary_intents[index])
+	if index < declarations.size():
+		label = declarations[index].get_label()
 	var reduction := maxi(0, primary_ap_reductions[index]) \
 		if index < primary_ap_reductions.size() else 0
 	var slot_cap := clampi(MAX_AP_PER_SLOT - reduction, 0, MAX_AP_PER_SLOT)
@@ -302,6 +333,8 @@ func get_primary_slot_display(index: int) -> String:
 
 func get_fallback_display() -> String:
 	var label := EnemyIntentCategory.get_label(fallback_intent)
+	if fallback_declaration != null:
+		label = fallback_declaration.get_label()
 	var fallback_cap := clampi(
 		MAX_AP_PER_SLOT - maxi(0, fallback_ap_reduction),
 		0,
@@ -435,3 +468,38 @@ func _reset_stage_runtime() -> void:
 	stage_action_count = 0
 	stage_start_ap = -1
 	active_combo_tags.clear()
+
+
+# 只查询当前执行组尚待执行的声明；手牌、目标及费用合法性由执行模块检查。
+func get_current_declaration() -> EnemyIntentDeclaration:
+	var group := get_current_group()
+	if group == null:
+		return null
+	if group.is_fallback:
+		return fallback_declaration if fallback_declaration != null and fallback_declaration.status == &"pending" else null
+	for slot in range(group.first_slot, group.last_slot + 1):
+		if slot >= declarations.size():
+			continue
+		var declaration := declarations[slot]
+		if declaration.status == &"pending" and declaration.completed_action_count < declaration.planned_action_count:
+			return declaration
+	return null
+
+
+# 详情是只读展示，不选目标、不重规划，也不在查看时判定行动失败。
+# 当前字段只区分选目标时机与单位／区域数据，尚未独立建模显式／隐式声明。
+func get_declaration_details() -> String:
+	var lines := PackedStringArray()
+	var all := declarations.duplicate()
+	if fallback_declaration != null:
+		all.append(fallback_declaration)
+	for declaration in all:
+		if declaration.planned_action_count == 0:
+			continue
+		var target_text := "执行时选择目标"
+		if declaration.target_selection_timing == EnemyIntentDeclaration.TargetTiming.DECLARATION_UNIT:
+			target_text = "锁定单位 %s" % str(declaration.target_ids)
+		elif declaration.target_selection_timing == EnemyIntentDeclaration.TargetTiming.DECLARATION_AREA:
+			target_text = "锁定区域 %s" % str(declaration.target_cells)
+		lines.append("%s：%s" % [declaration.get_label(), target_text])
+	return "\n".join(lines)

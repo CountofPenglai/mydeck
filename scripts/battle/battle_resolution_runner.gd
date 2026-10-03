@@ -1,6 +1,7 @@
 extends RefCounted
 class_name BattleResolutionRunner
 
+# 驱动行动帧、派生效果和选择暂停／恢复，集中处理结算次序及防循环上限，不参与 AI 评分。
 const CARD_CHOICE_STATE := preload("res://scripts/battle/battle_card_choice_state.gd")
 const SELECTION_SERVICE := preload("res://scripts/battle/battle_selection_service.gd")
 const UNIT_TARGET_CHOICE_STATE := preload("res://scripts/battle/battle_unit_target_choice_state.gd")
@@ -377,7 +378,16 @@ func _continue_action_drain() -> void:
 				controller._on_action_frames_cancelled(cancelled_actions)
 			break
 		resolved_actions_in_pump += 1
-		var frame: BattleActionFrame = action_queue.pop_front() as BattleActionFrame
+		var next_index := 0
+		# 屏障前先处理队列中最早的普通帧；普通帧追加的后代也须先于流程续接结算。
+		# 普通帧之间以及屏障之间保持原顺序，避免下一次决策读到尚未结算的手牌／位置。
+		if action_queue[0].wait_for_settlement:
+			for index in range(1, action_queue.size()):
+				if not action_queue[index].wait_for_settlement:
+					next_index = index
+					break
+		var frame: BattleActionFrame = action_queue[next_index]
+		action_queue.remove_at(next_index)
 		current_action_id = next_action_id
 		next_action_id += 1
 		action_active = true

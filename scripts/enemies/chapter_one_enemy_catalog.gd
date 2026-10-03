@@ -1,6 +1,7 @@
 extends RefCounted
 class_name ChapterOneEnemyCatalog
 
+# 第一章敌人的数据工厂：组装属性、固定牌组配方、行为配置与资源，不在此实现通用 AI 规则。
 const BASIC_CARDS := [
 	"res://resources/cards/monster_cards/approach_bite.tres",
 	"res://resources/cards/monster_cards/drag_tear.tres",
@@ -22,6 +23,19 @@ const MUTATION_CARDS := [
 	"res://resources/cards/monster_cards/stampeding_feet.tres",
 ]
 const MONSTER_CARD_ART := "res://assets/art/cards/monster_card_basic.svg"
+# 每项依次为倾向标签、可用行为池；当前为测试配置，切换行为状态不会重新生成牌组。
+const INTENT_CONFIG := {
+	&"hungry_fish": [["aggressive"], ["cards", "basic_attack"]],
+	&"harpoon_fish": [["balanced", "finisher"], ["cards", "basic_attack"]],
+	&"bandit_blade": [["aggressive", "finisher", "wounded_berserk"], ["cards", "basic_attack"]],
+	&"bandit_bow": [["balanced", "keep_distance", "finisher"], ["cards", "basic_attack"]],
+	&"fish_priest": [["defensive", "keep_distance"], ["cards", "basic_attack"]],
+	&"unclean_one": [["balanced"], ["cards", "basic_attack"]],
+	&"fish_champion": [["aggressive", "wounded_berserk"], ["cards", "basic_attack"]],
+	&"kraken": [["aggressive"], ["cards", "basic_attack"]],
+	&"high_priest": [["defensive", "keep_distance"], ["cards", "basic_attack"]],
+	&"abyss_scale": [["aggressive", "finisher"], ["cards", "basic_attack"]],
+}
 const ENEMY_ART := {
 	&"hungry_fish": {"portrait": "res://assets/art/portraits/chapter_one/hungry_fish_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/hungry_fish_battle.png"},
 	&"harpoon_fish": {"portrait": "res://assets/art/portraits/chapter_one/harpoon_fish_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/harpoon_fish_battle.png"},
@@ -76,6 +90,9 @@ static func create_enemy(archetype: StringName, seed: int = -1) -> EnemyState:
 	data.base_attack_range = data.weapon_equipment.attack_range
 	data.deck_rule = _make_deck_rule(int(spec.get("basic", 8)), int(spec.get("mutation", 0)), spec.get("class_cards", []), spec.get("curse_cards", []))
 	data.ai_profile = EnemyTacticalCardCatalog.create_profile(int(spec.get("ai_profile", EnemyAIProfile.Preset.BALANCED)))
+	var intent_config: Array = INTENT_CONFIG.get(archetype, [["balanced"], ["cards", "basic_attack"]])
+	data.intent_tags = PackedStringArray(intent_config[0])
+	data.behavior_pool = PackedStringArray(intent_config[1])
 	data.behavior = TacticalEnemyBehavior.new()
 	data.behavior.behavior_label = "公开意图战术"
 	data.portrait = _load_enemy_art(archetype, "portrait")
@@ -138,6 +155,8 @@ static func _make_deck_rule(basic_count: int, mutation_count: int, class_cards: 
 		_append_fixed_card(rule, card)
 	for card_path in curse_cards:
 		var template := load(str(card_path)) as CardData
+		if template != null:
+			template.intent_card_key = StringName(card_path)
 		var card := template.duplicate(true) as CardData if template != null else null
 		if card != null:
 			card.reward_eligible = false
@@ -172,6 +191,7 @@ static func _make_enemy_class_card(card_id: String) -> CardData:
 	if spec.is_empty():
 		return null
 	var card := CardData.new()
+	card.intent_card_key = StringName("chapter_one:" + card_id)
 	card.card_name = str(spec[0])
 	card.description = str(spec[1])
 	card.ap_cost = int(spec[2])

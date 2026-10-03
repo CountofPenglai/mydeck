@@ -1,6 +1,7 @@
 extends Resource
 class_name EnemyState
 
+# 每个敌人的运行时数据，引用静态 EnemyData；保存战术状态、当前计划及战斗中的独立变化。
 @export var enemy_data: EnemyData
 @export var current_health: int = -1
 @export_range(1, 99, 1) var level: int = 1
@@ -19,6 +20,9 @@ class_name EnemyState
 @export var damage_reduction: int = 0
 @export var active_weapon_index: int = 0
 var runtime_state: Dictionary = {}
+var behavior_state_id: StringName = &"normal"
+# 每次制定递增，供协作引用某次具体声明；不能用全局轮数替代不同敌人的行动版本。
+var intent_serial: int = 0
 var intent_plan := EnemyIntentPlan.new()
 var seen_card_names: PackedStringArray = []
 const MAX_HEALTH_PER_STRENGTH := 3
@@ -208,6 +212,8 @@ func remember_seen_card(card: CardData) -> void:
 
 
 func reset_battle_runtime() -> void:
+	behavior_state_id = &"normal"
+	intent_serial = 0
 	active_weapon_index = 0
 	runtime_state.clear()
 	seen_card_names.clear()

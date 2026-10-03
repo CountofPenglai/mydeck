@@ -1,6 +1,25 @@
 extends RefCounted
 class_name ChapterTwoEnemyCatalog
 
+# 第二章敌人的数据工厂：组装属性、牌组与专属内容，并接入共用意图模块，不复制决策算法。
+# INTENT_CONFIG 每项依次为倾向标签、可用行为池；不改变已有固定配方数量。
+const INTENT_CONFIG := {
+	&"gray_shield_guard": [["defensive", "wounded_guard"], ["cards", "basic_attack"]],
+	&"holy_spearman": [["aggressive"], ["cards", "basic_attack"]],
+	&"fortress_crossbow": [["balanced", "keep_distance"], ["cards", "basic_attack"]],
+	&"field_priest": [["defensive", "keep_distance"], ["cards", "basic_attack"]],
+	&"punishment_knight": [["aggressive", "finisher", "wounded_berserk"], ["cards", "basic_attack"]],
+	&"standard_bearer": [["defensive"], ["cards", "basic_attack"]],
+	&"holy_bastion_commander": [["balanced"], ["cards", "basic_attack"]],
+	&"creation_shard": [["balanced"], ["cards", "basic_attack"]],
+	&"blood_construct": [["aggressive"], ["cards", "basic_attack"]],
+	&"corrupt_heart_veil": [["balanced", "keep_distance"], ["cards", "basic_attack"]],
+	&"gray_bastion_paladin": [["balanced"], ["cards", "basic_attack"]],
+	&"triumph_statue": [["defensive"], ["defend"]],
+	&"military_god_remains": [["aggressive", "finisher"], ["cards", "basic_attack"]],
+	&"flesh_spawn": [["aggressive"], ["cards", "basic_attack"]],
+}
+
 const MUTATION_CARDS := ChapterOneEnemyCatalog.MUTATION_CARDS
 const REUSED_MONSTER_CARDS := [
 	"res://resources/cards/monster_cards/hunker_hide.tres",
@@ -81,6 +100,9 @@ static func create_enemy(archetype: StringName, seed: int = -1) -> EnemyState:
 	data.base_attack_range = data.weapon_equipment.attack_range
 	data.deck_rule = _make_deck_rule(spec)
 	data.ai_profile = EnemyTacticalCardCatalog.create_profile(int(spec.get("ai_profile", EnemyAIProfile.Preset.BALANCED)))
+	var intent_config: Array = INTENT_CONFIG.get(archetype, [["balanced"], ["cards", "basic_attack"]])
+	data.intent_tags = PackedStringArray(intent_config[0])
+	data.behavior_pool = PackedStringArray(intent_config[1])
 	data.behavior = TacticalEnemyBehavior.new()
 	data.behavior.behavior_label = "第二章公开意图"
 	data.portrait = get_art_texture(archetype, "portrait")
@@ -227,6 +249,8 @@ static func _make_deck_rule(spec: Dictionary) -> EnemyDeckRule:
 static func _append_fixed_card(rule: EnemyDeckRule, card: CardData) -> void:
 	if card == null:
 		return
+	if card.intent_card_key.is_empty() and not card.resource_path.is_empty():
+		card.intent_card_key = StringName(card.resource_path)
 	var runtime_card := card.duplicate(true) as CardData
 	runtime_card.reward_eligible = false
 	var stack := CardStack.new()
@@ -288,6 +312,7 @@ static func _variant_cards() -> Dictionary:
 
 static func _make_card(card_name: String, description: String, ap: int, target_type: int, card_type: int, damage_type: int, effect_kind: int, card_range: int = 0) -> CardData:
 	var card := CardData.new()
+	card.intent_card_key = StringName("chapter_two:%d" % effect_kind)
 	card.card_name = card_name
 	card.description = description
 	card.ap_cost = ap

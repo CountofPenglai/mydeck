@@ -1,6 +1,7 @@
 extends EnemyBehavior
 class_name TacticalEnemyBehavior
 
+# 将敌人回合钩子接入规划／执行模块，并通过战斗公共入口提交行动；保留旧计划兼容路径。
 
 func lock_intent(context: Dictionary = {}, enemy_state = null) -> void:
 	var controller := context.get("controller") as BattleController
@@ -15,7 +16,10 @@ func on_turn_start(context: Dictionary = {}, enemy_state = null) -> void:
 	var unit := enemy_state as BattleUnitState
 	if unit == null or unit.enemy_state == null or unit.enemy_state.intent_plan == null:
 		return
-	unit.enemy_state.intent_plan.prepare_execution(unit.current_ap)
+	if not unit.enemy_state.intent_plan.declarations.is_empty():
+		EnemyIntentExecutor.begin_turn(unit)
+	else:
+		unit.enemy_state.intent_plan.prepare_execution(unit.current_ap)
 
 
 func choose_action(context: Dictionary = {}, enemy_state = null) -> Dictionary:
@@ -30,6 +34,9 @@ func choose_action(context: Dictionary = {}, enemy_state = null) -> Dictionary:
 		controller.state_changed.emit()
 		if started:
 			return {"action_started": true}
+	# 先处理既有敌人的专属预备步骤，再进入新声明执行；不在两个执行器间重复推进同一计划。
+	if plan != null and not plan.declarations.is_empty():
+		return EnemyIntentExecutor.choose_action(controller, unit, self)
 	if plan == null or not plan.execution_prepared:
 		return {"action_started": false}
 	if plan.is_finished():
@@ -62,6 +69,12 @@ func choose_action(context: Dictionary = {}, enemy_state = null) -> Dictionary:
 		controller.state_changed.emit()
 		return {"action_started": true}
 	return {"action_started": false}
+
+
+func on_turn_end(_context: Dictionary = {}, enemy_state = null) -> void:
+	var unit := enemy_state as BattleUnitState
+	if unit != null and unit.enemy_state != null:
+		EnemyIntentExecutor.complete_pending(unit)
 
 
 func _execute_action(controller: BattleController, unit: BattleUnitState, action: EnemyIntentAction) -> bool:

@@ -1,11 +1,15 @@
 extends RefCounted
 class_name EnemyTacticalCardCatalog
 
+# 为敌人牌建立类别评分、连携条件及旧 AI 预设；提供战术元数据，不生成实际行动。
+# 稳定身份优先使用资源路径；下方旧评分表仍有按显示名分类的兼容内容。
 
 static func create_entry(card: CardData, max_copies: int = 1) -> EnemyCardPoolEntry:
 	var entry := EnemyCardPoolEntry.new()
 	entry.card = card
-	entry.card_key = StringName(card.card_name) if card != null else StringName()
+	if card != null and card.intent_card_key.is_empty() and not card.resource_path.is_empty():
+		card.intent_card_key = StringName(card.resource_path)
+	entry.card_key = card.intent_card_key if card != null else StringName()
 	entry.max_copies = max_copies
 	entry.intent_ratings = _ratings_for(card)
 	entry.base_score = entry.intent_ratings[0].base_score if not entry.intent_ratings.is_empty() else 0

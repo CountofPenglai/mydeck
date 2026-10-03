@@ -1,6 +1,7 @@
 extends RefCounted
 class_name BattleActionFrame
 
+# 一次行动的回调、上下文与 AP 消耗记录；只描述结算工作，执行顺序交给结算运行器。
 var callback: Callable
 var args: Array = []
 var priority: int = 0
@@ -9,6 +10,13 @@ var context = null
 var after_callback: Callable
 var after_args: Array = []
 var ap_spend_entries: Dictionary = {}
+var wait_for_settlement: bool = false
+
+
+# 将流程续接标成结算屏障，等待普通行动帧及其追加帧结束；仍受队列上限和选择暂停约束。
+func after_settlement() -> BattleActionFrame:
+	wait_for_settlement = true
+	return self
 
 
 static func create(new_callback: Callable, new_args: Array = [], new_priority: int = 0, new_label: String = "", new_context = null, new_after_callback: Callable = Callable(), new_after_args: Array = []) -> BattleActionFrame:

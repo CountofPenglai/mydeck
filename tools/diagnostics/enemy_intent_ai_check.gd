@@ -1,5 +1,7 @@
 extends Node
 
+# 意图系统兼容诊断：覆盖旧类别规划、预算和既有敌人行为；新声明契约另由 v2 诊断集中验证。
+# 此处保留的旧合并断言描述当前代码，尚不能用来验收文档中的新方案预算。
 var _exit_code := 0
 var _state_changed_count := 0
 var _log_message_count := 0
@@ -100,8 +102,15 @@ func _test_profile_driven_primary_intent_count() -> void:
 	public_intents.append(plan.fallback_intent)
 	if public_intents.size() != 4:
 		_fail("three-primary plan did not expose exactly one fallback intent")
-	if plan.fallback_intent < 0 or plan.fallback_intent >= EnemyIntentCategory.COUNT:
-		_fail("three-primary plan did not retain exactly one valid fallback intent")
+	# Unavailable behaviors now produce a real WAIT declaration instead of an
+	# impossible attack. A fallback slot must still exist and match its mode.
+	if plan.fallback_declaration == null:
+		_fail("three-primary plan lost its fallback declaration")
+	elif plan.fallback_declaration.mode == EnemyIntentDeclaration.Mode.WAIT:
+		if plan.fallback_intent != -1:
+			_fail("waiting fallback exposed a non-wait category")
+	elif not EnemyIntentCategory.is_valid(plan.fallback_intent):
+		_fail("active fallback exposed an invalid action category")
 
 
 func _test_third_primary_accumulates_repeat_penalty() -> void:
@@ -109,6 +118,9 @@ func _test_third_primary_accumulates_repeat_penalty() -> void:
 	if controller == null:
 		return
 	var enemy: BattleUnitState = controller.enemy_units[0]
+	# This fixture verifies the retained profile-only compatibility path. The new
+	# declaration planner rejects its intentionally unavailable defense intent.
+	enemy.enemy_state.enemy_data.behavior_pool.clear()
 	var player: BattleUnitState = controller.player_units[0]
 	_place_adjacent(controller, enemy, player)
 	enemy.hand.clear()
@@ -135,6 +147,7 @@ func _test_fallback_penalizes_each_primary_occurrence() -> void:
 	if controller == null:
 		return
 	var enemy: BattleUnitState = controller.enemy_units[0]
+	enemy.enemy_state.enemy_data.behavior_pool.clear()
 	var player: BattleUnitState = controller.player_units[0]
 	_place_adjacent(controller, enemy, player)
 	enemy.hand.clear()

@@ -1,6 +1,8 @@
 extends RefCounted
 class_name EnemyIntentPlanner
 
+# 意图规划兼容入口：有行为池时转交新声明规划器，其余保留旧类别规划及专属预备步骤。
+# 共用的卡牌候选与收益评估仍在此维护；新系统的敌对目标偏好统一交给目标选择服务。
 const MAX_STEPS := 4
 const BEAM_WIDTH := 6
 
@@ -10,8 +12,11 @@ static func build_plan(controller: BattleController, unit: BattleUnitState, roun
 	if controller == null or unit == null or unit.enemy_state == null:
 		return plan
 	var profile := _get_profile(unit)
-	var intents := _select_intents(controller, unit, profile)
-	plan.configure(intents.primary, intents.fallback, round_number)
+	if EnemyBehaviorRules.enabled(unit):
+		plan = EnemyDeclarationPlanner.build(controller, unit, round_number)
+	else:
+		var intents := _select_intents(controller, unit, profile)
+		plan.configure(intents.primary, intents.fallback, round_number)
 	if unit.enemy_state.enemy_data.archetype_id == &"fish_champion" and unit.enemy_state.active_weapon_index == 0:
 		var switch_target := controller.get_nearest_opponent(unit)
 		var projected_momentum := mini(5, int(unit.enemy_state.runtime_state.get("momentum", 0)) + 1)
@@ -199,6 +204,8 @@ static func choose_action(
 		_add_movement_candidate(candidates, controller, unit, category, ap_budget, true)
 	if candidates.is_empty():
 		return null
+	if EnemyBehaviorRules.enabled(unit):
+		return EnemyTargetSelectionService.select_action(controller, unit, candidates)
 	_filter_to_highest_hostile_threat(candidates, unit)
 	candidates.sort_custom(func(a: EnemyIntentAction, b: EnemyIntentAction) -> bool:
 		return a.score > b.score if not is_equal_approx(a.score, b.score) else a.ap_cost < b.ap_cost
@@ -334,7 +341,8 @@ static func _score_card_action(
 	score += rating.curse_value * 2.5
 	score += rating.utility_value * 2.0
 	var target := targets[0] as BattleUnitState if targets.size() == 1 and targets[0] is BattleUnitState else null
-	if target != null:
+	# 新系统不叠加旧敌对残血偏置，以免覆盖统一目标公式；友方治疗等评分仍保留。
+	if target != null and (target.faction == unit.faction or not EnemyBehaviorRules.enabled(unit)):
 		var target_preference := rating.target_preference if rating.target_preference >= 0 else entry.target_preference
 		score += _score_target_preference(unit, target, target_preference)
 		if target_preference == EnemyCardPoolEntry.TargetPreference.ALLY and target.faction == unit.faction:
@@ -387,7 +395,9 @@ static func _add_basic_attack_candidates(
 		action.targets = [target]
 		action.ap_cost = cost
 		var target_health: int = target.get_current_health() if target is BattleUnitState else target.current_health
-		action.score = 8.0 + unit.get_attack() + (20.0 if unit.get_attack() >= target_health else 0.0)
+		action.score = 8.0 + unit.get_attack()
+		if not EnemyBehaviorRules.enabled(unit) and unit.get_attack() >= target_health:
+			action.score += 20.0
 		result.append(action)
 
 

@@ -1,6 +1,7 @@
 extends Resource
 class_name EnemyData
 
+# 敌人静态定义：属性、牌组规则与 AI 配置；当前血量、战术状态和声明版本放在 EnemyState。
 @export_group("Display")
 @export var enemy_name: String = "未命名敌人"
 @export_enum("爪牙", "普通", "精英", "首领") var enemy_rank: int = EnemyEnums.EnemyRank.NORMAL
@@ -33,6 +34,13 @@ class_name EnemyData
 @export var deck_rule: EnemyDeckRule
 @export var behavior: EnemyBehavior
 @export var ai_profile: EnemyAIProfile
+
+@export_group("Intent Configuration (provisional tuning)")
+# 标签决定偏好，行为池决定可枚举的行动；选项按稳定卡牌 key 配置，状态表按顺序匹配。
+@export var intent_tags: PackedStringArray = []
+@export var behavior_pool: PackedStringArray = []
+@export var behavior_options: Dictionary = {}
+@export var behavior_states: Array[Dictionary] = []
 
 func get_rank_label() -> String:
 	return EnemyEnums.rank_label(enemy_rank)

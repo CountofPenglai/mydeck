@@ -1,6 +1,7 @@
 extends PanelContainer
 class_name BattleDetailPanel
 
+# 展示悬浮或锁定对象的详情；意图部分只读取已制定计划，不触发选牌、选目标或失败判定。
 signal lock_changed(locked: bool)
 
 var _preview_model: Dictionary = {}
@@ -334,6 +335,13 @@ func _build_enemy_intent(unit: BattleUnitState) -> String:
 		for index in range(plan.primary_intents.size()):
 			lines.append("%d. %s" % [index + 1, plan.get_primary_slot_display(index)])
 	lines.append("备用：%s" % plan.get_fallback_display())
+	if not plan.declarations.is_empty():
+		lines.append("行为状态：%s" % unit.enemy_state.behavior_state_id)
+		lines.append("倾向：%s" % EnemyTendencyRules.display(unit))
+		lines.append(plan.get_declaration_details())
+		if not plan.execution_prepared:
+			# 开场移动尚未结算时展示的是上限，不能让玩家误以为实际预算已经分配。
+			lines.append("先临场移动；所示 AP 为意图上限，移动结算后分配实际预算。")
 	if not plan.is_finished():
 		var current_category := plan.get_current_category()
 		lines.append("当前：%s" % EnemyIntentCategory.get_label(current_category))
