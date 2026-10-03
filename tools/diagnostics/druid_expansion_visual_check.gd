@@ -1,7 +1,7 @@
 extends Node
 
 
-const OUTPUT := "res://.superpowers/sdd/2026-09-22-druid-expansion/screenshots"
+const OUTPUT := "res://temp/screenshots/druid_expansion"
 
 var failures := 0
 

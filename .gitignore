@@ -1,6 +1,9 @@
 # Godot 4+ specific ignores
 .godot/
 /.godot_user/
+/temp/*
+!/temp/README.md
+!/temp/.gdignore
 /android/
 /non_project_docs/
 /*.log

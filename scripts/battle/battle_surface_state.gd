@@ -556,11 +556,11 @@ static func terrain_label(terrain: int) -> String:
 static func terrain_description(terrain: int) -> String:
 	match terrain:
 		Terrain.SHALLOW_WATER:
-			return "没有地面效果覆盖时，非飞行单位进入该格需要 2 点移动距离。该地形始终提供永久水元素源。"
+			return "没有地面效果覆盖时，非飞行单位进入该格需要 2 点移动距离。"
 		Terrain.MAGMA_FISSURE:
-			return "没有地面效果覆盖时，非飞行单位进入该格以及在该格开始回合时受到 3 点环境伤害。该地形始终提供永久火元素源。"
+			return "没有地面效果覆盖时，非飞行单位进入该格以及在该格开始回合时受到 3 点环境伤害。"
 		Terrain.ABYSS:
-			return "没有地面效果覆盖时，非飞行单位进入该格需要 2 点移动距离；位于该格的单位每回合打出的第一张非诅咒牌 AP 消耗 +1。该地形始终提供永久水元素源。"
+			return "没有地面效果覆盖时，非飞行单位进入该格需要 2 点移动距离；位于该格的单位每回合打出的第一张非诅咒牌 AP 消耗 +1。"
 		_:
 			return "没有额外地形效果。"
 
@@ -568,7 +568,7 @@ static func terrain_description(terrain: int) -> String:
 static func element_description(element: int) -> String:
 	match element:
 		Element.FIRE, Element.WATER, Element.EARTH, Element.AIR:
-			return "基础元素仅用于反应、采集与条件读取，不直接提供战斗加成。"
+			return "可参与元素反应、被采集，或满足卡牌的元素条件；本身不提供战斗加成。"
 		Element.STEAM:
 			return "生成时，尝试将本格的非飞行单位沿远离元素来源的方向强制移动 1 格；没有合法落点时留在原格。存在期间，本格提供隐蔽，位于本格的单位受到远程伤害时获得 1 点伤害减免。"
 		Element.LAVA:

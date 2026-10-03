@@ -4,7 +4,8 @@ set -u
 godot_binary=${1:?Pass the Godot executable path}
 log_directory=${2:-}
 if [ -z "$log_directory" ]; then
-    log_directory=$(mktemp -d /private/tmp/mydeck-checks.XXXXXX)
+    mkdir -p temp/logs
+    log_directory=$(mktemp -d temp/logs/headless.XXXXXX)
 fi
 mkdir -p "$log_directory"
 failed=0

@@ -4011,84 +4011,61 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 	if map_data == null or not map_data.is_valid_cell(cell):
 		return ""
 	var snapshot := surface_state.get_cell_snapshot(cell)
-	var lines: Array[String] = []
-	lines.append("(%d, %d)" % [cell.x, cell.y])
+	var sections: Array[String] = []
 	var terrain := int(snapshot.get("terrain", BattleSurfaceState.Terrain.NONE))
-	lines.append("\u5730\u5f62\uff1a%s" % BattleSurfaceState.terrain_label(terrain))
-	lines.append("效果：%s" % BattleSurfaceState.terrain_description(terrain))
-	var ground := int(snapshot.get("ground_effect", BattleSurfaceState.Element.NONE))
-	if ground != BattleSurfaceState.Element.NONE:
-		var ground_state := snapshot.get("ground_effect_state", {}) as Dictionary
-		var ground_rounds := maxi(
-			0,
-			int(ground_state.get("expires_round", battle_round)) - battle_round
-		)
-		lines.append("\u5730\u9762\u6548\u679c\uff1a%s\uff08%d \u8f6e\uff09" % [
-			BattleSurfaceState.label(ground),
-			ground_rounds,
+	if terrain != BattleSurfaceState.Terrain.NONE:
+		sections.append("%s（永久）\n%s" % [
+			BattleSurfaceState.terrain_label(terrain),
+			BattleSurfaceState.terrain_description(terrain),
 		])
-		lines.append("  %s" % BattleSurfaceState.element_description(ground))
-	var air := int(snapshot.get("air_effect", BattleSurfaceState.Element.NONE))
-	if air != BattleSurfaceState.Element.NONE:
-		var air_state := snapshot.get("air_effect_state", {}) as Dictionary
-		var air_rounds := maxi(
-			0,
-			int(air_state.get("expires_round", battle_round)) - battle_round
-		)
-		lines.append("\u7a7a\u6c14\u6548\u679c\uff1a%s\uff08%d \u8f6e\uff09" % [
-			BattleSurfaceState.label(air),
-			air_rounds,
+	for key in ["ground_effect_state", "air_effect_state"]:
+		var effect := snapshot.get(key, {}) as Dictionary
+		if effect.is_empty():
+			continue
+		var element := int(effect.get("element", BattleSurfaceState.Element.NONE))
+		var remaining := maxi(0, int(effect.get("expires_round", battle_round)) - battle_round)
+		sections.append("%s（剩余 %d 轮）\n%s" % [
+			BattleSurfaceState.label(element), remaining,
+			BattleSurfaceState.element_description(element),
 		])
-		lines.append("  %s" % BattleSurfaceState.element_description(air))
-	var persistent_sources := snapshot.get("persistent_sources", []) as Array
-	if not persistent_sources.is_empty():
-		var source_labels: Array[String] = []
-		for source_value in persistent_sources:
-			var source_entry := source_value as Dictionary
-			source_labels.append("%s[%s]" % [
-				BattleSurfaceState.label(int(source_entry.get("element", BattleSurfaceState.Element.NONE))),
-				str(source_entry.get("kind", "\u6548\u679c")),
-			])
-		lines.append("\u6c38\u4e45\u5143\u7d20\u6e90\uff1a%s" % "\u3001".join(source_labels))
+	var permanent_elements: Array[int] = []
+	for source_value in snapshot.get("persistent_sources", []) as Array:
+		var source_entry := source_value as Dictionary
+		var element := int(source_entry.get("element", BattleSurfaceState.Element.NONE))
+		if not permanent_elements.has(element):
+			permanent_elements.append(element)
 	var residues := snapshot.get("residues", {}) as Dictionary
-	if not residues.is_empty():
-		var residue_labels: Array[String] = []
-		for element in BattleSurfaceState.BASE_ELEMENTS:
-			if not residues.has(element):
-				continue
-			var residue := residues.get(element, {}) as Dictionary
-			var remaining := maxi(
-				0,
-				int(residue.get("expires_round", battle_round)) - battle_round
-			)
-			residue_labels.append("%s\uff08%d \u8f6e\uff09" % [
+	for element in BattleSurfaceState.BASE_ELEMENTS:
+		if permanent_elements.has(element):
+			sections.append("%s（永久）\n%s" % [
 				BattleSurfaceState.label(element),
-				remaining,
+				BattleSurfaceState.element_description(element),
 			])
-		lines.append("\u4e34\u65f6\u5143\u7d20\u6b8b\u7559\uff1a%s" % "\u3001".join(residue_labels))
-	var readable: Array = snapshot.get("readable_elements", []) as Array
-	if not readable.is_empty():
-		var labels: Array[String] = []
-		for element_value in readable:
-			labels.append(BattleSurfaceState.label(int(element_value)))
-		lines.append("\u53ef\u8bfb\u5143\u7d20\uff1a%s" % "\u3001".join(labels))
+		if residues.has(element):
+			var residue := residues.get(element, {}) as Dictionary
+			var remaining := maxi(0, int(residue.get("expires_round", battle_round)) - battle_round)
+			sections.append("%s（剩余 %d 轮）\n%s" % [
+				BattleSurfaceState.label(element), remaining,
+				BattleSurfaceState.element_description(element),
+			])
 	var battle_object := get_battle_object_at_cell(cell)
 	if battle_object != null:
-		lines.append("%s\uff1a%d/%d \u751f\u547d" % [
+		var lines: Array[String] = ["%s：%d/%d 生命" % [
 			battle_object.get_display_name(),
 			battle_object.current_health,
 			battle_object.get_max_health(),
-		])
+		]]
 		var blocking: Array[String] = []
 		if battle_object.blocks_movement():
-			blocking.append("\u963b\u6321\u79fb\u52a8")
+			blocking.append("阻挡移动")
 		if battle_object.blocks_line_of_sight():
-			blocking.append("\u963b\u6321\u89c6\u7ebf")
+			blocking.append("阻挡视线")
 		if not blocking.is_empty():
-			lines.append("\u7279\u6027\uff1a%s" % "\u3001".join(blocking))
+			lines.append("、".join(blocking))
 		if battle_object.definition != null and not battle_object.definition.description.is_empty():
-			lines.append("效果：%s" % battle_object.definition.description)
-	return "\n".join(lines)
+			lines.append(battle_object.definition.description)
+		sections.append("\n".join(lines))
+	return "\n\n".join(sections)
 
 
 func get_first_undeployed_player() -> BattleUnitState:

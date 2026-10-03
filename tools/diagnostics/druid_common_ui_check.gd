@@ -115,7 +115,9 @@ func _capture(filename: String) -> void:
 		return
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_expect(get_viewport().get_texture().get_image().save_png("/private/tmp/mydeck-" + filename) == OK, "capture succeeds")
+	var directory := ProjectSettings.globalize_path("res://temp/screenshots/druid_common_ui")
+	DirAccess.make_dir_recursive_absolute(directory)
+	_expect(get_viewport().get_texture().get_image().save_png(directory.path_join(filename)) == OK, "capture succeeds")
 
 func _expect(condition: bool, message: String) -> void:
 	if not condition:

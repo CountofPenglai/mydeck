@@ -137,13 +137,6 @@ func preview_object(object_state: BattleObjectState, lock: bool = false) -> void
 	_apply_responsive_layout()
 
 
-func preview_terrain(cell: Vector2i, detail_text: String) -> void:
-	if detail_panel.call("protects_card_reading"):
-		return
-	detail_panel.call("preview_terrain", cell, detail_text)
-	_apply_responsive_layout()
-
-
 func clear_detail_preview() -> void:
 	if detail_panel.call("protects_card_reading"):
 		return

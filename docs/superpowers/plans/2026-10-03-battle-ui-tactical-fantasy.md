@@ -72,7 +72,7 @@
 
 **Files:** Create `tools/diagnostics/tactical_battle_visual_check.gd/.tscn`, extend narrowly scoped diagnostics for integration, update spec status and plan checkboxes; report `docs/superpowers/reports/2026-10-03-tactical-battle-ui.md`.
 
-**Interfaces:** Use actual game scene, data and UI entry points from Tasks 1/2; deterministic fixture with one long-rule card, large hand, public intents, occupied multi-cell case and movement contours. Save screenshots into `.godot_user/tactical_ui/` (ignored).
+**Interfaces:** Use actual game scene, data and UI entry points from Tasks 1/2; deterministic fixture with one long-rule card, large hand, public intents, occupied multi-cell case and movement contours. Save screenshots into `temp/screenshots/tactical_ui/` (ignored).
 
 - [x] Capture actual renderer screenshots at 1280×720, 1920×1080, 2560×1080 for overview/details/move; inspect full frame and text regions, fix defects then rerender affected states.
 - [x] Run strict editor load and task diagnostics plus related existing enemy-intent diagnostics and core flow/load checks. Verify mouse/keyboard enter/inspect/cancel/scroll/confirm through real scene handlers. Record any pre-existing failure precisely.

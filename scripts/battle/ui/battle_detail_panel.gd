@@ -145,17 +145,6 @@ func preview_object(object_state: BattleObjectState) -> void:
 	})
 
 
-func preview_terrain(cell: Vector2i, detail_text: String) -> void:
-	_show_preview({
-		"kind": "terrain",
-		"identity": cell,
-		"title": "地形 (%d, %d)" % [cell.x, cell.y],
-		"subtitle": "地形 · 地面 · 空气 · 元素",
-		"art": null,
-		"body": detail_text,
-	})
-
-
 func lock_current() -> void:
 	if _preview_model.is_empty():
 		return

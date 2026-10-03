@@ -28,7 +28,7 @@
 
 | 检查 | 结果与覆盖 |
 | --- | --- |
-| 严格编辑器导入 | 最终 95% 镜头与全部资源/新增脚本严格导入通过，无脚本/解析错误（`/tmp/tactical-final-strict-95.log`） |
+| 严格编辑器导入 | 最终 95% 镜头与全部资源/新增脚本严格导入通过，无脚本/解析错误（`temp/logs/tactical-battle-2026-10-03/tactical-final-strict-95.log`） |
 | `movement_contours_check` | 53 项、0 失败；孔洞、断开区域、免费移动与实际结算一致性 |
 | `movement_preview_check` | 87 个可达格；批量查询约 2.1ms（本机诊断样本） |
 | `battle_movement_action_check` | 固定位置、无费用、只读查看、真实免费落点、禁用与蓝色选中焦点 |
@@ -40,7 +40,7 @@
 | 敌人意图诊断 | 最终 `enemy_intent_ai_check`、`enemy_intent_v2_check` 均通过 |
 | Skill | 独立应用检查通过；YAML、命名、模板元数据与引用检查通过。内置 Python 校验器缺少 PyYAML，以系统 Ruby YAML 解析作等价结构检查，未安装依赖 |
 
-实际渲染使用 OpenGL 4.1 compatibility。`tactical_battle_visual_check` 输出 42 张截图：1280×720、1920×1080、2560×1080，各 14 个状态，包括部署、总览、菜单、普通卡详情、移动/移动详情、长手牌/长规则及底部、多格单位、弃牌弹窗、游侠/德鲁伊 HUD、月光立绘和独立月光卡图。路径 `.godot_user/tactical_ui/{尺寸}_{状态}.png`；这是本地验收产物，未作为生产资源提交。
+实际渲染使用 OpenGL 4.1 compatibility。`tactical_battle_visual_check` 输出 42 张截图：1280×720、1920×1080、2560×1080，各 14 个状态，包括部署、总览、菜单、普通卡详情、移动/移动详情、长手牌/长规则及底部、多格单位、弃牌弹窗、游侠/德鲁伊 HUD、月光立绘和独立月光卡图。路径 `temp/screenshots/tactical_ui/{尺寸}_{状态}.png`；这是本地验收产物，未作为生产资源提交。
 
 根代理检查三档全景和最低尺寸详情/长文本/移动/角色图，确认背景覆盖全窗口、地图使用最终 95% 默认倍率、主要操作可读、月光两个资源独立。最终审查发现 AP 标注出屏和多格专用截图取景不足后，已重新输出全部 42 状态；修正后三档移动/移动详情可见相应 AP 标注，多格状态完整包含两格、头像、血条与命中校验。旧截图已被修复后证据替换。跨卡滚动缺陷已修复，42 状态重新渲染完成；最低尺寸月光卡详情已恢复从首项开始显示，月光卡图与原立绘一致性复验通过。
 
@@ -72,4 +72,12 @@
 
 本轮使用本地 `codex/battle-ui-tactical-fantasy` 分支提交；没有推送或合并主分支。主要实现提交为 `e25de4d`、`6950d8c`、`46896a8`、`751c1b8`、`fcd0718`、`219b120`、`eebb205`、`d71cd22`；最终标签/取景及 95% 镜头修复为 `ef7d9ba`。
 
-最后一次真实渲染日志为 `/tmp/tactical-final-fix-visual-95.log`（42 状态，退出 0）；最新标签/导航/HUD 诊断日志前缀为 `/tmp/tactical-final-fix-latest-`。这些日志与 `.godot_user/tactical_ui` 截图为本机证据，诊断源码与本记录已保存到仓库，可按上方命令重新生成。
+最后一次真实渲染日志为 `temp/logs/tactical-battle-2026-10-03/tactical-final-fix-visual-95.log`（42 状态，退出 0）；最新标签/导航/HUD 诊断日志前缀为 `temp/logs/tactical-battle-2026-10-03/tactical-final-fix-latest-`。这些日志与 `temp/screenshots/tactical_ui` 截图为本机证据，诊断源码与本记录已保存到仓库，可按上方命令重新生成。
+
+临时文件整理（2026-10-03）：最终 42 张战斗截图和 8 份最新验收日志已移入上述 `temp/` 路径，内容哈希不变；旧版 HUD 截图、失败/中间日志、一次性脚本与未采用的两张重绘草稿已清理。正式资源、选定初版高清源图和个人 skill 保留。历史卡牌布局截图也归入 `temp/screenshots/card_layers/`。
+
+## 后续地图提示与提交前验证（2026-10-03）
+
+普通地形不再显示提示；地图悬停只保留简略提示，不打开或替换详情面板。地形提示保留名称、永久或剩余轮数、实际效果，移除坐标、来源类型和调试标签；点击敌人仍可固定查看详情。新增 `battle_map_info_check` 覆盖这些行为、效果到期及只读查询。
+
+提交前完整无头回归首次为 85 通过、1 失败。失败项 `battle_hud_layout_check` 定位为属性栏三行文字的默认行距使右侧状态区达到 65 像素，超过约定的 64 像素（未与手牌重叠）。将属性文字行距显式设为 2 后，该诊断在无头和真实 OpenGL 渲染下的四档分辨率均通过；其余 85 项保持此前通过结果。日志位于 `temp/logs/pre-push-2026-10-03/`、`temp/logs/pre-push-hud-verified.log` 和 `temp/logs/pre-push-hud-render-verified.log`。退出时已有的资源释放警告仍存在。

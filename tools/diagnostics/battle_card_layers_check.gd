@@ -202,8 +202,10 @@ func _check(target: Vector2i) -> void:
 			await get_tree().create_timer(0.18).timeout
 			_expect(panel.visible, "hover preview does not appear")
 			hud.call("_on_card_unhovered", first)
-			battle.handle_map_hover(controller.map_data.cell_to_map(Vector2i(4,4)))
-			battle.handle_map_hover_exit()
+			var map_hover := InputEventMouseMotion.new()
+			map_hover.position = battle.map_view.map_to_screen(controller.map_data.cell_to_map(Vector2i(4,4)))
+			battle.map_view._gui_input(map_hover)
+			battle.map_view.mouse_exited.emit()
 			_expect(panel.visible and panel.call("get_display_title") == first.card_name, "map hover destroys card reading grace")
 			var pointer := InputEventMouseMotion.new()
 			pointer.position = panel.get_global_rect().get_center()
@@ -270,8 +272,8 @@ func _capture(viewport: SubViewport, target: Vector2i, state: String) -> void:
 	if not OS.get_cmdline_user_args().has("--capture") or DisplayServer.get_name() == "headless":
 		return
 	await RenderingServer.frame_post_draw
-	var output := "res://.godot_user/card_layers_%dx%d_%s.png" % [target.x,target.y,state]
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.godot_user"))
+	var output := "res://temp/screenshots/card_layers/card_layers_%dx%d_%s.png" % [target.x,target.y,state]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://temp/screenshots/card_layers"))
 	_expect(viewport.get_texture().get_image().save_png(ProjectSettings.globalize_path(output)) == OK, "screenshot failed")
 	print("BATTLE_CARD_LAYERS_CAPTURE: " + output)
 

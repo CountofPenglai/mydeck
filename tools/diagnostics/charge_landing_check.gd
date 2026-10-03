@@ -164,7 +164,9 @@ func _test_scene_selection() -> void:
 	if OS.get_cmdline_user_args().has("--capture-card-ui") and DisplayServer.get_name() != "headless":
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("/private/tmp/mydeck-charge-landing.png")
+		var directory := ProjectSettings.globalize_path("res://temp/screenshots/charge_landing")
+		DirAccess.make_dir_recursive_absolute(directory)
+		get_viewport().get_texture().get_image().save_png(directory.path_join("charge-landing.png"))
 	scene._clear_input()
 	_expect(u.current_ap == 10 and u.hand.has(card) and scene.pending_unit_target == null, "cancel clears target without cost")
 	scene.queue_free()

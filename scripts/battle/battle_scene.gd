@@ -96,7 +96,6 @@ var _adventure_result: BattleResult
 var _return_to_map_button: Button
 var _refresh_scheduled := false
 var inspected_enemy: BattleUnitState
-var _hovered_map_cell := Vector2i(-9999, -9999)
 var _battle_log_lines := PackedStringArray()
 var _menu_return: BattleReturnMenu
 var _adventure_battle_bound := false
@@ -369,33 +368,6 @@ func handle_map_click(position: Vector2) -> void:
 		_:
 			_append_log("请选择移动、攻击或一张手牌。")
 	_refresh()
-
-
-func handle_map_hover(position: Vector2) -> void:
-	if input_mode != InputMode.NONE or controller == null or controller.map_data == null:
-		return
-	var cell := controller.map_data.map_to_cell(position)
-	if cell == _hovered_map_cell:
-		return
-	_hovered_map_cell = cell
-	if not controller.map_data.is_valid_cell(cell):
-		battle_hud_root.call("clear_detail_preview")
-		return
-	var unit := controller.get_unit_at_cell(cell)
-	if unit != null:
-		battle_hud_root.call("preview_unit", unit, false)
-		return
-	var battle_object := controller.get_battle_object_at_cell(cell)
-	if battle_object != null:
-		battle_hud_root.call("preview_object", battle_object, false)
-		return
-	battle_hud_root.call("preview_terrain", cell, controller.get_cell_detail_text(cell))
-
-
-func handle_map_hover_exit() -> void:
-	_hovered_map_cell = Vector2i(-9999, -9999)
-	if battle_hud_root != null:
-		battle_hud_root.call("clear_detail_preview")
 
 
 func get_map_preview_context() -> Dictionary:

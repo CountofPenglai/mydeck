@@ -90,7 +90,9 @@ func _ready() -> void:
 		return
 
 	var image := get_viewport().get_texture().get_image()
-	var output_path := ProjectSettings.globalize_path("res://.godot_user/compact_hud_preview.png")
+	var directory := ProjectSettings.globalize_path("res://temp/screenshots/battle_hud")
+	DirAccess.make_dir_recursive_absolute(directory)
+	var output_path := directory.path_join("compact_hud_preview.png")
 	var error := image.save_png(output_path)
 	if error != OK:
 		push_error("BATTLE_HUD_VISUAL_CHECK: screenshot failed: %s" % error_string(error))
