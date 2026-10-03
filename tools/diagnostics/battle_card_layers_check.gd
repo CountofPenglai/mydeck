@@ -121,6 +121,20 @@ func _check(target: Vector2i) -> void:
 			battle._refresh()
 			await _settle()
 			_expect(rules.scroll_vertical == scroll_position, "same-card refresh resets reading position")
+			panel.call("dismiss")
+			hud.call("preview_unit", unit, true)
+			await _settle()
+			var moonlight := load("res://resources/cards/druid_moonlit_mend.tres") as CardData
+			unit.hand.append(moonlight)
+			hud.call("inspect_card", moonlight)
+			battle._refresh()
+			await _settle()
+			_expect(rules.scroll_vertical == 0,"unit-to-Moonlight inspection retains long-card bottom scroll")
+			var facts_label := content.find_child("BasicFacts",true,false) as Control
+			_expect(facts_label.get_global_rect().position.y >= rules.get_global_rect().position.y,
+				"newly inspected Moonlight metadata is clipped above rules viewport")
+			hud.call("inspect_card", long_card)
+			await _settle()
 			var original_title := long_card.card_name
 			long_card.card_name = "超长卡牌名称的完整阅读检查".repeat(10)
 			hud.call("inspect_card", long_card)

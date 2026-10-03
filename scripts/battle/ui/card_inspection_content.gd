@@ -113,6 +113,10 @@ func attach_rules_button(button: Button) -> void:
 func configure(card: CardData, context: Dictionary, expanded: bool) -> void:
 	var changed: bool = _card != card or _context.get("druid_orientation", -1) != context.get("druid_orientation", -1)
 	var previous_scroll := scroll.scroll_vertical
+	# A regular refresh may configure the same card again before deferred layout
+	# restoration. Clear the old reading position now so it cannot supersede reset.
+	if changed:
+		scroll.scroll_vertical = 0
 	_card = card
 	_context = context.duplicate()
 	title.text = card.get_display_name_for_context(context)
