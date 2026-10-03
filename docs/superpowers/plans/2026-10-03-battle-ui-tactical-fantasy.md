@@ -18,7 +18,7 @@
 - Contours represent cumulative actual AP budgets including 0 AP when a positive-distance free move exists; preserve path, terrain, flying, modifiers and action legality.
 - Preserve existing gameplay and the two pre-existing modified enemy-intent documents. Do not push. Work on `codex/battle-ui-tactical-fantasy`.
 - Support 1280×720, 1920×1080, 2560×1080. Detail rules viewport >=144, body font 16, HUD gap >=12. Lower resolutions excluded.
-- User steering after first playable sample: battlefield must fill the window, with HUD/detail overlays. Keep regular hex geometry and unchanged game coordinates, provide bounded pan/zoom and reachability of edge cells under overlays. A miniature board contained in HUD safe rect is superseded; do not stretch hexes or add gameplay cells.
+- User steering after first playable sample: battlefield must fill the window, with HUD/detail overlays. Keep regular hex geometry and unchanged game coordinates, provide bounded pan/zoom and reachability of edge cells under overlays. A miniature board contained in HUD safe rect is superseded; do not stretch hexes or add gameplay cells. Latest explicit fine-tuning reduces default map linear scale by5% (0.95 of the previous cover scale); full-window backdrop remains.
 - Final art steering: retain the first independent Moonlight card, resize the whole square to 512×512, fit full card artwork, preserve the Moonlight portrait bytes. Retain action focus and secondary simplification; no large-color-block style requirement. Update the personal art template accordingly.
 - Godot executable: `/Users/zhengce/Library/Application Support/Steam/steamapps/common/Godot Engine/Godot.app/Contents/MacOS/Godot`.
 - Runtime scene checks: `Godot --headless --path . --scene res://tools/diagnostics/<name>.tscn`; successful exit AND named pass marker required. Actual renderer required for visual evidence.
@@ -76,5 +76,5 @@
 
 - [x] Capture actual renderer screenshots at 1280×720, 1920×1080, 2560×1080 for overview/details/move; inspect full frame and text regions, fix defects then rerender affected states.
 - [x] Run strict editor load and task diagnostics plus related existing enemy-intent diagnostics and core flow/load checks. Verify mouse/keyboard enter/inspect/cancel/scroll/confirm through real scene handlers. Record any pre-existing failure precisely.
-- [ ] Have independent code review of final diff for gameplay regressions, preview truth, geometry and scope; fix actionable issues and rerun relevant checks only.
-- [ ] Record shipped assets, screenshots, checks and any actual remaining limitation. Commit scoped work; leave pre-existing docs unchanged and do not push without current request.
+- [x] Have independent code review of final diff for gameplay regressions, preview truth, geometry and scope; fix actionable issues and rerun relevant checks only.
+- [x] Record shipped assets, screenshots, checks and any actual remaining limitation. Commit scoped work; leave pre-existing docs unchanged and do not push without current request.

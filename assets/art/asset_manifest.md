@@ -8,7 +8,7 @@ Current battle direction: `docs/superpowers/specs/2026-10-03-battle-ui-tactical-
 
 ## Tactical battle assets — 2026-10-03
 
-Created with the built-in image generator. Exact prompts, edit inputs and original generated paths are retained in `docs/art/tactical-fantasy-prompts.md`. Each illustration is a separate 1254×1254 PNG without baked text, card frame or UI. Original portrait and battlefield files are retained.
+Created with the built-in image generator. Exact prompts, edit inputs and original generated paths are retained in `docs/art/tactical-fantasy-prompts.md`. Initial illustrations are separate 1254×1254 PNGs without baked text, card frame or UI; the final independent Moonlight card is resized to 512×512 as requested. Original portrait and battlefield files are retained.
 
 | Asset | Runtime use |
 | --- | --- |
@@ -17,11 +17,13 @@ Created with the built-in image generator. Exact prompts, edit inputs and origin
 | `cards/tactical/battle_charge.png` | 冲锋 — `resources/cards/battle_charge.tres` |
 | `cards/tactical/gather_momentum_whirlwind.png` | 蓄势/回旋斩 — `resources/cards/gather_momentum_whirlwind.tres` |
 | `cards/tactical/ranger_farthest_arrow.png` | 尽程一矢 — `resources/cards/ranger_farthest_arrow.tres` |
-| `cards/tactical/druid_moonlit_mend.png` | 月光/暗月 — `resources/cards/druid_moonlit_mend.tres` |
+| `cards/tactical/druid_moonlit_mend.png` | Retained original Moonlight illustration; byte-identical source of the approved independent portrait |
+| `cards/tactical/druid_moonlit_mend_card.png` | 512×512 independent 月光/暗月 card — `resources/cards/druid_moonlit_mend.tres` |
+| `portraits/druid_mira_moonlight.png` | 1254×1254 approved Moonlight portrait, unchanged — `resources/characters/sample_druid_data.tres` |
 | `cards/tactical/movement.png` | Persistent movement UI action; not a gameplay card or deck entry |
 | `battlefields/ruined_keep_courtyard_tactical.png` | 1536×1024 edited keep battlefield: muted gray-green, quieter ground, preserved ruin composition; sample map and ruined-keep prototype |
 
-The seven illustrations have opaque scene backgrounds by design. Portrait masks and UI frames are drawn independently at runtime. Asset creation does not change card rules, movement costs or battlefield collision data.
+The illustrations have opaque scene backgrounds by design. Portrait masks and UI frames are drawn independently at runtime. Asset creation does not change card rules, movement costs or battlefield collision data.
 
 ## Assets
 
