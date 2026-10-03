@@ -24,6 +24,12 @@ var modal_layer: ColorRect
 var modal_title: Label
 var modal_body: VBoxContainer
 var inventory_hero_id: String = ""
+var modal_footer_button: Button
+var modal_scroll: ScrollContainer
+var modal_panel: PanelContainer
+var _modal_close_to_map := false
+var _modal_is_deck := false
+const DECK_VIEW := preload("res://scripts/adventure/adventure_deck_view.gd")
 var curse_hero_id: String = ""
 var syncing_enemy_health_control: bool = false
 var event_altar_controls: Dictionary = {}
@@ -224,7 +230,10 @@ func _build_modal_layer() -> void:
 	modal_layer.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(700.0, 500.0)
+	panel.theme = BattleTheme.create()
+	modal_panel = panel
 	center.add_child(panel)
+	resized.connect(_layout_modal)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 18)
 	margin.add_theme_constant_override("margin_top", 16)
@@ -238,6 +247,7 @@ func _build_modal_layer() -> void:
 	modal_title.add_theme_font_size_override("font_size", 25)
 	stack.add_child(modal_title)
 	var scroll := ScrollContainer.new()
+	modal_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(scroll)
 	modal_body = VBoxContainer.new()
@@ -245,9 +255,11 @@ func _build_modal_layer() -> void:
 	modal_body.add_theme_constant_override("separation", 7)
 	scroll.add_child(modal_body)
 	var menu_button := Button.new()
+	modal_footer_button = menu_button
 	menu_button.name = "ModalMainMenuButton"
 	menu_button.text = "保存并回到主菜单"
-	menu_button.pressed.connect(_return_to_main_menu)
+	menu_button.custom_minimum_size.y = 36
+	menu_button.pressed.connect(_on_modal_footer_pressed)
 	stack.add_child(menu_button)
 	menu_return_feedback = Label.new()
 	menu_return_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -455,12 +467,21 @@ func _refresh_party() -> void:
 			"   无法参战" if hero.is_curse_overloaded() or hero.current_health <= 0 else "",
 		]
 		stack.add_child(state_label)
+		var equipment_row := HBoxContainer.new()
+		stack.add_child(equipment_row)
 		var equipment_button := Button.new()
 		equipment_button.text = "装备与背包"
 		equipment_button.tooltip_text = "在战斗外整理背包并更换装备"
 		equipment_button.custom_minimum_size = Vector2(0.0, 28.0)
 		equipment_button.pressed.connect(_show_inventory.bind(hero.adventure_character_id))
-		stack.add_child(equipment_button)
+		equipment_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		equipment_row.add_child(equipment_button)
+		var deck_button := Button.new()
+		deck_button.text = "查看卡组"
+		deck_button.tooltip_text = "查看本次冒险中该角色的卡牌、数量与效果"
+		deck_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		deck_button.pressed.connect(_show_deck.bind(hero.adventure_character_id))
+		equipment_row.add_child(deck_button)
 		var curse_button := Button.new()
 		var has_reward := hero.has_pending_distortion_reward()
 		curse_button.text = "诅咒与畸变%s" % (" · 奖励待选" if has_reward else "")
@@ -493,7 +514,7 @@ func _refresh_curse_zone_modal() -> void:
 	if hero == null:
 		_hide_modal()
 		return
-	modal_layer.visible = true
+	_open_modal()
 	modal_title.text = "%s · 诅咒与畸变" % hero.get_character_name()
 	_clear_children(modal_body)
 	_add_curse_hero_selector()
@@ -644,6 +665,29 @@ func _choose_distortion_reward(hero_id: String, reward_id: String) -> void:
 	_refresh_curse_zone_modal()
 
 
+func _show_deck(hero_id: String) -> void:
+	var hero := _get_hero_state(hero_id)
+	if hero == null:
+		return
+	_open_modal(true, true)
+	modal_title.text = "%s · 当前卡组" % hero.get_character_name()
+	_clear_children(modal_body)
+	var selector := HBoxContainer.new()
+	for member in run_state.party:
+		if member == null:
+			continue
+		var button := Button.new()
+		button.text = member.get_character_name()
+		button.disabled = member == hero
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_show_deck.bind(member.adventure_character_id))
+		selector.add_child(button)
+	modal_body.add_child(selector)
+	var deck_view := DECK_VIEW.new()
+	modal_body.add_child(deck_view)
+	deck_view.bind_hero(hero)
+
+
 func _show_inventory(hero_id: String) -> void:
 	inventory_hero_id = hero_id
 	_refresh_inventory_modal()
@@ -655,7 +699,7 @@ func _refresh_inventory_modal() -> void:
 		_hide_modal()
 		return
 	hero.ensure_adventure_instance_ids()
-	modal_layer.visible = true
+	_open_modal(true)
 	modal_title.text = "%s · 装备与背包" % hero.get_character_name()
 	_clear_children(modal_body)
 	_add_inventory_hero_selector()
@@ -702,11 +746,6 @@ func _refresh_inventory_modal() -> void:
 		empty_label.text = "背包为空。"
 		empty_label.add_theme_color_override("font_color", Color("#aaa69b"))
 		modal_body.add_child(empty_label)
-
-	var close_button := Button.new()
-	close_button.text = "关闭"
-	close_button.pressed.connect(_hide_modal)
-	modal_body.add_child(close_button)
 
 
 func _add_inventory_hero_selector() -> void:
@@ -906,7 +945,7 @@ func _show_equipment_detail(
 ) -> void:
 	if equipment == null:
 		return
-	modal_layer.visible = true
+	_open_modal(return_mode == "inventory")
 	modal_title.text = equipment.item_name
 	_clear_children(modal_body)
 	var details := Label.new()
@@ -953,7 +992,7 @@ func _show_pending_state() -> void:
 
 
 func _show_reward_modal() -> void:
-	modal_layer.visible = true
+	_open_modal()
 	_clear_children(modal_body)
 	var reward := session.get_pending_reward()
 	var claimed_cards := reward.get("claimed_cards", []) as Array
@@ -1079,7 +1118,7 @@ func _show_reward_modal() -> void:
 
 
 func _show_card_removal() -> void:
-	modal_layer.visible = true
+	_open_modal()
 	modal_title.text = "选择要移除的牌"
 	_clear_children(modal_body)
 	for hero in run_state.party:
@@ -1099,7 +1138,7 @@ func _show_infusion_cards() -> void:
 	var druid_id := _first_hero_id_for_class(CardEnums.CardClass.DRUID)
 	if druid_id.is_empty():
 		return
-	modal_layer.visible = true
+	_open_modal()
 	modal_title.text = "选择自然灌注目标"
 	_clear_children(modal_body)
 	for hero in run_state.party:
@@ -1136,7 +1175,7 @@ func _add_modal_close_button() -> void:
 
 
 func _show_simple_modal(title: String, body: String, action_text: String, callback: Callable) -> void:
-	modal_layer.visible = true
+	_open_modal()
 	modal_title.text = title
 	_clear_children(modal_body)
 	var label := Label.new()
@@ -1194,7 +1233,7 @@ func _show_scout_picker() -> void:
 	if candidate_ids.is_empty():
 		_show_status("范围 3 内没有可侦察的未揭示图格。")
 		return
-	modal_layer.visible = true
+	_open_modal()
 	modal_title.text = "侦察图格 · 最多选择 2 个"
 	_clear_children(modal_body)
 	var picker := AdventureScoutPicker.new()
@@ -1343,7 +1382,7 @@ func _begin_event_option(option_id: String) -> void:
 
 
 func _prepare_event_modal(title: String, intro: String) -> void:
-	modal_layer.visible = true
+	_open_modal()
 	modal_title.text = title
 	_clear_children(modal_body)
 	event_altar_controls.clear()
@@ -1545,7 +1584,7 @@ func _resolve_event_selection(option_id: String, selection: Dictionary) -> void:
 
 
 func _show_event_result(event_title: String, message: String, completed: bool) -> void:
-	modal_layer.visible = true
+	_open_modal()
 	modal_title.text = "%s · %s" % [event_title, "结算完成" if completed else "暂缓处理"]
 	_clear_children(modal_body)
 	var label := Label.new()
@@ -1570,7 +1609,7 @@ func _show_event_battle_reward_modal() -> void:
 	var reward := session.get_pending_event_reward()
 	if reward.is_empty():
 		return
-	modal_layer.visible = true
+	_open_modal()
 	modal_title.text = "%s · 奖励选择" % str(reward.get("title", "事件战"))
 	_clear_children(modal_body)
 	var instructions := Label.new()
@@ -1746,7 +1785,7 @@ func _on_enemy_health_percent_changed(value: float) -> void:
 
 
 func _show_new_run_confirmation(seed_value: int) -> void:
-	modal_layer.visible = true
+	_open_modal()
 	modal_title.text = "开始新冒险"
 	_clear_children(modal_body)
 	var label := Label.new()
@@ -1818,6 +1857,38 @@ func _copy_seed() -> void:
 		return
 	DisplayServer.clipboard_set(str(run_state.run_seed))
 	_show_status("种子已复制。")
+
+
+func _open_modal(close_to_map: bool = false, deck_browser: bool = false) -> void:
+	_modal_close_to_map = close_to_map
+	_modal_is_deck = deck_browser
+	_layout_modal()
+	modal_footer_button.text = "关闭" if close_to_map else "保存并回到主菜单"
+	menu_return_feedback.text = ""
+	modal_scroll.scroll_vertical = 0
+	modal_layer.visible = true
+
+
+func _layout_modal() -> void:
+	if modal_panel == null:
+		return
+	modal_panel.custom_minimum_size = Vector2(
+		minf(1000 if _modal_is_deck else 700, size.x - 48),
+		minf(760 if _modal_is_deck else 500, size.y - 48)
+	)
+
+
+func _on_modal_footer_pressed() -> void:
+	if _modal_close_to_map:
+		_hide_modal()
+	else:
+		_return_to_main_menu()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if modal_layer != null and modal_layer.visible and _modal_close_to_map and event.is_action_pressed("ui_cancel"):
+		_hide_modal()
+		get_viewport().set_input_as_handled()
 
 
 func _hide_modal() -> void:

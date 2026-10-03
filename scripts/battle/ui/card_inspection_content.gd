@@ -156,6 +156,8 @@ func set_pinned(pinned: bool) -> void:
 
 
 func _restore_scroll(value: int, serial: int) -> void:
+	if not is_inside_tree() or serial != _serial:
+		return
 	await get_tree().process_frame
 	if is_inside_tree() and serial == _serial:
 		scroll.scroll_vertical = value
