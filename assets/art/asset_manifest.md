@@ -2,9 +2,26 @@
 
 Generated with Codex built-in image generation on 2026-06-01.
 
-Style target: hardcore Western fantasy, DND-inspired, hand-painted concept art. Card background uses aged scroll/parchment texture with leather and metal trim.
+Character style: serious dark Western fantasy with hand-painted oil and ink. The 2026-10 tactical battle redesign pairs retained dark portraits with lightweight slate UI, fine borders and cream reading panels. Older ornate parchment/leather/metal assets listed below remain as legacy sources.
 
-See `non_project_docs/art_style_guide.md` for the durable style rules.
+Current battle direction: `docs/superpowers/specs/2026-10-03-battle-ui-tactical-fantasy-design.md` and the personal `artifact-template-mydeck-tactical-fantasy` skill. Older all-dark UI guidance in `non_project_docs/art_style_guide.md` is superseded for battle UI.
+
+## Tactical battle assets — 2026-10-03
+
+Created with the built-in image generator. Exact prompts, edit inputs and original generated paths are retained in `docs/art/tactical-fantasy-prompts.md`. Each illustration is a separate 1254×1254 PNG without baked text, card frame or UI. Original portrait and battlefield files are retained.
+
+| Asset | Runtime use |
+| --- | --- |
+| `cards/tactical/battle_slam.png` | 猛击 — `resources/cards/battle_slam.tres` |
+| `cards/tactical/defensive_stance.png` | 防御架势 — `resources/cards/defensive_stance.tres` |
+| `cards/tactical/battle_charge.png` | 冲锋 — `resources/cards/battle_charge.tres` |
+| `cards/tactical/gather_momentum_whirlwind.png` | 蓄势/回旋斩 — `resources/cards/gather_momentum_whirlwind.tres` |
+| `cards/tactical/ranger_farthest_arrow.png` | 尽程一矢 — `resources/cards/ranger_farthest_arrow.tres` |
+| `cards/tactical/druid_moonlit_mend.png` | 月光/暗月 — `resources/cards/druid_moonlit_mend.tres` |
+| `cards/tactical/movement.png` | Persistent movement UI action; not a gameplay card or deck entry |
+| `battlefields/ruined_keep_courtyard_tactical.png` | 1536×1024 edited keep battlefield: muted gray-green, quieter ground, preserved ruin composition; sample map and ruined-keep prototype |
+
+The seven illustrations have opaque scene backgrounds by design. Portrait masks and UI frames are drawn independently at runtime. Asset creation does not change card rules, movement costs or battlefield collision data.
 
 ## Assets
 
