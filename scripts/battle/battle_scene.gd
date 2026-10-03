@@ -444,10 +444,13 @@ func _handle_card_target(
 	if target_type == CardEnums.TargetType.AREA:
 		played = controller.play_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode)
 	elif clicked_unit != null:
-		if pending_card.effect is RangerCrossHuntStepCardEffect and not play_context.has("landing_cell"):
+		# 两阶段选点按效果能力接入，不逐一枚举卡牌类型。
+		if pending_card.effect != null and pending_card.effect.provides_landing_target_cells() and not play_context.has("landing_cell"):
+			if not controller.can_preview_card_targets(controller.current_unit, pending_card, [clicked_unit], pending_equipment_slot, pending_play_mode, play_context):
+				return
 			pending_unit_target = clicked_unit
 			input_mode = InputMode.CARD_LANDING
-			_append_log("选择交错猎步的落点。")
+			_append_log("选择合法落点。")
 			_refresh()
 			return
 		if pending_card.effect is RangerStealPlanCardEffect and not play_context.has("selected_enemy_card") and not clicked_unit.hand.is_empty():

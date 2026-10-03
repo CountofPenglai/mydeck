@@ -1410,6 +1410,16 @@ func move_hand_card_to_mana(card: CardData, context: Dictionary = {}) -> bool:
 	return true
 
 
+# 原子区域移动：仅源区中真实存在的实体可入区，沿用入区通知，不触发打出。
+func move_discard_card_to_mana(card: CardData, context: Dictionary = {}) -> bool:
+	var index := discard_pile.find(card)
+	if card == null or index < 0:
+		return false
+	discard_pile.remove_at(index)
+	add_card_to_mana_zone(card, context)
+	return true
+
+
 func move_hand_card_to_enchant(card: CardData, context: Dictionary = {}) -> bool:
 	var index := hand.find(card)
 	if index < 0:

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/scroll_card_background.png" id="2"]
+[ext_resource type="Resource" path="res://resources/cards/druid_root_guard_effect.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+card_name = "植根"
+description = "对目标施加【根系】。所有具有【根系】的友方角色各获得2点护甲。"
+card_text = "对目标施加【根系】。所有具有【根系】的友方角色各获得2点护甲。"
+resolution_rules = "范围3内其他角色，不能选择自身。先施根，再使全场根系友方获得护甲；已由其他来源获得根系的自身也受益。不获得法力。"
+artwork = ExtResource("2")
+rarity = 0
+card_class = 4
+card_type = 1
+card_tags = 2
+damage_type = 3
+target_type = 1
+ap_cost = 1
+override_range = true
+card_range = 3
+effect = ExtResource("3")
+is_druid_dual_card = true
+inverted_name = "循根击"
+inverted_description = "进行1次武器打击。若目标具有【根系】，本次打击获得+2伤害加值，并在打击后获得1点法力；否则，在打击后对目标施加【根系】。"
+inverted_card_text = "进行1次武器打击。若目标具有【根系】，本次打击获得+2伤害加值，并在打击后获得1点法力；否则，在打击后对目标施加【根系】。"
+inverted_resolution_rules = "打击前锁定根系分支：原有根系则+2伤害，完整打击后回1法力，击杀或零生命伤害仍回法；否则普通打击，目标存活才施根且不回法。不消耗根系，两面弃置。"
+inverted_ap_cost = 2
+inverted_target_type = 1
+inverted_override_range = false

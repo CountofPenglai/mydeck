@@ -83,7 +83,8 @@ func _test_charge(controller: BattleController, warrior: BattleUnitState, enemy:
 	var expected := warrior.build_strike_profile_object("weapon").primary_base_damage \
 		+ warrior.build_strike_profile_object("weapon").primary_damage_bonus + 3
 	var before := enemy.get_current_health()
-	if not controller.play_card(warrior, runtime_card, [enemy], {"equipment_slot": "weapon"}):
+	var line := controller.map_data.get_line(start_cell, enemy.cell)
+	if not controller.play_card(warrior, runtime_card, [enemy], {"equipment_slot": "weapon", "landing_cell": line[-2]}):
 		_fail("CARD_ADJUST: charge play failed")
 		return
 	var moved := BattleHexGrid.distance(start_cell, warrior.cell)

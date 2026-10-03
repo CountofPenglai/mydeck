@@ -5,7 +5,7 @@ const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
 const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd")
 
 
-static func find_path(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, goal: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false) -> Array[Vector2i]:
+static func find_path(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, goal: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, count_steps_only: bool = false) -> Array[Vector2i]:
 	var empty: Array[Vector2i] = []
 	if map_data == null or not map_data.is_valid_cell(start) or not map_data.is_valid_cell(goal):
 		return empty
@@ -25,7 +25,8 @@ static func find_path(map_data: BattleMapData, surfaces: BattleSurfaceState, sta
 				continue
 			if is_clear.is_valid() and not bool(is_clear.call(neighbor)):
 				continue
-			var step_cost := _movement_cost(surfaces, neighbor, ignore_elemental_surface_penalties)
+			# 免费的限格移动按步数寻路，但仍受上方地表停止规则约束。
+			var step_cost := 1 if count_steps_only else _movement_cost(surfaces, neighbor, ignore_elemental_surface_penalties)
 			var next_cost := int(costs.get(current, 0)) + step_cost
 			if costs.has(neighbor) and int(costs[neighbor]) <= next_cost:
 				continue

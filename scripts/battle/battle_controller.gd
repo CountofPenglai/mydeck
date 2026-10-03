@@ -795,7 +795,7 @@ func _resolve_direct_move_action(unit: BattleUnitState, cell: Vector2i) -> void:
 	state_changed.emit()
 
 
-func get_movement_path(unit: BattleUnitState, cell: Vector2i) -> Array[Vector2i]:
+func get_movement_path(unit: BattleUnitState, cell: Vector2i, count_steps_only: bool = false) -> Array[Vector2i]:
 	if unit == null or map_data == null:
 		return []
 	if unit.is_flying():
@@ -808,7 +808,8 @@ func get_movement_path(unit: BattleUnitState, cell: Vector2i) -> Array[Vector2i]
 		unit.cell,
 		cell,
 		func(candidate: Vector2i) -> bool: return candidate == unit.cell or targeting.is_unit_cell_clear(unit, candidate, false),
-		druid_element_rules.is_surface_protected(unit)
+		druid_element_rules.is_surface_protected(unit),
+		count_steps_only
 	)
 
 
@@ -2001,22 +2002,16 @@ func apply_card_path_movement_to_cell(
 	if max_ap >= 0 and _get_budgeted_movement_ap_cost(unit, movement_cost, apply_ap_cost_modifiers) > max_ap:
 		return false
 
-	var start_cell := unit.cell
-	for index in range(1, path.size()):
-		unit.set_hex_cell(path[index], map_data)
-		if process_surface_entry(unit, path[index]):
-			break
-	_complete_card_movement(unit, start_cell, label)
-	return true
+	return bool(BattleCardPathMovement.execute(self, unit, path, label).get("started", false))
 
 
-func _complete_card_movement(unit: BattleUnitState, start_cell: Vector2i, label: String) -> void:
+func _complete_card_movement(unit: BattleUnitState, start_cell: Vector2i, label: String, actual_steps: int = -1) -> void:
 	_notify_opponents_movement_completed(unit)
 	unit.notify_movement_completed({
 		"controller": self,
 		"start_cell": start_cell,
 		"end_cell": unit.cell,
-		"distance": BattleHexGrid.distance(start_cell, unit.cell),
+		"distance": actual_steps if actual_steps >= 0 else BattleHexGrid.distance(start_cell, unit.cell),
 		"forced": false,
 		"card_movement": true,
 	})
@@ -4278,9 +4273,11 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 				_emit_log("%s 位于隐蔽地表，不能被敌方单体效果指定。" % target.get_display_name())
 			return false
 
+		if card.effect != null and card.effect.validates_target_geometry(target_context):
+			continue
 		var distance := BattleTargetProjection.distance(self, user, target, origin, {"controller": self, "equipment_slot": equipment_slot, "card": card})
 		var card_range := card.get_effective_range(user, equipment_slot)
-		if card.effect != null and card.effect.uses_strike:
+		if card.effect != null and card.effect.uses_weapon_target_geometry(target_context):
 			var profile := user.build_strike_profile_object(equipment_slot, {"controller": self, "target": target})
 			var effective_weapon_range := BattleTargetProjection.attack_range(self, user, target.cell, equipment_slot, origin, target)
 			var targetless_weapon_range := user.get_attack_range(equipment_slot, {"controller": self})

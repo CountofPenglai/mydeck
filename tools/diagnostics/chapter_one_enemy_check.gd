@@ -198,7 +198,8 @@ func _test_champion_weapon_switch() -> void:
 	champion.current_ap = 10
 	controller.current_unit = champion
 	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
-	if not controller.play_card(champion, charge, [player]):
+	var landings := effect.get_landing_target_cells(charge_context, [player])
+	if landings.is_empty() or not controller.play_card(champion, charge, [player], {"landing_cell": landings[0]}):
 		_fail("champion could not resolve a unit-target charge after switching")
 
 

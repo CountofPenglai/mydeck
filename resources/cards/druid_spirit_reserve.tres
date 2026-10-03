@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/scroll_card_background.png" id="2"]
+[ext_resource type="Resource" path="res://resources/cards/druid_spirit_reserve_effect.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+card_name = "蓄灵"
+description = "获得3点护甲。你可以将1张其他手牌或弃牌堆中的牌移入你的法力区。"
+card_text = "获得3点护甲。你可以将1张其他手牌或弃牌堆中的牌移入你的法力区。"
+resolution_rules = "从其他手牌与弃牌堆合计选择至多1张，移动原实体，不触发打出或立即产法。选择0张仍获得护甲。本牌结算后弃置。"
+artwork = ExtResource("2")
+rarity = 0
+card_class = 4
+card_type = 1
+card_tags = 2
+target_type = 0
+ap_cost = 1
+effect = ExtResource("3")
+is_druid_dual_card = true
+inverted_name = "唤流"
+inverted_description = "将至多1张你的法力区中的牌移回手牌。若如此做，获得2点法力。"
+inverted_card_text = "将至多1张你的法力区中的牌移回手牌。若如此做，获得2点法力。"
+inverted_resolution_rules = "只有实际回收1张牌才获得2法力；空选或没有合法牌不获得法力。移动原实体，不属于抽牌。本牌结算后弃置；两面均无专属法力区效果。"
+inverted_ap_cost = 1
+inverted_target_type = 0

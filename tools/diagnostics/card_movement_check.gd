@@ -39,7 +39,7 @@ func _test_charge_direction_movement() -> void:
 	warrior.current_ap = 10
 	controller.current_unit = warrior
 	var target_health_before := target.get_current_health()
-	if not controller.play_card(warrior, card, [target], {"equipment_slot": "weapon"}):
+	if not controller.play_card(warrior, card, [target], {"equipment_slot": "weapon", "landing_cell": destination}):
 		_fail("CARD_MOVE_DIAG: charge card frame rejected a valid enemy target")
 		return
 	if warrior.cell != destination:

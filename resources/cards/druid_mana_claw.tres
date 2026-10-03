@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/scroll_card_background.png" id="2"]
+[ext_resource type="Resource" path="res://resources/cards/druid_mana_claw_effect.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+card_name = "灵击"
+description = "对目标造成4点智力伤害。若你能支付1点法力，则自动支付，本次伤害+2。"
+card_text = "对目标造成4点智力伤害。若你能支付1点法力，则自动支付，本次伤害+2。"
+resolution_rules = "正位范围3，伤害计算前至多支付1法力，不足仍造成基础4智力伤害；按智力伤害规则结算加值。"
+artwork = ExtResource("2")
+rarity = 0
+card_class = 4
+card_type = 0
+card_tags = 2
+damage_type = 2
+target_type = 1
+ap_cost = 1
+override_range = true
+card_range = 3
+effect = ExtResource("3")
+is_druid_dual_card = true
+inverted_name = "灌魔爪"
+inverted_description = "进行1次武器打击。打击前，若你能支付1点法力，则自动支付，本次打击获得+4伤害加值。"
+inverted_card_text = "进行1次武器打击。打击前，若你能支付1点法力，则自动支付，本次打击获得+4伤害加值。"
+inverted_resolution_rules = "逆位使用武器范围，打击前至多支付1法力，不足仍普通打击。两面结算后弃置，无专属法力区效果。"
+inverted_ap_cost = 2
+inverted_target_type = 1
+inverted_override_range = false

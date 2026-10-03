@@ -110,6 +110,7 @@ func _test_new_cards_are_cataloged_with_top_level_counts() -> void:
 	var top_level := 0
 	var druid_total := 0
 	var basic := 0
+	var common := 0
 	var rare := 0
 	var epic := 0
 	for filename in DirAccess.get_files_at("res://resources/cards"):
@@ -120,9 +121,10 @@ func _test_new_cards_are_cataloged_with_top_level_counts() -> void:
 		if card.card_class == CardEnums.CardClass.DRUID:
 			druid_total += 1
 			if card.rarity == CardEnums.Rarity.BASIC: basic += 1
+			elif card.rarity == CardEnums.Rarity.COMMON: common += 1
 			elif card.rarity == CardEnums.Rarity.RARE: rare += 1
 			elif card.rarity == CardEnums.Rarity.EPIC: epic += 1
-	_expect(top_level == 78 and druid_total == 17 and basic == 3 and rare == 8 and epic == 6, "top-level pool is 78 cards; druid is 17 (3 basic, 8 rare, 6 epic)")
+	_expect(top_level == 82 and druid_total == 21 and basic == 3 and common == 4 and rare == 8 and epic == 6, "top-level pool is 82 cards; druid is 21 (3 basic, 4 common, 8 rare, 6 epic)")
 
 
 func _expect(condition: bool, label: String) -> void:

@@ -9,6 +9,10 @@ const EXPECTED_IDS := [
 	"druid_wellspring_return",
 	"druid_spirit_whisper",
 	"druid_root_oath",
+	"druid_spirit_reserve",
+	"druid_mana_claw",
+	"druid_root_guard",
+	"druid_wild_pounce",
 ]
 
 const NEW_EPIC_AP := {
@@ -48,12 +52,14 @@ func _test_all_dual_resources_are_player_catalogued() -> void:
 		_expect(not card.resolution_rules.strip_edges().is_empty() and not card.inverted_resolution_rules.strip_edges().is_empty(), "both detailed rulings are present: %s" % card_id)
 		_expect(catalog.cards.has(card), "card catalog explicitly contains: %s" % card_id)
 		_expect(rewards.cards.has(card), "reward catalog explicitly contains: %s" % card_id)
+		_expect(catalog.cards.count(card) == 1 and rewards.cards.count(card) == 1, "one entry per card: %s" % card_id)
 
 
 func _test_final_top_level_pool_and_rarity_distribution() -> void:
 	var top_level := 0
 	var druid_total := 0
 	var basic := 0
+	var common := 0
 	var rare := 0
 	var epic := 0
 	for filename in DirAccess.get_files_at("res://resources/cards"):
@@ -68,12 +74,14 @@ func _test_final_top_level_pool_and_rarity_distribution() -> void:
 		druid_total += 1
 		if card.rarity == CardEnums.Rarity.BASIC:
 			basic += 1
+		elif card.rarity == CardEnums.Rarity.COMMON:
+			common += 1
 		elif card.rarity == CardEnums.Rarity.RARE:
 			rare += 1
 		elif card.rarity == CardEnums.Rarity.EPIC:
 			epic += 1
-	_expect(top_level == 78, "top-level CardData pool is 78")
-	_expect(druid_total == 17 and basic == 3 and rare == 8 and epic == 6, "druid pool is 17 (3 basic, 8 rare, 6 epic)")
+	_expect(top_level == 82, "top-level CardData pool is 82")
+	_expect(druid_total == 21 and basic == 3 and common == 4 and rare == 8 and epic == 6, "druid pool is 21 (3 basic, 4 common, 8 rare, 6 epic)")
 
 
 func _test_new_epic_costs_and_explicit_exceptions() -> void:

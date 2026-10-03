@@ -345,7 +345,10 @@ func _draw_card_target_preview(preview: Dictionary) -> void:
 
 	if target_type == CardEnums.TargetType.SINGLE:
 		var card_range := card.get_effective_range(unit, equipment_slot)
-		if card.effect != null and card.effect.uses_strike:
+		var effect_context := _build_effect_preview_context(unit, card, equipment_slot, play_mode, extra_context)
+		# 范围底色与目标校验使用同一几何约定，法术面和冲锋半径不受出发点武器修正。
+		if card.effect != null and card.effect.uses_weapon_target_geometry(effect_context) \
+				and not card.effect.validates_target_geometry(effect_context):
 			var profile := unit.build_strike_profile_object(equipment_slot)
 			var targetless_weapon_range := unit.get_attack_range(equipment_slot, {"controller": controller})
 			for cell in controller.map_data.get_all_cells():

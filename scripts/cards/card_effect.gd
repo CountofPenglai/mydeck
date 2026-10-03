@@ -40,6 +40,16 @@ func provides_landing_target_cells() -> bool:
 	return false
 
 
+# 位移后打击的牌独立验证出发范围与落点射程；通用层仍检查目标权限。
+func validates_target_geometry(_context: Dictionary = {}) -> bool:
+	return false
+
+
+# 双面牌的法术面不继承另一面的武器射程/远程视线修正。
+func uses_weapon_target_geometry(_context: Dictionary = {}) -> bool:
+	return uses_strike
+
+
 func get_landing_target_cells(_context: Dictionary = {}, _targets: Array = []) -> Array[Vector2i]:
 	return []
 
