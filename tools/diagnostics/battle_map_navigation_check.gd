@@ -87,6 +87,22 @@ func check_size(target: Vector2i) -> void:
 	viewport.push_input(wheel,true)
 	await settle()
 	expect(is_equal_approx(map.view_zoom,saved_zoom_after_detail),"wheel over HUD changes map camera")
+	# A zoomed-out board can legally sit farther right with details closed.
+	# Opening the overlay must update future navigation bounds without moving it.
+	map._zoom_at(safe.get_center(),0.01)
+	var pan_delta := Vector2(10000,0)
+	map._start_pointer(pointer)
+	map._update_pointer_drag(pointer + pan_delta,pan_delta)
+	map._finish_pointer(pointer + pan_delta)
+	var minimum_zoom_offset := map.view_offset
+	var minimum_zoom := map.view_zoom
+	hud.inspect_card(load("res://resources/cards/battle_slam.tres") as CardData)
+	await settle()
+	expect(map.view_offset.is_equal_approx(minimum_zoom_offset) and is_equal_approx(map.view_zoom,minimum_zoom),
+		"minimum-zoom manual camera jumps when detail opens at %s: %s -> %s" % [target,minimum_zoom_offset,map.view_offset])
+	detail.dismiss()
+	hud._apply_responsive_layout()
+	await settle()
 	# Focus changes must reveal an obscured actor with only a necessary pan.
 	var next := c.player_units[1]
 	map.view_offset = Vector2(-10000,-10000)

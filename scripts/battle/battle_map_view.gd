@@ -71,7 +71,8 @@ func set_fit_safe_rect(value: Rect2) -> void:
 	if not _user_adjusted_view:
 		_reset_view_to_fit()
 	else:
-		_clamp_view_offset()
+		# Overlay bounds govern the next navigation gesture; opening a detail
+		# must not move a camera the player has already positioned.
 		queue_redraw()
 
 
