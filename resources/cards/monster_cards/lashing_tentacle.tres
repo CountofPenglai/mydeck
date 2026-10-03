@@ -10,6 +10,7 @@ kind = 8
 
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_010"
 card_name = "鞭笞触腕"
 description = "使用者对目标进行一次武器打击，然后向目标施加 2 层眩晕；眩晕不要求该打击造成伤害。"
 artwork = ExtResource("3")

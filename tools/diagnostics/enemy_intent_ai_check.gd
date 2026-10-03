@@ -37,6 +37,7 @@ func _ready() -> void:
 
 func _test_multi_intent_rating_isolation() -> void:
 	var card := CardData.new()
+	card.card_id = &"test_attack_defend"
 	card.card_name = "攻守测试牌"
 	var attack_rating := EnemyCardIntentRating.new()
 	attack_rating.category = EnemyIntentCategory.Type.ATTACK
@@ -612,6 +613,7 @@ func _test_behavior_skips_zero_budget_public_slot() -> void:
 
 func _make_tactical_card(card_name: String, ap_cost: int) -> CardData:
 	var card := CardData.new()
+	card.card_id = StringName("test_" + card_name)
 	card.card_name = card_name
 	card.ap_cost = ap_cost
 	card.target_type = CardEnums.TargetType.NONE

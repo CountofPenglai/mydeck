@@ -22,9 +22,9 @@ const INTENT_CONFIG := {
 
 const MUTATION_CARDS := ChapterOneEnemyCatalog.MUTATION_CARDS
 const REUSED_MONSTER_CARDS := [
-	"res://resources/cards/monster_cards/hunker_hide.tres",
-	"res://resources/cards/monster_cards/guard_hiss.tres",
-	"res://resources/cards/monster_cards/empty_eye.tres",
+	CardIds.MONSTER_HUNKER_HIDE,
+	CardIds.MONSTER_GUARD_HISS,
+	CardIds.MONSTER_EMPTY_EYE,
 ]
 const ENEMY_ART := {
 	&"gray_shield_guard": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/gray_shield_guard_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/gray_shield_guard_battle.png"}},
@@ -190,16 +190,7 @@ static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: 
 
 
 static func create_gospel_card() -> CardData:
-	return _make_card(
-		"福音",
-		"使用者对所有其他存活单位分别造成基础伤害 6 的智力伤害。每名实际受到正数伤害的单位获得 1 点咒波，并将 1 张辐照咒害洗入其牌库。然后使用者进入第二阶段：力量改为 6、敏捷改为 3、智力改为 1、生命上限改为 169、武器基础伤害改为 5、攻击范围改为 2，并将当前 AP 改为 0；当前生命不会因生命上限变化而回复。",
-		0,
-		CardEnums.TargetType.NONE,
-		CardEnums.CardType.CURSE,
-		CardEnums.DamageType.INTELLIGENCE,
-		ChapterTwoEnemyCardEffect.Kind.GOSPEL,
-		6
-	)
+	return CardRegistry.get_card(CardIds.ENEMY_CH2_GOSPEL)
 
 
 static func create_variant_card(pool_id: String, seed: int) -> CardData:
@@ -242,15 +233,13 @@ static func _make_deck_rule(spec: Dictionary) -> EnemyDeckRule:
 		if not pool.is_empty():
 			_append_fixed_card(rule, pool[0] as CardData)
 	for path in spec.get("curse_cards", []):
-		_append_fixed_card(rule, load(str(path)) as CardData)
+		_append_fixed_card(rule, CardRegistry.get_card(StringName(path)))
 	return rule
 
 
 static func _append_fixed_card(rule: EnemyDeckRule, card: CardData) -> void:
 	if card == null:
 		return
-	if card.intent_card_key.is_empty() and not card.resource_path.is_empty():
-		card.intent_card_key = StringName(card.resource_path)
 	var runtime_card := card.duplicate(true) as CardData
 	runtime_card.reward_eligible = false
 	var stack := CardStack.new()
@@ -273,7 +262,7 @@ static func _make_card_slot(label: String, count: int, cards: Array) -> EnemyDec
 static func _make_path_slot(label: String, count: int, paths: Array) -> EnemyDeckSlot:
 	var cards: Array[CardData] = []
 	for path in paths:
-		var card := load(str(path)) as CardData
+		var card := CardRegistry.get_card(StringName(path))
 		if card != null:
 			cards.append(card)
 	return _make_card_slot(label, count, cards)
@@ -281,52 +270,33 @@ static func _make_path_slot(label: String, count: int, paths: Array) -> EnemyDec
 
 static func _military_cards() -> Array[CardData]:
 	return [
-		_make_card("列阵推进", "使用者向目标移动至多 1 格；若处于军阵，改为至多 2 格。移动后若目标仍存活且位于当前武器范围内，对其进行一次武器打击。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.STRENGTH, ChapterTwoEnemyCardEffect.Kind.FORMATION_ADVANCE, 4),
-		_make_card("盾墙", "使用者获得 4 护甲；若处于军阵，改为获得 6 护甲。", 1, CardEnums.TargetType.SELF, CardEnums.CardType.SKILL, CardEnums.DamageType.STRENGTH, ChapterTwoEnemyCardEffect.Kind.SHIELD_WALL),
-		_make_card("协同突刺", "使用者对目标进行一次武器打击；若处于军阵，该打击获得 +2 伤害加值。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.STRENGTH, ChapterTwoEnemyCardEffect.Kind.COORDINATED_THRUST, 4),
-		_make_card("要塞齐射", "使用者对目标造成 3 点敏捷伤害。若造成正数伤害，向目标施加 1 点咒波；若使用者处于军阵，改为 2 点咒波。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.AGILITY, ChapterTwoEnemyCardEffect.Kind.FORTRESS_VOLLEY, 4),
-		_make_card("整队号令", "目标友方单位获得 3 护甲并抽 1 张牌；若使用者处于军阵，改为获得 5 护甲。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterTwoEnemyCardEffect.Kind.RALLY_LINE, 3),
-		_make_card("强行军", "使使用者下一次非强制移动的移动距离 +1；若处于军阵，改为 +2。该加值在完成该次移动后移除，未移动时不会到期。", 1, CardEnums.TargetType.SELF, CardEnums.CardType.SKILL, CardEnums.DamageType.AGILITY, ChapterTwoEnemyCardEffect.Kind.FORCED_MARCH),
-		_make_card("刑罚令", "使用者对目标进行一次武器打击；若目标当前拥有咒波，该打击获得 +2 伤害加值。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.STRENGTH, ChapterTwoEnemyCardEffect.Kind.PUNITIVE_ORDER, 4),
-		_make_card("公开戒备", "使用者获得 2 护甲，然后将本牌从手牌移入附魔区。", 1, CardEnums.TargetType.SELF, CardEnums.CardType.ENCHANTMENT, CardEnums.DamageType.STRENGTH, ChapterTwoEnemyCardEffect.Kind.WATCHFUL_STANCE),
+		CardRegistry.get_card(CardIds.ENEMY_CH2_FORMATION_ADVANCE),
+		CardRegistry.get_card(CardIds.ENEMY_CH2_SHIELD_WALL),
+		CardRegistry.get_card(CardIds.ENEMY_CH2_COORDINATED_THRUST),
+		CardRegistry.get_card(CardIds.ENEMY_CH2_FORTRESS_VOLLEY),
+		CardRegistry.get_card(CardIds.ENEMY_CH2_RALLY_LINE),
+		CardRegistry.get_card(CardIds.ENEMY_CH2_FORCED_MARCH),
+		CardRegistry.get_card(CardIds.ENEMY_CH2_PUNITIVE_ORDER),
+		CardRegistry.get_card(CardIds.ENEMY_CH2_WATCHFUL_STANCE),
 	]
 
 
 static func _variant_cards() -> Dictionary:
 	return {
 		"mage": [
-			_make_card("裂片·秘法弹", "使用者对目标造成 3 点智力伤害。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.INTELLIGENCE, ChapterTwoEnemyCardEffect.Kind.ARC_BOLT, 4),
-			_make_card("裂片·秘法护盾", "使用者获得 5 护甲。", 1, CardEnums.TargetType.SELF, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterTwoEnemyCardEffect.Kind.ARCANE_WARD),
+			CardRegistry.get_card(CardIds.ENEMY_CH2_ARC_BOLT),
+			CardRegistry.get_card(CardIds.ENEMY_CH2_ARCANE_WARD),
 		],
 		"warlock": [
-			_make_card("裂片·血咒", "使用者对目标造成 2 点智力伤害；若造成正数伤害，向目标施加 2 点咒波。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.INTELLIGENCE, ChapterTwoEnemyCardEffect.Kind.BLOOD_HEX, 4),
-			_make_card("裂片·黑暗交易", "使用者先失去 2 生命，然后抽 2 张牌。", 0, CardEnums.TargetType.SELF, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterTwoEnemyCardEffect.Kind.DARK_BARGAIN),
+			CardRegistry.get_card(CardIds.ENEMY_CH2_BLOOD_HEX),
+			CardRegistry.get_card(CardIds.ENEMY_CH2_DARK_BARGAIN),
 		],
 		"ranger": [
-			_make_card("裂片·闪避步", "使用者向远离最近敌人的方向移动至多 2 格，然后获得 2 护甲。没有存活敌人或没有更远的可用格时不移动，但仍获得护甲。", 1, CardEnums.TargetType.SELF, CardEnums.CardType.SKILL, CardEnums.DamageType.AGILITY, ChapterTwoEnemyCardEffect.Kind.EVASIVE_STEP),
-			_make_card("裂片·瞄准射击", "使用者对目标造成 4 点敏捷伤害。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.AGILITY, ChapterTwoEnemyCardEffect.Kind.AIMED_SHOT, 5),
+			CardRegistry.get_card(CardIds.ENEMY_CH2_EVASIVE_STEP),
+			CardRegistry.get_card(CardIds.ENEMY_CH2_AIMED_SHOT),
 		],
 		"monster": _military_cards(),
 	}
-
-
-static func _make_card(card_name: String, description: String, ap: int, target_type: int, card_type: int, damage_type: int, effect_kind: int, card_range: int = 0) -> CardData:
-	var card := CardData.new()
-	card.intent_card_key = StringName("chapter_two:%d" % effect_kind)
-	card.card_name = card_name
-	card.description = description
-	card.ap_cost = ap
-	card.target_type = target_type
-	card.card_type = card_type
-	card.damage_type = damage_type
-	card.override_range = card_range > 0
-	card.card_range = card_range
-	card.reward_eligible = false
-	card.card_class = CardEnums.CardClass.NEUTRAL
-	var effect := ChapterTwoEnemyCardEffect.new()
-	effect.kind = effect_kind
-	card.effect = effect
-	return card
 
 
 static func _make_weapon(spec: Dictionary) -> EquipmentData:
@@ -353,8 +323,8 @@ static func _get_spec(id: StringName) -> Dictionary:
 		&"standard_bearer": {"name": "执旗官", "base_health": 20, "strength": 3, "agility": 4, "intelligence": 4, "weapon": {"name": "圣旗辉光", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE}, "military": 6, "mutation": 1, "fields": ["enlightenment"], "tags": military, "art_index": 5, "trait": "回合开始时，从相邻的存活军事友军中选择当前生命最低的一名；该友军获得 3 护甲并抽 1 张牌。没有合法友军时不执行。"},
 		&"holy_bastion_commander": {"name": "圣垒军团长", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 35, "strength": 5, "agility": 5, "intelligence": 3, "weapon": {"name": "军团长战戟", "damage": 5, "range": 2}, "military": 6, "mutation": 2, "fields": ["empty_eye"], "tags": military + ["commander"], "art_index": 6, "trait": "锁定意图时，圣垒军团长依战斗轮次交替公开“固守”或“推进”，并在下次行动开始时先执行。固守：军团长及所有处于军阵的存活军事友军各获得 4 护甲。推进：这些单位的下一次移动距离加值至少变为 +1，并使其下一次攻击获得 +2 伤害加值。每有一名与军团长相邻的存活军事友军，军团长获得 1 点伤害减免，至多 2 点。"},
 		&"creation_shard": {"name": "造物裂片", "base_health": 13, "strength": 4, "agility": 4, "intelligence": 6, "weapon": {"name": "造物射线", "damage": 3, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "variant_pools": ["mage", "warlock", "ranger", "monster"], "variant_counts": {"monster": 2}, "tags": ["aberration"], "art_index": 7, "trait": "每次行动开始时，造物裂片随机放逐 1 张手牌，然后随机生成 1 张怪物化职业牌并加入手牌；没有手牌时不执行换牌。锁定意图时若当前生命不高于生命上限的一半，先进入过载：本回合获得 +3 伤害加值，并在回合结束时失去等同于当前生命的生命。"},
-		&"blood_construct": {"name": "魔血构造体", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 16, "strength": 3, "agility": 4, "intelligence": 4, "weapon": {"name": "魔血脉冲", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE}, "reserve": {"name": "血肉巨爪", "damage": 5, "range": 1}, "military": 4, "variant_pools": ["warlock"], "variant_extra": ["warlock"], "curse_cards": ["res://resources/cards/curse_industry_blood.tres"], "tags": ["aberration"], "art_index": 8, "trait": "魔血构造体每打出一张诅咒牌，获得 2 点咒波。正位且拥有咒波时，优先消耗全部咒波并倒转：切换为血肉巨爪，将力量改为 4、敏捷改为 1、智力改为 4，并按消耗前咒波显化至多 4 张临时畸变牌。正位、生命高于 5 且战场上没有存活血肉衍生物时，尝试在相邻空格召唤血肉衍生物；成功时失去 5 生命，没有空格时不失去生命且不召唤。逆位时，若有相邻存活非首领友军，优先吞噬单位列表中的第一名：目标死亡，构造体的生命上限和当前生命各提高目标原当前生命，并永久获得等同于目标当前武器基础伤害的伤害加值。逆位、咒波为 0、没有吞噬目标且本场尚未发动往生时，回复 10 生命，将 1 张血之业洗入牌库；往生每场战斗限一次。"},
-		&"corrupt_heart_veil": {"name": "腐心帷幕", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 157, "strength": 4, "agility": 1, "intelligence": 2, "weapon": {"name": "腐心福音", "damage": 3, "range": 6, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "military": 4, "variant_pools": ["warlock"], "variant_counts": {"warlock": 2}, "variant_extra": ["warlock", "warlock"], "curse_cards": ["res://resources/cards/curse_industry_blood.tres", "res://resources/cards/curse_industry_greed.tres", "res://resources/cards/curse_industry_cripple.tres", "res://resources/cards/curse_industry_disease.tres"], "tags": ["boss", "aberration"], "art_index": 9, "trait": "第一阶段中，腐心帷幕由第二章怪物牌直接造成的属性伤害改为攻击距离自身超过 1 格的所有其他存活单位；每名实际受到正数伤害的单位额外获得 2 点咒波。第一阶段回合结束时，将所有相邻冒险者推开至多 3 格；从第 3 轮起标记福音，并在下次行动开始时先结算福音。福音结算后进入第二阶段。第二阶段回合开始时，将最远的冒险者拉近至多 3 格；并列时优先当前生命较低、行动顺序较早者。腐心帷幕每次造成正数伤害后，对该行动中的每个目标至多触发一次额外固定伤害，数值等于目标当前咒波且不消耗咒波。第二阶段回合结束时，对距离 2 内每名冒险者造成等同于其诅咒区牌数的固定伤害。"},
+		&"blood_construct": {"name": "魔血构造体", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 16, "strength": 3, "agility": 4, "intelligence": 4, "weapon": {"name": "魔血脉冲", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE}, "reserve": {"name": "血肉巨爪", "damage": 5, "range": 1}, "military": 4, "variant_pools": ["warlock"], "variant_extra": ["warlock"], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "tags": ["aberration"], "art_index": 8, "trait": "魔血构造体每打出一张诅咒牌，获得 2 点咒波。正位且拥有咒波时，优先消耗全部咒波并倒转：切换为血肉巨爪，将力量改为 4、敏捷改为 1、智力改为 4，并按消耗前咒波显化至多 4 张临时畸变牌。正位、生命高于 5 且战场上没有存活血肉衍生物时，尝试在相邻空格召唤血肉衍生物；成功时失去 5 生命，没有空格时不失去生命且不召唤。逆位时，若有相邻存活非首领友军，优先吞噬单位列表中的第一名：目标死亡，构造体的生命上限和当前生命各提高目标原当前生命，并永久获得等同于目标当前武器基础伤害的伤害加值。逆位、咒波为 0、没有吞噬目标且本场尚未发动往生时，回复 10 生命，将 1 张血之业洗入牌库；往生每场战斗限一次。"},
+		&"corrupt_heart_veil": {"name": "腐心帷幕", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 157, "strength": 4, "agility": 1, "intelligence": 2, "weapon": {"name": "腐心福音", "damage": 3, "range": 6, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "military": 4, "variant_pools": ["warlock"], "variant_counts": {"warlock": 2}, "variant_extra": ["warlock", "warlock"], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD, CardIds.CURSE_INDUSTRY_GREED, CardIds.CURSE_INDUSTRY_CRIPPLE, CardIds.CURSE_INDUSTRY_DISEASE], "tags": ["boss", "aberration"], "art_index": 9, "trait": "第一阶段中，腐心帷幕由第二章怪物牌直接造成的属性伤害改为攻击距离自身超过 1 格的所有其他存活单位；每名实际受到正数伤害的单位额外获得 2 点咒波。第一阶段回合结束时，将所有相邻冒险者推开至多 3 格；从第 3 轮起标记福音，并在下次行动开始时先结算福音。福音结算后进入第二阶段。第二阶段回合开始时，将最远的冒险者拉近至多 3 格；并列时优先当前生命较低、行动顺序较早者。腐心帷幕每次造成正数伤害后，对该行动中的每个目标至多触发一次额外固定伤害，数值等于目标当前咒波且不消耗咒波。第二阶段回合结束时，对距离 2 内每名冒险者造成等同于其诅咒区牌数的固定伤害。"},
 		&"gray_bastion_paladin": {"name": "灰垒圣骑", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 57, "strength": 6, "agility": 5, "intelligence": 3, "weapon": {"name": "圣骑重剑", "damage": 5, "range": 1}, "military": 8, "tags": military + ["boss"], "art_index": 10, "trait": "战斗开始时拥有杯、盾、翼、剑 4 枚圣徽：杯使回合结束回复 4 生命；盾提供 2 点伤害减免；翼使最大 AP 和移动距离各 +1；剑使每回合第一次武器打击获得 +3 伤害加值。凯旋圣像生命降至 38、25、13、0 时依次移除杯、盾、翼、剑。灰垒圣骑首次受到致命伤害时保留 1 生命并排队合体；结算时若仍存活，清除原状态、护甲和全部牌区，变为军神圣骸并继承剩余圣徽。其当前生命和生命上限改为 75 加仍存活圣像的当前生命；若圣像对象仍存在，则移动到其所在格并移除圣像，没有圣像时原地变身。"},
 		&"triumph_statue": {"name": "凯旋圣像", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 47, "strength": 1, "agility": 1, "intelligence": 1, "weapon": {"name": "静默圣徽", "damage": 1, "range": 0}, "tags": ["support", "statue", "boss"], "art_index": 11, "trait": "凯旋圣像可以成为攻击目标，但不进入行动顺序。每次受到伤害后，生命降至 38、25、13、0 时分别熄灭灰垒圣骑的杯、盾、翼、剑圣徽；一次伤害跨越多个阈值时，依次熄灭所有被跨越的圣徽。"},
 		&"military_god_remains": {"name": "军神圣骸", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 77, "strength": 7, "agility": 6, "intelligence": 4, "weapon": {"name": "军神巨刃", "damage": 6, "range": 2}, "reserve": {"name": "圣骸辉光", "damage": 4, "range": 4, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "military": 8, "tags": military + ["boss"], "art_index": 10, "trait": "每次行动开始时，若仍有圣徽，按杯、盾、翼、剑的剩余顺序消耗 1 枚并发动对应奇迹：杯回复 12 生命；盾获得 12 护甲；翼向最近冒险者移动至多 3 格，然后将所有相邻冒险者推开 1 格；剑使用当前武器依次打击攻击范围内的所有存活冒险者。奇迹没有合法目标时仍消耗圣徽。奇迹结算后，军神圣骸在军神巨刃与圣骸辉光之间切换武器。"},

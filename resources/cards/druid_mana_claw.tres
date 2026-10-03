@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1")
+card_id = &"druid_008"
 card_name = "灵击"
 description = "对目标造成4点智力伤害。若你能支付1点法力，则自动支付，本次伤害+2。"
 card_text = "对目标造成4点智力伤害。若你能支付1点法力，则自动支付，本次伤害+2。"

@@ -221,7 +221,7 @@ func _test_reward_card_filtering() -> void:
 		var basic_card := load(card_path) as CardData
 		if basic_card == null or basic_card.can_appear_in_rewards():
 			_fail("ADVENTURE_DIAG: BASIC card is still reward eligible: %s" % card_path)
-		elif service.create_card_stack(card_path, "diag_basic", basic_card.card_class) != null:
+		elif service.create_card_stack(basic_card.card_id, "diag_basic", basic_card.card_class) != null:
 			_fail("ADVENTURE_DIAG: BASIC card passed reward claim validation: %s" % card_path)
 	for file_name in DirAccess.get_files_at("res://resources/cards/monster_cards"):
 		if not file_name.ends_with(".tres") or file_name.ends_with("_stack.tres"):
@@ -245,8 +245,9 @@ func _test_reward_card_filtering() -> void:
 			var candidates := service.get_card_candidates(card_class, rarity, 246810, card_class * 10 + rarity, 999)
 			for candidate in candidates:
 				candidate_count += 1
-				var card_path := str((candidate as Dictionary).get("path", ""))
-				var card := load(card_path) as CardData
+				var card_id := StringName((candidate as Dictionary).get("card_id", ""))
+				var card := CardRegistry.get_card(card_id)
+				var card_path := str(CardDefinitionIndex.PATHS.get(card_id, ""))
 				if card == null:
 					_fail("ADVENTURE_DIAG: reward candidate could not be loaded: %s" % card_path)
 					continue
@@ -445,22 +446,10 @@ func _test_save_round_trip() -> void:
 			hero_data.erase("strength_bonus")
 			hero_data.erase("agility_bonus")
 			hero_data.erase("intelligence_bonus")
-	var migrated := store._deserialize_run(v3_payload)
-	if migrated == null or migrated.save_version != PartyRunState.SAVE_VERSION \
-			or migrated.party.size() != v3_inventory_payloads.size() \
-			or not migrated.equipment_reward_drawn_paths.is_empty() \
-			or not migrated.equipment_reward_offers.is_empty() \
-			or not migrated.equipment_class_miss_streaks.is_empty():
-		_fail("ADVENTURE_DIAG: v3 save migration failed")
+	# Card-ID schema intentionally drops old-format import; menu handles warning and cleanup.
+	if store._deserialize_run(v3_payload) != null:
+		_fail("ADVENTURE_DIAG: obsolete v3 save must not be imported")
 		return
-	for index in range(migrated.party.size()):
-		var migrated_hero := migrated.party[index]
-		var migrated_inventory_payload := store._serialize_character(migrated_hero).get("inventory", []) as Array
-		if migrated_hero.reserve_weapon_equipment != null \
-			or migrated_hero.reserve_weapon_face != 0 \
-			or JSON.stringify(migrated_inventory_payload) != JSON.stringify(v3_inventory_payloads[index]):
-			_fail("ADVENTURE_DIAG: v3 reserve migration changed hero %d inventory or reserve state" % index)
-			return
 	print("ADVENTURE_DIAG: save round trip passed")
 
 

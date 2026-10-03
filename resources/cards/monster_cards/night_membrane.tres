@@ -7,6 +7,7 @@ script = ExtResource("2")
 kind = 13
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_011"
 card_name = "披夜薄膜"
 reward_eligible = false
 description = "使用者解放其附魔区中的所有显化牌，然后令目标失去等同于本次解放牌数 x2 的生命。若没有解放任何牌，则目标不会失去生命。"

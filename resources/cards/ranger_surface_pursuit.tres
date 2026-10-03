@@ -7,6 +7,7 @@
 
 [resource]
 script = ExtResource("1")
+card_id = &"ranger_021"
 card_name = "踏境追刃"
 description = "连击：你位于元素地表。使用近战配件进行1次武器打击，然后额外采集你所在格中的元素。"
 card_text = "连击：你位于元素地表。使用近战配件进行1次武器打击，然后额外采集你所在格中的元素。"

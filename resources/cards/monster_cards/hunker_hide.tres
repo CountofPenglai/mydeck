@@ -7,6 +7,7 @@ script = ExtResource("2")
 kind = 3
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_008"
 card_name = "蜷缩硬皮"
 reward_eligible = false
 description = "使用者获得 5 护甲。"

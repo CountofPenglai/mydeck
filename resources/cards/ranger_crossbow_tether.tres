@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card")
+card_id = &"ranger_002"
 card_name = "弩索牵引"
 description = "使用远程配件进行 1 次武器打击。目标存活时，将其朝你强制移动至多 1 格，然后采集目标最终所在格中的元素。"
 card_text = "使用远程配件进行 1 次武器打击。目标存活时，将其朝你强制移动至多 1 格，然后采集目标最终所在格中的元素。"

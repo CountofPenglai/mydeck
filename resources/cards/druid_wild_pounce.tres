@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1")
+card_id = &"druid_019"
 card_name = "逐野"
 description = "移动至多2格，然后进入变形状态。"
 card_text = "移动至多2格，然后进入变形状态。"

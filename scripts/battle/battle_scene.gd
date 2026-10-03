@@ -2170,7 +2170,7 @@ func _on_curse_action_pressed(curse: CurseInstance, action_id: String, selection
 		"hand_disease":
 			var diseases: Array[CardData] = []
 			for card in unit.hand:
-				if card != null and card.card_name == "病症":
+				if card != null and card.card_id == CardIds.CURSE_DISEASE:
 					diseases.append(card)
 			_show_curse_action_card_choices(curse, action_id, diseases)
 		"hand":

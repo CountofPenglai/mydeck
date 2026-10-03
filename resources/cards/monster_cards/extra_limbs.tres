@@ -10,6 +10,7 @@ kind = 10
 
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_006"
 card_name = "增生附肢"
 description = "按距离较近、当前生命较低、行动顺序较早的顺序，对使用者当前武器范围内的存活敌方循环分配 3 个伤害段。每段造成基础伤害 1、伤害类型与当前武器相同的属性伤害，并分别计算伤害加值。若某段的预定目标在该段结算前已经死亡，该段失效且不改选目标。"
 artwork = ExtResource("3")

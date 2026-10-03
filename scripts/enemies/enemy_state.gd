@@ -24,7 +24,7 @@ var behavior_state_id: StringName = &"normal"
 # 每次制定递增，供协作引用某次具体声明；不能用全局轮数替代不同敌人的行动版本。
 var intent_serial: int = 0
 var intent_plan := EnemyIntentPlan.new()
-var seen_card_names: PackedStringArray = []
+var seen_card_ids: PackedStringArray = []
 const MAX_HEALTH_PER_STRENGTH := 3
 const HEALTH_GROWTH_PER_STRENGTH_LEVEL := 1
 
@@ -207,8 +207,8 @@ func get_class_profile() -> int:
 
 
 func remember_seen_card(card: CardData) -> void:
-	if card != null and not seen_card_names.has(card.card_name):
-		seen_card_names.append(card.card_name)
+	if card != null and not seen_card_ids.has(card.card_id):
+		seen_card_ids.append(card.card_id)
 
 
 func reset_battle_runtime() -> void:
@@ -216,7 +216,7 @@ func reset_battle_runtime() -> void:
 	intent_serial = 0
 	active_weapon_index = 0
 	runtime_state.clear()
-	seen_card_names.clear()
+	seen_card_ids.clear()
 	intent_plan.clear()
 
 

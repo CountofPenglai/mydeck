@@ -26,10 +26,10 @@ func _ready() -> void:
 
 
 func _test_resources_are_common_and_reward_eligible(warrior: BattleUnitState) -> void:
-	var reward_paths: Dictionary = {}
+	var reward_ids: Dictionary = {}
 	var reward_service := AdventureRewardService.new()
 	for candidate in reward_service.get_card_candidates(CardEnums.CardClass.WARRIOR, CardEnums.Rarity.COMMON, 20260920, 4, 99):
-		reward_paths[str(candidate.get("path", ""))] = true
+		reward_ids[str(candidate.get("card_id", ""))] = true
 	for resource_name in [
 		"warrior_defensive_pursuit",
 		"warrior_unfinished_guard",
@@ -42,7 +42,7 @@ func _test_resources_are_common_and_reward_eligible(warrior: BattleUnitState) ->
 			_fail("WARRIOR_COMMON: missing common card %s" % resource_name)
 		elif card.rarity != CardEnums.Rarity.COMMON or not card.can_appear_in_rewards():
 			_fail("WARRIOR_COMMON: %s is not reward-eligible common" % resource_name)
-		elif not reward_paths.has(card.resource_path):
+		elif not reward_ids.has(str(card.card_id)):
 			_fail("WARRIOR_COMMON: %s is absent from actual Warrior common rewards" % resource_name)
 		for starter_card in warrior.draw_pile + warrior.hand + warrior.discard_pile:
 			if starter_card != null and starter_card.card_name == card.card_name:

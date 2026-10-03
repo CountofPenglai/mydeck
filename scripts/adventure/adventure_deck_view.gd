@@ -32,7 +32,7 @@ func _init() -> void:
 	card_list.add_theme_font_size_override("font_size", 16)
 	card_list.item_selected.connect(_select_card)
 	columns.add_child(card_list)
-	detail.custom_minimum_size = Vector2(336, 424)
+	detail.custom_minimum_size = Vector2(roundf(336 * CARD_CONTENT.WIDTH_SCALE), 424)
 	detail.pin_button.hide()
 	detail.close_button.hide()
 	detail.face_requested.connect(_toggle_face)

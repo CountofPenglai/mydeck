@@ -13,8 +13,8 @@ func query(class_filter: int = -1, rarity_filter: int = -1, search_text: String 
 	for card in cards:
 		if card == null:
 			continue
-		var key := card.resource_path if not card.resource_path.is_empty() else str(card.get_instance_id())
-		if seen.has(key):
+		var key := card.card_id
+		if key.is_empty() or seen.has(key):
 			continue
 		seen[key] = true
 		if class_filter >= 0:

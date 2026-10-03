@@ -20,7 +20,7 @@ enum TargetPreference {
 @export var required_tags: PackedStringArray = []
 @export var provided_tags: PackedStringArray = []
 @export var combo_bonus: int = 0
-@export var card_key: StringName
+@export var card_id: StringName
 @export var intent_ratings: Array[EnemyCardIntentRating] = []
 
 
@@ -31,13 +31,8 @@ func is_valid() -> bool:
 func matches_card(candidate: CardData) -> bool:
 	if card == null or candidate == null:
 		return false
-	if candidate == card:
-		return true
-	if not card.intent_card_key.is_empty():
-		# 有稳定种类标识时不得退回同名匹配，避免不同卡牌仅因显示名相同而互相替代。
-		return candidate.intent_card_key == card.intent_card_key
-	var expected_key := card_key if not card_key.is_empty() else StringName(card.card_name)
-	return not expected_key.is_empty() and expected_key == StringName(candidate.card_name)
+	return not card.card_id.is_empty() and candidate.card_id == card.card_id
+
 
 
 func get_intent_rating(category: int) -> EnemyCardIntentRating:

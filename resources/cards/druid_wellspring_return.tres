@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card")
+card_id = &"druid_018"
 card_name = "灵泉归流"
 description = "将至多5张法力区中的牌移回你的手牌，然后获得3点法力。"
 card_text = "将至多5张法力区中的牌移回你的手牌，然后获得3点法力。"

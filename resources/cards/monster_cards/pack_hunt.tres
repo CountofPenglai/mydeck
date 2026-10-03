@@ -7,6 +7,7 @@ script = ExtResource("2")
 kind = 2
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_012"
 card_name = "群猎"
 reward_eligible = false
 description = "使用者对目标进行一次武器打击。若目标与除使用者外的另一名存活友方单位相邻，该打击的每个伤害段获得 +2 伤害加值。"

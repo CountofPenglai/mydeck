@@ -8,6 +8,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"neutral_017"
 card_name = "藏锋再起"
 description = "你进行 1 次武器打击。\n\n连击：弃置 1 张手牌。你以 0 AP 进行 1 次武器打击。\n\n余势：从弃牌堆放逐 1 张牌。你以 0 AP 进行 1 次获得 +2 伤害加值的武器打击。"
 card_text = "连击：弃置 1 张手牌。进行 1 次武器打击。余势：从弃牌堆放逐 1 张牌。该次武器打击获得 +2 伤害加值。"

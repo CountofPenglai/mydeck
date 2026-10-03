@@ -14,6 +14,7 @@ func _exercise_catalog() -> void:
 	var script: Script = load("res://scripts/menu/card_catalog.gd")
 	var catalog: Resource = script.new()
 	var dual := CardData.new()
+	dual.card_id = &"test_dual"
 	dual.card_name = "测试正位"
 	dual.is_druid_dual_card = true
 	dual.inverted_name = "测试逆位"
@@ -22,6 +23,7 @@ func _exercise_catalog() -> void:
 	dual.inverted_resolution_rules = "逆位详细裁定"
 	dual.allowed_classes = PackedInt32Array([CardEnums.CardClass.WARRIOR, CardEnums.CardClass.DRUID])
 	var basic := CardData.new()
+	basic.card_id = &"test_basic"
 	basic.card_name = "基础样本"
 	basic.rarity = CardEnums.Rarity.BASIC
 	var cards: Array[CardData] = [dual, basic, dual]

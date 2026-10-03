@@ -7,6 +7,7 @@ script = ExtResource("2")
 kind = 12
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_005"
 card_name = "启明之瘤"
 reward_eligible = false
 description = "从使用者牌库底开始查找，将遇到的第一张具有畸变字段且不是本牌的牌置入附魔区并显化。没有合法牌时不执行。"

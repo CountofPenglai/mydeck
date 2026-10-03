@@ -5,7 +5,11 @@ func _ready() -> void:
 	var packed := load("res://scenes/adventure_map_scene.tscn") as PackedScene
 	for status in [AdventureSaveSchema.LoadStatus.UNSUPPORTED_SCHEMA, AdventureSaveSchema.LoadStatus.LEGACY_SAVE_DETECTED]:
 		var session := AdventureSessionService.new()
-		session.save_store = AdventureSaveStore.new("hex_diagnostic_startup_ui")
+		session.save_store = AdventureSaveStore.new("hex_diagnostic_startup_ui", "hex_diagnostic_startup_ui_legacy")
+		var previous_path := session.save_store.save_path if status == AdventureSaveSchema.LoadStatus.UNSUPPORTED_SCHEMA else session.save_store.legacy_save_path
+		var old_file := FileAccess.open(previous_path, FileAccess.WRITE)
+		old_file.store_string('{"version":999}')
+		old_file.close()
 		session.save_store.load_status = status
 		var scene := packed.instantiate() as AdventureMapScene
 		scene.session = session
@@ -14,15 +18,13 @@ func _ready() -> void:
 		_check(session.current_run == null and scene.modal_layer.visible, "incompatible save waits for an explicit choice")
 		_check(scene.map_view.room_nodes.is_empty(), "incompatible save cannot silently generate map")
 		scene._copy_seed()
-		if status == AdventureSaveSchema.LoadStatus.UNSUPPORTED_SCHEMA:
-			scene._confirm_new_run(99)
-			_check(session.current_run == null, "future schema cannot be overwritten through normal new-run control")
-			scene._begin_new_run_from_gate()
-			_check(session.current_run == null, "future schema cannot be overwritten through gate")
-		else:
-			scene._begin_new_run_from_gate()
-			_check(session.current_run != null and scene.run_state != null, "legacy gate can explicitly start isolated hex run")
-			_check(scene.map_view.room_nodes.size() == 48, "explicit new run appears immediately")
+		_check(scene._can_start_new_demo(), "map new-adventure entry ignores version mismatch")
+		scene._begin_new_run_from_gate()
+		_check(session.current_run == null, "map entry opens confirmation without creating progress")
+		_check(FileAccess.get_file_as_string(previous_path) == '{"version":999}', "map confirmation preserves files until accepted")
+		scene._confirm_new_run(99)
+		_check(session.current_run != null and scene.run_state != null, "map confirmation starts despite incompatible save")
+		_check(scene.map_view.room_nodes.size() == 48, "explicit new run appears immediately")
 		scene.free()
 		session.save_store.delete_save()
 		session.free()

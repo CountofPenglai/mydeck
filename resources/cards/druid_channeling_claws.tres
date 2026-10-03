@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"druid_004"
 card_name = "灵脉爪击"
 description = "抽2张牌，然后选择1张其他手牌移入你的法力区。"
 card_text = "抽2张牌，然后选择1张其他手牌移入你的法力区。"

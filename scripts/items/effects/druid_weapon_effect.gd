@@ -726,11 +726,5 @@ func _inject_corrosion(owner: BattleUnitState, enemy: BattleUnitState, runtime: 
 	var key := "corrosion_%d_%d" % [enemy.unit_id, controller.battle_round]
 	if runtime.get_flag(key): return
 	runtime.set_flag(key, true)
-	var curse := CardData.new()
-	curse.card_name = "咒害·蛊蚀"
-	curse.description = "本牌不能打出。持有者的回合结束时，若本牌仍在其手牌中，将本牌移入放逐区，然后持有者失去 1 点生命并获得 1 点咒波。"
-	curse.card_class = CardEnums.CardClass.NEUTRAL
-	curse.card_type = CardEnums.CardType.CURSE
-	curse.ap_cost = 99
-	curse.effect = DruidCorrosionCurseEffect.new()
+	var curse := CardRegistry.get_card(CardIds.CORROSION_HARM)
 	enemy.add_card_to_discard(curse, {"controller": controller, "reason": "corrosion_harm"})

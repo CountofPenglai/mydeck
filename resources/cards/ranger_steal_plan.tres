@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card")
+card_id = &"ranger_019"
 card_name = "窃取预案"
 description = "武器打击并检视目标手牌。匕首复制 1 张可复制牌加入手牌，本回合费用 -1 且打出后或回合结束时放逐；弩弃置目标 1 张手牌，然后抽 1 张。"
 artwork = ExtResource("2_art")

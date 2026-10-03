@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"druid_013"
 card_name = "根系洞察"
 description = "抽2张牌，获得1点法力。"
 card_text = "抽2张牌，获得1点法力。"

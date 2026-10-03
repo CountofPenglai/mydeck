@@ -7,6 +7,7 @@ script = ExtResource("2")
 kind = 6
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_007"
 card_name = "护群嘶鸣"
 reward_eligible = false
 description = "使用者选择一名友方单位；目标获得 4 护甲并抽 1 张牌。"

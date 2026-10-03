@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1")
+card_id = &"druid_015"
 card_name = "蓄灵"
 description = "获得3点护甲。你可以将1张其他手牌或弃牌堆中的牌移入你的法力区。"
 card_text = "获得3点护甲。你可以将1张其他手牌或弃牌堆中的牌移入你的法力区。"

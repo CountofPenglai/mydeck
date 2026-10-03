@@ -26,7 +26,7 @@ const MUTATION_FIELD_LABELS: Dictionary = {
 
 @export_group("Gameplay")
 # 同种副本共享此标识，改名不改变身份；实际消耗仍针对运行时选中的实体牌。
-@export var intent_card_key: StringName
+@export var card_id: StringName
 @export_enum("普通", "稀有", "史诗", "传说", "基础") var rarity: int = CardEnums.Rarity.COMMON
 @export var reward_eligible: bool = true
 @export_enum("中立", "战士", "法师", "游侠", "德鲁伊", "术士") var card_class: int = CardEnums.CardClass.NEUTRAL

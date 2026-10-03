@@ -401,7 +401,7 @@ func claim_pending_event_reward(action_id: String, hero_id: String, candidate_id
 			if candidate.is_empty() or str(candidate.get("hero_id", "")) != hero_id:
 				return _failure("该卡牌不属于所选角色的候选。")
 			var stack := reward_service.create_card_stack(
-				str(candidate.get("path", "")),
+				StringName(candidate.get("card_id", "")),
 				"%s_event_reward_%s" % [hero_id, candidate_id],
 				hero.character_data.character_class
 			)
@@ -462,7 +462,7 @@ func claim_reward_candidate(candidate_id: String, receiver_id: String = "") -> b
 		if hero == null:
 			return false
 		var stack := reward_service.create_card_stack(
-			str(card_data.get("path", "")),
+			StringName(card_data.get("card_id", "")),
 			"%s_reward_%s" % [hero.adventure_character_id, candidate_id],
 			hero.character_data.character_class
 		)
@@ -912,6 +912,8 @@ func buy_shop_entry(index: int) -> bool:
 	if index < 0 or index >= stock.size():
 		return false
 	var entry := stock[index]
+	if str(entry.get("kind", "")) == "card" and CardRegistry.get_card(StringName(entry.get("card_id", ""))) == null:
+		return false
 	if bool(entry.get("sold", false)) or not current_run.spend_gold(int(entry.get("price", 0))):
 		return false
 	var success := false
@@ -920,7 +922,7 @@ func buy_shop_entry(index: int) -> bool:
 		var hero := _get_hero(str(entry.get("hero_id", "")))
 		if hero != null:
 			var stack := reward_service.create_card_stack(
-				str(entry.get("path", "")),
+				StringName(entry.get("card_id", "")),
 				"%s_shop_%s_%d" % [hero.adventure_character_id, room.room_id, index],
 				hero.character_data.character_class
 			)
@@ -1106,7 +1108,7 @@ func resolve_current_event(option_id: String, selection_value: Variant = {}) -> 
 			var card := reward_service.get_random_card(hero.character_data.character_class, CardEnums.Rarity.EPIC, current_run.run_seed, room.room_id.hash())
 			if card != null:
 				var stack := reward_service.create_card_stack(
-					card.resource_path,
+					card.card_id,
 					"%s_fall_%s" % [hero.adventure_character_id, room.room_id],
 					hero.character_data.character_class
 				)

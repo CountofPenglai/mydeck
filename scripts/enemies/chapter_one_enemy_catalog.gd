@@ -3,24 +3,24 @@ class_name ChapterOneEnemyCatalog
 
 # 第一章敌人的数据工厂：组装属性、固定牌组配方、行为配置与资源，不在此实现通用 AI 规则。
 const BASIC_CARDS := [
-	"res://resources/cards/monster_cards/approach_bite.tres",
-	"res://resources/cards/monster_cards/drag_tear.tres",
-	"res://resources/cards/monster_cards/pack_hunt.tres",
-	"res://resources/cards/monster_cards/hunker_hide.tres",
-	"res://resources/cards/monster_cards/sewage_spit.tres",
-	"res://resources/cards/monster_cards/submerge.tres",
-	"res://resources/cards/monster_cards/guard_hiss.tres",
-	"res://resources/cards/monster_cards/empty_eye.tres",
+	CardIds.MONSTER_APPROACH_BITE,
+	CardIds.MONSTER_DRAG_TEAR,
+	CardIds.MONSTER_PACK_HUNT,
+	CardIds.MONSTER_HUNKER_HIDE,
+	CardIds.MONSTER_SEWAGE_SPIT,
+	CardIds.MONSTER_SUBMERGE,
+	CardIds.MONSTER_GUARD_HISS,
+	CardIds.MONSTER_EMPTY_EYE,
 ]
 const MUTATION_CARDS := [
-	"res://resources/cards/monster_cards/lashing_tentacle.tres",
-	"res://resources/cards/monster_cards/blood_mouth.tres",
-	"res://resources/cards/monster_cards/extra_limbs.tres",
-	"res://resources/cards/monster_cards/scorch_sac.tres",
-	"res://resources/cards/monster_cards/enlightened_tumor.tres",
-	"res://resources/cards/monster_cards/night_membrane.tres",
-	"res://resources/cards/monster_cards/irradiated_gland.tres",
-	"res://resources/cards/monster_cards/stampeding_feet.tres",
+	CardIds.MONSTER_LASHING_TENTACLE,
+	CardIds.MONSTER_BLOOD_MOUTH,
+	CardIds.MONSTER_EXTRA_LIMBS,
+	CardIds.MONSTER_SCORCH_SAC,
+	CardIds.MONSTER_ENLIGHTENED_TUMOR,
+	CardIds.MONSTER_NIGHT_MEMBRANE,
+	CardIds.MONSTER_IRRADIATED_GLAND,
+	CardIds.MONSTER_STAMPEDING_FEET,
 ]
 const MONSTER_CARD_ART := "res://assets/art/cards/monster_card_basic.svg"
 # 每项依次为倾向标签、可用行为池；当前为测试配置，切换行为状态不会重新生成牌组。
@@ -154,9 +154,7 @@ static func _make_deck_rule(basic_count: int, mutation_count: int, class_cards: 
 		var card := _make_enemy_class_card(str(card_id))
 		_append_fixed_card(rule, card)
 	for card_path in curse_cards:
-		var template := load(str(card_path)) as CardData
-		if template != null:
-			template.intent_card_key = StringName(card_path)
+		var template := CardRegistry.get_card(StringName(card_path))
 		var card := template.duplicate(true) as CardData if template != null else null
 		if card != null:
 			card.reward_eligible = false
@@ -175,41 +173,7 @@ static func _append_fixed_card(rule: EnemyDeckRule, card: CardData) -> void:
 
 
 static func _make_enemy_class_card(card_id: String) -> CardData:
-	var specs := {
-		"slam": ["猛击", "使用者对目标进行一次武器打击。结算后，若目标仍存活且使用者有护甲，向目标施加 1 层眩晕。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.SLAM, 0],
-		"charge": ["冲锋", "使用者向目标移动至多 2 格。移动后，若目标仍存活且位于使用者的有效攻击范围内，对其进行一次武器打击；否则不进行打击。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.CHARGE, 4],
-		"defensive_stance": ["防御架势", "使用者获得 6 护甲。", 2, CardEnums.TargetType.NONE, CardEnums.CardType.SKILL, CardEnums.DamageType.STRENGTH, ChapterOneEnemyClassCardEffect.Kind.DEFENSIVE_STANCE, 0],
-		"perilous_assault": ["险步突袭", "使用者对目标进行一次武器打击。结算后，若使用者与目标相邻，使用者远离目标移动 1 格；该移动不要求打击命中或造成伤害。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.PERILOUS_ASSAULT, 0],
-		"crossbow_tether": ["弩索牵引", "使用者对目标进行一次武器打击。若该打击造成正数伤害且目标仍存活，将目标向使用者拉近 1 格。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.CROSSBOW_TETHER, 4],
-		"verdant_strike": ["苍翠打击", "使用者对目标进行一次武器打击，然后按结算时的手牌数获得等量护甲，至多 5 护甲；手牌数包括本牌。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.VERDANT_STRIKE, 0],
-		"moonlight": ["月光", "若目标是友方单位，使其回复 4 生命；否则对目标造成 4 点智力伤害。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterOneEnemyClassCardEffect.Kind.MOONLIGHT, 3],
-		"rooted_insight": ["根系洞察", "使用者抽 2 张牌。", 1, CardEnums.TargetType.NONE, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterOneEnemyClassCardEffect.Kind.ROOTED_INSIGHT, 0],
-		"canopy_shape": ["蓄翠化形", "使用者获得 6 护甲，然后抽 1 张牌。", 2, CardEnums.TargetType.NONE, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterOneEnemyClassCardEffect.Kind.CANOPY_SHAPE, 0],
-		"wild_shape": ["野性变形", "使用者本回合获得 +2 伤害加值，然后抽 1 张牌。", 1, CardEnums.TargetType.NONE, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterOneEnemyClassCardEffect.Kind.WILD_SHAPE, 0],
-	}
-	var spec := specs.get(card_id, []) as Array
-	if spec.is_empty():
-		return null
-	var card := CardData.new()
-	card.intent_card_key = StringName("chapter_one:" + card_id)
-	card.card_name = str(spec[0])
-	card.description = str(spec[1])
-	card.ap_cost = int(spec[2])
-	card.target_type = int(spec[3])
-	card.card_type = int(spec[4])
-	card.damage_type = int(spec[5])
-	card.reward_eligible = false
-	card.rarity = CardEnums.Rarity.BASIC
-	card.card_class = CardEnums.CardClass.NEUTRAL
-	card.artwork = load(MONSTER_CARD_ART) as Texture2D
-	var range_value := int(spec[7])
-	if range_value > 0:
-		card.override_range = true
-		card.card_range = range_value
-	var effect := ChapterOneEnemyClassCardEffect.new()
-	effect.kind = int(spec[6])
-	card.effect = effect
-	return card
+	return CardRegistry.get_card(StringName(card_id))
 
 
 static func _make_slot(label: String, count: int, paths: Array) -> EnemyDeckSlot:
@@ -217,20 +181,12 @@ static func _make_slot(label: String, count: int, paths: Array) -> EnemyDeckSlot
 	slot.slot_label = label
 	slot.pick_count = mini(count, paths.size())
 	for path in paths:
-		var card := load(str(path)) as CardData
+		var card := CardRegistry.get_card(StringName(path))
 		if card == null:
 			continue
 		var entry := EnemyTacticalCardCatalog.create_entry(card)
 		slot.entries.append(entry)
 	return slot
-
-
-static func _base_card_score(card_name: String) -> int:
-	match card_name:
-		"蜷缩硬皮", "护群嘶鸣": return 8
-		"空目择食", "启明之瘤": return 12
-		"披夜薄膜": return 5
-		_: return 10
 
 
 static func _make_weapon(spec: Dictionary) -> EquipmentData:
@@ -256,13 +212,13 @@ static func _get_spec(id: StringName) -> Dictionary:
 	var specs := {
 		&"hungry_fish": {"name": "饥饿鱼人", "base_health": 9, "strength": 2, "agility": 4, "intelligence": 2, "weapon": {"name": "裂口爪", "damage": 3, "range": 2}, "basic": 8, "art_index": 0, "trait": "首次受到致命伤害时，饥饿鱼人不会死亡，而是在原地变为逆位鱼人：清除全部护甲和状态，将生命上限改为 7、力量改为 0、敏捷改为 2、武器基础伤害改为 3、攻击范围改为 1，并将当前生命恢复至上限。逆位鱼人最终死亡时，若最近的冒险者位于其当前攻击范围内，向该冒险者施加 2 层眩晕；否则不触发。"},
 		&"harpoon_fish": {"name": "鱼叉鱼人", "base_health": 13, "strength": 2, "agility": 6, "intelligence": 2, "weapon": {"name": "潮锈鱼叉", "damage": 4, "range": 2}, "basic": 8, "art_index": 2, "trait": "鱼叉鱼人位于水元素格时，敏捷 +3。每个自身回合至多一次，完成非强制移动后，若起点和终点中恰有一处是水元素格，获得 2 AP。"},
-		&"bandit_blade": {"name": "流寇刀手", "base_health": 9, "strength": 3, "agility": 7, "intelligence": 2, "weapon": {"name": "流寇弯刀", "damage": 3, "range": 1}, "basic": 6, "class_profile": CardEnums.CardClass.WARRIOR, "class_cards": ["slam", "charge"], "ai_profile": EnemyAIProfile.Preset.LOW_HEALTH_BERSERK, "art_index": 3, "trait": ""},
-		&"bandit_bow": {"name": "流寇弩手", "base_health": 8, "strength": 2, "agility": 8, "intelligence": 2, "weapon": {"name": "流寇轻弩", "damage": 3, "range": 4, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 6, "class_profile": CardEnums.CardClass.RANGER, "class_cards": ["perilous_assault", "crossbow_tether"], "ai_profile": EnemyAIProfile.Preset.RANGED_CONTROL, "art_index": 3, "trait": ""},
-		&"fish_priest": {"name": "鱼人祭司", "base_health": 19, "strength": 2, "agility": 5, "intelligence": 4, "weapon": {"name": "引潮杖", "damage": 2, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 8, "class_profile": CardEnums.CardClass.DRUID, "class_cards": ["verdant_strike", "moonlight"], "ai_profile": EnemyAIProfile.Preset.RANGED_CONTROL, "art_index": 4, "trait": "鱼人祭司的回合开始时，向其所在格施加水元素。只要战场上存在存活的鱼人祭司或大湖主祭，所有位于水元素格的敌方单位获得 +1 伤害加值，并在各自回合开始时回复 2 生命；多个祭司不会叠加该效果。"},
-		&"unclean_one": {"name": "不洁者", "base_health": 15, "strength": 3, "agility": 4, "intelligence": 3, "weapon": {"name": "污化肢体", "damage": 2, "range": 1}, "basic": 8, "curse_cards": ["res://resources/cards/curse_industry_blood.tres"], "art_index": 5, "trait": "每当不洁者打出诅咒牌后，若污化少于 4 层，获得 1 层污化：本场战斗的生命上限提高 2，永久获得 +1 伤害加值，然后回复 2 生命。污化最多 4 层。"},
-		&"fish_champion": {"name": "鱼人冠军", "base_health": 16, "strength": 4, "agility": 4, "intelligence": 2, "weapon": {"name": "潮痕大剑", "damage": 4, "range": 2}, "reserve": {"name": "浪脊长枪", "damage": 2, "range": 3}, "basic": 5, "class_profile": CardEnums.CardClass.WARRIOR, "class_cards": ["slam", "charge", "defensive_stance"], "ai_profile": EnemyAIProfile.Preset.LOW_HEALTH_BERSERK, "art_index": 6, "trait": "回合开始时，若鱼人冠军当前使用潮痕大剑，获得 1 势，最多 5 势。锁定意图时若仍使用大剑，则下次行动开始先切换为浪脊长枪并消耗全部势；若存在锁定目标且消耗至少 1 势，向该目标移动至多等同于势的格数，并使下一次攻击获得每点势 +2 伤害加值。没有锁定目标时仍切换武器并清空势，但不移动且不获得伤害加值。"},
+		&"bandit_blade": {"name": "流寇刀手", "base_health": 9, "strength": 3, "agility": 7, "intelligence": 2, "weapon": {"name": "流寇弯刀", "damage": 3, "range": 1}, "basic": 6, "class_profile": CardEnums.CardClass.WARRIOR, "class_cards": [CardIds.ENEMY_CH1_SLAM, CardIds.ENEMY_CH1_CHARGE], "ai_profile": EnemyAIProfile.Preset.LOW_HEALTH_BERSERK, "art_index": 3, "trait": ""},
+		&"bandit_bow": {"name": "流寇弩手", "base_health": 8, "strength": 2, "agility": 8, "intelligence": 2, "weapon": {"name": "流寇轻弩", "damage": 3, "range": 4, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 6, "class_profile": CardEnums.CardClass.RANGER, "class_cards": [CardIds.ENEMY_CH1_PERILOUS_ASSAULT, CardIds.ENEMY_CH1_CROSSBOW_TETHER], "ai_profile": EnemyAIProfile.Preset.RANGED_CONTROL, "art_index": 3, "trait": ""},
+		&"fish_priest": {"name": "鱼人祭司", "base_health": 19, "strength": 2, "agility": 5, "intelligence": 4, "weapon": {"name": "引潮杖", "damage": 2, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 8, "class_profile": CardEnums.CardClass.DRUID, "class_cards": [CardIds.ENEMY_CH1_VERDANT_STRIKE, CardIds.ENEMY_CH1_MOONLIGHT], "ai_profile": EnemyAIProfile.Preset.RANGED_CONTROL, "art_index": 4, "trait": "鱼人祭司的回合开始时，向其所在格施加水元素。只要战场上存在存活的鱼人祭司或大湖主祭，所有位于水元素格的敌方单位获得 +1 伤害加值，并在各自回合开始时回复 2 生命；多个祭司不会叠加该效果。"},
+		&"unclean_one": {"name": "不洁者", "base_health": 15, "strength": 3, "agility": 4, "intelligence": 3, "weapon": {"name": "污化肢体", "damage": 2, "range": 1}, "basic": 8, "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "art_index": 5, "trait": "每当不洁者打出诅咒牌后，若污化少于 4 层，获得 1 层污化：本场战斗的生命上限提高 2，永久获得 +1 伤害加值，然后回复 2 生命。污化最多 4 层。"},
+		&"fish_champion": {"name": "鱼人冠军", "base_health": 16, "strength": 4, "agility": 4, "intelligence": 2, "weapon": {"name": "潮痕大剑", "damage": 4, "range": 2}, "reserve": {"name": "浪脊长枪", "damage": 2, "range": 3}, "basic": 5, "class_profile": CardEnums.CardClass.WARRIOR, "class_cards": [CardIds.ENEMY_CH1_SLAM, CardIds.ENEMY_CH1_CHARGE, CardIds.ENEMY_CH1_DEFENSIVE_STANCE], "ai_profile": EnemyAIProfile.Preset.LOW_HEALTH_BERSERK, "art_index": 6, "trait": "回合开始时，若鱼人冠军当前使用潮痕大剑，获得 1 势，最多 5 势。锁定意图时若仍使用大剑，则下次行动开始先切换为浪脊长枪并消耗全部势；若存在锁定目标且消耗至少 1 势，向该目标移动至多等同于势的格数，并使下一次攻击获得每点势 +2 伤害加值。没有锁定目标时仍切换武器并清空势，但不移动且不获得伤害加值。"},
 		&"kraken": {"name": "克拉肯", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 48, "strength": 3, "agility": 2, "intelligence": 3, "weapon": {"name": "群腕", "damage": 2, "range": 2}, "basic": 8, "mutation": 2, "art_index": 7, "trait": "回合开始时，若克拉肯当前生命高于生命上限的 66%，额外抽 2 张牌并将当前 AP 乘 3；否则若高于 33%，额外抽 1 张牌并将当前 AP 乘 2；否则当前 AP 不变。"},
-		&"high_priest": {"name": "大湖主祭", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 66, "strength": 3, "agility": 5, "intelligence": 4, "weapon": {"name": "大湖权杖", "damage": 2, "range": 4, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 5, "mutation": 1, "class_profile": CardEnums.CardClass.DRUID, "class_cards": ["verdant_strike", "moonlight", "rooted_insight", "canopy_shape", "wild_shape"], "curse_cards": ["res://resources/cards/curse_industry_blood.tres", "res://resources/cards/curse_industry_universal_love.tres"], "art_index": 8, "trait": "大湖主祭的回合开始时，向其所在格施加水元素。只要战场上存在存活的鱼人祭司或大湖主祭，所有位于水元素格的敌方单位获得 +1 伤害加值，并在各自回合开始时回复 2 生命。每当除大湖主祭外的敌方单位最终死亡时，大湖主祭清除全部状态、全部咒波和全部敌人运行时状态，然后失去 5 生命。"},
+		&"high_priest": {"name": "大湖主祭", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 66, "strength": 3, "agility": 5, "intelligence": 4, "weapon": {"name": "大湖权杖", "damage": 2, "range": 4, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 5, "mutation": 1, "class_profile": CardEnums.CardClass.DRUID, "class_cards": [CardIds.ENEMY_CH1_VERDANT_STRIKE, CardIds.ENEMY_CH1_MOONLIGHT, CardIds.ENEMY_CH1_ROOTED_INSIGHT, CardIds.ENEMY_CH1_CANOPY_SHAPE, CardIds.ENEMY_CH1_WILD_SHAPE], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD, CardIds.CURSE_INDUSTRY_UNIVERSAL_LOVE], "art_index": 8, "trait": "大湖主祭的回合开始时，向其所在格施加水元素。只要战场上存在存活的鱼人祭司或大湖主祭，所有位于水元素格的敌方单位获得 +1 伤害加值，并在各自回合开始时回复 2 生命。每当除大湖主祭外的敌方单位最终死亡时，大湖主祭清除全部状态、全部咒波和全部敌人运行时状态，然后失去 5 生命。"},
 		&"abyss_scale": {"name": "渊鳞", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 85, "strength": 5, "agility": 11, "intelligence": 3, "weapon": {"name": "渊鳞长躯", "damage": 3, "range": 3}, "reserve": {"name": "深渊利齿", "damage": 4, "range": 1}, "basic": 6, "mutation": 4, "art_index": 9, "trait": "战斗开始时，为所有存活冒险者建立一个共享的 16 点共有护甲池。冒险者受到伤害时，抵挡、伤害减免和个人护甲先结算，共有护甲再吸收剩余伤害；忽略护甲的伤害不消耗该池。护甲池归零时，渊鳞进入第二阶段：切换为深渊利齿，并将战场所有地形改为深渊。渊鳞每个回合结束时先失去 3 生命；若仍存活且处于第二阶段，再获得 3 护甲。"},
 	}
 	return (specs.get(id, {}) as Dictionary).duplicate(true)

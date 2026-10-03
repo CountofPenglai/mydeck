@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"druid_010"
 card_name = "法脉寄生"
 description = "对另一名目标施加【根系】，然后将本牌移入你的法力区。"
 card_text = "对另一名目标施加【根系】，然后将本牌移入你的法力区。\n【法力区】本牌提供X点法力，X等于战场上具有【根系】的角色数量。"

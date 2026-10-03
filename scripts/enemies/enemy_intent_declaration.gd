@@ -9,7 +9,7 @@ enum TargetTiming { EXECUTION, DECLARATION_UNIT, DECLARATION_AREA }
 @export var mode: int = Mode.WAIT
 @export var category: int = -1
 @export var behavior_id: StringName
-@export var card_key: StringName
+@export var card_id: StringName
 @export var card_label: String
 @export var target_selection_timing: int = TargetTiming.EXECUTION
 @export var target_ids: PackedInt64Array = []
@@ -30,7 +30,7 @@ var failure_reason: StringName
 # 旧合并模型必须同时匹配目标和协作约束，不能仅凭类别相同吞掉另一份承诺。
 func compatible_with(other: EnemyIntentDeclaration) -> bool:
 	return other != null and mode == other.mode and category == other.category \
-		and card_key == other.card_key and behavior_id == other.behavior_id \
+		and card_id == other.card_id and behavior_id == other.behavior_id \
 		and target_selection_timing == other.target_selection_timing \
 		and target_ids == other.target_ids and target_cells == other.target_cells \
 		and coordination_id == other.coordination_id \

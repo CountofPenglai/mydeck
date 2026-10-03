@@ -35,14 +35,14 @@ static func candidates(controller: BattleController, unit: BattleUnitState) -> A
 		if specific_key.is_empty() and not POOLS.has(behavior_id):
 			continue
 		for card in unit.hand:
-			if card == null or card.intent_card_key.is_empty() or (not specific_key.is_empty() and card.intent_card_key != specific_key):
+			if card == null or card.card_id.is_empty() or (not specific_key.is_empty() and card.card_id != specific_key):
 				continue
 			var entry := EnemyIntentPlanner._find_pool_entry(unit, card)
 			var ratings: Array[EnemyCardIntentRating] = entry.intent_ratings if entry != null else EnemyTacticalCardCatalog.create_entry(card).intent_ratings
 			for rating in ratings:
 				if specific_key.is_empty() and int(POOLS[behavior_id]) >= 0 and rating.category != int(POOLS[behavior_id]):
 					continue
-				var key := "%s:%d" % [card.intent_card_key, rating.category]
+				var key := "%s:%d" % [card.card_id, rating.category]
 				# 同种牌的多个实体只产生一份类别候选；可使用几次由规划器的虚拟实体记账决定。
 				if seen.has(key):
 					continue
@@ -50,18 +50,18 @@ static func candidates(controller: BattleController, unit: BattleUnitState) -> A
 				var declaration := EnemyIntentDeclaration.new()
 				declaration.mode = EnemyIntentDeclaration.Mode.CORE
 				declaration.category = rating.category
-				declaration.card_key = card.intent_card_key
+				declaration.card_id = card.card_id
 				declaration.card_label = card.card_name
 				declaration.behavior_id = &"card"
 				_apply_options(controller, unit, card, declaration)
 				result.append(declaration)
 	result.sort_custom(func(a: EnemyIntentDeclaration, b: EnemyIntentDeclaration) -> bool:
-		return a.category < b.category if a.category != b.category else str(a.card_key) < str(b.card_key))
+		return a.category < b.category if a.category != b.category else str(a.card_id) < str(b.card_id))
 	return result
 
 
 static func _apply_options(controller: BattleController, unit: BattleUnitState, card: CardData, declaration: EnemyIntentDeclaration) -> void:
-	var options: Dictionary = unit.enemy_state.enemy_data.behavior_options.get(card.intent_card_key, {})
+	var options: Dictionary = unit.enemy_state.enemy_data.behavior_options.get(card.card_id, {})
 	declaration.target_selection_timing = int(options.get("target_timing", EnemyIntentDeclaration.TargetTiming.EXECUTION))
 	declaration.coordination_id = StringName(options.get("coordination_id", ""))
 	declaration.required_coordination_tag = StringName(options.get("requires", ""))
@@ -90,7 +90,7 @@ static func base_weight(unit: BattleUnitState, declaration: EnemyIntentDeclarati
 		return 0.0
 	var weight: float = BASE_WEIGHTS[declaration.category]
 	if declaration.mode == EnemyIntentDeclaration.Mode.CORE:
-		var cards := EnemyIntentCardMatcher.find_in_hand(unit, declaration.card_key)
+		var cards := EnemyIntentCardMatcher.find_in_hand(unit, declaration.card_id)
 		if not cards.is_empty():
 			var entry := EnemyIntentPlanner._find_pool_entry(unit, cards[0])
 			var rating := entry.get_intent_rating(declaration.category) if entry != null else null

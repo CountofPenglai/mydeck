@@ -5,6 +5,7 @@
 
 [resource]
 script = ExtResource("1")
+card_id = &"druid_011"
 card_name = "植根"
 description = "对目标施加【根系】。所有具有【根系】的友方角色各获得2点护甲。"
 card_text = "对目标施加【根系】。所有具有【根系】的友方角色各获得2点护甲。"

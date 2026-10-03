@@ -1026,8 +1026,7 @@ func _show_reward_modal() -> void:
 				_hero_name(str(card_data.get("hero_id", ""))),
 			]
 			button.disabled = selected or claimed_cards.size() >= max_cards
-			var card_path := str(card_data.get("path", ""))
-			var card := load(card_path) as CardData if ResourceLoader.exists(card_path) else null
+			var card := CardRegistry.get_card(StringName(card_data.get("card_id", "")))
 			if card != null:
 				button.tooltip_text = RulesTextFormatter.format_card(card)
 			button.pressed.connect(_claim_reward.bind(candidate_id))
@@ -1765,7 +1764,7 @@ func _enter_next_floor() -> void:
 
 func _start_new_run() -> void:
 	if not _can_start_new_demo():
-		_show_status("该存档版本不受支持，不能新建以免覆盖。")
+		_show_status("冒险服务尚未就绪。")
 		return
 	var seed_value := int(seed_edit.text) if seed_edit.text.is_valid_int() else 0
 	_show_new_run_confirmation(seed_value)
@@ -1773,7 +1772,7 @@ func _start_new_run() -> void:
 
 func _start_random_run() -> void:
 	if not _can_start_new_demo():
-		_show_status("该存档版本不受支持，不能新建以免覆盖。")
+		_show_status("冒险服务尚未就绪。")
 		return
 	_show_new_run_confirmation(0)
 
@@ -1789,7 +1788,7 @@ func _show_new_run_confirmation(seed_value: int) -> void:
 	modal_title.text = "开始新冒险"
 	_clear_children(modal_body)
 	var label := Label.new()
-	label.text = "当前继续进度会被覆盖。%s" % ("" if seed_value == 0 else "\n新冒险种子：%d" % seed_value)
+	label.text = "当前进度及备份（含不兼容存档）将被删除，此操作不可恢复。%s" % ("" if seed_value == 0 else "\n新冒险种子：%d" % seed_value)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(label)
 	var confirm := Button.new()
@@ -1800,11 +1799,11 @@ func _show_new_run_confirmation(seed_value: int) -> void:
 
 
 func _confirm_new_run(seed_value: int) -> void:
-	var new_run := session.start_new_demo(seed_value)
-	if new_run == null:
-		_show_status("不能开始新冒险：当前存档受保护。")
+	var result := session.start_new_game(seed_value, true)
+	if not result.ok:
+		_show_status(result.message)
 		return
-	run_state = new_run
+	run_state = session.current_run
 	selected_room_id = run_state.floor_state.current_room_id
 	_hide_modal()
 	_refresh()
@@ -1814,19 +1813,14 @@ func _show_start_required() -> void:
 	if modal_layer == null:
 		return
 	var load_status := session.save_store.load_status
-	if load_status == AdventureSaveSchema.LoadStatus.UNSUPPORTED_SCHEMA:
-		_show_simple_modal(
-			"未来版本存档受保护",
-			"检测到不受支持的新版本存档；不会读取或覆盖它。请使用兼容版本打开。",
-			"关闭",
-			_hide_modal
-		)
-		return
 	var description := "当前新存档无法继续加载。"
-	if load_status == AdventureSaveSchema.LoadStatus.LEGACY_SAVE_DETECTED:
-		description = "检测到旧版 adventure_run 存档，已隔离且不会被读取或改写。"
+	if load_status == AdventureSaveSchema.LoadStatus.UNSUPPORTED_SCHEMA:
+		description = "存档版本不兼容，无法继续；仍可开始新冒险。"
+	elif load_status == AdventureSaveSchema.LoadStatus.LEGACY_SAVE_DETECTED:
+		description = "检测到旧版存档，无法继续；仍可开始新冒险。"
 	elif load_status == AdventureSaveSchema.LoadStatus.CORRUPT_SAVE:
 		description = "当前新存档损坏且没有可用备份；可开始一个全新的 Demo。"
+	description += "\n确认开始前不会删除现有进度。"
 	_show_simple_modal(
 		"需要开始新的冒险",
 		description,
@@ -1836,19 +1830,11 @@ func _show_start_required() -> void:
 
 
 func _begin_new_run_from_gate() -> void:
-	var new_run := session.start_new_demo()
-	if new_run == null:
-		_show_status("不能开始新冒险：当前存档受保护。")
-		return
-	run_state = new_run
-	selected_room_id = run_state.floor_state.current_room_id
-	_hide_modal()
-	_refresh()
+	_show_new_run_confirmation(0)
 
 
 func _can_start_new_demo() -> bool:
-	return session != null and session.save_store != null \
-		and session.save_store.load_status != AdventureSaveSchema.LoadStatus.UNSUPPORTED_SCHEMA
+	return session != null and session.save_store != null
 
 
 func _copy_seed() -> void:

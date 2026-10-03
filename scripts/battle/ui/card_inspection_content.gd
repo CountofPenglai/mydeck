@@ -7,6 +7,7 @@ signal face_requested
 
 const FACE := preload("res://scripts/battle/ui/card_face.gd")
 const INK := BattleTheme.INK
+const WIDTH_SCALE := 0.85
 var face := FACE.new()
 var title := Label.new()
 var pin_button := Button.new()
@@ -30,14 +31,24 @@ func _init() -> void:
 	name = "CardInspectionContent"
 	theme = BattleTheme.create()
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	var backdrop := Panel.new()
+	var backdrop := TextureRect.new()
+	backdrop.name = "FadedBackdrop"
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = BattleTheme.PAPER
-	panel_style.border_color = BattleTheme.EDGE
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(5)
-	backdrop.add_theme_stylebox_override("panel", panel_style)
+	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.025, 0.055, 0.945, 0.975, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(BattleTheme.PAPER, 0.0), Color(BattleTheme.PAPER, 0.5),
+		Color(BattleTheme.PAPER, 0.86), Color(BattleTheme.PAPER, 0.86),
+		Color(BattleTheme.PAPER, 0.5), Color(BattleTheme.PAPER, 0.0),
+	])
+	var background_texture := GradientTexture2D.new()
+	background_texture.width = 256
+	background_texture.height = 1
+	background_texture.fill_from = Vector2.ZERO
+	background_texture.fill_to = Vector2.RIGHT
+	background_texture.gradient = gradient
+	backdrop.texture = background_texture
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title.name = "FullCardTitle"
@@ -60,9 +71,9 @@ func _init() -> void:
 	rules_background.name = "RulesBackground"
 	rules_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var paper := StyleBoxFlat.new()
-	paper.bg_color = BattleTheme.PAPER
-	paper.border_color = BattleTheme.EDGE
-	paper.set_border_width_all(1)
+	paper.bg_color = Color.TRANSPARENT
+	paper.border_color = Color(INK, 0.18)
+	paper.border_width_top = 1
 	rules_background.add_theme_stylebox_override("panel", paper)
 	add_child(rules_background)
 	scroll.name = "RulesScroll"

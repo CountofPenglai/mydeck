@@ -5,6 +5,8 @@ var failures := 0
 class FailingStore extends AdventureSaveStore:
 	func save_run(_run: PartyRunState) -> Error:
 		return ERR_CANT_CREATE
+	func replace_with_new_run(_run: PartyRunState) -> Error:
+		return ERR_CANT_CREATE
 
 func _ready() -> void:
 	if "--limited-save-child" in OS.get_cmdline_user_args():
@@ -96,12 +98,15 @@ func _check_lifecycle(session: AdventureSessionService) -> void:
 	session.save_store = store
 	_check(FileAccess.get_file_as_string(store.save_path) == bytes, "failed operations keep disk bytes")
 	_check_checkpoint(session)
-	# Unknown backups must protect even a valid primary and a stale load_status.
+	# Incompatible backups block Continue, never a confirmed fresh adventure.
 	_write(store.backup_path, '{"version":999}')
-	_check(not session.call("get_menu_state").can_start, "future backup protects new-game entry")
+	_check(session.call("get_menu_state").can_start, "future backup must not block new-game entry")
+	_check(not session.call("start_new_game", 123, false).ok, "future backup replacement requires confirmation")
+	_check(FileAccess.get_file_as_string(store.backup_path) == '{"version":999}', "cancel preserves future backup")
 	result = session.call("start_new_game", 123, true)
-	_check(not result.ok, "confirmed overwrite cannot replace future backup")
-	_check(FileAccess.get_file_as_string(store.backup_path) == '{"version":999}', "future backup preserved")
+	_check(result.ok, "confirmed new game replaces future backup")
+	_check(not FileAccess.file_exists(store.backup_path), "previous adventure backup removed")
+	_check(session.call("get_menu_state").can_continue, "fresh adventure immediately continuable")
 	store.delete_save()
 	_write(store.save_path, "broken")
 	session.current_run = store.load_run()
@@ -114,8 +119,7 @@ func _check_lifecycle(session: AdventureSessionService) -> void:
 	session.current_run = store.load_run()
 	_check(not session.call("start_new_game", 123, false).ok, "legacy requires explicit new slot")
 	_check(session.call("start_new_game", 123, true).ok, "legacy allows confirmed new slot")
-	_check(FileAccess.get_file_as_string(store.legacy_save_path) == '{"version":6}', "legacy file untouched")
-	DirAccess.remove_absolute(store.legacy_save_path)
+	_check(not FileAccess.file_exists(store.legacy_save_path), "confirmed new adventure removes legacy progress")
 	# Make valid backup then corrupt primary; restoration remains continuable.
 	store.save_run(session.current_run)
 	_write(store.save_path, "broken")

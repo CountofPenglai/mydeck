@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1")
+card_id = &"warrior_021"
 card_name = "转锋斩"
 description = "对 1 名敌人进行 1 次武器打击，然后切换武器。若切换成功，对切换后武器射程内所有敌人造成 1 点固定伤害。"
 card_text = "对 1 名敌人进行 1 次武器打击，然后切换武器。若切换成功，对切换后武器射程内所有敌人造成 1 点固定伤害。"

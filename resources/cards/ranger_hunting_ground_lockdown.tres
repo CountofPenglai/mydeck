@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://resources/cards/ranger_hunting_ground_lockdown_effect.tres" id="3"]
 [resource]
 script = ExtResource("1")
+card_id = &"ranger_012"
 card_name = "猎场封锁"
 description = "选择 1 个武器配件及其射程内敌人的攻击意图。使该意图 AP 预算 -1，获得实际减少的 AP，然后使用该配件打击该敌人。"
 card_text = "选择 1 个武器配件及其射程内敌人的攻击意图。使该意图 AP 预算 -1，并获得实际减少的 AP，然后使用所选配件进行 1 次武器打击。"

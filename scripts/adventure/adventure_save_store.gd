@@ -8,10 +8,14 @@ var legacy_save_path: String
 var legacy_backup_path: String
 var load_status: AdventureSaveSchema.LoadStatus = AdventureSaveSchema.LoadStatus.NONE
 var legacy_save_detected := false
+var cleanup_message := ""
 
 
-func _init(slot_name: String = AdventureSaveSchema.SLOT_NAME, legacy_slot_name: String = AdventureSaveSchema.LEGACY_SLOT_NAME) -> void:
+func _init(slot_name: String = AdventureSaveSchema.SLOT_NAME, legacy_slot_name: String = "") -> void:
 	var safe_slot := slot_name.validate_filename()
+	# 自定义槽位（尤其诊断）不得默认关联玩家的全局旧档；需要跨槽位时显式传入。
+	if legacy_slot_name.is_empty():
+		legacy_slot_name = AdventureSaveSchema.LEGACY_SLOT_NAME if safe_slot == AdventureSaveSchema.SLOT_NAME else safe_slot + "_legacy"
 	var safe_legacy_slot := legacy_slot_name.validate_filename()
 	save_path = "user://%s.json" % safe_slot
 	temp_path = "user://%s.tmp" % safe_slot
@@ -27,6 +31,8 @@ func save_run(run_state: PartyRunState) -> Error:
 		load_status = AdventureSaveSchema.LoadStatus.UNSUPPORTED_SCHEMA
 		return ERR_FILE_UNRECOGNIZED
 	var payload := _serialize_run(run_state)
+	if not CardSaveReferences.validate(payload):
+		return ERR_INVALID_DATA
 	var contents := JSON.stringify(payload, "\t")
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
@@ -58,6 +64,27 @@ func save_run(run_state: PartyRunState) -> Error:
 		if restore_error != OK:
 			return restore_error
 	return commit_error
+
+
+func get_slot_paths() -> Array[String]:
+	return [save_path, backup_path, temp_path, legacy_save_path, legacy_backup_path]
+
+
+func has_existing_progress() -> bool:
+	for path in get_slot_paths():
+		if FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path):
+			return true
+	return false
+
+
+# 此入口只由已完成覆盖确认的新冒险流程调用，允许替换不兼容版本。
+func replace_with_new_run(run_state: PartyRunState) -> Error:
+	if run_state == null:
+		return ERR_INVALID_PARAMETER
+	var payload := _serialize_run(run_state)
+	if AdventureSaveSchema.get_payload_status(payload) != AdventureSaveSchema.PayloadStatus.CURRENT:
+		return ERR_INVALID_DATA
+	return AdventureNewRunSave.replace(self, JSON.stringify(payload, "\t"))
 
 
 
@@ -196,8 +223,10 @@ func _serialize_run(run_state: PartyRunState) -> Dictionary:
 
 func _deserialize_run(data: Dictionary) -> PartyRunState:
 	var source_version := int(data.get("version", 0))
-	if source_version < 3 or source_version > PartyRunState.SAVE_VERSION:
+	if source_version != PartyRunState.SAVE_VERSION or not CardSaveReferences.validate(data):
 		return null
+	data = data.duplicate(true)
+	CardSaveReferences.refresh_labels(data)
 	var result := PartyRunState.new()
 	result.save_version = PartyRunState.SAVE_VERSION
 	result.run_seed = int(data.get("run_seed", 0))
@@ -224,8 +253,9 @@ func _deserialize_run(data: Dictionary) -> PartyRunState:
 	for hero_data in data.get("party", []):
 		if hero_data is Dictionary:
 			var hero := _deserialize_character(hero_data)
-			if hero != null:
-				result.party.append(hero)
+			if hero == null:
+				return null
+			result.party.append(hero)
 	var floor_data := data.get("floor", {}) as Dictionary
 	if not floor_data.is_empty():
 		result.floor_state = AdventureFloorState.from_dict(floor_data)
@@ -265,7 +295,7 @@ func _serialize_character(hero: CharacterState) -> Dictionary:
 	for stack in hero.deck:
 		if stack != null and stack.card_data != null:
 			deck_data.append({
-				"card": stack.card_data.resource_path,
+				"card_id": str(stack.card_data.card_id),
 				"count": stack.count,
 				"id": stack.stack_id,
 			})
@@ -351,12 +381,9 @@ func _deserialize_character(data: Dictionary) -> CharacterState:
 	for stack_data in data.get("deck", []):
 		if not (stack_data is Dictionary):
 			continue
-		var card_path := str(stack_data.get("card", ""))
-		if card_path.is_empty() or not ResourceLoader.exists(card_path):
-			continue
-		var card := load(card_path) as CardData
+		var card := CardRegistry.get_card(StringName(stack_data.get("card_id", "")))
 		if card == null:
-			continue
+			return null
 		var stack := CardStack.new()
 		stack.card_data = card
 		stack.count = int(stack_data.get("count", 1))

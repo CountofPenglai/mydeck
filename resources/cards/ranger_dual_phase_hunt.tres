@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card")
+card_id = &"ranger_004"
 card_name = "双相猎影"
 description = "进入潜行，分别获得一次进攻续接和一次防御续接：主动攻击破隐或敌方行动被潜行抵消后，可各重新进入潜行一次。两次耗尽或下回合结束时弃置。"
 artwork = ExtResource("2_art")

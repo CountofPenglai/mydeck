@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://resources/cards/ranger_overdrawn_inspiration_effect.tres" id="3"]
 [resource]
 script = ExtResource("1")
+card_id = &"ranger_014"
 card_name = "透支灵感"
 description = "你抽 2 张牌。\n\n连击：无条件。你以 0 AP 抽 2 张牌，并增加 2 点弃牌债务；本回合结束时，你按手牌顺序弃置至多等同于累计债务的牌，然后清空债务。"
 card_text = "连击：无条件。抽 2 张牌。若以连击模式打出，抽牌后增加 2 点弃牌债务；本回合结束时，按手牌顺序弃置至多等同于累计债务的牌，然后清空债务。"

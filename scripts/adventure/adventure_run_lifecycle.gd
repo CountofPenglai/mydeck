@@ -11,7 +11,7 @@ static func get_menu_state(session: AdventureSessionService) -> Dictionary:
 	var active := run != null and not run.run_failed and not run.run_complete
 	var reason := ""
 	if blocked:
-		reason = "该存档版本不受支持，不会覆盖。请使用匹配的游戏版本。"
+		reason = "该存档版本不受支持，无法继续；可以开始新冒险，确认后将删除旧进度及备份。"
 	elif run != null and run.run_failed:
 		reason = "本次冒险已失败。可以开始新的冒险。"
 	elif run != null and run.run_complete:
@@ -21,11 +21,13 @@ static func get_menu_state(session: AdventureSessionService) -> Dictionary:
 			AdventureSaveSchema.LoadStatus.CORRUPT_SAVE:
 				reason = "存档及备份无法读取。开始游戏将重建当前存档。"
 			AdventureSaveSchema.LoadStatus.LEGACY_SAVE_DETECTED:
-				reason = "检测到旧版存档。新冒险使用独立存档，不会删除旧文件。"
+				reason = "检测到旧版存档。可以开始新冒险，确认后将删除旧进度及备份。"
 			_:
 				reason = "尚无冒险进度。开始一段新的旅程。"
 	elif store.load_status == AdventureSaveSchema.LoadStatus.RESTORED_BACKUP:
 		reason = "已从有效备份恢复冒险进度。"
+	if not store.cleanup_message.is_empty():
+		reason = store.cleanup_message + "\n" + reason
 	var summary := ""
 	if run != null and run.floor_state != null:
 		summary = "第 %d / %d 章 · 危险 %d\n%s" % [
@@ -34,8 +36,8 @@ static func get_menu_state(session: AdventureSessionService) -> Dictionary:
 		]
 	return {
 		"can_continue": active and not blocked,
-		"can_start": not blocked,
-		"requires_confirmation": run != null or store.has_save() or store.has_legacy_save(),
+		"can_start": true,
+		"requires_confirmation": run != null or store.has_existing_progress(),
 		"reason": reason, "summary": summary,
 	}
 
@@ -71,9 +73,9 @@ static func start_new_game(session: AdventureSessionService, seed_value: int = 0
 	var candidate := build_run(seed_value, session.definition)
 	if candidate == null:
 		return _failure("无法加载初始队伍。")
-	var error := session.save_store.save_run(candidate)
+	var error := session.save_store.replace_with_new_run(candidate)
 	if error != OK:
-		return _failure("保存新冒险失败：%s" % error_string(error))
+		return _failure("保存新冒险失败：%s\n%s" % [error_string(error), session.save_store.cleanup_message])
 	session.current_run = candidate
 	session.pending_battle_scenario = null
 	session.state_changed.emit()

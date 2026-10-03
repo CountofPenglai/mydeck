@@ -10,6 +10,7 @@ kind = 16
 
 [resource]
 script = ExtResource("1")
+card_id = &"neutral_018"
 card_name = "辐照咒害"
 description = "不可打出。战斗结束时清除。"
 artwork = ExtResource("3")

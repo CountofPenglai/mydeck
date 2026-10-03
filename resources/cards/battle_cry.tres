@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"warrior_005"
 card_name = "临阵怒喝"
 description = "你磨 2 张牌，给予武器范围内 1 名敌人 3 层眩晕，然后自动切换武器。若目标在眩晕结算前死亡，不施加眩晕；若没有可切换武器，仍结算其他效果。"
 artwork = ExtResource("2_scroll")

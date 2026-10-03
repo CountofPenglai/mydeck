@@ -21,7 +21,7 @@ static func evaluate(controller: BattleController, unit: BattleUnitState, candid
 			return unavailable
 		return {"available": true, "weight": 1.0, "cost": controller.config.basic_attack_ap_cost, "reason": &""}
 	var used: Dictionary = context.get("virtual_used_entities", {})
-	var matching := EnemyIntentCardMatcher.find_in_hand(unit, candidate.card_key)
+	var matching := EnemyIntentCardMatcher.find_in_hand(unit, candidate.card_id)
 	for card in matching:
 		if used.has(card.get_instance_id()):
 			continue

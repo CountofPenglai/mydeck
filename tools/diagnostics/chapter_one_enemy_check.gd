@@ -53,7 +53,7 @@ func _test_global_balance_adjustments() -> void:
 func _test_card_catalog() -> void:
 	var seen_kinds := {}
 	for path in ChapterOneEnemyCatalog.BASIC_CARDS + ChapterOneEnemyCatalog.MUTATION_CARDS:
-		var card := load(path) as CardData
+		var card := CardRegistry.get_card(StringName(path))
 		if card == null:
 			_fail("missing monster card %s" % path)
 			continue
@@ -286,7 +286,7 @@ func _test_tactical_turn() -> void:
 		controller.end_current_turn()
 	if controller.phase == BattleController.Phase.BATTLE and controller.current_unit != player:
 		_fail("enemy tactical turn did not return control to player")
-	if enemy.enemy_state.seen_card_names.is_empty() and enemy.cell == enemy_start_cell:
+	if enemy.enemy_state.seen_card_ids.is_empty() and enemy.cell == enemy_start_cell:
 		_fail("enemy tactical turn produced no public or movement state")
 
 

@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://resources/cards/ranger_waiting_prey_effect.tres" id="3"]
 [resource]
 script = ExtResource("1")
+card_id = &"ranger_023"
 card_name = "守候猎物"
 description = "选择 1 个公开的敌人意图。使其 AP 预算 -1，然后获得实际减少的 AP。"
 card_text = "选择 1 个公开的敌人意图。使其 AP 预算 -1，然后获得实际减少的 AP。"

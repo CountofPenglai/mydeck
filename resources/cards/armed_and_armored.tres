@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"warrior_001"
 card_name = "披坚执锐"
 description = "附魔：每回合第一次切换武器后获得 3 护甲。自身行动阶段可将本牌作为 0 AP 独立行动主动使用：先移入弃牌堆，再切换一次武器。"
 artwork = ExtResource("2_scroll")

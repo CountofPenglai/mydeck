@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"druid_021"
 card_name = "随风入野"
 description = "这张牌的效果不受变形状态影响。将这张牌置入你的法力区，然后传送至范围7内的1个元素地表空格。"
 card_text = "这张牌的效果不受变形状态影响。将这张牌置入你的法力区，然后传送至范围7内的1个元素地表空格。"

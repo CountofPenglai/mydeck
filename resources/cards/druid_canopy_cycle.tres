@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"druid_003"
 card_name = "蓄翠化形"
 description = "选择至多2张其他手牌移入你的法力区，抽等量的牌，然后进入变形状态。"
 card_text = "选择至多2张其他手牌移入你的法力区，抽等量的牌，然后进入变形状态。"

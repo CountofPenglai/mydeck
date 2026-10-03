@@ -10,6 +10,7 @@ curse_id = "blood"
 
 [resource]
 script = ExtResource("1_card")
+card_id = &"neutral_002"
 card_name = "鲜血之业"
 description = "你须拥有多于 3+2D 点生命才能打出。你失去 3+2D 点生命，然后对范围 3 内每名敌人造成 8+4D 点固定伤害；每名敌人实际损失多少生命，你便恢复多少生命。"
 artwork = ExtResource("2_art")

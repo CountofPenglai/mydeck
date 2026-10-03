@@ -630,7 +630,7 @@ func _inject_diseases(owner: BattleUnitState, count: int, context: Dictionary) -
 
 func _find_disease(owner: BattleUnitState) -> CardData:
 	for card in owner.hand:
-		if card != null and card.card_name == "病症":
+		if card != null and card.card_id == CardIds.CURSE_DISEASE:
 			return card
 	return null
 

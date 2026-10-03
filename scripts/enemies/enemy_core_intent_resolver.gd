@@ -5,7 +5,7 @@ class_name EnemyCoreIntentResolver
 
 static func resolve(controller: BattleController, unit: BattleUnitState, declaration: EnemyIntentDeclaration, ap_budget: int) -> Dictionary:
 	# 仅在真正尝试该行动时读取一次同种手牌；规划和 UI 不能借此提前判缺牌失败。
-	var cards := EnemyIntentCardMatcher.find_in_hand(unit, declaration.card_key)
+	var cards := EnemyIntentCardMatcher.find_in_hand(unit, declaration.card_id)
 	if cards.is_empty():
 		return {"action": null, "failure_reason": &"missing_card"}
 	if not EnemyCoordinationService.requirement_met(controller, unit, declaration):

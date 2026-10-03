@@ -16,7 +16,7 @@ static func choose(controller: BattleController, unit: BattleUnitState, plan: En
 		if declaration.mode == EnemyIntentDeclaration.Mode.CORE:
 			# 只读取费用与射程来评价移动收益，不调用核心解析器提前判定失败。
 			for card in unit.hand:
-				if card != null and card.intent_card_key == declaration.card_key:
+				if card != null and card.card_id == declaration.card_id:
 					reserve = controller.get_card_ap_cost(unit, card)
 					if card.target_type == CardEnums.TargetType.SINGLE:
 						desired_range = card.card_range if card.override_range else maxi(1, unit.get_attack_range() + card.range_modifier)

@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"ranger_013"
 card_name = "无处不猎"
 description = "武器打击。每场3次：本牌在弃牌堆且手牌变空，或在牌库且本回合打出第3张牌时，自动移回手牌。"
 artwork = ExtResource("2_scroll")

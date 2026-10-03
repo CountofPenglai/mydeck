@@ -8,6 +8,6 @@ static func find_in_hand(unit: BattleUnitState, key: StringName) -> Array[CardDa
 	if unit == null or key.is_empty():
 		return result
 	for card in unit.hand:
-		if card != null and card.intent_card_key == key:
+		if card != null and card.card_id == key:
 			result.append(card)
 	return result

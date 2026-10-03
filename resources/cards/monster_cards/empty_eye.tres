@@ -7,6 +7,7 @@ script = ExtResource("2")
 kind = 7
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_004"
 card_name = "空目择食"
 reward_eligible = false
 description = "查看使用者牌库顶至多 3 张牌；将最顶的 1 张加入手牌，其余按原相对顺序置于牌库底。牌库为空时不执行。"

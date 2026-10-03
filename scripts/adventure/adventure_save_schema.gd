@@ -3,7 +3,7 @@ class_name AdventureSaveSchema
 
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
-const VERSION := 7
+const VERSION := 8
 
 enum LoadStatus {
 	NONE,
@@ -39,6 +39,8 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 		if not _is_rng_string(payload.get(key, null)):
 			return PayloadStatus.CORRUPT
 	if not _is_valid_floor(payload.get("floor", null)) or not _is_valid_pending(payload.get("pending", null)):
+		return PayloadStatus.CORRUPT
+	if not CardSaveReferences.validate(payload):
 		return PayloadStatus.CORRUPT
 	return PayloadStatus.CURRENT
 
@@ -124,12 +126,13 @@ static func _is_valid_shop_stock_entry(value: Variant) -> bool:
 	if not (value is Dictionary):
 		return false
 	var entry := value as Dictionary
-	for key in ["kind", "path", "name", "price", "hero_id", "sold"]:
+	for key in ["kind", "name", "price", "hero_id", "sold"]:
 		if not entry.has(key):
 			return false
 	if str(entry["kind"]) not in ["card", "equipment", "consumable", "camp_supply"]:
 		return false
-	return entry["kind"] is String and entry["path"] is String and entry["name"] is String \
+	var reference := "card_id" if entry["kind"] == "card" else "path"
+	return entry["kind"] is String and entry.get(reference) is String and entry["name"] is String \
 		and _is_integer(entry["price"]) and int(entry["price"]) >= 0 \
 		and entry["hero_id"] is String and entry["sold"] is bool
 

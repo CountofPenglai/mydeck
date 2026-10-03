@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"warrior_008"
 card_name = "凿阵一击"
 description = "进行一次武器打击，然后施加破绽。破绽持续到你的下回合开始；目标下一次受到友方角色造成的正数伤害时，该段伤害 x1.5，随后移除破绽。"
 artwork = ExtResource("2_scroll")

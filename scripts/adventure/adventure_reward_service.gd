@@ -85,7 +85,7 @@ func generate_shop_stock(run_state: PartyRunState, rng: RandomNumberGenerator) -
 		_shuffle(candidates, rng)
 		for index in range(mini(2, candidates.size())):
 			var card := candidates[index]
-			stock.append(_stock_entry("card", card.resource_path, card.card_name, _card_price(card.rarity), hero.adventure_character_id))
+			stock.append(_stock_entry("card", str(card.card_id), card.card_name, _card_price(card.rarity), hero.adventure_character_id))
 	for equipment in _pick_shop_equipment(run_state, rng, 2):
 		stock.append(_stock_entry("equipment", equipment.resource_path, equipment.item_name, _equipment_price(equipment.rarity)))
 	var consumables: Array[ConsumableData] = _consumable_pool.duplicate()
@@ -100,8 +100,8 @@ func get_wilderness_merchant_stock(run_state: PartyRunState, room: AdventureRoom
 	return room.shop_stock.duplicate(true) if room != null else []
 
 
-func create_card_stack(card_path: String, stack_id: String, card_class: int = -1) -> CardStack:
-	var card := load(card_path) as CardData
+func create_card_stack(card_id: StringName, stack_id: String, card_class: int = -1) -> CardStack:
+	var card := CardRegistry.get_card(card_id)
 	if card == null or not card.can_appear_in_rewards():
 		return null
 	if card_class >= 0 and not card.is_available_to_class(card_class):
@@ -177,7 +177,7 @@ func get_card_candidates(card_class: int, rarity: int, run_seed: int, salt: int,
 		var card: CardData = candidates[index]
 		result.append({
 			"id": "card_%02d" % index,
-			"path": card.resource_path,
+			"card_id": str(card.card_id),
 			"name": card.card_name,
 			"description": RulesTextFormatter.format_card(card),
 			"ap": card.ap_cost,
@@ -235,7 +235,7 @@ func _add_card_candidate(reward: Dictionary, hero: CharacterState, rarity: int, 
 	cards.append({
 		"id": "card_%03d" % cards.size(),
 		"hero_id": hero.adventure_character_id,
-		"path": card.resource_path,
+		"card_id": str(card.card_id),
 		"name": card.card_name,
 		"rarity": card.rarity,
 	})
@@ -419,7 +419,9 @@ func _roll_normal_rarity(tier: int, rng: RandomNumberGenerator) -> int:
 
 
 func _stock_entry(kind: String, path: String, name: String, price: int, hero_id: String = "") -> Dictionary:
-	return {"kind": kind, "path": path, "name": name, "price": price, "hero_id": hero_id, "sold": false}
+	var entry := {"kind": kind, "name": name, "price": price, "hero_id": hero_id, "sold": false}
+	entry["card_id" if kind == "card" else "path"] = path
+	return entry
 
 
 func _sanitize_shop_stock(stock: Array) -> Array[Dictionary]:
@@ -429,7 +431,7 @@ func _sanitize_shop_stock(stock: Array) -> Array[Dictionary]:
 			continue
 		var entry := entry_data as Dictionary
 		if str(entry.get("kind", "")) == "card":
-			var card := load(str(entry.get("path", ""))) as CardData
+			var card := CardRegistry.get_card(StringName(entry.get("card_id", "")))
 			if card == null or not card.can_appear_in_rewards():
 				continue
 		sanitized.append(entry.duplicate(true))

@@ -24,7 +24,7 @@ func _ready() -> void:
 	_build_home()
 	new_game_confirmation = ConfirmationDialog.new()
 	new_game_confirmation.title = "开始新的冒险"
-	new_game_confirmation.dialog_text = "开始新冒险将替换当前新版存档。\n旧版独立存档不会删除。是否继续？"
+	new_game_confirmation.dialog_text = "开始新冒险将删除当前进度及其备份（含不兼容存档），此操作不可恢复。是否继续？"
 	new_game_confirmation.ok_button_text = "开始新冒险"
 	new_game_confirmation.cancel_button_text = "保留进度"
 	new_game_confirmation.confirmed.connect(_confirm_start)

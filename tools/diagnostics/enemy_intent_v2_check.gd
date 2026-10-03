@@ -88,7 +88,7 @@ func _test_identity_and_contract() -> void:
 	var matcher = load("res://scripts/enemies/enemy_intent_card_matcher.gd")
 	_check(matcher.find_in_hand(enemy, &"contract").size() == 2, "stable kind survives renamed entity")
 	var declaration = load("res://scripts/enemies/enemy_intent_declaration.gd").new()
-	declaration.card_key = &"contract"
+	declaration.card_id = &"contract"
 	declaration.category = EnemyIntentCategory.Type.UTILITY
 	declaration.mode = 1
 	var resolver = load("res://scripts/enemies/enemy_core_intent_resolver.gd")
@@ -155,7 +155,7 @@ func _test_availability_and_virtual_hand() -> void:
 	var declarations: Array = plan.get("declarations")
 	var promised := 0
 	for declaration in declarations:
-		if declaration.card_key == &"one_copy":
+		if declaration.card_id == &"one_copy":
 			promised += declaration.planned_action_count
 	_check(promised == 1, "one entity cannot promise two uses")
 	_check(enemy.hand.size() == 1, "planning never consumes real hand")
@@ -192,7 +192,7 @@ func _test_catalog_configuration() -> void:
 		_check(not state.enemy_data.get("intent_tags").is_empty(), "enemy file declares tags")
 		_check(not state.enemy_data.get("behavior_pool").is_empty(), "enemy file declares behavior pool")
 		for stack in state.deck:
-			_check(not StringName(stack.card_data.get("intent_card_key")).is_empty(), "all generated enemy cards have stable keys")
+			_check(not StringName(stack.card_data.get("card_id")).is_empty(), "all generated enemy cards have stable keys")
 
 
 func _test_impossible_behaviors() -> void:
@@ -327,7 +327,7 @@ func _test_heavy_configuration() -> void:
 	var card := (load("res://resources/cards/monster_cards/pack_hunt.tres") as CardData).duplicate(true) as CardData
 	enemy.hand = [card]
 	enemy.enemy_state.enemy_data.behavior_pool = PackedStringArray(["attack"])
-	enemy.enemy_state.enemy_data.set("behavior_options", {card.intent_card_key: {"target_timing": 1}})
+	enemy.enemy_state.enemy_data.set("behavior_options", {card.card_id: {"target_timing": 1}})
 	var plan := EnemyIntentPlanner.build_plan(c, enemy, 2)
 	_check(plan.declarations[0].target_ids == PackedInt64Array([c.player_units[0].unit_id]), "configured heavy card locks and publicly exposes its target")
 
@@ -473,7 +473,7 @@ func _test_settled_combo_scope() -> void:
 	enemy.hand = [setup_card, payoff]
 	var plan := EnemyIntentPlanner.build_plan(c, enemy, 2)
 	enemy.enemy_state.intent_plan = plan
-	_check(plan.declarations[0].card_key == setup_card.intent_card_key and plan.declarations[1].card_key == payoff.intent_card_key, "planning projects setup tag to later different-kind intent")
+	_check(plan.declarations[0].card_id == setup_card.card_id and plan.declarations[1].card_id == payoff.card_id, "planning projects setup tag to later different-kind intent")
 	plan.prepare_execution(6)
 	_check(plan.execution_groups.size() == 2, "combo dependency never merges incompatible AP groups")
 	_check(EnemyCoreIntentResolver.resolve(c, enemy, plan.declarations[1], 2).action == null, "unsettled setup cannot satisfy payoff")
@@ -531,7 +531,7 @@ func _place(c: BattleController, enemy: BattleUnitState, player: BattleUnitState
 func _card(key: String, cost: int) -> CardData:
 	var card := CardData.new()
 	card.card_name = key
-	card.set("intent_card_key", StringName(key))
+	card.set("card_id", StringName(key))
 	card.ap_cost = cost
 	card.target_type = CardEnums.TargetType.NONE
 	return card

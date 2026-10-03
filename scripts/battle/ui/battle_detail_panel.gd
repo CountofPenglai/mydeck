@@ -322,6 +322,11 @@ func _render(model: Dictionary) -> void:
 	var is_card: bool = model.get("kind") in ["card", "movement"]
 	card_content.visible = is_card
 	$Margin.visible = not is_card
+	# Card content owns its translucent background; an opaque parent would mask it.
+	if is_card:
+		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	else:
+		add_theme_stylebox_override("panel", BattleTheme.panel(BattleTheme.PAPER))
 	title_label.text = str(model.get("title", "详情"))
 	subtitle_label.text = str(model.get("subtitle", ""))
 	art_rect.texture = model.get("art") as Texture2D

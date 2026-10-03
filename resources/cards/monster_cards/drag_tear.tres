@@ -7,6 +7,7 @@ script = ExtResource("2")
 kind = 1
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_003"
 card_name = "拖曳撕扯"
 reward_eligible = false
 description = "使用者对目标进行一次武器打击。若该打击造成正数伤害且目标仍存活，将目标向使用者拉近 1 格；无法移动时目标留在原格。"

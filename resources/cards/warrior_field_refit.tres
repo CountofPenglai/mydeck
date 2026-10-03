@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1")
+card_id = &"warrior_020"
 card_name = "临阵换装"
 description = "切换武器，然后抽 1 张牌。无法切换武器时不能打出本牌。"
 card_text = "切换武器，然后抽 1 张牌。无法切换武器时不能打出本牌。"

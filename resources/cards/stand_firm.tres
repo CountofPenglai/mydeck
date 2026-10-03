@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"warrior_016"
 card_name = "坚守"
 description = "你磨 3 张牌，然后从弃牌堆选择至多 3 张牌，按所选顺序置于牌库顶。\n\n余势：无条件。改为放逐弃牌堆中的所有剩余牌，并获得等同于实际放逐牌数 x2 的护甲。"
 artwork = ExtResource("2_scroll")

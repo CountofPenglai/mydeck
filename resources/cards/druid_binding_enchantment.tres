@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"druid_001"
 card_name = "树灵结契"
 description = "抽2张牌，获得4点护甲。"
 card_text = "抽2张牌，获得4点护甲。\n【法力区】本牌在你的法力区时，你的回合开始时，抽1张牌。"

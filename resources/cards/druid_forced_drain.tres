@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"druid_007"
 card_name = "强制汲取"
 description = "对目标造成6点智力伤害，并施加【根系】。"
 card_text = "对目标造成6点智力伤害，并施加【根系】。\n【法力区】本牌在你的法力区时，你的回合开始时，战场上所有具有【根系】的敌人各失去1点生命。你恢复等同于其实际失去生命总和的生命。"

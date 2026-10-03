@@ -7,6 +7,7 @@ script = ExtResource("2")
 kind = 15
 [resource]
 script = ExtResource("1")
+card_id = &"enemy_015"
 card_name = "奔踏畸足"
 reward_eligible = false
 description = "使用者依次对当前武器范围内的每个存活敌方进行一次武器打击。"

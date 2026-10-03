@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"druid_020"
 card_name = "野性变形"
 description = "获得2点法力，进入变形状态，抽1张牌。"
 card_text = "获得2点法力，进入变形状态，抽1张牌。"

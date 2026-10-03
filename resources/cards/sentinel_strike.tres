@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"warrior_015"
 card_name = "哨卫打击"
 description = "对攻击范围 +1 内的一个敌人进行一次打击。若目标在武器范围 -1 内，伤害 x1.5；若目标在武器范围内，给予致残 2；否则你的下次移动 AP 消耗 -1。"
 artwork = ExtResource("2_scroll")

@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"druid_009"
 card_name = "月光"
 description = "若目标是友方，恢复其4点生命；若目标是敌人，对其造成4点智力伤害。"
 card_text = "若目标是友方，恢复其4点生命；若目标是敌人，对其造成4点智力伤害。"

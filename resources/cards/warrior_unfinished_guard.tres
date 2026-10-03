@@ -7,6 +7,7 @@
 
 [resource]
 script = ExtResource("1")
+card_id = &"warrior_022"
 card_name = "守势未尽"
 description = "你获得 4 护甲。\n\n余势：具有至少 4 点护甲。改为获得 1 层抵挡。"
 card_text = "你获得 4 护甲。\n\n余势：具有至少 4 点护甲。改为获得 1 层抵挡。"

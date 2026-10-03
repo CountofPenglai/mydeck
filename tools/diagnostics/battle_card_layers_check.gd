@@ -80,6 +80,8 @@ func _check(target: Vector2i) -> void:
 	viewport.push_input(event, true)
 	await _settle()
 	var panel := hud.get_node("%BattleDetailPanel") as Control
+	var original_width := clampf(roundf(target.x * 0.2625), 336.0, 384.0)
+	_expect(absf(panel.size.x - original_width * 0.85) <= 0.5, "card detail width was not reduced by 15%%: %s" % panel.size.x)
 	_expect(panel.visible and panel.call("is_locked"), "right-click does not pin an unavailable card")
 	_expect(unit.current_ap == 0 and unit.hand == before_hand and battle.pending_card == before_pending and controller.rng.state == before_rng, "inspection mutates battle state")
 	_expect(panel.call("get_display_title") == first.card_name, "wrong inspected card")
@@ -102,6 +104,7 @@ func _check(target: Vector2i) -> void:
 		if face != null and rules != null:
 			_expect(absf(face.size.x / face.size.y - 0.75) < 0.005, "detail face is distorted")
 			_expect(rules.size.y >= 144, "rules viewport too short: %s" % rules.size)
+			_expect(content.get_global_rect().encloses(rules.get_global_rect()), "narrow detail clips rules horizontally")
 			_expect(face.get_global_rect().end.y + 11 <= rules.get_global_rect().position.y, "card and rules overlap")
 			var long_card := first.duplicate() as CardData
 			long_card.card_name = "长标题与长效果的阅读边界检查"

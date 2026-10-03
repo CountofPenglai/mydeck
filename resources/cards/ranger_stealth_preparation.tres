@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card")
+card_id = &"ranger_020"
 card_name = "潜踪整备"
 description = "选择并弃置至多2张其他手牌，然后抽等量牌。进入潜行。你的下回合开始时，获得1 AP。"
 card_text = "选择并弃置至多2张其他手牌，然后抽等量牌。进入潜行。你的下回合开始时，获得1 AP。"

@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1_card_data")
+card_id = &"ranger_008"
 card_name = "终猎宣告"
 description = "仅潜行可用。匕首破隐伤害x3，未击杀则锁定匕首至下回合；弩破隐伤害x2，并复制本次消耗的弩特调载荷。"
 artwork = ExtResource("2_scroll")
