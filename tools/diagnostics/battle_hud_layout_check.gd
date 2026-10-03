@@ -35,7 +35,7 @@ func _check_size(target: Vector2i) -> void:
 	_expect(bottom.get_node("%HudEndTurnButton").text == "结束回合","end turn lacks readable label")
 	var map := battle.get_node("%MapView") as BattleMapView
 	var covered := battle.controller.map_data.map_size * map.view_zoom
-	_expect(covered.x >= target.x and covered.y >= target.y,"default battlefield does not cover window")
+	_expect(is_equal_approx(minf(covered.x / target.x, covered.y / target.y), 0.95),"default battlefield must use requested 95% cover scale")
 	var safe := hud.get_battle_safe_rect()
 	_expect(safe.position.y >= 80 and safe.end.y <= bottom.position.y,"navigation safe rect includes persistent HUD")
 	var detail := hud.get_node("%BattleDetailPanel") as BattleDetailPanel

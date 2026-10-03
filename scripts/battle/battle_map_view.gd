@@ -10,6 +10,7 @@ const MOVEMENT_STATE_POLL_INTERVAL := 0.15
 
 const DRAG_THRESHOLD := 8.0
 const CAMERA_ZOOM_STEP := 1.12
+const CAMERA_DEFAULT_COVER_RATIO := 0.95
 const CAMERA_MIN_COVER_RATIO := 0.5
 const CAMERA_MAX_COVER_RATIO := 2.0
 const CAMERA_ACTOR_MARGIN := 40.0
@@ -453,41 +454,131 @@ func _draw_movement_labels() -> void:
 	if battle_scene == null or battle_scene.input_mode != BattleScene.InputMode.MOVE:
 		return
 	var font := get_theme_default_font()
-	var occupied: Array[Rect2] = []
-	for unit in controller.units:
-		if unit.is_deployed and unit.is_alive():
-			var center := map_to_screen(unit.position)
-			occupied.append(Rect2(center - Vector2(65, 65), Vector2(130, 125)))
-	for layer in _move_contour_layers:
-		var position := map_to_screen(layer.label_position) + Vector2(0, -8)
-		position = _place_movement_label(position, occupied)
-		_draw_movement_label(font, position, "%d AP" % layer.ap_cost, MOVE_BLUE)
+	for label in _movement_label_layout(font):
+		var rect: Rect2 = label.rect
+		var anchor: Vector2 = label.anchor
+		var attachment := Vector2(clampf(anchor.x, rect.position.x, rect.end.x), clampf(anchor.y, rect.position.y, rect.end.y))
+		var leader := _clip_movement_label_edge(anchor, attachment, _get_fit_safe_rect())
+		if leader.size() == 2:
+			draw_line(leader[0], leader[1], label.color, 1.0, true)
+		_draw_movement_label(font, rect.get_center(), label.text, label.color)
+
+
+func _movement_label_layout(font: Font) -> Array[Dictionary]:
+	# Presentation only: transform cached edges on each redraw. No path query,
+	# gameplay mutation or camera-dependent contour geometry belongs here.
+	var labels: Array[Dictionary] = []
+	if battle_scene == null or battle_scene.input_mode != BattleScene.InputMode.MOVE or font == null:
+		return labels
+	var safe := _get_fit_safe_rect().grow(-4.0)
+	var occupied := _movement_label_occluders(font)
+	# Reserve the pointer's exact payment before placing the range thresholds.
 	if controller.map_data.is_valid_cell(_move_hover_cell):
 		var text := "%d AP" % int(_move_preview_costs[_move_hover_cell]) if _move_preview_costs.has(_move_hover_cell) else "无法移动"
-		var position := map_to_screen(controller.map_data.cell_to_map(_move_hover_cell)) + Vector2(0, 30)
-		_draw_movement_label(font, _place_movement_label(position, occupied), text, Color(0.92, 0.96, 1.0))
+		var anchor := map_to_screen(controller.map_data.cell_to_map(_move_hover_cell))
+		var rect := _place_movement_label(anchor + Vector2(0, 30), _movement_label_size(font, text), safe, occupied)
+		if rect.has_area():
+			occupied.append(rect.grow(3))
+			labels.append({"rect": rect, "anchor": anchor, "text": text, "hover": true, "color": Color(0.92, 0.96, 1.0)})
+	var previous_edges := {}
+	for layer in _move_contour_layers:
+		var candidates: Array[Dictionary] = []
+		for segment in layer.segments:
+			for index in range(segment.size() - 1):
+				var map_a: Vector2 = segment[index]
+				var map_b: Vector2 = segment[index + 1]
+				var key := [Vector2i((map_a * 100).round()), Vector2i((map_b * 100).round())]
+				var shared := previous_edges.has(key) or previous_edges.has([key[1], key[0]])
+				previous_edges[key] = true
+				var visible := _clip_movement_label_edge(map_to_screen(map_a), map_to_screen(map_b), safe)
+				if visible.size() == 2:
+					for fraction in [0.5, 0.25, 0.75]:
+						candidates.append({"anchor": visible[0].lerp(visible[1], fraction), "shared": shared})
+		# Prefer a boundary unique to this threshold; shared map-edge segments
+		# remain a fallback when they are the only part of a layer in view.
+		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if a.shared != b.shared:
+				return not a.shared
+			return a.anchor.y < b.anchor.y)
+		var text := "%d AP" % int(layer.ap_cost)
+		for candidate in candidates:
+			var anchor: Vector2 = candidate.anchor
+			var rect := _place_movement_label(anchor, _movement_label_size(font, text), safe, occupied)
+			if not rect.has_area():
+				continue
+			occupied.append(rect.grow(3))
+			labels.append({"rect": rect, "anchor": anchor, "text": text, "ap_cost": int(layer.ap_cost), "hover": false, "color": MOVE_BLUE})
+			break
+	return labels
 
 
-func _place_movement_label(position: Vector2, occupied: Array[Rect2]) -> Vector2:
-	var candidate := position
-	for attempt in range(16):
-		var rect := Rect2(candidate - Vector2(34, 12), Vector2(68, 24))
-		var overlaps := false
-		for other in occupied:
-			if rect.intersects(other):
-				overlaps = true
-				break
-		if not overlaps:
-			occupied.append(rect)
-			return candidate
-		candidate = position + Vector2(float((attempt % 4) - 1) * 45.0, float(attempt / 4 + 1) * 24.0)
-	occupied.append(Rect2(candidate - Vector2(34, 12), Vector2(68, 24)))
-	return candidate
+func _movement_label_occluders(font: Font) -> Array[Rect2]:
+	var occupied: Array[Rect2] = []
+	var viewport := Rect2(Vector2.ZERO, size)
+	for unit in controller.units:
+		if not unit.is_deployed or not unit.is_alive():
+			continue
+		var center := map_to_screen(unit.position)
+		var radius := _display_token_radius(unit) * view_zoom + 9.0
+		var rects: Array[Rect2] = [Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2), _unit_label_rect(unit, font).grow(3)]
+		for cell in unit.get_occupied_cells():
+			if cell != unit.cell:
+				rects.append(Rect2(map_to_screen(controller.map_data.cell_to_map(cell)) - Vector2(7, 7), Vector2(14, 14)))
+		var intent := _enemy_intent_presentation(unit, font)
+		if not intent.is_empty():
+			rects.append((intent.rect as Rect2).grow(3))
+		for rect in rects:
+			if viewport.intersects(rect):
+				occupied.append(rect)
+	return occupied
+
+
+func _movement_label_size(font: Font, text: String) -> Vector2:
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, 13) + Vector2(12, 6)
+
+
+func _place_movement_label(anchor: Vector2, extent: Vector2, safe: Rect2, occupied: Array[Rect2]) -> Rect2:
+	if extent.x > safe.size.x or extent.y > safe.size.y:
+		return Rect2()
+	var half := extent * 0.5
+	var center := Vector2(clampf(anchor.x, safe.position.x + half.x, safe.end.x - half.x), clampf(anchor.y, safe.position.y + half.y, safe.end.y - half.y))
+	for distance in [0.0, 26.0, 52.0, 78.0]:
+		for direction in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2(1, -1).normalized(), Vector2(-1, -1).normalized(), Vector2(1, 1).normalized(), Vector2(-1, 1).normalized()]:
+			var rect := Rect2(center + direction * distance - half, extent)
+			if not safe.encloses(rect):
+				continue
+			var overlaps := false
+			for other in occupied:
+				if rect.intersects(other):
+					overlaps = true
+					break
+			if not overlaps:
+				return rect
+	return Rect2()
+
+
+func _clip_movement_label_edge(a: Vector2, b: Vector2, rect: Rect2) -> PackedVector2Array:
+	# Clip to the unobscured rectangle before choosing a boundary anchor.
+	var delta := b - a
+	var enter := 0.0
+	var leave := 1.0
+	for axis in range(2):
+		if absf(delta[axis]) < 0.0001:
+			if a[axis] < rect.position[axis] or a[axis] > rect.end[axis]:
+				return PackedVector2Array()
+			continue
+		var first := (rect.position[axis] - a[axis]) / delta[axis]
+		var last := (rect.end[axis] - a[axis]) / delta[axis]
+		enter = maxf(enter, minf(first, last))
+		leave = minf(leave, maxf(first, last))
+		if enter > leave:
+			return PackedVector2Array()
+	return PackedVector2Array([a + delta * enter, a + delta * leave])
 
 
 func _draw_movement_label(font: Font, center: Vector2, text: String, color: Color) -> void:
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, 13)
-	var rect := Rect2(center - (text_size + Vector2(12, 6)) * 0.5, text_size + Vector2(12, 6))
+	var extent := _movement_label_size(font, text)
+	var rect := Rect2(center - extent * 0.5, extent)
 	draw_rect(rect, Color(0.08, 0.12, 0.15, 0.93))
 	draw_string(font, rect.position + Vector2(6, rect.size.y - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
 
@@ -740,40 +831,45 @@ func _draw_screen_space_unit_labels() -> void:
 			_draw_enemy_intent_badge(unit, font)
 
 
-func _draw_enemy_intent_badge(unit: BattleUnitState, font: Font) -> void:
-	if unit.enemy_state == null or unit.enemy_state.intent_plan == null:
-		return
-	var plan := unit.enemy_state.intent_plan
-	var text := plan.get_compact_execution_display()
-	while font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x > 118 and text.length() > 2:
+func _enemy_intent_presentation(unit: BattleUnitState, font: Font) -> Dictionary:
+	if unit.faction != BattleUnitState.Faction.ENEMY or unit.enemy_state == null or unit.enemy_state.intent_plan == null:
+		return {}
+	var text := unit.enemy_state.intent_plan.get_compact_execution_display()
+	while font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 118 and text.length() > 2:
 		text = text.left(text.length() - 2) + "…"
-	var font_size := 12
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, font_size)
-	var panel_size := text_size + Vector2(14.0, 7.0)
+	var panel_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 12) + Vector2(14.0, 7.0)
 	var center := map_to_screen(unit.position) + Vector2(_display_token_radius(unit) * view_zoom + 8.0, -panel_size.y * 0.5)
-	var rect := Rect2(center, panel_size)
+	return {"text": text, "rect": Rect2(center, panel_size)}
+
+
+func _draw_enemy_intent_badge(unit: BattleUnitState, font: Font) -> void:
+	var presentation := _enemy_intent_presentation(unit, font)
+	if presentation.is_empty():
+		return
+	var rect: Rect2 = presentation.rect
 	draw_rect(rect, Color(0.1, 0.12, 0.13, 0.94), true)
 	draw_rect(rect, Color(0.58, 0.43, 0.32, 0.85), false, 1.0)
-	draw_string(font, rect.position + Vector2(7.0, panel_size.y - 4.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color(0.98, 0.89, 0.72, 1.0))
+	draw_string(font, rect.position + Vector2(7.0, rect.size.y - 4.0), presentation.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Color(0.98, 0.89, 0.72, 1.0))
+
+
+func _unit_label_rect(unit: BattleUnitState, font: Font) -> Rect2:
+	var label_position := map_to_screen(unit.position) + Vector2(0.0, _display_token_radius(unit) * view_zoom + 8.0)
+	var text := "%d/%d · %d牌" % [unit.get_current_health(), unit.get_max_health(), unit.hand.size()]
+	var panel_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 12) + Vector2(14.0, 8.0)
+	return Rect2(label_position - Vector2(panel_size.x * 0.5, 0.0), panel_size)
 
 
 func _draw_unit_label(unit: BattleUnitState, font: Font) -> void:
-	var screen_position := map_to_screen(unit.position)
-	var label_position := screen_position + Vector2(0.0, _display_token_radius(unit) * view_zoom + 8.0)
-	var hand_count := unit.hand.size()
-	var text := "%d/%d · %d牌" % [unit.get_current_health(), unit.get_max_health(), hand_count]
-	var font_size := 12
-	var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, font_size)
-	var panel_size := text_size + Vector2(14.0, 8.0)
-	var panel_rect := Rect2(label_position - Vector2(panel_size.x * 0.5, 0.0), panel_size)
+	var text := "%d/%d · %d牌" % [unit.get_current_health(), unit.get_max_health(), unit.hand.size()]
+	var panel_rect := _unit_label_rect(unit, font)
 	var hp_ratio := 0.0
 	if unit.get_max_health() > 0:
 		hp_ratio = clampf(float(unit.get_current_health()) / float(unit.get_max_health()), 0.0, 1.0)
 
 	draw_rect(panel_rect, PANEL_BG, true)
-	draw_rect(Rect2(panel_rect.position, Vector2(panel_size.x * hp_ratio, 3.0)), Color(0.35, 0.95, 0.45, 0.95), true)
+	draw_rect(Rect2(panel_rect.position, Vector2(panel_rect.size.x * hp_ratio, 3.0)), Color(0.35, 0.95, 0.45, 0.95), true)
 	draw_rect(panel_rect, Color(0.08, 0.1, 0.08, 0.95), false, 1.0)
-	draw_string(font, panel_rect.position + Vector2(7.0, panel_size.y - 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color(0.95, 0.96, 0.86, 1.0))
+	draw_string(font, panel_rect.position + Vector2(7.0, panel_rect.size.y - 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Color(0.95, 0.96, 0.86, 1.0))
 
 
 func _reset_view_to_fit() -> void:
@@ -782,9 +878,9 @@ func _reset_view_to_fit() -> void:
 	var map_size := controller.map_data.map_size
 	if map_size.x <= 0.0 or map_size.y <= 0.0:
 		return
-	# Start with a full-window battlefield. Persistent HUD panels float above it;
-	# the smaller safe rectangle bounds navigation, not the initial map scale.
-	view_zoom = _cover_zoom()
+	# Keep the full-window backdrop, with the battlefield at the user-selected
+	# 95% of cover scale. The safe rectangle bounds navigation, not this scale.
+	view_zoom = _cover_zoom() * CAMERA_DEFAULT_COVER_RATIO
 	view_offset = (size - map_size * view_zoom) * 0.5
 	_clamp_view_offset()
 	_camera_actor_signature.clear()

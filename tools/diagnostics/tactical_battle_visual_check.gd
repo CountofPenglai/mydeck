@@ -133,7 +133,32 @@ func _capture_size(target: Vector2i) -> void:
 				_failures.append("multi-cell hit identity lost")
 	battle._refresh()
 	(hud.get_node("%BattleMessagePanel") as Control).hide()
+	await _settle()
+	# This acceptance state must show the entire real footprint, rather than
+	# inheriting a camera still following the warrior. Restore it after saving.
+	var saved_view := [map.view_offset, map.view_zoom, map._user_adjusted_view]
+	map._user_adjusted_view = true
+	var safe := map._get_fit_safe_rect().grow(-12)
+	for attempt in range(3):
+		var bounds := _multi_cell_screen_bounds(map, druid)
+		var fit := minf(safe.size.x / bounds.size.x, safe.size.y / bounds.size.y)
+		if fit < 1.0:
+			map.view_zoom *= fit * 0.9
+			bounds = _multi_cell_screen_bounds(map, druid)
+		map.view_offset += safe.get_center() - bounds.get_center()
+	if not safe.encloses(_multi_cell_screen_bounds(map, druid)):
+		_failures.append("multi-cell presentation outside unobscured area at %s" % target)
+	for occupied in druid.get_occupied_cells():
+		var center := map.map_to_screen(controller.map_data.cell_to_map(occupied))
+		var hit_cell := controller.map_data.map_to_cell(map.screen_to_map(center))
+		if controller.get_unit_at_cell(hit_cell) != druid:
+			_failures.append("framed multi-cell screen hit identity lost at %s" % target)
+	map.queue_redraw()
 	await _save(viewport, target, "multi_cell")
+	map.view_offset = saved_view[0]
+	map.view_zoom = saved_view[1]
+	map._user_adjusted_view = saved_view[2]
+	map.queue_redraw()
 	unit.discard_pile.append(unit.hand[0])
 	battle._on_discard_pressed()
 	await _save(viewport, target, "discard_popup")
@@ -158,6 +183,16 @@ func _capture_size(target: Vector2i) -> void:
 			detail.call("dismiss")
 	viewport.queue_free()
 	await _settle()
+
+
+func _multi_cell_screen_bounds(map: BattleMapView, unit: BattleUnitState) -> Rect2:
+	var center := map.map_to_screen(unit.position)
+	var radius := map._display_token_radius(unit) * map.view_zoom + 9.0
+	var bounds := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2)
+	for occupied in unit.get_occupied_cells():
+		for point in map.controller.map_data.get_cell_polygon(occupied):
+			bounds = bounds.expand(map.map_to_screen(point))
+	return bounds.merge(map._unit_label_rect(unit, map.get_theme_default_font())).grow(3)
 
 
 func _save(viewport: SubViewport, target: Vector2i, state: String) -> void:

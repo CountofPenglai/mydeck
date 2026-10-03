@@ -38,7 +38,7 @@ func check_size(target: Vector2i) -> void:
 	map._user_adjusted_view = false
 	map._reset_view_to_fit()
 	var mapped_size := c.map_data.map_size * map.view_zoom
-	expect(mapped_size.x >= target.x and mapped_size.y >= target.y,"default camera leaves miniature board at %s" % target)
+	expect(is_equal_approx(minf(mapped_size.x / target.x, mapped_size.y / target.y), 0.95),"default camera must use requested 95 percent cover scale at %s" % target)
 	var hud := battle.get_node("%BattleHudRoot") as BattleHudRoot
 	var safe := hud.get_battle_safe_rect().grow(-40)
 	expect(safe.has_point(map.map_to_screen(u.position)),"default active unit hidden behind HUD")
