@@ -69,6 +69,10 @@ func set_fit_safe_rect(value: Rect2) -> void:
 
 
 func invalidate_preview_cache() -> void:
+	# A scene refresh can invalidate before the non-MOVE process tick. Clear the
+	# landing independently, so subsequent MOVE entry cannot revive that hover.
+	if battle_scene == null or battle_scene.input_mode != BattleScene.InputMode.MOVE:
+		_move_hover_cell = BattleHexGrid.INVALID_CELL
 	_move_preview_costs.clear()
 	_move_contour_layers.clear()
 	_move_preview_signature.clear()

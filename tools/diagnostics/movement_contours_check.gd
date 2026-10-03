@@ -10,6 +10,7 @@ func _ready() -> void:
 	_test_readonly_and_zero_ap()
 	_test_cache_state_changes()
 	_test_terrain_stop_flight_and_equipment()
+	_test_cancel_pointer_motion_and_move_reentry()
 	print("MOVEMENT_CONTOURS_DIAG: %d checks, %d failures" % [_checks, _failures])
 	get_tree().quit(1 if _failures else 0)
 
@@ -192,6 +193,43 @@ func _test_terrain_stop_flight_and_equipment() -> void:
 		view._movement_state_signature()
 	print("MOVEMENT_CONTOURS_DIAG: signature %.2f us/check" % (float(Time.get_ticks_usec() - started) / 100.0))
 	view.free()
+
+
+func _test_cancel_pointer_motion_and_move_reentry() -> void:
+	var scene := (load("res://scenes/battle_scene.tscn") as PackedScene).instantiate() as BattleScene
+	add_child(scene)
+	var c := scene.controller
+	var unit := c.player_units[0]
+	_expect(c.deploy_player_unit_at_cell(unit, Vector2i(2, 4)), "hover lifecycle fixture deploys actual battle unit")
+	c.phase = BattleController.Phase.BATTLE
+	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	c.current_unit = unit
+	unit.current_ap = 4
+	var view := scene.map_view
+	# The same handler receives the movement button's keyboard activation.
+	scene._on_move_pressed()
+	var destinations := c.get_movement_ap_costs(unit)
+	_expect(not destinations.is_empty(), "hover lifecycle fixture has a legal destination")
+	if destinations.is_empty():
+		scene.free()
+		return
+	var destination: Vector2i = destinations.keys()[0]
+	var motion := InputEventMouseMotion.new()
+	motion.position = view.map_to_screen(c.map_data.cell_to_map(destination))
+	view._gui_input(motion)
+	_expect(view._move_hover_cell == destination and not view._move_hover_path.is_empty(), "legal hover exposes a route before cancel")
+	# Cancellation refresh invalidates the cache before the next process tick.
+	scene._clear_input()
+	scene._refresh()
+	view._process(0.0)
+	motion.position = view.map_to_screen(c.map_data.cell_to_map(Vector2i(1, 1)))
+	view._gui_input(motion)
+	_expect(view._move_hover_cell == BattleHexGrid.INVALID_CELL and view._move_hover_path.is_empty() and view._move_preview_costs.is_empty(), "cancel then pointer movement in NONE leaves no hover, route or costs")
+	# Reenter without a MOVE-mode pointer event: an old location must not revive.
+	scene._on_move_pressed()
+	view._ensure_movement_preview()
+	_expect(view._move_hover_cell == BattleHexGrid.INVALID_CELL and view._move_hover_path.is_empty() and not view._move_preview_costs.has(view._move_hover_cell), "movement reentry cannot restore stale landing, route or hovered AP cost")
+	scene.free()
 
 
 func _fixture() -> BattleController:
