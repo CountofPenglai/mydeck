@@ -83,6 +83,7 @@ const PATHS := {
 	CardIds.RANGER_NO_PLACE_TO_HUNT: "res://resources/cards/ranger_no_place_to_hunt.tres",
 	CardIds.RANGER_OVERDRAWN_INSPIRATION: "res://resources/cards/ranger_overdrawn_inspiration.tres",
 	CardIds.RANGER_PERILOUS_ASSAULT: "res://resources/cards/ranger_perilous_assault.tres",
+	CardIds.RANGER_FOLLOWUP_SHOT: "res://resources/cards/ranger_followup_shot.tres",
 	CardIds.RANGER_RELENTLESS_BACKSLASH: "res://resources/cards/ranger_relentless_backslash.tres",
 	CardIds.RANGER_SEAMLESS_PURSUIT: "res://resources/cards/ranger_seamless_pursuit.tres",
 	CardIds.RANGER_SHADOW_PASSAGE: "res://resources/cards/ranger_shadow_passage.tres",

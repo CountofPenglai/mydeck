@@ -2062,6 +2062,8 @@ func notify_after_heal_received(context: Dictionary = {}) -> void:
 
 func notify_after_strike(context: Dictionary = {}) -> void:
 	var event_context := _with_unit_context(context)
+	if is_ranger():
+		ranger_state.record_strike(event_context)
 	_notify_status_effects("on_after_strike", [], event_context)
 	_notify_zone_card_effects("on_zone_owner_after_strike", [], event_context)
 	_notify_equipment_effects("on_after_strike", [], event_context)

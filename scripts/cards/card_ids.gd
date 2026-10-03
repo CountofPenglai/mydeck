@@ -90,6 +90,7 @@ const RANGER_STEALTH_PREPARATION: StringName = &"ranger_020" # 潜踪整备
 const RANGER_SURFACE_PURSUIT: StringName = &"ranger_021" # 踏境追刃
 const RANGER_TRI_PHASE_DISSECTION: StringName = &"ranger_022" # 三相解剖
 const RANGER_WAITING_PREY: StringName = &"ranger_023" # 守候猎物
+const RANGER_FOLLOWUP_SHOT: StringName = &"ranger_024" # 衔尾射击
 const REHEARSAL: StringName = &"warrior_013" # 预演
 const RELENTLESS: StringName = &"warrior_014" # 百折不饶
 const SENTINEL_STRIKE: StringName = &"warrior_015" # 哨卫打击

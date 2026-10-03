@@ -89,7 +89,7 @@ func _test_stealth_preparation_resource() -> void:
 		var reward_card := load(path) as CardData
 		_expect(reward_card != null and reward_card.can_appear_in_rewards() and ranger_rewards.has(reward_card), "COMMON reward query exposes %s" % path)
 	var starter := load("res://resources/characters/battle_ranger_state.tres") as CharacterState
-	_expect(starter != null and starter.deck.size() == 3 and _starter_count(starter, "险步突袭") == 5 and _starter_count(starter, "猎影穿行") == 2 and _starter_count(starter, "透支灵感") == 1, "ranger starter remains exactly 5 perilous + 2 shadow + 1 overdrawn")
+	_expect(starter != null and starter.deck.size() == 4 and _starter_count(starter, "险步突袭") == 3 and _starter_count(starter, "衔尾射击") == 2 and _starter_count(starter, "猎影穿行") == 2 and _starter_count(starter, "透支灵感") == 1, "ranger starter contains 3 melee + 2 ranged + 2 shadow + 1 overdrawn")
 
 
 func _test_stealth_preparation_actual_discards_and_next_turn_ap() -> void:

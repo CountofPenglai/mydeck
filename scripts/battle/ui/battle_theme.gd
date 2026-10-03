@@ -10,6 +10,7 @@ const EDGE := Color("809194")
 const MOVE := Color("a2d0e5")
 const DANGER := Color("d18470")
 const SELECTED := Color("d9c080")
+const DETAIL_WIDTH := 346.0
 
 static func panel(fill: Color = SLATE, edge: Color = EDGE, width: int = 1) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -17,6 +18,24 @@ static func panel(fill: Color = SLATE, edge: Color = EDGE, width: int = 1) -> St
 	style.border_color = edge
 	style.set_border_width_all(width)
 	style.set_corner_radius_all(3)
+	return style
+
+static func inspection_background() -> StyleBoxTexture:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.025, 0.055, 0.945, 0.975, 1.0])
+	gradient.colors = PackedColorArray([
+		Color(PAPER, 0.0), Color(PAPER, 0.5),
+		Color(PAPER, 0.86), Color(PAPER, 0.86),
+		Color(PAPER, 0.5), Color(PAPER, 0.0),
+	])
+	var texture := GradientTexture2D.new()
+	texture.width = 256
+	texture.height = 1
+	texture.fill_from = Vector2.ZERO
+	texture.fill_to = Vector2.RIGHT
+	texture.gradient = gradient
+	var style := StyleBoxTexture.new()
+	style.texture = texture
 	return style
 
 static func create() -> Theme:

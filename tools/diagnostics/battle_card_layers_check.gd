@@ -80,8 +80,7 @@ func _check(target: Vector2i) -> void:
 	viewport.push_input(event, true)
 	await _settle()
 	var panel := hud.get_node("%BattleDetailPanel") as Control
-	var original_width := clampf(roundf(target.x * 0.2625), 336.0, 384.0)
-	_expect(absf(panel.size.x - original_width * 0.85) <= 0.5, "card detail width was not reduced by 15%%: %s" % panel.size.x)
+	_expect(panel.size.x == 346, "card detail must stay 346 px wide: %s" % panel.size.x)
 	_expect(panel.visible and panel.call("is_locked"), "right-click does not pin an unavailable card")
 	_expect(unit.current_ap == 0 and unit.hand == before_hand and battle.pending_card == before_pending and controller.rng.state == before_rng, "inspection mutates battle state")
 	_expect(panel.call("get_display_title") == first.card_name, "wrong inspected card")
@@ -237,6 +236,7 @@ func _check(target: Vector2i) -> void:
 		for width in range(1280, 1921, 64):
 			viewport.size = Vector2i(width, 720 + (width - 1280) * 9 / 16)
 			await _settle()
+			_expect(panel.size.x == 346, "resizing the viewport changes detail width: %s" % panel.size.x)
 			_expect(panel.get_global_rect().end.y + 12 <= (bottom as Control).get_global_rect().position.y + 1, "intermediate resize overlaps bottom HUD")
 			_expect((content.find_child("RulesScroll", true, false) as Control).size.y >= 144, "intermediate resize collapses rules")
 		viewport.size = target
@@ -249,6 +249,7 @@ func _check(target: Vector2i) -> void:
 			hud.call("inspect_card", first)
 			await _settle()
 			await _capture(viewport, target, "normal")
+	await _check_detail_switching(viewport, hud, controller, first, target)
 	# Unavailable-to-play is still selectable for the druid preparation action.
 	for druid in controller.player_units:
 		if not druid.is_druid():
@@ -269,6 +270,28 @@ func _check(target: Vector2i) -> void:
 		break
 	viewport.queue_free()
 	await _settle()
+
+
+func _check_detail_switching(viewport: SubViewport, hud: BattleHudRoot, controller: BattleController, card: CardData, target: Vector2i) -> void:
+	var panel := hud.detail_panel
+	var unit := controller.player_units[0]
+	var previews := {
+		"enemy_detail": hud.preview_unit.bind(controller.enemy_units[0], true),
+		"hero_detail": hud.preview_unit.bind(unit, true),
+		"equipment_detail": panel.preview_equipment.bind(unit.character_state.weapon_equipment, unit),
+		"movement_detail": hud.inspect_movement,
+		"card_return": hud.inspect_card.bind(card),
+	}
+	for state in previews:
+		panel.dismiss()
+		previews[state].call()
+		hud._apply_responsive_layout()
+		for frame in range(6):
+			_expect(panel.size.x == 346 and panel.position.x == target.x - 362,
+				"%s shifts detail boundaries on frame %d: %s" % [state, frame, panel.get_rect()])
+			await get_tree().process_frame
+		await _capture(viewport, target, state)
+	panel.dismiss()
 
 
 func _capture(viewport: SubViewport, target: Vector2i, state: String) -> void:

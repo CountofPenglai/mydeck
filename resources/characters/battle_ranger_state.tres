@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="CharacterState" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="CharacterState" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/character_state.gd" id="1_character_state"]
 [ext_resource type="Resource" path="res://resources/characters/sample_ranger_data.tres" id="2_character_data"]
 [ext_resource type="Resource" path="res://resources/items/ranger_dagger_crossbow.tres" id="5_weapon"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_perilous_assault_stack.tres" id="6_perilous"]
+[ext_resource type="Resource" path="res://resources/cards/ranger_followup_shot_stack.tres" id="9_followup"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_shadow_passage_stack.tres" id="7_shadow"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_overdrawn_inspiration_stack.tres" id="8_overdrawn"]
 
@@ -11,7 +12,7 @@
 script = ExtResource("1_character_state")
 character_data = ExtResource("2_character_data")
 current_health = 37
-deck = [ExtResource("6_perilous"), ExtResource("7_shadow"), ExtResource("8_overdrawn")]
+deck = [ExtResource("6_perilous"), ExtResource("9_followup"), ExtResource("7_shadow"), ExtResource("8_overdrawn")]
 weapon_equipment = ExtResource("5_weapon")
 weapon_face = 0
 extra_ap_bonus = 0

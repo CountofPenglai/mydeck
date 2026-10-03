@@ -22,8 +22,10 @@ var _card_grace_until := 0
 
 
 func _ready() -> void:
+	custom_minimum_size.x = BattleTheme.DETAIL_WIDTH
+	size.x = BattleTheme.DETAIL_WIDTH
 	theme = BattleTheme.create()
-	add_theme_stylebox_override("panel", BattleTheme.panel(BattleTheme.PAPER))
+	add_theme_stylebox_override("panel", BattleTheme.inspection_background())
 	close_button.pressed.connect(dismiss)
 	add_child(card_content)
 	card_content.attach_rules_button(resolution_rules_button)
@@ -326,7 +328,7 @@ func _render(model: Dictionary) -> void:
 	if is_card:
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	else:
-		add_theme_stylebox_override("panel", BattleTheme.panel(BattleTheme.PAPER))
+		add_theme_stylebox_override("panel", BattleTheme.inspection_background())
 	title_label.text = str(model.get("title", "详情"))
 	subtitle_label.text = str(model.get("subtitle", ""))
 	art_rect.texture = model.get("art") as Texture2D

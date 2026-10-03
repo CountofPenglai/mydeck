@@ -2,6 +2,7 @@ extends Node
 
 const RANGER_CARD_PATHS := [
 	"res://resources/cards/ranger_perilous_assault.tres",
+	"res://resources/cards/ranger_followup_shot.tres",
 	"res://resources/cards/ranger_shadow_passage.tres",
 	"res://resources/cards/ranger_overdrawn_inspiration.tres",
 	"res://resources/cards/ranger_relentless_backslash.tres",
@@ -54,9 +55,9 @@ func _ready() -> void:
 		return
 	_test_weapon_modes(ranger)
 	_test_attribute_damage_formula(ranger)
-	if ranger.character_state == null or ranger.character_state.deck.size() != 3 \
+	if ranger.character_state == null or ranger.character_state.deck.size() != 4 \
 			or ranger.character_state.get_deck_card_count() != 8:
-		_fail("RANGER_DIAG: default ranger deck is not the 5+2+1 starter set")
+		_fail("RANGER_DIAG: default ranger deck is not the 3+2+2+1 starter set")
 	if not controller.surface_state.get_readable_elements(Vector2i(4, 2)).has(BattleSurfaceState.Element.FIRE) \
 			or not controller.surface_state.get_readable_elements(Vector2i(7, 5)).has(BattleSurfaceState.Element.AIR):
 		_fail("RANGER_DIAG: sample map base elements were not loaded")

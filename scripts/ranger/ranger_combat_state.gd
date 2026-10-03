@@ -16,6 +16,7 @@ var blend_opportunity_available: bool = true
 var discard_debt: int = 0
 var pending_hand_discard_count: int = 0
 var cards_played_this_turn: int = 0
+var melee_struck_this_turn: bool = false
 var elements_collected_this_turn: int = 0
 var universal_combo_ready: bool = false
 var universal_combo_expires_turn_serial: int = -1
@@ -36,6 +37,7 @@ func reset_for_battle() -> void:
 	discard_debt = 0
 	pending_hand_discard_count = 0
 	cards_played_this_turn = 0
+	melee_struck_this_turn = false
 	elements_collected_this_turn = 0
 	universal_combo_ready = false
 	universal_combo_expires_turn_serial = -1
@@ -57,6 +59,7 @@ func load_element_inventory(source: Dictionary) -> void:
 func start_turn(turn_serial: int) -> void:
 	combo_window_open = false
 	cards_played_this_turn = 0
+	melee_struck_this_turn = false
 	elements_collected_this_turn = 0
 	refresh_blend_opportunity()
 	if weapon_lock_expires_turn_serial >= 0 and turn_serial >= weapon_lock_expires_turn_serial:
@@ -65,6 +68,14 @@ func start_turn(turn_serial: int) -> void:
 	if universal_combo_expires_turn_serial >= 0 and turn_serial >= universal_combo_expires_turn_serial:
 		universal_combo_ready = false
 		universal_combo_expires_turn_serial = -1
+
+
+func record_strike(context: Dictionary) -> void:
+	# Count resolved melee strikes, not damage: armor/zero damage still enables follow-up.
+	# Both unit and object strikes publish the same profile through the unit hook.
+	var profile := context.get("strike_profile_object") as StrikeProfile
+	if profile != null and profile.primary_equipment != null and profile.primary_range_type == EquipmentData.WeaponRangeType.MELEE:
+		melee_struck_this_turn = true
 
 
 func refresh_blend_opportunity() -> void:

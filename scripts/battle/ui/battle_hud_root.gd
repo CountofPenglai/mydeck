@@ -480,9 +480,7 @@ func _apply_responsive_layout() -> void:
 	)
 	battle_message_panel.size = Vector2(message_width, 38.0)
 
-	var detail_width := clampf(roundf(size.x * 0.2625), 336.0, 384.0)
-	if detail_panel.card_content.visible:
-		detail_width = roundf(detail_width * CardInspectionContent.WIDTH_SCALE)
+	var detail_width := BattleTheme.DETAIL_WIDTH
 	detail_panel.size = Vector2(detail_width, minf(680.0, floorf(bottom_hud.position.y - 108.0)))
 	detail_panel.position = Vector2(size.x - detail_width - 16.0, 96.0)
 	detail_panel.z_index = 30

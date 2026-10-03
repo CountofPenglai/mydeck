@@ -10,7 +10,7 @@ if card == null:
 
 每次返回独立卡牌及可变子资源。已经选中的手牌继续使用原实体，不重新取牌。
 
-当前登记 125 种（99 个静态资源、26 个动态定义）。跨职业牌和玩家诅咒使用 `neutral_`；`enemy_` 仅用于敌人专用定义。初次登记校正归属后退役的 `warrior_011`、`enemy_017` 永不复用。
+当前登记 126 种（100 个静态资源、26 个动态定义）。跨职业牌和玩家诅咒使用 `neutral_`；`enemy_` 仅用于敌人专用定义。初次登记校正归属后退役的 `warrior_011`、`enemy_017` 永不复用。
 
 存档版本升级至 8，不转换旧存档。玩家始终可以开始新冒险；进入主菜单不删档，取消覆盖保留原文件。确认开始后先验证新进度写入，再替换当前槽位的主档并清理旧备份/临时文件/旧槽位文件（包括不兼容或损坏文件），删除不可恢复；普通自动保存仍保护不兼容版本。
 
@@ -96,6 +96,7 @@ if card == null:
 | `ranger_013` | `RANGER_NO_PLACE_TO_HUNT` | 无处不猎 | `res://resources/cards/ranger_no_place_to_hunt.tres` |
 | `ranger_014` | `RANGER_OVERDRAWN_INSPIRATION` | 透支灵感 | `res://resources/cards/ranger_overdrawn_inspiration.tres` |
 | `ranger_015` | `RANGER_PERILOUS_ASSAULT` | 险步突袭 | `res://resources/cards/ranger_perilous_assault.tres` |
+| `ranger_024` | `RANGER_FOLLOWUP_SHOT` | 衔尾射击 | `res://resources/cards/ranger_followup_shot.tres` |
 | `ranger_016` | `RANGER_RELENTLESS_BACKSLASH` | 回锋不止 | `res://resources/cards/ranger_relentless_backslash.tres` |
 | `ranger_017` | `RANGER_SEAMLESS_PURSUIT` | 无缝追击 | `res://resources/cards/ranger_seamless_pursuit.tres` |
 | `ranger_018` | `RANGER_SHADOW_PASSAGE` | 猎影穿行 | `res://resources/cards/ranger_shadow_passage.tres` |

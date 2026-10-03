@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/scroll_card_background.png" id="2"]
+[ext_resource type="Resource" path="res://resources/cards/ranger_followup_shot_effect.tres" id="3"]
+[ext_resource type="Resource" path="res://resources/cards/ranger_followup_shot_combo_condition.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+card_id = &"ranger_024"
+card_name = "衔尾射击"
+description = "连击：本回合你已使用近战配件进行过武器打击。使用远程配件进行1次武器打击，然后将目标击退1格。"
+card_text = "连击：本回合你已使用近战配件进行过武器打击。使用远程配件进行1次武器打击，然后将目标击退1格。"
+resolution_rules = "固定使用远程配件及其实际射程。普通模式支付2 AP；满足连击条件时不支付卡牌AP费用，并在完成后增加连击计数。前置近战打击不要求造成生命伤害，不要求攻击同一目标，记录在自身下回合开始时重置。两种模式均在完整打击结算后，将存活的单位目标远离使用者强制移动至多1格；被阻挡或无合法落点时不移动。战斗物件可被打击但不被击退。"
+artwork = ExtResource("2")
+rarity = 4
+card_class = 3
+card_type = 0
+card_tags = 1
+damage_type = 3
+target_type = 1
+ap_cost = 2
+effect = ExtResource("3")
+has_combo = true
+combo_conditions = [ExtResource("4")]

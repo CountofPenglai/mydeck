@@ -66,6 +66,7 @@ func _ready() -> void:
 			continue
 		var list := deck.get("card_list") as ItemList
 		var detail := deck.get("detail") as CardInspectionContent
+		_check(detail.size.x == 346, "deck detail must share the fixed 346 px width")
 		_check(list.item_count == 1 and list.get_item_text(0).contains("×3"), "deck browser lost stack quantities")
 		_check(detail.title.text == card_stack.card_data.card_name and not detail.main_rules.text.is_empty(), "card selection did not show its rules")
 		_check(detail.runtime.text.contains("火"), "deck detail omitted the adventure infusion")
@@ -80,6 +81,7 @@ func _ready() -> void:
 			_check(scene.modal_title.text.contains(druid.get_character_name()), "hero switch kept the previous deck")
 			var druid_view := scene.modal_body.find_child("AdventureDeckView", true, false)
 			var druid_detail := druid_view.get("detail") as CardInspectionContent
+			_check(druid_detail.size.x == 346, "hero switching changes deck detail width")
 			_check(druid_detail.main_rules.text.contains("4点"), "dual card does not open on the upright face")
 			druid_detail.face_button.pressed.emit()
 			_check(druid_detail.main_rules.text.contains("X等于6"), "dual card cannot show inverted rules")

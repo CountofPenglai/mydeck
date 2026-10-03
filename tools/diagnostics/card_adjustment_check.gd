@@ -195,7 +195,7 @@ func _test_perilous_assault(ranger: BattleUnitState) -> void:
 	var card := _card("ranger_perilous_assault")
 	if card == null:
 		return
-	if card.ap_cost != 2 or not card.description.contains("支付 1 AP 或弃置 1 张牌"):
+	if card.ap_cost != 2 or card.effect.get_fixed_equipment_slot() != "weapon":
 		_fail("CARD_ADJUST: perilous assault text or AP is stale")
 	var effect := card.effect
 	var filler := _card("ranger_shadow_passage")
@@ -210,10 +210,10 @@ func _test_perilous_assault(ranger: BattleUnitState) -> void:
 	ranger.hand.assign([card, filler])
 	ranger.current_ap = 1
 	if not card.requires_ordered_discard_choice(context):
-		_fail("CARD_ADJUST: perilous assault does not request its alternative cost choice")
-	if card.get_ordered_discard_choice_min_count(context) != 0 \
+		_fail("CARD_ADJUST: perilous assault does not request its discard choice")
+	if card.get_ordered_discard_choice_min_count(context) != 1 \
 		or card.get_ordered_discard_choice_max_count(context) != 1:
-		_fail("CARD_ADJUST: perilous assault AP/discard choice bounds are incorrect")
+		_fail("CARD_ADJUST: perilous assault requires exactly one selected discard")
 	if card.combo_conditions.is_empty():
 		_fail("CARD_ADJUST: perilous assault alternative condition is missing")
 		return
@@ -223,8 +223,8 @@ func _test_perilous_assault(ranger: BattleUnitState) -> void:
 		return
 	var ap_context := context.duplicate()
 	ap_context["ordered_discard_cards"] = []
-	if not condition.pay(ap_context) or ranger.current_ap != 0:
-		_fail("CARD_ADJUST: perilous assault did not pay its AP option")
+	if condition.pay(ap_context) or ranger.current_ap != 1:
+		_fail("CARD_ADJUST: perilous assault must reject the removed AP option")
 
 	ranger.hand.assign([card, filler])
 	ranger.discard_pile.clear()

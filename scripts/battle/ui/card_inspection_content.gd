@@ -7,7 +7,6 @@ signal face_requested
 
 const FACE := preload("res://scripts/battle/ui/card_face.gd")
 const INK := BattleTheme.INK
-const WIDTH_SCALE := 0.85
 var face := FACE.new()
 var title := Label.new()
 var pin_button := Button.new()
@@ -29,26 +28,13 @@ var _serial := 0
 
 func _init() -> void:
 	name = "CardInspectionContent"
+	custom_minimum_size.x = BattleTheme.DETAIL_WIDTH
 	theme = BattleTheme.create()
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	var backdrop := TextureRect.new()
+	var backdrop := Panel.new()
 	backdrop.name = "FadedBackdrop"
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0, 0.025, 0.055, 0.945, 0.975, 1.0])
-	gradient.colors = PackedColorArray([
-		Color(BattleTheme.PAPER, 0.0), Color(BattleTheme.PAPER, 0.5),
-		Color(BattleTheme.PAPER, 0.86), Color(BattleTheme.PAPER, 0.86),
-		Color(BattleTheme.PAPER, 0.5), Color(BattleTheme.PAPER, 0.0),
-	])
-	var background_texture := GradientTexture2D.new()
-	background_texture.width = 256
-	background_texture.height = 1
-	background_texture.fill_from = Vector2.ZERO
-	background_texture.fill_to = Vector2.RIGHT
-	background_texture.gradient = gradient
-	backdrop.texture = background_texture
+	backdrop.add_theme_stylebox_override("panel", BattleTheme.inspection_background())
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title.name = "FullCardTitle"

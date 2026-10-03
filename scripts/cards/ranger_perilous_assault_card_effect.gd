@@ -2,6 +2,19 @@ extends RangerWeaponCardEffect
 class_name RangerPerilousAssaultCardEffect
 
 
+func get_fixed_equipment_slot(_context: Dictionary = {}) -> String:
+	return "weapon"
+
+
+func requires_weapon_choice(_context: Dictionary = {}) -> bool:
+	return false
+
+
+func can_play(context: Dictionary = {}) -> bool:
+	var user := context.get("user") as BattleUnitState
+	return user != null and _is_dagger_slot(user, "weapon") and user.can_use_attack_mode("weapon", context)
+
+
 func requires_ordered_discard_choice(context: Dictionary = {}) -> bool:
 	return _is_combo(context) and not context.has("ordered_discard_cards")
 
@@ -24,13 +37,12 @@ func get_ordered_discard_choice_max_count(context: Dictionary = {}) -> int:
 	return mini(1, get_ordered_discard_choice_cards(context).size())
 
 
-func get_ordered_discard_choice_min_count(context: Dictionary = {}) -> int:
-	var user := context.get("user") as BattleUnitState
-	return 0 if user != null and user.current_ap >= 1 else 1
+func get_ordered_discard_choice_min_count(_context: Dictionary = {}) -> int:
+	return 1
 
 
 func get_ordered_discard_choice_prompt(_context: Dictionary = {}) -> String:
-	return "险步突袭连击：选择 1 张牌弃置；不选择并确认则支付 1 AP"
+	return "险步突袭连击：选择 1 张其他手牌弃置；取消可放弃连击"
 
 
 func play(context: Dictionary = {}, targets: Array = []) -> void:

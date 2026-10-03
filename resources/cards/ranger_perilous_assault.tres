@@ -7,9 +7,9 @@
 script = ExtResource("1")
 card_id = &"ranger_015"
 card_name = "险步突袭"
-description = "你选择近战或远程组件进行 1 次武器打击。\n\n连击：支付 1 AP 或弃置 1 张牌。你以 0 AP 进行该武器打击。"
-card_text = "连击：支付 1 AP 或弃置 1 张牌。选择近战或远程组件进行 1 次武器打击。"
-resolution_rules = "普通模式支付 2 AP。连击模式支付条件所要求的 1 AP 或弃置 1 张牌后，进行同一次武器打击。"
+description = "连击：选择并弃置 1 张其他手牌。使用近战配件进行1次武器打击。"
+card_text = "连击：选择并弃置 1 张其他手牌。使用近战配件进行1次武器打击。"
+resolution_rules = "固定使用近战配件及其实际射程。普通模式支付2 AP，不弃牌。连击模式选择并弃置1张其他手牌，不支付卡牌AP费用；取消选择不扣费、不弃牌，可改用普通模式。连击完成后增加连击计数。"
 artwork = ExtResource("2")
 rarity = 4
 card_class = 3

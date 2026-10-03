@@ -2,7 +2,8 @@
 
 > 数据来源：`resources/cards/*.tres` 中的 `CardData` 资源。默认值按 `scripts/cards/card_data.gd` 解释。
 
-- 当前收录：24 张
+- 当前收录：25 张
+- 初始卡组：险步突袭×3、衔尾射击×2、猎影穿行×2、透支灵感×1（共8张）。
 - “武器射程”表示实际射程还会受角色、装备、状态和地表效果影响。
 - 卡面说明使用资源的有效显示文本：优先 `card_text`，旧资源缺失时回退 `description`；`resolution_rules` 可在详情中单独查看。
 - [重做机制与卡牌设计记录](ranger_rework_mechanics.md)：本轮游侠卡牌重做、元素陷阱、仇恨等级、地表时点与卡牌文本分层均已实现。眩晕牌的层数再平衡仍是后续工作。
@@ -13,7 +14,8 @@
 | --- | --- | ---: | --- | --- | --- | --- |
 | 猎影穿行 | 技能 | 1 | 指定范围；范围 3 | 连击 | 连击：其他手牌不少于 6 张。选择范围 3 内、与至少 1 名敌人相邻的空格，特殊移动至该格并进入潜行。 | [ranger_shadow_passage.tres](../../resources/cards/ranger_shadow_passage.tres) |
 | 透支灵感 | 技能 | 1 | 自身 | 连击 | 连击：无条件。抽 2 张牌。若以连击模式打出，抽牌后增加 2 点弃牌债务；本回合结束时，按手牌顺序弃置至多等同于累计债务的牌，然后清空债务。 | [ranger_overdrawn_inspiration.tres](../../resources/cards/ranger_overdrawn_inspiration.tres) |
-| 险步突袭 | 攻击 | 2 | 单体；武器射程 | 连击 | 连击：支付 1 AP 或弃置 1 张牌。选择近战或远程组件进行 1 次武器打击。 | [ranger_perilous_assault.tres](../../resources/cards/ranger_perilous_assault.tres) |
+| 险步突袭 | 攻击 | 2 | 单体；近战配件射程 | 连击 | 连击：选择并弃置 1 张其他手牌。使用近战配件进行1次武器打击。 | [ranger_perilous_assault.tres](../../resources/cards/ranger_perilous_assault.tres) |
+| 衔尾射击 | 攻击 | 2 | 单体；远程配件射程 | 连击 | 连击：本回合你已使用近战配件进行过武器打击。使用远程配件进行1次武器打击，然后将目标击退1格。 | [ranger_followup_shot.tres](../../resources/cards/ranger_followup_shot.tres) |
 
 ## 普通
 

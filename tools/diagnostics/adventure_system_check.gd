@@ -42,7 +42,8 @@ func _test_starter_deck_configuration() -> void:
 			"res://resources/cards/defensive_stance.tres": 1,
 		},
 		"res://resources/characters/battle_ranger_state.tres": {
-			"res://resources/cards/ranger_perilous_assault.tres": 5,
+			"res://resources/cards/ranger_perilous_assault.tres": 3,
+			"res://resources/cards/ranger_followup_shot.tres": 2,
 			"res://resources/cards/ranger_shadow_passage.tres": 2,
 			"res://resources/cards/ranger_overdrawn_inspiration.tres": 1,
 		},
