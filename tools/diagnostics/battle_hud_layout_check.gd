@@ -33,8 +33,11 @@ func _check_size(target: Vector2i) -> void:
 	_expect(bottom.movement_card.size == Vector2(84,112),"movement action not stable 84x112")
 	_expect(not bottom.movement_card.get_global_rect().intersects(hand.get_global_rect()),"movement action overlaps hand scroll")
 	_expect(bottom.get_node("%HudEndTurnButton").text == "结束回合","end turn lacks readable label")
+	var map := battle.get_node("%MapView") as BattleMapView
+	var covered := battle.controller.map_data.map_size * map.view_zoom
+	_expect(covered.x >= target.x and covered.y >= target.y,"default battlefield does not cover window")
 	var safe := hud.get_battle_safe_rect()
-	_expect(safe.position.y >= 80 and safe.end.y <= bottom.position.y,"map extends under persistent HUD")
+	_expect(safe.position.y >= 80 and safe.end.y <= bottom.position.y,"navigation safe rect includes persistent HUD")
 	var detail := hud.get_node("%BattleDetailPanel") as BattleDetailPanel
 	var unit := battle.controller.player_units[0]
 	var card := load("res://resources/cards/battle_slam.tres") as CardData

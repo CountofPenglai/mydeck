@@ -9,7 +9,10 @@ const MOVE_BLUE := Color(0.48, 0.72, 0.9, 0.95)
 const MOVEMENT_STATE_POLL_INTERVAL := 0.15
 
 const DRAG_THRESHOLD := 8.0
-const FIT_PADDING := 16.0
+const CAMERA_ZOOM_STEP := 1.12
+const CAMERA_MIN_COVER_RATIO := 0.5
+const CAMERA_MAX_COVER_RATIO := 2.0
+const CAMERA_ACTOR_MARGIN := 40.0
 const LEGAL_FILL := Color(0.52, 1.0, 0.6, 0.22)
 const LEGAL_STROKE := Color(0.62, 1.0, 0.68, 0.82)
 const INVALID_DIM := Color(0.0, 0.0, 0.0, 0.18)
@@ -40,6 +43,7 @@ var _card_area_preview_valid := false
 var _card_landing_preview_cells: Array[Vector2i] = []
 var _card_landing_preview_valid := false
 var inspected_enemy: BattleUnitState
+var _camera_actor_signature: Array = []
 
 
 func setup(scene: BattleScene, battle_controller: BattleController) -> void:
@@ -66,6 +70,9 @@ func set_fit_safe_rect(value: Rect2) -> void:
 	fit_safe_rect = next_rect
 	if not _user_adjusted_view:
 		_reset_view_to_fit()
+	else:
+		_clamp_view_offset()
+		queue_redraw()
 
 
 func invalidate_preview_cache() -> void:
@@ -89,6 +96,7 @@ func invalidate_preview_cache() -> void:
 func _process(delta: float) -> void:
 	if battle_scene == null or controller == null:
 		return
+	_ensure_active_unit_visible()
 	if battle_scene.input_mode != BattleScene.InputMode.MOVE:
 		if _move_preview_valid or not _move_contour_layers.is_empty():
 			invalidate_preview_cache()
@@ -149,6 +157,11 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
+	if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.pressed:
+			_zoom_at(event.position, CAMERA_ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / CAMERA_ZOOM_STEP)
+		accept_event()
+		return
 	if event.button_index != MOUSE_BUTTON_LEFT:
 		return
 
@@ -227,6 +240,7 @@ func _draw() -> void:
 	if controller == null or controller.map_data == null:
 		return
 
+	_draw_full_bleed_background()
 	_draw_map_space()
 	_draw_screen_space_unit_labels()
 	_draw_movement_labels()
@@ -246,13 +260,23 @@ func _draw_map_space() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+func _draw_full_bleed_background() -> void:
+	var texture := controller.map_data.background_texture
+	if texture == null:
+		draw_rect(Rect2(Vector2.ZERO,size), BattleTheme.SLATE)
+		return
+	var texture_size := texture.get_size()
+	var cover := maxf(size.x / texture_size.x,size.y / texture_size.y)
+	var covered_size := texture_size * cover
+	draw_texture_rect(texture,Rect2((size - covered_size) * 0.5,covered_size),false)
+
+
 func _draw_background() -> void:
 	var map_rect := Rect2(Vector2.ZERO, controller.map_data.map_size)
 	if controller.map_data.background_texture != null:
 		draw_texture_rect(controller.map_data.background_texture, map_rect, false)
 	else:
 		draw_rect(map_rect, Color(0.105, 0.12, 0.12, 1), true)
-	draw_rect(map_rect, Color(0.42, 0.48, 0.5, 1), false, 2.0)
 
 	for cell in controller.map_data.get_all_cells():
 		var polygon := controller.map_data.get_cell_polygon(cell)
@@ -754,19 +778,54 @@ func _draw_unit_label(unit: BattleUnitState, font: Font) -> void:
 func _reset_view_to_fit() -> void:
 	if controller == null or controller.map_data == null or size.x <= 0.0 or size.y <= 0.0:
 		return
-
-	var safe_rect := _get_fit_safe_rect()
-	var available := Vector2(
-		maxf(1.0, safe_rect.size.x - FIT_PADDING * 2.0),
-		maxf(1.0, safe_rect.size.y - FIT_PADDING * 2.0)
-	)
 	var map_size := controller.map_data.map_size
 	if map_size.x <= 0.0 or map_size.y <= 0.0:
 		return
+	# Start with a full-window battlefield. Persistent HUD panels float above it;
+	# the smaller safe rectangle bounds navigation, not the initial map scale.
+	view_zoom = _cover_zoom()
+	view_offset = (size - map_size * view_zoom) * 0.5
+	_clamp_view_offset()
+	_camera_actor_signature.clear()
+	_ensure_active_unit_visible()
+	queue_redraw()
 
-	view_zoom = minf(available.x / map_size.x, available.y / map_size.y)
-	view_zoom = clampf(view_zoom, 0.35, 1.5)
-	view_offset = safe_rect.position + (safe_rect.size - map_size * view_zoom) * 0.5
+
+func _cover_zoom() -> float:
+	if controller == null or controller.map_data == null:
+		return 1.0
+	var extent := controller.map_data.map_size
+	return maxf(size.x / maxf(extent.x,1.0), size.y / maxf(extent.y,1.0))
+
+
+func _zoom_at(cursor: Vector2, factor: float) -> void:
+	var anchor := screen_to_map(cursor)
+	var cover := _cover_zoom()
+	view_zoom = clampf(view_zoom * factor,cover * CAMERA_MIN_COVER_RATIO,cover * CAMERA_MAX_COVER_RATIO)
+	view_offset = cursor - anchor * view_zoom
+	_clamp_view_offset()
+	_user_adjusted_view = true
+	_clear_movement_hover()
+	_update_movement_hover(cursor)
+	queue_redraw()
+
+
+func _ensure_active_unit_visible() -> void:
+	var unit := controller.current_unit
+	if unit == null or not unit.is_deployed or not unit.is_alive():
+		return
+	var signature: Array = [unit.get_instance_id(),unit.cell]
+	if signature == _camera_actor_signature:
+		return
+	_camera_actor_signature = signature
+	var margin := maxf(CAMERA_ACTOR_MARGIN,_display_token_radius(unit) * view_zoom + 36.0)
+	var safe := _get_fit_safe_rect().grow(-margin)
+	var position := map_to_screen(unit.position)
+	var visible_position := Vector2(clampf(position.x,safe.position.x + 1.0,safe.end.x - 1.0),
+		clampf(position.y,safe.position.y + 1.0,safe.end.y - 1.0))
+	if position.is_equal_approx(visible_position):
+		return
+	view_offset += visible_position - position
 	_clamp_view_offset()
 	queue_redraw()
 

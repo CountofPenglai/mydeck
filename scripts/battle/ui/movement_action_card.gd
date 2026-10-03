@@ -28,7 +28,7 @@ func _init() -> void:
 		face.set_highlighted(true)
 		preview_requested.emit())
 	focus_exited.connect(func() -> void:
-		face.set_highlighted(_selected)
+		face.bind_action("移动", ART, _selected, _available)
 		preview_ended.emit())
 	resized.connect(func() -> void: face.set_face_size(size,true))
 

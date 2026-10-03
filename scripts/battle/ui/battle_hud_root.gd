@@ -103,8 +103,13 @@ func append_log_message(message: String) -> void:
 func get_battle_safe_rect() -> Rect2:
 	if not is_node_ready():
 		return Rect2(Vector2.ZERO, size)
-	return Rect2(Vector2(MAP_HORIZONTAL_INSET,88), Vector2(
-		maxf(1,size.x - MAP_HORIZONTAL_INSET * 2), maxf(1,bottom_hud.position.y - 96)))
+	var left := MAP_HORIZONTAL_INSET
+	var right := size.x - MAP_HORIZONTAL_INSET
+	if deployment_panel.visible:
+		left = maxf(left,deployment_panel.position.x + deployment_panel.size.x + 12.0)
+	if detail_panel.visible:
+		right = minf(right,detail_panel.position.x - 12.0)
+	return Rect2(Vector2(left,88),Vector2(maxf(1,right - left),maxf(1,bottom_hud.position.y - 96)))
 
 
 func clear_detail_inspection() -> void:
@@ -274,6 +279,7 @@ func _on_card_hovered(card: CardData) -> void:
 	var unit := _get_display_unit()
 	if unit != null and unit.hand.has(card):
 		detail_panel.call("preview_card", card, _card_context(card))
+		_apply_responsive_layout()
 
 
 func _on_card_unhovered(_card: CardData) -> void:
