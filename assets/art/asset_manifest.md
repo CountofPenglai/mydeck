@@ -91,3 +91,7 @@ Original generated files were left in the default Codex generated image director
 The 2026-07-31 battle HUD source generations are stored in:
 
 `C:\Users\G5 GD\.codex\generated_images\019f3b55-7444-7040-b579-7d643adc524b`
+
+2026-10-03 用户追加选择：月光插画作为德鲁伊米拉的角色大图，且“月光的立绘版本不改”。原 PNG 逐字节复制为独立 `portraits/druid_mira_moonlight.png`（1254×1254），`resources/characters/sample_druid_data.tres` 的 `portrait` 使用此文件。角色详情、行动序、底栏与地图头像保持同一身份；以后卡图调整不能修改这张立绘，旧 `portraits/druid_mira_portrait.png` 也保留。
+
+卡图制作标准（用户最终确认）：突出关键动作，次要服装、背景和杂物可简化或适度虚化；保持自然手绘，不采用大色块风格要求。月光卡图使用独立初版双手与月牙构图，整图等比缩到 512×512，保存为 `cards/tactical/druid_moonlit_mend_card.png`，卡牌资源单独引用；月光立绘原图不改。小卡与详情均完整等比显示插画，按 84×112 的动作辨识度验收。

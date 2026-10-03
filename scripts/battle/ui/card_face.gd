@@ -27,7 +27,7 @@ func _init() -> void:
 	add_child(background)
 	artwork.name = "ArtworkViewport"
 	artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	artwork.clip_contents = true
 	add_child(artwork)
 	frame.name = "Frame"

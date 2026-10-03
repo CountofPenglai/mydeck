@@ -2,9 +2,23 @@
 
 Date: 2026-10-03
 
-Generation method: built-in `image_gen` tool. Illustrations are separate game assets without baked text, card frames or interface. Original assets are retained.
+Generation method: built-in `image_gen` tool. Illustrations are separate game assets without baked text, card frames or interface. Original assets are retained. The selected independent Moonlight card is deterministically resized to 512×512 with macOS `sips`, as requested; no repaint is used for resizing.
 
 Style reference: `$artifact-template-mydeck-tactical-fantasy` / `assets/reference.png`.
+
+
+## Independent Moonlight card — selected first version
+
+Final asset: `assets/art/cards/tactical/druid_moonlit_mend_card.png` (512×512).
+
+Generated original: `/Users/zhengce/.codex/generated_images/01a0ebaa-4f33-7852-8b6c-2f4138c6b556/exec-d9ccfc72-2353-48b7-978a-d508a247df96.png` (1254×1254).
+
+Inputs: new illustration; no image inputs. Exact generation prompt:
+
+Use case: stylized-concept. Create a NEW standalone square spell-card illustration for MyDeck, for the actual card Moonlight / Dark Moon, which can heal an ally or harm an enemy. This is a new card image, not a portrait edit. Graphic tactical fantasy art: serious hand-painted Western fantasy, restrained oil paint and expressive ink, weathered dark olive cloth, charcoal and grey-green palette with a single silver-blue luminous accent. Main subject: a close view of two believable human hands in a precise casting gesture, cupping and directing a bright crescent of moonlight around a small leafy sprig and a dark thorn-like branch. The hands, gesture, crescent silhouette and point where magic touches the sprig dominate the central composition and immediately communicate the action. Keep fingers anatomically clear. Detail hierarchy is essential: crisp, carefully drawn edges and texture ONLY at fingers, crescent and magical contact. Secondary sleeves are broad painterly masses; background is a quiet low-contrast dark grey-green ink wash with only vague softened nocturnal forms, no articulated scenery or decorative debris. Do not render every surface with equal detail. Large clear silhouettes must read inside a 72-by-60-pixel card-art window. Keep the important action in the central 75 percent, safe for slight square crop. Opaque full-bleed square art. No face portrait, no text, no lettering, no numbers, no card border, no frame, no UI, no watermark, no collage or split panels. No glossy 3D, anime, or giant particle explosion.
+
+Final selection: the user chose this first version and requested whole-image resizing to 512×512, dropping the later large-color-block style direction. Exported with `sips --resampleWidth 512 SOURCE --out DESTINATION`; no crop or repaint. Later exploratory repaints are not bound or shipped. The high-resolution original remains in the generation directory above. The approved portrait is a separate unchanged 1254×1254 PNG, `assets/art/portraits/druid_mira_moonlight.png`, SHA256 `867e27f30336d0ef1c355ae537faa925b702bbfa58708852d1f57dcdb28b4c48`.
+
 
 ## battle_slam
 
@@ -86,3 +100,7 @@ Inputs: new illustration; no image inputs.
 
 Production game card illustration only, for MyDeck graphic tactical fantasy. Serious hand-painted western fantasy, confident ink drawing with matte painterly shapes, restrained weathered textures, readable strong silhouette at a 72 by 60 pixel crop. Square illustration composition with main subject inside central 75%; detailed enough for enlarged card but sparse background. Controlled bone/ochre/charcoal palette with limited subject-specific accent. No typography, no lettering, no numbers, no card border, no UI, no panels, no watermark. Dark fantasy mood without crushed blacks. A hooded dark-fantasy druid cups both hands around a small luminous silver crescent of moonlight above a sprig of leaves; the light wraps one wounded branch and one thorny shadow, suggesting healing and harmful aspects of lunar magic without literal diagrams. Muted sage, ink black, pale silver-blue glow, realistic hands, calm sparse night background.
 
+
+## 用户选定的月光立绘副本
+
+原始月光卡图已按用户要求逐字节复制到 `assets/art/portraits/druid_mira_moonlight.png` 作为德鲁伊角色大图，没有重画、裁图、调色或模糊。独立文件用于保护立绘版本，不随今后的卡图简化修改。
