@@ -778,10 +778,9 @@ func _resolve_direct_move_action(unit: BattleUnitState, cell: Vector2i) -> void:
 		"ap_cost": ap_cost,
 	})
 	var start_cell := unit.cell
-	for index in range(1, path.size()):
-		unit.set_hex_cell(path[index], map_data)
-		if process_surface_entry(unit, path[index]):
-			break
+	var movement := BattleCardPathMovement.advance_path(self, unit, path)
+	if not movement.started:
+		return
 	_notify_opponents_movement_completed(unit)
 	unit.notify_movement_completed({
 		"controller": self,
@@ -796,21 +795,11 @@ func _resolve_direct_move_action(unit: BattleUnitState, cell: Vector2i) -> void:
 
 
 func get_movement_path(unit: BattleUnitState, cell: Vector2i, count_steps_only: bool = false) -> Array[Vector2i]:
-	if unit == null or map_data == null:
+	if not BattlePathfinder.can_land(self, unit, cell):
 		return []
-	if unit.is_flying():
-		if not map_data.is_valid_cell(cell) or not targeting.is_unit_cell_clear(unit, cell, false):
-			return []
-		return map_data.get_line(unit.cell, cell)
-	return BattlePathfinder.find_path(
-		map_data,
-		surface_state,
-		unit.cell,
-		cell,
-		func(candidate: Vector2i) -> bool: return candidate == unit.cell or targeting.is_unit_cell_clear(unit, candidate, false),
-		druid_element_rules.is_surface_protected(unit),
-		count_steps_only
-	)
+	return BattlePathfinder.find_path(map_data, surface_state, unit.cell, cell,
+		func(candidate: Vector2i) -> bool: return BattlePathfinder.can_traverse(self, unit, candidate),
+		druid_element_rules.is_surface_protected(unit), count_steps_only, unit.is_flying())
 
 
 func _get_path_movement_cost(unit: BattleUnitState, path: Array[Vector2i]) -> int:
@@ -1945,24 +1934,12 @@ func _get_movement_path_costs(unit: BattleUnitState) -> Dictionary:
 	var result := {}
 	if unit == null or map_data == null or not map_data.is_valid_cell(unit.cell):
 		return result
-	var blocked_cells := _get_blocked_movement_cells(unit)
-	var movement_costs := {}
-	var flying := unit.is_flying()
-	if not flying:
-		movement_costs = BattlePathfinder.find_reachable_costs(
-			map_data,
-			surface_state,
-			unit.cell,
-			func(candidate: Vector2i) -> bool: return not blocked_cells.has(candidate),
-			druid_element_rules.is_surface_protected(unit)
-		)
-	# Keep the stable map order used by card movement and existing diagnostics.
-	for cell in map_data.get_all_cells():
-		if flying:
-			if not blocked_cells.has(cell):
-				result[cell] = BattleHexGrid.distance(unit.cell, cell)
-		elif movement_costs.has(cell):
-			result[cell] = int(movement_costs[cell])
+	var costs := BattlePathfinder.find_reachable_costs(map_data, surface_state, unit.cell,
+		func(candidate: Vector2i) -> bool: return BattlePathfinder.can_traverse(self, unit, candidate),
+		druid_element_rules.is_surface_protected(unit), unit.is_flying())
+	for cell in costs:
+		if BattlePathfinder.can_land(self, unit, cell):
+			result[cell] = costs[cell]
 	return result
 
 
@@ -2069,28 +2046,21 @@ func apply_movement_effect(unit: BattleUnitState, target_cell: Vector2i, agility
 	var distance := map_data.get_distance(start_cell, end_cell)
 	if not truncate_to_range and distance > max_distance:
 		return result
-	if truncate_to_range and distance > max_distance:
-		var path := map_data.get_line(start_cell, end_cell)
-		end_cell = path[mini(max_distance, path.size() - 1)]
-
-	end_cell = targeting.find_clear_endpoint_along_hex_line(unit, start_cell, end_cell)
-	if end_cell == start_cell or not map_data.is_valid_cell(end_cell) or not targeting.is_unit_cell_clear(unit, end_cell, true):
+	var line := map_data.get_line(start_cell, end_cell)
+	var path: Array[Vector2i] = [start_cell]
+	var last_landing := 0
+	for index in range(1, mini(line.size(), max_distance + 1)):
+		if not BattlePathfinder.can_traverse(self, unit, line[index]):
+			break
+		path.append(line[index])
+		if BattlePathfinder.can_land(self, unit, line[index]):
+			last_landing = index
+	path.resize(last_landing + 1)
+	if path.size() <= 1:
 		return result
-
-	unit.set_hex_cell(end_cell, map_data)
-	result["success"] = true
-	result["end_cell"] = end_cell
-	_notify_opponents_movement_completed(unit)
-	unit.notify_movement_completed({
-		"controller": self,
-		"start_cell": start_cell,
-		"end_cell": end_cell,
-		"distance": BattleHexGrid.distance(start_cell, end_cell),
-		"forced": false,
-		"card_movement": true,
-	})
-	_emit_log("%s 移动到格 (%d, %d)。" % [unit.get_display_name(), unit.cell.x, unit.cell.y])
-	state_changed.emit()
+	var movement := BattleCardPathMovement.execute(self, unit, path, "卡牌移动")
+	result["success"] = movement.steps > 0
+	result["end_cell"] = unit.cell
 	return result
 
 

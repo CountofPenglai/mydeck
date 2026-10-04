@@ -1,30 +1,52 @@
 extends RefCounted
 class_name BattleCardPathMovement
 
-# 执行已选定的卡牌路径，集中处理逐格地表与中断，返回真实经过的步数。
-# 不支付 AP，不决定目标或打击；旧有付费预算接口仍由主控负责校验。
+# Callers retain payment and completion notifications; physical progression is
+# shared so no unit can persist on an airborne-only tile, even on interruption.
 static func execute(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i], label: String) -> Dictionary:
-	var result := {"started": false, "reached": false, "steps": 0}
-	if controller == null or unit == null or path.is_empty() or path[0] != unit.cell \
-			or controller.phase != BattleController.Phase.BATTLE or not unit.is_alive():
-		return result
-	if path.size() > 1 and not unit.can_start_voluntary_movement():
-		return result
-	result.started = true
-	var start := unit.cell
-	for index in range(1, path.size()):
-		if not unit.is_alive() or not unit.is_deployed or not unit.can_start_voluntary_movement() \
-				or not controller.map_data.is_valid_cell(path[index]) \
-				or controller.map_data.get_distance(unit.cell, path[index]) != 1 \
-				or ((not unit.is_flying() or index == path.size() - 1) \
-					and not controller.targeting.is_unit_cell_clear(unit, path[index], false)):
-			break
-		# 飞行沿用既有越格能力；仅最终落点必须为空，避免预览可达而执行被中途单位挡住。
-		unit.set_hex_cell(path[index], controller.map_data)
-		result.steps += 1
-		if controller.process_surface_entry(unit, path[index]) or not unit.is_alive():
-			break
-	result.reached = unit.is_alive() and unit.cell == path.back()
+	var start := unit.cell if unit != null else BattleHexGrid.INVALID_CELL
+	var result := advance_path(controller, unit, path)
 	if result.steps > 0:
 		controller._complete_card_movement(unit, start, label, result.steps)
+	return result
+
+
+static func is_path_valid(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i]) -> bool:
+	if controller == null or unit == null or path.is_empty() or path[0] != unit.cell \
+			or not BattlePathfinder.can_land(controller, unit, path.back()):
+		return false
+	for index in range(1, path.size()):
+		if controller.map_data.get_distance(path[index - 1], path[index]) != 1 \
+				or not BattlePathfinder.can_traverse(controller, unit, path[index]):
+			return false
+	return true
+
+
+static func advance_path(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i]) -> Dictionary:
+	var result := {"started": false, "reached": false, "steps": 0}
+	if not is_path_valid(controller, unit, path) or controller.phase != BattleController.Phase.BATTLE \
+			or not unit.is_alive() or not unit.is_deployed or (path.size() > 1 and not unit.can_start_voluntary_movement()):
+		return result
+	result.started = true
+	var index := 1
+	while index < path.size():
+		if not unit.is_alive() or not unit.is_deployed or not unit.can_start_voluntary_movement():
+			break
+		var end := index
+		while end < path.size() and not BattlePathfinder.can_land(controller, unit, path[end]):
+			end += 1
+		if end >= path.size():
+			break
+		for step in range(index, end + 1):
+			if not BattlePathfinder.can_traverse(controller, unit, path[step]):
+				result.reached = false
+				return result
+		# Atomic logical crossing to the next landing. Costs include every edge;
+		# intermediate gaps/occupied tiles never trigger standing/surface effects.
+		unit.set_hex_cell(path[end], controller.map_data)
+		result.steps += end - index + 1
+		index = end + 1
+		if controller.process_surface_entry(unit, unit.cell) or not unit.is_alive():
+			break
+	result.reached = unit.is_alive() and unit.cell == path.back()
 	return result

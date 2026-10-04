@@ -1232,6 +1232,8 @@ func get_occupied_cells() -> Array[Vector2i]:
 
 
 func set_hex_cell(new_cell: Vector2i, map_data: BattleMapData) -> void:
+	if map_data != null and new_cell != BattleHexGrid.INVALID_CELL and not map_data.is_valid_cell(new_cell):
+		return
 	cell = new_cell
 	if map_data != null and map_data.is_valid_cell(new_cell):
 		position = map_data.cell_to_map(new_cell)
