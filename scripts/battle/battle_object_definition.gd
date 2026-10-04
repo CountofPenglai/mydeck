@@ -14,6 +14,7 @@ enum Kind {
 @export var display_name: String = ""
 @export_multiline var description: String = ""
 @export_range(1, 999, 1) var max_health: int = 1
+@export var allows_flying_over: bool = true
 @export var blocks_movement: bool = true
 @export var blocks_line_of_sight: bool = false
 @export var targetable: bool = true
@@ -46,6 +47,7 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.persistent_element = BattleSurfaceState.Element.AIR
 			definition.map_color = Color(0.55, 0.78, 0.82)
 		Kind.UNSTABLE_PILLAR:
+			definition.allows_flying_over = false
 			definition.display_name = "\u4e0d\u7a33\u5899\u67f1"
 			definition.description = "被摧毁时，沿伤害来源指向墙柱的方向最多倒塌 2 格。每个倒塌格中的单位和对象受到 4 点环境伤害；存活单位随后尝试远离墙柱强制移动 1 格。结算后，在每个没有单位或对象的倒塌格生成建筑残骸。"
 			definition.max_health = 8

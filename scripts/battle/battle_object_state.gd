@@ -79,3 +79,7 @@ func mark_triggered(action_id: int) -> bool:
 		return false
 	triggered_action_ids[action_id] = true
 	return true
+
+
+func blocks_flying() -> bool:
+	return is_active() and definition.blocks_movement and not definition.allows_flying_over
