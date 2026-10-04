@@ -38,6 +38,21 @@ static func build(run: PartyRunState, payload: Dictionary) -> BattleScenario:
 	scenario.feature_encounter_tier = tier
 	scenario.feature_seed = int(payload.get("battlefield_seed", scenario.seed))
 	scenario.force_abyss_features = bool(payload.get("force_abyss_features", false))
+	var generation: Variant = payload.get("battlefield_generation_version", 1)
+	if not (generation is int or generation is float) or int(generation) != generation or int(generation) not in [1, 2]:
+		return null
+	if int(generation) == 2:
+		if not payload.get("battlefield_layout") is Dictionary:
+			return null
+		var layout: Dictionary = payload.battlefield_layout
+		scenario.map_data = BattleLayoutSnapshot.decode(layout)
+		if scenario.map_data == null:
+			return null
+		scenario.authored_enemy_spawn_cells = BattleLayoutSnapshot.decode_enemy_cells(layout)
+		if scenario.authored_enemy_spawn_cells.size() != scenario.enemies.size() or scenario.enemies.size() != archetypes.size() \
+				or scenario.map_data.player_deployment_cells.size() < scenario.players.size():
+			return null
+		scenario.generate_battlefield_features = false
 	if scenario.battle_config != null:
 		scenario.battle_config = scenario.battle_config.duplicate(true) as BattleConfig
 		scenario.battle_config.starting_hand_size += int(payload.get("starting_hand_bonus", 0))

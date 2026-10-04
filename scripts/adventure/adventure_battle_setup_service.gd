@@ -2,7 +2,7 @@ extends RefCounted
 class_name AdventureBattleSetupService
 
 ## Locks encounter identity, battlefield generation and danger before entering battle.
-static func create_payload(run: PartyRunState, room: AdventureRoomState, tier: int, extra: Dictionary = {}) -> Dictionary:
+static func _create_legacy_payload(run: PartyRunState, room: AdventureRoomState, tier: int, extra: Dictionary = {}) -> Dictionary:
 	var payload := extra.duplicate(true)
 	var cards_only := str(extra.get("reward_mode", "")) == "cards_only"
 	var fixed := AdventureEncounterContent.get_encounter(room, cards_only)
@@ -55,3 +55,48 @@ static func roll_chapter_one_abyss(run: PartyRunState, chapter: int, tier: int, 
 		generated = rng.randi_range(1, 100) <= chance
 	run.adventure_flags[MISS_KEY] = 0 if generated else misses + 1
 	return generated
+
+
+static func create_payload(run: PartyRunState, room: AdventureRoomState, tier: int, extra: Dictionary = {}) -> Dictionary:
+	return try_create_payload(run, room, tier, extra).payload
+
+
+static func try_create_payload(run: PartyRunState, room: AdventureRoomState, tier: int, extra: Dictionary = {}) -> Dictionary:
+	var failure := {"ok": false, "payload": {}, "errors": PackedStringArray()}
+	if run == null or room == null:
+		failure.errors.append("冒险或房间缺失")
+		return failure
+	var original_flags := run.adventure_flags.duplicate(true)
+	var payload := _create_legacy_payload(run, room, tier, extra)
+	if int(payload.encounter_tier) == AdventureEnums.EncounterTier.BOSS:
+		return {"ok": true, "payload": payload, "errors": PackedStringArray()}
+	var scenario := AdventureBattleScenarioBuilder.build(run, payload)
+	if scenario == null or scenario.enemies.size() != payload.enemy_archetypes.size():
+		failure.errors.append("遭遇中的敌人配置不完整")
+	else:
+		var seed := int(payload.battle_seed)
+		var template_seed := AdventureMapGenerator.derive_seed(seed, "battlefield_template", 0)
+		var feature_seed := AdventureMapGenerator.derive_seed(seed, "battlefield_features_v2", 0)
+		var spawn_seed := AdventureMapGenerator.derive_seed(seed, "battlefield_spawns_v2", 0)
+		var template := BattleMapTemplateService.select(int(payload.enemy_chapter), int(payload.encounter_tier), payload.enemy_archetypes, template_seed)
+		var map := BattleMapTemplateService.build(template, feature_seed, bool(payload.force_abyss_features))
+		if map == null:
+			template = BattleMapTemplateService.get_template(&"compatibility_field")
+			map = BattleMapTemplateService.build(template, feature_seed, bool(payload.force_abyss_features))
+			payload["battlefield_fallback"] = true
+		if map == null or map.player_deployment_cells.size() < run.get_active_party().size():
+			failure.errors.append("地图构建失败或部署容量不足")
+		else:
+			var spawn := BattleMapTemplateService.plan_spawns(map, scenario.get_enemy_states(), spawn_seed)
+			if not spawn.ok:
+				failure.errors.append_array(spawn.errors)
+			else:
+				payload["battlefield_generation_version"] = 2
+				payload["battlefield_template_seed"] = template_seed
+				payload["battlefield_feature_seed"] = feature_seed
+				payload["battlefield_spawn_seed"] = spawn_seed
+				payload["battlefield_layout"] = BattleLayoutSnapshot.encode(map, template.template_id, template.version, spawn.cells)
+				payload["generate_battlefield_features"] = false
+				return {"ok": true, "payload": payload, "errors": PackedStringArray()}
+	run.adventure_flags = original_flags
+	return failure

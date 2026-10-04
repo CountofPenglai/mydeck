@@ -172,23 +172,24 @@ func _finish_pending_move() -> Dictionary:
 		return result
 	current_run.commit_transaction()
 	var room := current_run.floor_state.get_current_room()
-	_activate_current_room(room)
+	if not _activate_current_room(room):
+		return _failure("已抵达房间，但战斗未能建立；请重试。")
 	result["room"] = room
 	result["battle"] = has_pending_battle()
 	_save_and_emit("抵达%s，危险 %d。" % [room.get_display_name(), current_run.floor_state.danger])
 	return result
 
 
-func _activate_current_room(room: AdventureRoomState) -> void:
+func _activate_current_room(room: AdventureRoomState) -> bool:
 	if room == null or room.completed:
-		return
+		return true
 	if room.is_combat_room():
-		_prepare_battle_transaction(room, get_current_encounter_tier())
+		return _prepare_battle_transaction(room, get_current_encounter_tier())
 	elif room.room_type == AdventureEnums.RoomType.EVENT:
 		var policy := AdventureEventVariantService.resolve(room.content_id, current_run.floor_state.danger)
 		room.danger_variant_id = str(policy.variant_id)
 		if policy.auto_battle:
-			_prepare_battle_transaction(room, get_current_encounter_tier(), {
+			return _prepare_battle_transaction(room, get_current_encounter_tier(), {
 				"event_id": room.content_id, "event_battle": true,
 				"event_variant_id": policy.variant_id, "reward_mode": "cards_only",
 			})
@@ -196,6 +197,7 @@ func _activate_current_room(room: AdventureRoomState) -> void:
 			current_run.begin_transaction(AdventureEnums.TransactionType.EVENT, "event_%s" % room.room_id, {"room_id": room.room_id})
 	elif room.room_type == AdventureEnums.RoomType.SHELTER:
 		rest_at_current_shelter()
+	return true
 
 
 func get_current_encounter_tier() -> int:
@@ -222,7 +224,8 @@ func start_current_battle() -> bool:
 		tier = AdventureEnums.EncounterTier.ELITE
 	elif room.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
 		tier = AdventureEnums.EncounterTier.BOSS
-	_prepare_battle_transaction(room, tier)
+	if not _prepare_battle_transaction(room, tier):
+		return false
 	return _enter_pending_battle_scene()
 
 
@@ -233,10 +236,11 @@ func start_event_battle(event_id: String) -> bool:
 	var room := run.floor_state.get_current_room() if run != null and run.floor_state != null else null
 	if room == null or room.room_type != AdventureEnums.RoomType.EVENT or room.completed or room.content_id != event_id:
 		return false
-	_prepare_battle_transaction(room, AdventureEnums.EncounterTier.ELITE, {
+	if not _prepare_battle_transaction(room, AdventureEnums.EncounterTier.ELITE, {
 		"event_id": event_id,
 		"event_battle": true,
-	})
+	}):
+		return false
 	return _enter_pending_battle_scene()
 
 
@@ -1246,11 +1250,29 @@ func get_event_definition(room: AdventureRoomState) -> Dictionary:
 	return AdventureEventVariantService.describe(room.content_id if room != null else "", danger)
 
 
-func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payload: Dictionary = {}) -> void:
-	var payload := AdventureBattleSetupService.create_payload(current_run, room, tier, extra_payload)
-	current_run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "battle_%s" % room.room_id, payload)
-	pending_battle_scenario = _build_battle_scenario(payload)
-	_save_only()
+func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payload: Dictionary = {}) -> bool:
+	var original_flags := current_run.adventure_flags.duplicate(true)
+	var original_pending := current_run.pending_transaction
+	var original_scenario := pending_battle_scenario
+	var result := AdventureBattleSetupService.try_create_payload(current_run, room, tier, extra_payload)
+	if not result.ok:
+		status_message.emit("无法建立战斗：%s" % "；".join(result.errors))
+		return false
+	var candidate := _build_battle_scenario(result.payload)
+	if candidate == null:
+		current_run.adventure_flags = original_flags
+		status_message.emit("无法载入战斗布局。")
+		return false
+	# Do not mutate the original transaction object before persistence succeeds.
+	current_run.pending_transaction = PendingAdventureTransaction.new()
+	current_run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "battle_%s" % room.room_id, result.payload)
+	pending_battle_scenario = candidate
+	if not _save_only():
+		current_run.adventure_flags = original_flags
+		current_run.pending_transaction = original_pending
+		pending_battle_scenario = original_scenario
+		return false
+	return true
 
 
 func _rebuild_pending_battle_scenario() -> void:
@@ -1271,7 +1293,8 @@ func _enter_pending_battle_scene() -> bool:
 	if pending_battle_scenario == null or pending_battle_scenario.players.is_empty():
 		status_message.emit("没有可以参加战斗的冒险者。")
 		return false
-	_save_only()
+	if not _save_only():
+		return false
 	return get_tree().change_scene_to_file(BATTLE_SCENE_PATH) == OK
 
 

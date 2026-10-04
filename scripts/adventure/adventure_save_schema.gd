@@ -40,6 +40,22 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 			return PayloadStatus.CORRUPT
 	if not _is_valid_floor(payload.get("floor", null)) or not _is_valid_pending(payload.get("pending", null)):
 		return PayloadStatus.CORRUPT
+	var pending: Dictionary = payload.pending
+	if int(pending.type) == AdventureEnums.TransactionType.BATTLE and not pending.committed:
+		var battle: Dictionary = pending.payload
+		var generation: Variant = battle.get("battlefield_generation_version", 1)
+		if not _is_integer(generation):
+			return PayloadStatus.CORRUPT
+		if int(generation) not in [1, 2]:
+			return PayloadStatus.UNSUPPORTED
+		if int(generation) == 2:
+			if not battle.get("battlefield_layout") is Dictionary:
+				return PayloadStatus.CORRUPT
+			var layout: Dictionary = battle.battlefield_layout
+			if _is_integer(layout.get("version")) and int(layout.version) != BattleLayoutSnapshot.VERSION:
+				return PayloadStatus.UNSUPPORTED
+			if not BattleLayoutSnapshot.validate(layout).is_empty():
+				return PayloadStatus.CORRUPT
 	if not CardSaveReferences.validate(payload):
 		return PayloadStatus.CORRUPT
 	return PayloadStatus.CURRENT
