@@ -6,6 +6,14 @@ const BattleElementCell = preload("res://scripts/battle/battle_element_cell.gd")
 const BattleTerrainCell = preload("res://scripts/battle/battle_terrain_cell.gd")
 const BattleObjectPlacement = preload("res://scripts/battle/battle_object_placement.gd")
 
+enum CellKind { FLOOR, GAP, SOLID, OUTSIDE }
+
+@export var layout_rows: PackedStringArray = []
+@export var player_deployment_cells: Array[Vector2i] = []
+@export var enemy_spawn_cells: Array[Vector2i] = []
+@export var hold_positions: Array[Dictionary] = []
+@export var theme_id: StringName = &""
+
 @export var map_size: Vector2 = Vector2(900, 600)
 @export var background_texture: Texture2D
 @export_group("Hex Grid")
@@ -22,15 +30,15 @@ const BattleObjectPlacement = preload("res://scripts/battle/battle_object_placem
 @export var object_placements: Array[BattleObjectPlacement] = []
 
 func is_valid_cell(cell: Vector2i) -> bool:
-	return cell.x >= 0 and cell.x < grid_columns and cell.y >= 0 and cell.y < grid_rows
+	return get_cell_kind(cell) == CellKind.FLOOR
 
 
 func is_player_deployment_cell(cell: Vector2i) -> bool:
-	return is_valid_cell(cell) and cell.x < mini(player_deployment_columns, grid_columns)
+	return is_valid_cell(cell) and (player_deployment_cells.has(cell) if not layout_rows.is_empty() else cell.x < mini(player_deployment_columns, grid_columns))
 
 
 func is_enemy_spawn_cell(cell: Vector2i) -> bool:
-	return is_valid_cell(cell) and cell.x >= maxi(0, grid_columns - enemy_spawn_columns)
+	return is_valid_cell(cell) and (enemy_spawn_cells.has(cell) if not layout_rows.is_empty() else cell.x >= maxi(0, grid_columns - enemy_spawn_columns))
 
 
 func map_to_cell(position: Vector2) -> Vector2i:
@@ -57,7 +65,8 @@ func get_all_cells() -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	for row in range(grid_rows):
 		for column in range(grid_columns):
-			result.append(Vector2i(column, row))
+			if is_valid_cell(Vector2i(column, row)):
+				result.append(Vector2i(column, row))
 	return result
 
 
@@ -70,7 +79,54 @@ func get_cells_in_range(origin_cell: Vector2i, cell_range: int) -> Array[Vector2
 
 
 func random_enemy_spawn_cell(rng: RandomNumberGenerator) -> Vector2i:
+	if not layout_rows.is_empty():
+		return enemy_spawn_cells[rng.randi_range(0, enemy_spawn_cells.size() - 1)] if not enemy_spawn_cells.is_empty() else BattleHexGrid.INVALID_CELL
 	return Vector2i(
 		rng.randi_range(maxi(0, grid_columns - enemy_spawn_columns), grid_columns - 1),
 		rng.randi_range(0, grid_rows - 1)
 	)
+
+
+func get_cell_kind(cell: Vector2i) -> int:
+	if layout_rows.is_empty():
+		return CellKind.FLOOR if cell.x >= 0 and cell.x < grid_columns and cell.y >= 0 and cell.y < grid_rows else CellKind.OUTSIDE
+	if cell.y < 0 or cell.y >= layout_rows.size() or cell.x < 0 or cell.x >= layout_rows[cell.y].length():
+		return CellKind.OUTSIDE
+	match layout_rows[cell.y][cell.x]:
+		".": return CellKind.FLOOR
+		"~": return CellKind.GAP
+		"#": return CellKind.SOLID
+	return CellKind.OUTSIDE
+
+
+func get_layout_cells() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for row in range(grid_rows):
+		for column in range(grid_columns):
+			var cell := Vector2i(column, row)
+			if get_cell_kind(cell) != CellKind.OUTSIDE:
+				result.append(cell)
+	return result
+
+
+func blocks_static_sight(cell: Vector2i) -> bool:
+	return get_cell_kind(cell) in [CellKind.SOLID, CellKind.OUTSIDE]
+
+
+func rebuild_layout_geometry() -> void:
+	if layout_rows.is_empty():
+		return
+	grid_rows = layout_rows.size()
+	grid_columns = layout_rows[0].length()
+	grid_origin = Vector2.ZERO
+	var bounds := Rect2()
+	var initialized := false
+	for cell in get_layout_cells():
+		for point in get_cell_polygon(cell):
+			if not initialized:
+				bounds = Rect2(point, Vector2.ZERO)
+				initialized = true
+			else:
+				bounds = bounds.expand(point)
+	grid_origin = Vector2(16, 16) - bounds.position
+	map_size = bounds.size + Vector2(32, 32)

@@ -90,6 +90,8 @@ func has_line_of_sight(origin: Vector2i, target: Vector2i) -> bool:
 	if line.size() <= 2:
 		return true
 	for index in range(1, line.size() - 1):
+		if controller.map_data.blocks_static_sight(line[index]):
+			return false
 		var battle_object := controller.get_battle_object_at_cell(line[index])
 		if battle_object != null and battle_object.blocks_line_of_sight():
 			return false
