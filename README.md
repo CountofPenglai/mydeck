@@ -6,6 +6,7 @@
 
 - 主场景：`res://scenes/adventure_map_scene.tscn`
 - 战斗场景：`res://scenes/battle_scene.tscn`
+- 战斗地图主题与设计指南：[battle_map_design_guide.md](docs/design/battle_map_design_guide.md)，供后续关卡开发与场景美术制作参考。
 - 全局冒险服务：`res://scripts/adventure/adventure_session.gd`
 - 项目架构与 Skill 工作流：[project_structure_and_skill_workflow.md](non_project_docs/project_structure_and_skill_workflow.md)
 - 项目文档索引：[non_project_docs/README.md](non_project_docs/README.md)
