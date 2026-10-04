@@ -252,8 +252,9 @@ func _draw_map_space() -> void:
 	_draw_air_effects()
 	_draw_element_markers()
 	_draw_static_zones()
-	_draw_target_preview()
+	_draw_template_structures()
 	_draw_battle_objects()
+	_draw_target_preview()
 	_draw_units()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -270,6 +271,9 @@ func _draw_full_bleed_background() -> void:
 
 
 func _draw_background() -> void:
+	if not controller.map_data.layout_rows.is_empty():
+		_draw_template_base()
+		return
 	var map_rect := Rect2(Vector2.ZERO, controller.map_data.map_size)
 	if controller.map_data.background_texture != null:
 		draw_texture_rect(controller.map_data.background_texture, map_rect, false)
@@ -878,6 +882,9 @@ func _reset_view_to_fit() -> void:
 	# 95% of cover scale. The safe rectangle bounds navigation, not this scale.
 	view_zoom = _cover_zoom() * CAMERA_DEFAULT_COVER_RATIO
 	view_offset = (size - map_size * view_zoom) * 0.5
+	if not controller.map_data.layout_rows.is_empty():
+		var safe := _get_fit_safe_rect()
+		view_offset = safe.position + (safe.size - map_size * view_zoom) * 0.5
 	_clamp_view_offset()
 	_camera_actor_signature.clear()
 	_ensure_active_unit_visible()
@@ -888,6 +895,9 @@ func _cover_zoom() -> float:
 	if controller == null or controller.map_data == null:
 		return 1.0
 	var extent := controller.map_data.map_size
+	if not controller.map_data.layout_rows.is_empty():
+		var safe := _get_fit_safe_rect()
+		return minf(safe.size.x / maxf(extent.x, 1.0), safe.size.y / maxf(extent.y, 1.0))
 	return maxf(size.x / maxf(extent.x,1.0), size.y / maxf(extent.y,1.0))
 
 
@@ -962,3 +972,49 @@ func _get_tooltip(at_position: Vector2) -> String:
 		return ""
 	var cell := controller.map_data.map_to_cell(screen_to_map(at_position))
 	return controller.get_cell_detail_text(cell)
+
+
+# Topology is drawn from the same polygons used by movement/targeting. Marks are
+# deterministic accents only: no texture or decorative line creates collision.
+func _draw_template_base() -> void:
+	var map := controller.map_data
+	var reef := map.theme_id == &"reef"
+	var floor_color := Color("384b48") if reef else Color("474844")
+	for cell in map.get_all_cells():
+		var tone := float(posmod(cell.x * 7 + cell.y * 11, 5) - 2) * 0.009
+		var polygon := map.get_cell_polygon(cell)
+		draw_colored_polygon(polygon, floor_color.lightened(tone))
+		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color(0.6, 0.66, 0.62, 0.23), 1.0, true)
+		if posmod(cell.x * 3 + cell.y, 5) == 0:
+			var center := map.cell_to_map(cell)
+			draw_line(center + Vector2(-11, 7), center + Vector2(5, 3), Color(0.13, 0.18, 0.16, 0.28), 1.5, true)
+
+
+func _draw_template_structures() -> void:
+	var map := controller.map_data
+	if map.layout_rows.is_empty():
+		return
+	var reef := map.theme_id == &"reef"
+	for cell in map.get_layout_cells():
+		var kind := map.get_cell_kind(cell)
+		if kind not in [BattleMapData.CellKind.GAP, BattleMapData.CellKind.SOLID]:
+			continue
+		var polygon := map.get_cell_polygon(cell)
+		var center := map.cell_to_map(cell)
+		var solid := kind == BattleMapData.CellKind.SOLID
+		var fill := (Color("69706a") if reef else Color("77776d")) if solid else Color("101d22")
+		draw_colored_polygon(polygon, fill)
+		for index in range(polygon.size()):
+			var a := polygon[index]
+			var b := polygon[(index + 1) % polygon.size()]
+			var midpoint := (a + b) * 0.5
+			var neighbor := map.map_to_cell(midpoint + (midpoint - center).normalized() * 3.0)
+			if map.get_cell_kind(neighbor) == kind:
+				continue
+			draw_line(a, b, Color("a1a99a") if solid else Color("617d80"), 3.0 if solid else 2.0, true)
+		if solid:
+			var ridge := PackedVector2Array([center + Vector2(-18, 11), center + Vector2(-8, -15), center + Vector2(19, -4)])
+			draw_polyline(ridge, Color(0.2, 0.24, 0.22, 0.6), 2.0, true)
+			draw_line(center + Vector2(-8, -15), center + Vector2(6, 16), Color(0.78, 0.79, 0.7, 0.26), 1.5, true)
+		else:
+			draw_line(center + Vector2(-10, -3), center + Vector2(10, -3), Color(0.2, 0.35, 0.38, 0.45), 1.0, true)

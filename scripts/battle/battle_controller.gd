@@ -3989,8 +3989,12 @@ func perform_object_strike_with_modifier(
 
 
 func get_cell_detail_text(cell: Vector2i) -> String:
-	if map_data == null or not map_data.is_valid_cell(cell):
+	if map_data == null or map_data.get_cell_kind(cell) == BattleMapData.CellKind.OUTSIDE:
 		return ""
+	if map_data.get_cell_kind(cell) == BattleMapData.CellKind.SOLID:
+		return "永久掩体：阻挡移动、跨越与视线"
+	if map_data.get_cell_kind(cell) == BattleMapData.CellKind.GAP:
+		return "裂缝／缺口：不能停留，具备跨越能力时可以经过，不阻挡视线"
 	var snapshot := surface_state.get_cell_snapshot(cell)
 	var sections: Array[String] = []
 	var terrain := int(snapshot.get("terrain", BattleSurfaceState.Terrain.NONE))
@@ -4039,6 +4043,7 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 		var blocking: Array[String] = []
 		if battle_object.blocks_movement():
 			blocking.append("阻挡移动")
+			blocking.append("不可跨越" if battle_object.blocks_flying() else "可跨越")
 		if battle_object.blocks_line_of_sight():
 			blocking.append("阻挡视线")
 		if not blocking.is_empty():
