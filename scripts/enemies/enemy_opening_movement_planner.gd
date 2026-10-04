@@ -13,13 +13,11 @@ static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan) 
 	var best_cell := u.cell
 	var best_cost := 0
 	var best_score := _score(c, u, p, u.cell, 0)
-	for cell in c.get_reachable_cells_for_ap(u, u.current_ap):
+	var movement_costs := EnemyMovementCosts.new(c, u)
+	for cell in movement_costs.reachable_cells(u.current_ap):
 		if cell == u.cell:
 			continue
-		var path := c.get_movement_path(u, cell)
-		if path.is_empty():
-			continue
-		var cost := u.get_move_ap_cost(c._get_path_movement_cost(u, path), c.config)
+		var cost := movement_costs.get_ap_cost(cell)
 		var score := _score(c, u, p, cell, cost)
 		if score > best_score:
 			best_cell = cell

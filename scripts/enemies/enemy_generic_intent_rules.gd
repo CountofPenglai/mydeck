@@ -22,23 +22,24 @@ static func evaluate(c: BattleController, u: BattleUnitState, d: EnemyIntentDecl
 	var total := maxi(0, int(context.get("projected_ap", u.get_max_ap(c.config))))
 	var cap := mini(total, int(context.get("budget", 2)))
 	var origins: Array[Vector2i] = [u.cell]
+	var movement_costs := context.get("movement_costs") as EnemyMovementCosts
 	if context.has("origin"):
 		origins = [context.origin]
 	elif u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
 		# 可达格不承诺为将来落点；移动消耗和行动费用使用同一个预计资源池。
-		var cache: Dictionary = context.get("reachable", {})
-		if not cache.has(total):
-			cache[total] = c.get_reachable_cells_for_ap(u, total)
-		for cell in cache[total]:
+		if movement_costs == null:
+			movement_costs = EnemyMovementCosts.new(c, u)
+		for cell in movement_costs.reachable_cells(total):
 			if cell != u.cell:
 				origins.append(cell)
 	for origin in origins:
 		var move_cost := 0
 		if origin != u.cell and not context.get("move_paid", false):
-			var path := c.get_movement_path(u, origin)
-			if path.is_empty():
+			if movement_costs == null:
+				movement_costs = EnemyMovementCosts.new(c, u)
+			move_cost = movement_costs.get_ap_cost(origin)
+			if move_cost < 0:
 				continue
-			move_cost = u.get_move_ap_cost(c._get_path_movement_cost(u, path), c.config)
 		var budget := mini(cap, total - move_cost)
 		if budget < 0:
 			continue

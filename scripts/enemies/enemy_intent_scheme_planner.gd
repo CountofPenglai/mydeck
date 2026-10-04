@@ -34,13 +34,16 @@ static func build(c: BattleController, u: BattleUnitState, round_number: int) ->
 		candidates.clear()
 	u.enemy_state.runtime_state["intent_configuration_errors"] = errors
 	var total := u.get_max_ap(c.config)
+	var movement_costs: EnemyMovementCosts
+	if not candidates.is_empty() and u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
+		movement_costs = EnemyMovementCosts.new(c, u)
 	var schemes: Array[Dictionary] = []
 	var scheme_weights := PackedFloat32Array()
 	if count >= 2:
 		for scheme in EnemyIntentSchemeRules.definitions():
 			if not u.enemy_state.enemy_data.intent_scheme_ids.has(String(scheme.id)):
 				continue
-			var proof := _scheme_proof(c, u, candidates, scheme, total)
+			var proof := _scheme_proof(c, u, candidates, scheme, total, movement_costs)
 			if proof.is_empty():
 				continue
 			var weight := float(scheme.weight)
@@ -49,7 +52,7 @@ static func build(c: BattleController, u: BattleUnitState, round_number: int) ->
 					weight += EnemyIntentSchemeRules.category_modifier(c, u, d.category)
 			schemes.append({"scheme": scheme, "proof": proof})
 			scheme_weights.append(maxf(0.0, weight))
-	var ctx := {"projected_ap": total, "virtual_used_entities": {}, "combo_tags": PackedStringArray(), "reachable": {}}
+	var ctx := {"projected_ap": total, "virtual_used_entities": {}, "combo_tags": PackedStringArray(), "movement_costs": movement_costs}
 	var choices := _choices(c, u, candidates, 2, ctx, {})
 	var weights := EnemyTendencyRules.scheme_mode_weights(u)
 	var positive_scheme := false
@@ -138,7 +141,7 @@ static func _account(ctx: Dictionary, proof: Dictionary, cap: int, u: BattleUnit
 	ctx.projected_ap = maxi(0, int(ctx.projected_ap) - int(proof.get("move_cost", 0)) - cap)
 	ctx.move_paid = true
 
-static func _scheme_proof(c: BattleController, u: BattleUnitState, candidates: Array[EnemyIntentDeclaration], scheme: Dictionary, total: int) -> Dictionary:
+static func _scheme_proof(c: BattleController, u: BattleUnitState, candidates: Array[EnemyIntentDeclaration], scheme: Dictionary, total: int, movement_costs: EnemyMovementCosts = null) -> Dictionary:
 	for category in scheme.categories:
 		if category < 0:
 			continue
@@ -149,10 +152,12 @@ static func _scheme_proof(c: BattleController, u: BattleUnitState, candidates: A
 			return {}
 	var origins: Array[Vector2i] = [u.cell]
 	if u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
-		origins.append_array(c.get_reachable_cells_for_ap(u, total))
+		if movement_costs == null:
+			movement_costs = EnemyMovementCosts.new(c, u)
+		origins.append_array(movement_costs.reachable_cells(total))
 	for origin in origins:
-		var move_cost := 0 if origin == u.cell else u.get_move_ap_cost(c._get_path_movement_cost(u, c.get_movement_path(u, origin)), c.config)
-		var ctx := {"projected_ap": maxi(0, total - move_cost), "virtual_used_entities": {}, "combo_tags": PackedStringArray(), "origin": origin, "move_paid": true}
+		var move_cost := 0 if origin == u.cell else movement_costs.get_ap_cost(origin)
+		var ctx := {"projected_ap": maxi(0, total - move_cost), "virtual_used_entities": {}, "combo_tags": PackedStringArray(), "origin": origin, "move_paid": true, "movement_costs": movement_costs}
 		var proof := _prove_steps(c, u, candidates, scheme, ctx, 0, [])
 		if not proof.is_empty():
 			return proof
