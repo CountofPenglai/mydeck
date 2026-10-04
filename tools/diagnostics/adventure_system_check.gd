@@ -659,10 +659,10 @@ func _test_battle_reward_selection() -> void:
 	map_scene.run_state = run
 	map_scene._build_ui()
 	map_scene._show_pending_state()
-	if not map_scene.modal_layer.visible or map_scene.modal_title.text.find("选择卡牌奖励") < 0:
+	if map_scene.reward_screen == null or not map_scene.reward_screen.visible or map_scene.reward_screen.view != "overview":
 		service.save_store.delete_save()
 		map_scene.free()
-		_fail("ADVENTURE_DIAG: pending reward did not open the card selection UI")
+		_fail("ADVENTURE_DIAG: pending reward did not open the reward overview")
 		return
 	map_scene.free()
 	service.save_store.delete_save()

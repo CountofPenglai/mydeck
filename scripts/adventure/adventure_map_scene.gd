@@ -29,6 +29,8 @@ var modal_scroll: ScrollContainer
 var modal_panel: PanelContainer
 var _modal_close_to_map := false
 var _modal_is_deck := false
+var reward_screen: AdventureRewardScreen
+const REWARD_SCREEN := preload("res://scripts/adventure/adventure_reward_screen.gd")
 const DECK_VIEW := preload("res://scripts/adventure/adventure_deck_view.gd")
 var curse_hero_id: String = ""
 var syncing_enemy_health_control: bool = false
@@ -273,6 +275,8 @@ func _return_to_main_menu() -> void:
 	if not result.ok:
 		_show_status(result.message)
 		menu_return_feedback.text = result.message
+		if reward_screen != null and reward_screen.visible:
+			reward_screen.feedback.text = result.message
 
 
 func _refresh() -> void:
@@ -992,128 +996,23 @@ func _show_pending_state() -> void:
 
 
 func _show_reward_modal() -> void:
-	_open_modal()
-	_clear_children(modal_body)
-	var reward := session.get_pending_reward()
-	var claimed_cards := reward.get("claimed_cards", []) as Array
-	var max_cards := int(reward.get("max_cards", 0))
-	modal_title.text = "选择卡牌奖励 · %d/%d" % [claimed_cards.size(), max_cards]
-	var fixed := Label.new()
-	fixed.text = "金币 +%d   仪式点 +%d   扎营物资 +%d" % [
-		int(reward.get("gold", 0)), int(reward.get("ritual_points", 0)), int(reward.get("camp_supplies", 0)),
-	]
-	modal_body.add_child(fixed)
-	var hint := Label.new()
-	hint.text = "全队最多选择 %d 张卡牌，可以集中交给同一名角色，也可以跳过。" % max_cards
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_color_override("font_color", Color("#d7c797"))
-	modal_body.add_child(hint)
-	var card_heading := Label.new()
-	card_heading.text = "候选卡牌"
-	card_heading.add_theme_font_size_override("font_size", 19)
-	modal_body.add_child(card_heading)
-	var card_count := 0
-	for card_data in reward.get("cards", []):
-		if card_data is Dictionary:
-			card_count += 1
-			var candidate_id := str(card_data.get("id", ""))
-			var selected := claimed_cards.has(candidate_id)
-			var button := Button.new()
-			button.text = "%s[%s] %s · %s" % [
-				"已选择 · " if selected else "",
-				CardEnums.rarity_label(int(card_data.get("rarity", CardEnums.Rarity.COMMON))),
-				str(card_data.get("name", "卡牌")),
-				_hero_name(str(card_data.get("hero_id", ""))),
-			]
-			button.disabled = selected or claimed_cards.size() >= max_cards
-			var card := CardRegistry.get_card(StringName(card_data.get("card_id", "")))
-			if card != null:
-				button.tooltip_text = RulesTextFormatter.format_card(card)
-			button.pressed.connect(_claim_reward.bind(candidate_id))
-			modal_body.add_child(button)
-	if card_count == 0:
-		var empty_cards := Label.new()
-		empty_cards.text = "没有生成可选卡牌，请查看诊断日志。"
-		empty_cards.add_theme_color_override("font_color", Color("#d57568"))
-		modal_body.add_child(empty_cards)
-	var equipment_entries := reward.get("equipment", []) as Array
-	if not equipment_entries.is_empty():
-		var equipment_heading := Label.new()
-		equipment_heading.text = "装备奖励"
-		equipment_heading.add_theme_font_size_override("font_size", 19)
-		modal_body.add_child(equipment_heading)
-	for equipment_data in equipment_entries:
-		if equipment_data is Dictionary:
-			var candidate_id := str(equipment_data.get("id", ""))
-			var claimed := (reward.get("claimed_equipment", []) as Array).has(candidate_id)
-			var equipment_path := str(equipment_data.get("path", ""))
-			var equipment := load(equipment_path) as EquipmentData if ResourceLoader.exists(equipment_path) else null
-			var heading := HBoxContainer.new()
-			var name_label := Label.new()
-			name_label.text = "%s%s" % [
-				"已选择 · " if claimed else "",
-				str(equipment_data.get("name", "装备")),
-			]
-			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			heading.add_child(name_label)
-			var detail_button := Button.new()
-			detail_button.text = "详情"
-			detail_button.disabled = equipment == null
-			detail_button.pressed.connect(_show_equipment_detail.bind(equipment, {}, "reward"))
-			heading.add_child(detail_button)
-			modal_body.add_child(heading)
-			if not claimed:
-				var receiver_row := HBoxContainer.new()
-				receiver_row.add_theme_constant_override("separation", 6)
-				for hero in run_state.party:
-					if hero == null:
-						continue
-					var receive_button := Button.new()
-					receive_button.text = "交给 %s\n背包 %d/%d" % [
-						hero.get_character_name(),
-						hero.get_inventory_item_count(),
-						CharacterState.INVENTORY_LIMIT,
-					]
-					receive_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					receive_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-					receive_button.disabled = hero.get_inventory_item_count() >= CharacterState.INVENTORY_LIMIT
-					receive_button.pressed.connect(
-						_claim_reward.bind(candidate_id, hero.adventure_character_id)
-					)
-					receiver_row.add_child(receive_button)
-				modal_body.add_child(receiver_row)
-	if bool(reward.get("gospel_offer", false)):
-		var gospel_heading := Label.new()
-		gospel_heading.text = "首领诅咒 · 福音"
-		gospel_heading.add_theme_font_size_override("font_size", 19)
-		gospel_heading.add_theme_color_override("font_color", Color("#d6a0c7"))
-		modal_body.add_child(gospel_heading)
-		var receiver_id := str(reward.get("gospel_receiver", ""))
-		var declined := bool(reward.get("gospel_declined", false))
-		var gospel_hint := Label.new()
-		gospel_hint.text = "可选择一名冒险者获得深度1「福音」之业，也可以放弃。业不占负荷，成功打出后转为报。"
-		gospel_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		modal_body.add_child(gospel_hint)
-		if receiver_id.is_empty() and not declined:
-			for hero in run_state.party:
-				if hero == null:
-					continue
-				var gospel_button := Button.new()
-				gospel_button.text = "%s 接受福音" % hero.get_character_name()
-				gospel_button.pressed.connect(_claim_gospel_reward.bind(hero.adventure_character_id))
-				modal_body.add_child(gospel_button)
-			var decline_button := Button.new()
-			decline_button.text = "放弃福音"
-			decline_button.pressed.connect(_decline_gospel_reward)
-			modal_body.add_child(decline_button)
-		else:
-			var result_label := Label.new()
-			result_label.text = "已放弃" if declined else "%s 已接受" % _hero_name(receiver_id)
-			modal_body.add_child(result_label)
-	var finish := Button.new()
-	finish.text = "完成奖励选择 · 已选 %d/%d" % [claimed_cards.size(), max_cards]
-	finish.pressed.connect(_settle_reward)
-	modal_body.add_child(finish)
+	_open_reward_screen(false)
+
+
+func _open_reward_screen(is_event: bool) -> void:
+	_hide_modal()
+	if reward_screen == null:
+		reward_screen = REWARD_SCREEN.new()
+		add_child(reward_screen)
+		reward_screen.completed.connect(_on_rewards_completed)
+		reward_screen.save_requested.connect(_return_to_main_menu)
+	reward_screen.open(session, is_event)
+
+
+func _on_rewards_completed(battle_started: bool) -> void:
+	if not battle_started:
+		_refresh()
+		_show_pending_state()
 
 
 func _show_card_removal() -> void:
@@ -1605,154 +1504,8 @@ func _set_event_feedback(message: String) -> void:
 
 
 func _show_event_battle_reward_modal() -> void:
-	var reward := session.get_pending_event_reward()
-	if reward.is_empty():
-		return
-	_open_modal()
-	modal_title.text = "%s · 奖励选择" % str(reward.get("title", "事件战"))
-	_clear_children(modal_body)
-	var instructions := Label.new()
-	instructions.text = str(reward.get("instructions", "请选择事件奖励。"))
-	instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	instructions.add_theme_color_override("font_color", Color("#d7c797"))
-	modal_body.add_child(instructions)
-	event_modal_feedback = Label.new()
-	event_modal_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	event_modal_feedback.add_theme_color_override("font_color", Color("#d57568"))
-	modal_body.add_child(event_modal_feedback)
-	var kind := str(reward.get("kind", ""))
-	if kind == "sealed_reliquary":
-		_add_event_reward_hero_buttons("封印圣匣", "sealed_reliquary", "")
-		return
-	if kind == "arcanist":
-		var load_heading := Label.new()
-		load_heading.text = "方案一 · 本次冒险负荷上限 +2"
-		load_heading.add_theme_font_size_override("font_size", 18)
-		modal_body.add_child(load_heading)
-		_add_event_reward_hero_buttons("负荷上限 +2", "arcanist_load", "")
-		var pendant_heading := Label.new()
-		pendant_heading.text = "方案二 · 获得奥能坠饰（装备后智力 +2）"
-		pendant_heading.add_theme_font_size_override("font_size", 18)
-		modal_body.add_child(pendant_heading)
-		_add_event_reward_hero_buttons("奥能坠饰", "arcanist_pendant", "")
-		return
-	if kind == "remains_curse":
-		_add_event_reward_hero_buttons("承受普通业", "remains_curse", "")
-		return
-	var equipment_entries := reward.get("equipment", []) as Array
-	if not equipment_entries.is_empty():
-		var claimed_equipment := str(reward.get("claimed_equipment", ""))
-		var equipment_heading := Label.new()
-		equipment_heading.text = "下一档装备 · %s" % ("已锁定" if not claimed_equipment.is_empty() else "选择 1 件")
-		equipment_heading.add_theme_font_size_override("font_size", 18)
-		modal_body.add_child(equipment_heading)
-		for equipment_data in equipment_entries:
-			if not (equipment_data is Dictionary):
-				continue
-			var equipment := equipment_data as Dictionary
-			var item_row := HBoxContainer.new()
-			var item_label := Label.new()
-			item_label.text = "%s%s" % [str(equipment.get("name", "装备")), " · 已选择" if claimed_equipment == str(equipment.get("id", "")) else ""]
-			item_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			item_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			item_row.add_child(item_label)
-			var equipment_path := str(equipment.get("path", ""))
-			var equipment_resource := load(equipment_path) as EquipmentData if ResourceLoader.exists(equipment_path) else null
-			var detail_button := Button.new()
-			detail_button.text = "详情"
-			detail_button.disabled = equipment_resource == null
-			detail_button.pressed.connect(
-				_show_equipment_detail.bind(equipment_resource, {}, "event_reward")
-			)
-			item_row.add_child(detail_button)
-			modal_body.add_child(item_row)
-			if claimed_equipment.is_empty():
-				_add_event_reward_hero_buttons("接收", "equipment", str(equipment.get("id", "")))
-	if kind in ["chaos", "single_card"]:
-		var claimed_cards := reward.get("claimed_cards", {}) as Dictionary
-		for hero in run_state.party:
-			if hero == null:
-				continue
-			var heading := Label.new()
-			heading.text = "%s · 职业牌%s" % [hero.get_character_name(), " · 已锁定" if claimed_cards.has(hero.adventure_character_id) else ""]
-			heading.add_theme_font_size_override("font_size", 18)
-			modal_body.add_child(heading)
-			for card_data in reward.get("cards", []):
-				if not (card_data is Dictionary) or str(card_data.get("hero_id", "")) != hero.adventure_character_id:
-					continue
-				var card := card_data as Dictionary
-				var button := Button.new()
-				button.text = "[%s] %s · %d AP\n%s" % [CardEnums.rarity_label(int(card.get("rarity", CardEnums.Rarity.RARE))), str(card.get("name", "卡牌")), int(card.get("ap", 0)), str(card.get("description", ""))]
-				button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				button.disabled = claimed_cards.has(hero.adventure_character_id)
-				button.pressed.connect(_claim_event_battle_reward.bind("card", hero.adventure_character_id, str(card.get("id", ""))))
-				modal_body.add_child(button)
-	var finish := Button.new()
-	finish.text = "确认所选奖励%s" % ("并立即进入战斗" if bool(reward.get("starts_battle", false)) else "")
-	finish.pressed.connect(_settle_event_battle_reward)
-	modal_body.add_child(finish)
-
-
-func _add_event_reward_hero_buttons(prefix: String, action_id: String, candidate_id: String) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	for hero in run_state.party:
-		if hero == null:
-			continue
-		var button := Button.new()
-		button.text = "%s：%s\n背包 %d/%d · 负荷 %d/%d" % [prefix, hero.get_character_name(), hero.get_inventory_item_count(), CharacterState.INVENTORY_LIMIT, hero.get_curse_load(), hero.get_curse_load_limit()]
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.disabled = action_id in ["sealed_reliquary", "arcanist_pendant", "equipment"] and hero.get_inventory_item_count() >= CharacterState.INVENTORY_LIMIT
-		button.pressed.connect(_claim_event_battle_reward.bind(action_id, hero.adventure_character_id, candidate_id))
-		row.add_child(button)
-	modal_body.add_child(row)
-
-
-func _claim_event_battle_reward(action_id: String, hero_id: String, candidate_id: String) -> void:
-	var result := session.claim_pending_event_reward(action_id, hero_id, candidate_id)
-	if not bool(result.get("ok", false)):
-		_set_event_feedback(str(result.get("message", "无法领取该奖励。")))
-		return
-	_refresh()
 	if session.has_pending_event_reward():
-		_show_event_battle_reward_modal()
-	else:
-		_show_event_result("事件战", str(result.get("message", "奖励结算完成。")), true)
-
-
-func _settle_event_battle_reward() -> void:
-	var result := session.settle_pending_event_reward()
-	if not bool(result.get("ok", false)):
-		_set_event_feedback(str(result.get("message", "奖励尚未选择完整。")))
-		return
-	if bool(result.get("battle", false)):
-		return
-	_hide_modal()
-	_refresh()
-
-
-func _claim_reward(candidate_id: String, receiver_id: String = "") -> void:
-	if not session.claim_reward_candidate(candidate_id, receiver_id):
-		_show_status("无法领取该奖励，请检查接收者背包和奖励状态。")
-	_show_reward_modal()
-
-
-func _claim_gospel_reward(hero_id: String) -> void:
-	session.claim_gospel_reward(hero_id)
-	_show_reward_modal()
-
-
-func _decline_gospel_reward() -> void:
-	session.decline_gospel_reward()
-	_show_reward_modal()
-
-
-func _settle_reward() -> void:
-	session.settle_pending_reward()
-	_hide_modal()
-	_refresh()
-	_show_pending_state()
+		_open_reward_screen(true)
 
 
 func _enter_next_floor() -> void:

@@ -318,7 +318,7 @@ func resolve_pending_battle_result(result: BattleResult) -> bool:
 			reward["gospel_offer"] = true
 			reward["gospel_receiver"] = ""
 			reward["gospel_declined"] = false
-		_apply_fixed_reward(room, reward)
+		_prepare_resource_rewards(room, reward)
 		current_run.adventure_flags["pending_reward"] = reward
 		current_run.begin_transaction(AdventureEnums.TransactionType.REWARD, "reward_%s" % room.room_id, {"room_id": room.room_id})
 	else:
@@ -446,6 +446,25 @@ func settle_pending_event_reward() -> Dictionary:
 	var message := str(reward.get("completion_message", "事件奖励结算完成。"))
 	_save_and_emit(message)
 	return {"ok": true, "message": message, "completed": room != null and room.completed}
+
+
+func claim_reward_resource(resource_key: String) -> bool:
+	if not has_pending_reward() or resource_key not in ["gold", "ritual_points", "camp_supplies"]:
+		return false
+	var reward := current_run.adventure_flags["pending_reward"] as Dictionary
+	var claimed := reward.get("claimed_resources", []) as Array
+	var amount := int(reward.get(resource_key, 0))
+	if amount <= 0 or claimed.has(resource_key):
+		return false
+	claimed.append(resource_key)
+	reward["claimed_resources"] = claimed
+	match resource_key:
+		"gold": current_run.add_gold(amount)
+		"ritual_points": current_run.gain_ritual_points(amount)
+		"camp_supplies": current_run.camp_supplies += amount
+	var label: String = {"gold": "金币", "ritual_points": "仪式点", "camp_supplies": "扎营物资"}[resource_key]
+	_save_and_emit("已领取%s ×%d。" % [label, amount])
+	return true
 
 
 func claim_reward_candidate(candidate_id: String, receiver_id: String = "") -> bool:
@@ -1256,12 +1275,9 @@ func _enter_pending_battle_scene() -> bool:
 	return get_tree().change_scene_to_file(BATTLE_SCENE_PATH) == OK
 
 
-func _apply_fixed_reward(room: AdventureRoomState, reward: Dictionary) -> void:
-	var gold := definition.get_economy().get_battle_gold(room.room_type, current_run.floor_index)
-	reward["gold"] = gold
-	current_run.add_gold(gold)
-	current_run.gain_ritual_points(int(reward.get("ritual_points", 0)))
-	current_run.camp_supplies += int(reward.get("camp_supplies", 0))
+func _prepare_resource_rewards(room: AdventureRoomState, reward: Dictionary) -> void:
+	reward["gold"] = definition.get_economy().get_battle_gold(room.room_type, current_run.floor_index)
+	reward["claimed_resources"] = []
 
 
 func _complete_event_battle(event_id: String, room: AdventureRoomState) -> void:

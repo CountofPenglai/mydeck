@@ -19,6 +19,7 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 		"equipment": [],
 		"claimed_cards": [],
 		"claimed_equipment": [],
+		"claimed_resources": [],
 		"max_cards": 2,
 		"max_equipment": 0,
 		"gold": 0,
