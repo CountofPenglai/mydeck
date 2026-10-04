@@ -23,18 +23,21 @@ const MUTATION_CARDS := [
 	CardIds.MONSTER_STAMPEDING_FEET,
 ]
 const MONSTER_CARD_ART := "res://assets/art/cards/monster_card_basic.svg"
+const GENERIC_BEHAVIORS := ["attack", "defend", "utility", "curse", "harvest", "basic_attack"]
+const RANGED_INTENTS := [&"bandit_bow", &"fish_priest", &"high_priest"]
+const CATEGORY_BIASES := {&"fish_priest": {1: 3, 3: 3}, &"unclean_one": {4: 6}, &"high_priest": {1: 3, 3: 3, 4: 3}}
 # 每项依次为倾向标签、可用行为池；当前为测试配置，切换行为状态不会重新生成牌组。
 const INTENT_CONFIG := {
-	&"hungry_fish": [["aggressive"], ["cards", "basic_attack"]],
-	&"harpoon_fish": [["balanced", "finisher"], ["cards", "basic_attack"]],
-	&"bandit_blade": [["aggressive", "finisher", "wounded_berserk"], ["cards", "basic_attack"]],
-	&"bandit_bow": [["balanced", "keep_distance", "finisher"], ["cards", "basic_attack"]],
-	&"fish_priest": [["defensive", "keep_distance"], ["cards", "basic_attack"]],
-	&"unclean_one": [["balanced"], ["cards", "basic_attack"]],
-	&"fish_champion": [["aggressive", "wounded_berserk"], ["cards", "basic_attack"]],
-	&"kraken": [["aggressive"], ["cards", "basic_attack"]],
-	&"high_priest": [["defensive", "keep_distance"], ["cards", "basic_attack"]],
-	&"abyss_scale": [["aggressive", "finisher"], ["cards", "basic_attack"]],
+	&"hungry_fish": [["aggressive"], GENERIC_BEHAVIORS],
+	&"harpoon_fish": [["balanced", "finisher"], GENERIC_BEHAVIORS],
+	&"bandit_blade": [["aggressive", "finisher", "wounded_berserk"], GENERIC_BEHAVIORS],
+	&"bandit_bow": [["balanced", "keep_distance", "finisher"], GENERIC_BEHAVIORS],
+	&"fish_priest": [["defensive", "keep_distance"], GENERIC_BEHAVIORS],
+	&"unclean_one": [["balanced"], GENERIC_BEHAVIORS],
+	&"fish_champion": [["aggressive", "wounded_berserk"], GENERIC_BEHAVIORS],
+	&"kraken": [["aggressive"], GENERIC_BEHAVIORS],
+	&"high_priest": [["defensive", "keep_distance"], GENERIC_BEHAVIORS],
+	&"abyss_scale": [["aggressive", "finisher"], GENERIC_BEHAVIORS],
 }
 const ENEMY_ART := {
 	&"hungry_fish": {"portrait": "res://assets/art/portraits/chapter_one/hungry_fish_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/hungry_fish_battle.png"},
@@ -90,9 +93,12 @@ static func create_enemy(archetype: StringName, seed: int = -1) -> EnemyState:
 	data.base_attack_range = data.weapon_equipment.attack_range
 	data.deck_rule = _make_deck_rule(int(spec.get("basic", 8)), int(spec.get("mutation", 0)), spec.get("class_cards", []), spec.get("curse_cards", []))
 	data.ai_profile = EnemyTacticalCardCatalog.create_profile(int(spec.get("ai_profile", EnemyAIProfile.Preset.BALANCED)))
-	var intent_config: Array = INTENT_CONFIG.get(archetype, [["balanced"], ["cards", "basic_attack"]])
+	var intent_config: Array = INTENT_CONFIG.get(archetype, [["balanced"], GENERIC_BEHAVIORS])
 	data.intent_tags = PackedStringArray(intent_config[0])
 	data.behavior_pool = PackedStringArray(intent_config[1])
+	data.intent_scheme_ids = PackedStringArray(EnemyIntentSchemeRules.IDS)
+	data.distance_style = "ranged" if archetype in RANGED_INTENTS else "melee"
+	data.intent_category_modifiers = CATEGORY_BIASES.get(archetype, {}).duplicate()
 	data.behavior = TacticalEnemyBehavior.new()
 	data.behavior.behavior_label = "公开意图战术"
 	data.portrait = _load_enemy_art(archetype, "portrait")

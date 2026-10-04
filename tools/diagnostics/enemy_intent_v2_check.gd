@@ -1,7 +1,7 @@
 extends Node
 
 # 新声明系统集成诊断：验证真实手牌、目标公式、开场移动预算与完整结算时机。
-# 固定方案预算、两层随机及显式／隐式目标声明尚未实现，不属于当前诊断的完成声明。
+# 固定模板与通用类别均走新规划链路；指定牌契约仅使用显式 card:ID 配置。
 var _exit_code := 0
 var _controllers: Array[BattleController] = []
 
@@ -155,15 +155,23 @@ func _test_availability_and_virtual_hand() -> void:
 	var declarations: Array = plan.get("declarations")
 	var promised := 0
 	for declaration in declarations:
-		if declaration.card_id == &"one_copy":
-			promised += declaration.planned_action_count
+		if declaration.category == EnemyIntentCategory.Type.UTILITY:
+			promised += 1
 	_check(promised == 1, "one entity cannot promise two uses")
 	_check(enemy.hand.size() == 1, "planning never consumes real hand")
 	card.ap_cost = 4
+	var entry := EnemyCardPoolEntry.new()
+	entry.card = card
+	var rating := EnemyCardIntentRating.new()
+	rating.category = EnemyIntentCategory.Type.ATTACK
+	entry.intent_ratings = [rating]
+	data.deck_rule.tactical_entries = [entry]
+	data.intent_scheme_ids = PackedStringArray(["all_out"])
+	data.behavior_pool = PackedStringArray(["attack"])
 	plan = EnemyIntentPlanner.build_plan(c, enemy, 2)
 	plan.prepare_execution(4)
-	_check(plan.execution_groups.size() == 1 and plan.get_current_budget() == 4, "high-cost core receives compatible merged budget")
-	_check(plan.get("declarations")[1].planned_action_count == 0, "high-cost merge does not promise a second card")
+	_check(plan.scheme_id == &"all_out" and plan.get_current_budget() == 4, "high-cost card requires explicit 4+0 scheme")
+	_check(plan.declarations[1].mode == EnemyIntentDeclaration.Mode.WAIT, "zero-cap WAIT does not promise a second card")
 
 
 func _test_runtime_budget() -> void:
@@ -214,6 +222,7 @@ func _test_impossible_behaviors() -> void:
 func _test_late_and_heavy_targets() -> void:
 	var c := _controller(2)
 	var enemy: BattleUnitState = c.enemy_units[0]
+	enemy.current_ap = 6
 	var a: BattleUnitState = c.player_units[0]
 	var b: BattleUnitState = c.player_units[1]
 	_place(c, enemy, a, 1)
@@ -231,14 +240,16 @@ func _test_late_and_heavy_targets() -> void:
 	var plan := EnemyIntentPlanner.build_plan(c, enemy, 2)
 	var declaration := plan.declarations[0]
 	_check(declaration.target_ids.is_empty(), "normal core does not expose a planning victim")
-	var result := EnemyCoreIntentResolver.resolve(c, enemy, declaration, 2)
+	var result := EnemyBehaviorRules.resolve(c, enemy, declaration, 2)
 	_check(result.action != null and result.action.targets[0] == a, "normal execution chooses current nearest equal-threat target")
 	a.character_state.current_health = 0
-	result = EnemyCoreIntentResolver.resolve(c, enemy, declaration, 2)
+	result = EnemyBehaviorRules.resolve(c, enemy, declaration, 2)
 	_check(result.action != null and result.action.targets[0] == b, "next action targets changed battlefield")
 	declaration.target_selection_timing = EnemyIntentDeclaration.TargetTiming.DECLARATION_UNIT
+	declaration.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
+	declaration.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
 	declaration.target_ids = PackedInt64Array([a.unit_id])
-	result = EnemyCoreIntentResolver.resolve(c, enemy, declaration, 2)
+	result = EnemyBehaviorRules.resolve(c, enemy, declaration, 2)
 	_check(result.action == null, "heavy locked victim cannot be replaced after death")
 	declaration.target_selection_timing = EnemyIntentDeclaration.TargetTiming.DECLARATION_AREA
 	declaration.target_cells = [a.cell]
@@ -327,7 +338,8 @@ func _test_heavy_configuration() -> void:
 	var card := (load("res://resources/cards/monster_cards/pack_hunt.tres") as CardData).duplicate(true) as CardData
 	enemy.hand = [card]
 	enemy.enemy_state.enemy_data.behavior_pool = PackedStringArray(["attack"])
-	enemy.enemy_state.enemy_data.set("behavior_options", {card.card_id: {"target_timing": 1}})
+	enemy.enemy_state.enemy_data.behavior_pool = PackedStringArray(["card:" + String(card.card_id)])
+	enemy.enemy_state.enemy_data.set("behavior_options", {card.card_id: {"target_visibility": 1, "target_kind": 1, "target_source": 1}})
 	var plan := EnemyIntentPlanner.build_plan(c, enemy, 2)
 	_check(plan.declarations[0].target_ids == PackedInt64Array([c.player_units[0].unit_id]), "configured heavy card locks and publicly exposes its target")
 
@@ -412,8 +424,8 @@ func _test_review_regressions() -> void:
 	plan = EnemyIntentPlanner.build_plan(c, enemy, 2)
 	var promises := 0
 	for declaration in plan.declarations + [plan.fallback_declaration]:
-		if declaration.mode == EnemyIntentDeclaration.Mode.CORE:
-			promises += declaration.planned_action_count
+		if declaration.category == EnemyIntentCategory.Type.UTILITY:
+			promises += 1
 	_check(promises == 1, "virtual accounting cannot reuse one affordable entity")
 	card.target_type = CardEnums.TargetType.SINGLE
 	card.override_range = true
@@ -453,6 +465,7 @@ func _test_review_regressions() -> void:
 func _test_settled_combo_scope() -> void:
 	var c := _controller()
 	var enemy: BattleUnitState = c.enemy_units[0]
+	enemy.current_ap = 6
 	var setup_card := _card("setup_kind", 1)
 	var payoff := _card("payoff_kind", 1)
 	var setup_entry := EnemyCardPoolEntry.new()
@@ -473,18 +486,18 @@ func _test_settled_combo_scope() -> void:
 	enemy.hand = [setup_card, payoff]
 	var plan := EnemyIntentPlanner.build_plan(c, enemy, 2)
 	enemy.enemy_state.intent_plan = plan
-	_check(plan.declarations[0].card_id == setup_card.card_id and plan.declarations[1].card_id == payoff.card_id, "planning projects setup tag to later different-kind intent")
+	_check(plan.declarations[0].category == EnemyIntentCategory.Type.UTILITY and plan.declarations[1].category == EnemyIntentCategory.Type.ATTACK, "planning projects setup tag to later different-kind intent")
 	plan.prepare_execution(6)
 	_check(plan.execution_groups.size() == 2, "combo dependency never merges incompatible AP groups")
-	_check(EnemyCoreIntentResolver.resolve(c, enemy, plan.declarations[1], 2).action == null, "unsettled setup cannot satisfy payoff")
+	_check(EnemyBehaviorRules.resolve(c, enemy, plan.declarations[1], 2).action == null, "unsettled setup cannot satisfy payoff")
 	plan.pending_declaration = plan.declarations[0]
 	plan.pending_action = EnemyIntentAction.new()
 	plan.pending_action.provided_tags = PackedStringArray(["ready"])
 	EnemyIntentExecutor.complete_pending(enemy)
 	plan.complete_current_group()
-	_check(EnemyCoreIntentResolver.resolve(c, enemy, plan.declarations[1], 2).action != null, "settled setup tag survives crossing AP group boundary")
+	_check(EnemyBehaviorRules.resolve(c, enemy, plan.declarations[1], 2).action != null, "settled setup tag survives crossing AP group boundary")
 	plan.complete_current_group()
-	_check(EnemyCoreIntentResolver.resolve(c, enemy, plan.declarations[1], 2).action != null, "settled tags are also available to fallback")
+	_check(EnemyBehaviorRules.resolve(c, enemy, plan.declarations[1], 2).action != null, "settled tags are also available to fallback")
 
 
 func _test_projected_target_restrictions() -> void:

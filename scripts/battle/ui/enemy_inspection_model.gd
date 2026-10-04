@@ -1,0 +1,78 @@
+extends RefCounted
+class_name EnemyInspectionModel
+
+# 将当前战斗事实转换为玩家可读数据；不选牌、不判失败、不访问随机数。
+static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
+	var data := u.enemy_state.enemy_data
+	var config := c.config if c != null else BattleConfig.new()
+	var stats: Array[Dictionary] = []
+	stats.append({"label": "生命", "value": "%d / %d" % [u.get_current_health(), u.get_max_health()]})
+	stats.append({"label": "护甲", "value": str(u.get_armor_stacks())})
+	stats.append({"label": "AP", "value": "%d / %d" % [u.current_ap, u.get_max_ap(config)]})
+	stats.append({"label": "力量 / 敏捷 / 智力", "value": "%d / %d / %d" % [u.get_strength(), u.get_agility(), u.get_intelligence()]})
+	var weapon := u.get_active_weapon_equipment()
+	var damage := u.enemy_state.build_strike_profile_object().primary_base_damage
+	stats.append({"label": "武器基础 / 通用加值", "value": "%d / %+d" % [damage, u.get_damage_bonus({"controller": c})]})
+	stats.append({"label": "基础射程", "value": "%d 格" % u.get_attack_range()})
+	stats.append({"label": "每 AP 基础移动", "value": "%d 格" % u.get_move_distance_per_ap(config)})
+	if u.get_shared_armor_stacks() > 0:
+		stats.append({"label": "全队共有护甲", "value": str(u.get_shared_armor_stacks())})
+	var damage_type := weapon.damage_type if weapon != null else data.innate_damage_type
+	stats.append({"label": "伤害属性", "value": ["力量", "敏捷", "智力"][clampi(damage_type, 0, 2)]})
+	var tags := EnemyTendencyRules.tags(u)
+	var style := "倾向贴近并在武器有效范围内作战。" if EnemyTendencyRules.distance_style(u) == &"melee" else "倾向保持有效射程，减少无必要的贴身。"
+	if tags.has("aggressive"):
+		style += "偏重进攻"
+	elif tags.has("defensive"):
+		style += "偏重防御与支援"
+	else:
+		style += "攻守较为均衡"
+	if tags.has("finisher"):
+		style += "，优先收割残血目标"
+	if tags.has("wounded_berserk") and EnemyTendencyRules.health_ratio(u) <= 0.35:
+		style += "，当前残血时更为激进"
+	elif tags.has("wounded_guard") and EnemyTendencyRules.health_ratio(u) <= 0.35:
+		style += "，当前残血时更注重自保"
+	style += "。"
+	var p := u.enemy_state.intent_plan
+	var intent_rows := EnemyIntentPresentation.rows(p)
+	var no_turn := data.archetype_id == &"triumph_statue"
+	if no_turn:
+		style = "不进入行动顺序；受到伤害会影响圣骑的圣徽。"
+		intent_rows.clear()
+	for row in intent_rows:
+		var d := row.declaration as EnemyIntentDeclaration
+		if d != null and d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
+			if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
+				row.target = "锁定区域 %s" % str(d.target_cells)
+			else:
+				var names := PackedStringArray()
+				if c != null:
+					for target in c.units:
+						if d.target_ids.has(target.unit_id):
+							names.append(target.get_display_name())
+				row.target = "锁定：" + ("、".join(names) if not names.is_empty() else "目标已离场")
+		elif d != null and d.target_source == EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL:
+			row.target = "沿用第 %d 项的实际目标" % (d.inherit_slot + 1)
+	var scheme := EnemyIntentSchemeRules.label(p.scheme_id) if p != null else "自由方案"
+	var lines := PackedStringArray(["基础数值"])
+	for stat in stats:
+		lines.append("%s：%s" % [stat.label, stat.value])
+	lines.append("战斗风格\n" + style)
+	lines.append("实时意图 · " + scheme)
+	for row in intent_rows:
+		lines.append(EnemyIntentPresentation.slot_text(row))
+	# 完整武器、永久畸变与牌组规则保留在折叠区，避免精简首页时丢失可检查信息。
+	var traits := RulesTextFormatter.format_enemy_unit(u)
+	if p != null and not p.planned_manifest_fields.is_empty():
+		traits += "\n显化：" + "、".join(p.planned_manifest_fields)
+	if p != null and p.expected_decay_life > 0:
+		traits += "\n预计衰退：失去%d生命" % p.expected_decay_life
+	traits += "\n牌区：牌库 %d · 手牌 %d · 弃牌 %d · 显化 %d · 放逐 %d" % [u.draw_pile.size(), u.hand.size(), u.discard_pile.size(), u.enchant_zone.size(), u.exiled_pile.size()]
+	var specials := PackedStringArray()
+	if p != null:
+		for step in p.forced_steps:
+			specials.append(str(step.get("label", "特性行动")))
+	return {"title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
+		"compact_text": "无主动意图" if no_turn else EnemyIntentPresentation.compact(p), "traits_text": traits, "plain_text": "\n".join(lines),
+		"scheme": scheme, "specials": specials, "unallocated": p != null and not p.execution_prepared}

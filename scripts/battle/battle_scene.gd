@@ -803,6 +803,7 @@ func _refresh() -> void:
 	_refresh_unit_target_choice_popup()
 	battle_hud_root.refresh_view()
 	_refresh_discard_popup()
+	battle_hud_root.detail_panel.refresh_unit_inspection(controller)
 	_refresh_curse_popup()
 	_refresh_manifest_popup()
 	if inspected_enemy != null and not inspected_enemy.is_alive():

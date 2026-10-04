@@ -9,6 +9,10 @@
 [resource]
 script = ExtResource("1_enemy_data")
 enemy_name = "近战训练敌"
+intent_tags = PackedStringArray("balanced")
+behavior_pool = PackedStringArray("attack", "defend", "utility", "curse", "harvest", "basic_attack")
+intent_scheme_ids = PackedStringArray("double_attack", "guard_attack", "buff_attack", "curse_attack", "heavy_guard", "all_out")
+distance_style = "melee"
 enemy_rank = 1
 portrait = ExtResource("2_portrait")
 battle_sprite = ExtResource("5_battle")

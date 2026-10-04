@@ -9,6 +9,8 @@ var _locked_model: Dictionary = {}
 var _showing_locked := false
 const CARD_CONTENT := preload("res://scripts/battle/ui/card_inspection_content.gd")
 var card_content := CARD_CONTENT.new()
+var enemy_content := preload("res://scripts/battle/ui/enemy_inspection_content.gd").new()
+var _enemy_identity: BattleUnitState
 var _clear_serial := 0
 var _pointer_inside := false
 var _card_grace_until := 0
@@ -28,6 +30,8 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", BattleTheme.inspection_background())
 	close_button.pressed.connect(dismiss)
 	add_child(card_content)
+	$Margin/Stack/Scroll.add_child(enemy_content)
+	enemy_content.visible = false
 	card_content.attach_rules_button(resolution_rules_button)
 	card_content.pin_requested.connect(_toggle_pin)
 	card_content.close_requested.connect(dismiss)
@@ -114,12 +118,8 @@ func preview_unit(unit: BattleUnitState) -> void:
 	if unit.enemy_state != null and unit.enemy_state.enemy_data != null:
 		var data := unit.enemy_state.enemy_data
 		subtitle = data.get_rank_label()
-		body = RulesTextFormatter.format_enemy_unit(unit)
-		body += "\n护甲 %d | AP %d" % [unit.get_armor_stacks(), unit.current_ap]
-		body += _build_enemy_intent(unit)
-		body += "\n\n牌区\n牌库 %d · 手牌 %d · 弃牌 %d · 显化 %d · 放逐 %d" % [
-			unit.draw_pile.size(), unit.hand.size(), unit.discard_pile.size(), unit.enchant_zone.size(), unit.exiled_pile.size(),
-		]
+		# 敌人正文由 _render 内的实时只读模型提供，不再先拼接旧版详情。
+		body = ""
 	var shared_armor := unit.get_shared_armor_stacks()
 	if shared_armor > 0:
 		body += "\n共有护甲 %d（全队共享）" % shared_armor
@@ -322,6 +322,24 @@ func _render(model: Dictionary) -> void:
 		return
 	visible = true
 	var is_card: bool = model.get("kind") in ["card", "movement"]
+	var unit := model.get("identity") as BattleUnitState
+	var is_enemy: bool = model.get("kind") == "unit" and unit != null and unit.enemy_state != null
+	enemy_content.visible = is_enemy
+	body_label.visible = not is_enemy
+	if is_enemy:
+		var same := _enemy_identity == unit
+		var scroll := $Margin/Stack/Scroll as ScrollContainer
+		var previous := scroll.scroll_vertical if same else 0
+		var view := EnemyInspectionModel.build(unit, unit.battle_controller)
+		enemy_content.configure(view, same)
+		model.body = view.plain_text
+		model.title = view.title
+		model.art = view.portrait
+		model.subtitle = unit.enemy_state.enemy_data.get_rank_label()
+		_enemy_identity = unit
+		scroll.set_deferred("scroll_vertical", previous)
+	else:
+		_enemy_identity = null
 	card_content.visible = is_card
 	$Margin.visible = not is_card
 	# Card content owns its translucent background; an opaque parent would mask it.
@@ -349,37 +367,10 @@ func _render(model: Dictionary) -> void:
 		card_content.set_pinned(is_locked())
 
 
-func _build_enemy_intent(unit: BattleUnitState) -> String:
-	var plan := unit.enemy_state.intent_plan
-	if plan == null:
-		return "\n\n意图\n观望"
-	var lines := PackedStringArray([
-		"",
-		"意图",
-		"主要：",
-	])
-	if plan.primary_intents.is_empty():
-		lines.append("观望")
-	else:
-		for index in range(plan.primary_intents.size()):
-			lines.append("%d. %s" % [index + 1, plan.get_primary_slot_display(index)])
-	lines.append("备用：%s" % plan.get_fallback_display())
-	if not plan.declarations.is_empty():
-		lines.append("行为状态：%s" % unit.enemy_state.behavior_state_id)
-		lines.append("倾向：%s" % EnemyTendencyRules.display(unit))
-		lines.append(plan.get_declaration_details())
-		if not plan.execution_prepared:
-			# 开场移动尚未结算时展示的是上限，不能让玩家误以为实际预算已经分配。
-			lines.append("先临场移动；所示 AP 为意图上限，移动结算后分配实际预算。")
-	if not plan.is_finished():
-		var current_category := plan.get_current_category()
-		lines.append("当前：%s" % EnemyIntentCategory.get_label(current_category))
-		lines.append(EnemyIntentCategory.get_description(current_category))
-	if not plan.planned_manifest_fields.is_empty():
-		lines.append("显化：%s" % "、".join(plan.planned_manifest_fields))
-	if plan.expected_decay_life > 0:
-		lines.append("预计衰退：失去%d生命" % plan.expected_decay_life)
-	return "\n".join(lines)
+func refresh_unit_inspection(_controller: BattleController) -> void:
+	var active := _locked_model if is_locked() else _preview_model
+	if visible and active.get("kind") == "unit" and active.get("identity") is BattleUnitState:
+		_render(active)
 
 
 func _get_unit_portrait(unit: BattleUnitState) -> Texture2D:

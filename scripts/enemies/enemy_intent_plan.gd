@@ -2,9 +2,8 @@ extends Resource
 class_name EnemyIntentPlan
 
 # 保存公开意图、干扰账目、执行预算及进度；决策与实际行动由规划器和执行器负责。
-# 当前仍保留固定单槽上限及兼容合并；方案的 3＋1／4＋0 预算尚未在此实现。
-# Kept for the unprepared-plan UI and the legacy executor until it migrates to
-# execution groups. Prepared plans use `current_group_index` instead.
+# 每个执行组严格对应一个意图槽；预算上限由方案公开，不因类别相同合并。
+# 未分配阶段的显示标记；正式执行只按 current_group_index 推进独立槽。
 const STAGE_PRIMARY_ONE := 0
 const STAGE_PRIMARY_TWO := 1
 const STAGE_FALLBACK := 2
@@ -14,13 +13,14 @@ const MAX_ACTIONS_PER_GROUP := 8
 
 @export var round_locked: int = 0
 @export var primary_intents: PackedInt32Array = []
+@export var primary_budget_caps: PackedInt32Array = []
+@export var scheme_id: StringName
 @export var primary_ap_reductions: PackedInt32Array = []
 @export var fallback_intent: int = EnemyIntentCategory.Type.DEFEND
 @export var fallback_ap_reduction: int = 0
 @export var stolen_ap_total: int = 0
 
-# Compatibility state for the old executor. It remains meaningful only before
-# prepare_execution() has assigned a runtime group.
+# 未分配阶段保留阶段访问接口；不用于选择另一条执行路径。
 @export var current_stage: int = STAGE_FINISHED
 @export var forced_steps: Array[Dictionary] = []
 @export var planned_manifest_card_ids: PackedInt64Array = []
@@ -68,6 +68,9 @@ func configure(primary_categories: Variant, fallback: int, locked_round: int, le
 		fallback_intent = locked_round
 		round_locked = legacy_locked_round
 	primary_ap_reductions.clear()
+	primary_budget_caps.resize(primary_intents.size())
+	primary_budget_caps.fill(2)
+	scheme_id = &""
 	fallback_ap_reduction = 0
 	stolen_ap_total = 0
 	primary_allocations.clear()
@@ -78,9 +81,39 @@ func configure(primary_categories: Variant, fallback: int, locked_round: int, le
 	_execution_finished = false
 	current_stage = STAGE_PRIMARY_ONE
 	_reset_stage_runtime()
+	# 测试／脚本手动配置计划也使用同一声明执行器，不保留第二套类别执行路径。
+	for category in primary_intents:
+		declarations.append(_generic_declaration(category))
+	fallback_declaration = _generic_declaration(fallback_intent)
 
 
-# 新执行入口在开场移动及其派生效果结束后调用；已在移动前扣除的偷取量不能再次扣除。
+func _generic_declaration(category: int) -> EnemyIntentDeclaration:
+	var d := EnemyIntentDeclaration.new()
+	d.category = category
+	if category in [1, 2, 3, 4, 6]:
+		d.mode = EnemyIntentDeclaration.Mode.NORMAL
+		d.planned_action_count = MAX_ACTIONS_PER_GROUP
+	return d
+
+
+# 方案预算是公开上限；实际分配留给移动完成后的 prepare_execution。
+func configure_scheme(categories: PackedInt32Array, caps: PackedInt32Array, fallback: int, locked_round: int, id: StringName) -> void:
+	configure(categories, fallback, locked_round)
+	if caps.size() != categories.size():
+		clear()
+		return
+	for cap in caps:
+		if cap < 0 or cap > 4:
+			clear()
+			return
+	primary_budget_caps = caps.duplicate()
+	scheme_id = id
+
+
+func get_slot_cap(index: int) -> int:
+	return primary_budget_caps[index] if index >= 0 and index < primary_budget_caps.size() else 0
+
+
 func prepare_execution(total_ap: int, theft_already_applied: bool = false) -> void:
 	settled_combo_tags.clear()
 	primary_allocations.clear()
@@ -95,7 +128,7 @@ func prepare_execution(total_ap: int, theft_already_applied: bool = false) -> vo
 	pool = maxi(0, pool)
 	for slot in range(primary_intents.size()):
 		var reduction := maxi(0, primary_ap_reductions[slot]) if slot < primary_ap_reductions.size() else 0
-		var slot_cap := clampi(MAX_AP_PER_SLOT - reduction, 0, MAX_AP_PER_SLOT)
+		var slot_cap := maxi(0, get_slot_cap(slot) - reduction)
 		var allocation := mini(slot_cap, pool)
 		primary_allocations.append(allocation)
 		pool -= allocation
@@ -126,7 +159,7 @@ func reduce_public_intent_budget(
 		current_reduction = maxi(0, primary_ap_reductions[slot_index]) \
 			if slot_index < primary_ap_reductions.size() else 0
 
-	var slot_remaining := clampi(MAX_AP_PER_SLOT - current_reduction, 0, MAX_AP_PER_SLOT)
+	var slot_remaining := maxi(0, (MAX_AP_PER_SLOT if is_fallback else get_slot_cap(slot_index)) - current_reduction)
 	var projected_remaining := maxi(0, projected_total_ap - stolen_ap_total)
 	var actual_stolen := mini(requested, mini(slot_remaining, projected_remaining))
 	if actual_stolen <= 0:
@@ -152,6 +185,8 @@ func clear() -> void:
 	turn_started = false
 	round_locked = 0
 	primary_intents.clear()
+	primary_budget_caps.clear()
+	scheme_id = &""
 	primary_ap_reductions.clear()
 	fallback_intent = EnemyIntentCategory.Type.DEFEND
 	fallback_ap_reduction = 0
@@ -213,6 +248,9 @@ func complete_current_group() -> void:
 	var group := get_current_group()
 	if group == null:
 		return
+	var declaration := get_current_declaration()
+	if declaration != null and declaration.status == &"pending":
+		declaration.status = &"completed"
 	if group.is_fallback:
 		finish()
 		return
@@ -225,14 +263,6 @@ func complete_current_group() -> void:
 
 
 func _add_primary_slot_to_group(category: int, slot: int, allocation: int) -> void:
-	if not execution_groups.is_empty():
-		var previous: EnemyIntentExecutionGroup = execution_groups.back()
-		var compatible := declarations.is_empty() or (slot < declarations.size() and declarations[slot - 1].compatible_with(declarations[slot]))
-		if compatible and not previous.is_fallback and previous.category == category and previous.last_slot == slot - 1:
-			previous.last_slot = slot
-			previous.allocated_ap += allocation
-			previous.remaining_ap += allocation
-			return
 	execution_groups.append(EnemyIntentExecutionGroup.create(category, slot, slot, allocation))
 
 
@@ -297,76 +327,12 @@ func get_headline() -> String:
 
 
 func get_primary_slot_display(index: int) -> String:
-	if index < 0 or index >= primary_intents.size():
-		return ""
-	var label := EnemyIntentCategory.get_label(primary_intents[index])
-	if index < declarations.size():
-		label = declarations[index].get_label()
-	var reduction := maxi(0, primary_ap_reductions[index]) \
-		if index < primary_ap_reductions.size() else 0
-	var slot_cap := clampi(MAX_AP_PER_SLOT - reduction, 0, MAX_AP_PER_SLOT)
-	if not execution_prepared:
-		return "%s %d/%d AP" % [label, slot_cap, MAX_AP_PER_SLOT]
-
-	var allocation := primary_allocations[index] if index < primary_allocations.size() else 0
-	var group := _find_primary_execution_group(index)
-	if group == null:
-		return "%s %d/%d AP（待执行）" % [label, allocation, slot_cap]
-	if group.first_slot != group.last_slot:
-		return "%s %d/%d AP（合并 %d-%d，组 %d/%d AP）" % [
-			label,
-			allocation,
-			slot_cap,
-			group.first_slot + 1,
-			group.last_slot + 1,
-			group.remaining_ap,
-			group.allocated_ap,
-		]
-	return "%s %d/%d AP（剩余 %d/%d AP）" % [
-		label,
-		allocation,
-		slot_cap,
-		group.remaining_ap,
-		group.allocated_ap,
-	]
-
+	var rows := EnemyIntentPresentation.rows(self)
+	return EnemyIntentPresentation.slot_text(rows[index]) if index >= 0 and index < primary_intents.size() else ""
 
 func get_fallback_display() -> String:
-	var label := EnemyIntentCategory.get_label(fallback_intent)
-	if fallback_declaration != null:
-		label = fallback_declaration.get_label()
-	var fallback_cap := clampi(
-		MAX_AP_PER_SLOT - maxi(0, fallback_ap_reduction),
-		0,
-		MAX_AP_PER_SLOT
-	)
-	if not execution_prepared:
-		return "%s %d/%d AP" % [label, fallback_cap, MAX_AP_PER_SLOT]
-
-	var group := _find_fallback_execution_group()
-	if is_finished():
-		var finished_allocation := group.allocated_ap if group != null else 0
-		return "%s %d/%d AP（已结束，剩余 0/%d AP）" % [
-			label,
-			finished_allocation,
-			fallback_cap,
-			finished_allocation,
-		]
-	if group == null:
-		var reserved_allocation := mini(fallback_cap, residual_ap)
-		return "%s 暂定 %d/%d AP（待主意图结算）" % [
-			label,
-			reserved_allocation,
-			fallback_cap,
-		]
-	return "%s %d/%d AP（剩余 %d/%d AP）" % [
-		label,
-		group.allocated_ap,
-		fallback_cap,
-		group.remaining_ap,
-		group.allocated_ap,
-	]
-
+	var rows := EnemyIntentPresentation.rows(self)
+	return EnemyIntentPresentation.slot_text(rows.back()) if not rows.is_empty() else "观望"
 
 func get_execution_display() -> String:
 	var primary_parts := PackedStringArray()
@@ -377,68 +343,7 @@ func get_execution_display() -> String:
 
 
 func get_compact_execution_display() -> String:
-	if is_finished():
-		return "意图已结束"
-	if not execution_prepared:
-		var projected_parts := PackedStringArray()
-		for index in range(primary_intents.size()):
-			var reduction := maxi(0, primary_ap_reductions[index]) \
-				if index < primary_ap_reductions.size() else 0
-			var cap := clampi(MAX_AP_PER_SLOT - reduction, 0, MAX_AP_PER_SLOT)
-			projected_parts.append("%s%d/%d" % [
-				EnemyIntentCategory.get_label(primary_intents[index]),
-				cap,
-				MAX_AP_PER_SLOT,
-			])
-		var projected_primary := "观望" \
-			if projected_parts.is_empty() else "→".join(projected_parts)
-		var projected_fallback_cap := clampi(
-			MAX_AP_PER_SLOT - maxi(0, fallback_ap_reduction),
-			0,
-			MAX_AP_PER_SLOT
-		)
-		return "%s | 备%s%d/%d" % [
-			projected_primary,
-			EnemyIntentCategory.get_label(fallback_intent),
-			projected_fallback_cap,
-			MAX_AP_PER_SLOT,
-		]
-
-	var prepared_parts := PackedStringArray()
-	for group in execution_groups:
-		if group == null or group.is_fallback:
-			continue
-		var slot_count := group.last_slot - group.first_slot + 1
-		var group_label := EnemyIntentCategory.get_label(group.category)
-		if slot_count > 1:
-			group_label += "×%d" % slot_count
-		prepared_parts.append("%s %d/%d" % [
-			group_label,
-			group.remaining_ap,
-			group.allocated_ap,
-		])
-	var prepared_primary := "观望" \
-		if prepared_parts.is_empty() else "→".join(prepared_parts)
-	var fallback_group := _find_fallback_execution_group()
-	if fallback_group != null:
-		return "%s | 备%s %d/%d" % [
-			prepared_primary,
-			EnemyIntentCategory.get_label(fallback_intent),
-			fallback_group.remaining_ap,
-			fallback_group.allocated_ap,
-		]
-	var fallback_cap := clampi(
-		MAX_AP_PER_SLOT - maxi(0, fallback_ap_reduction),
-		0,
-		MAX_AP_PER_SLOT
-	)
-	return "%s | 备%s~%d/%d" % [
-		prepared_primary,
-		EnemyIntentCategory.get_label(fallback_intent),
-		mini(fallback_cap, residual_ap),
-		fallback_cap,
-	]
-
+	return EnemyIntentPresentation.compact(self)
 
 func get_summary() -> String:
 	var parts := PackedStringArray(["备 %s" % EnemyIntentCategory.get_label(fallback_intent)])
@@ -484,22 +389,3 @@ func get_current_declaration() -> EnemyIntentDeclaration:
 		if declaration.status == &"pending" and declaration.completed_action_count < declaration.planned_action_count:
 			return declaration
 	return null
-
-
-# 详情是只读展示，不选目标、不重规划，也不在查看时判定行动失败。
-# 当前字段只区分选目标时机与单位／区域数据，尚未独立建模显式／隐式声明。
-func get_declaration_details() -> String:
-	var lines := PackedStringArray()
-	var all := declarations.duplicate()
-	if fallback_declaration != null:
-		all.append(fallback_declaration)
-	for declaration in all:
-		if declaration.planned_action_count == 0:
-			continue
-		var target_text := "执行时选择目标"
-		if declaration.target_selection_timing == EnemyIntentDeclaration.TargetTiming.DECLARATION_UNIT:
-			target_text = "锁定单位 %s" % str(declaration.target_ids)
-		elif declaration.target_selection_timing == EnemyIntentDeclaration.TargetTiming.DECLARATION_AREA:
-			target_text = "锁定区域 %s" % str(declaration.target_cells)
-		lines.append("%s：%s" % [declaration.get_label(), target_text])
-	return "\n".join(lines)

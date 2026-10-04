@@ -24,6 +24,15 @@ static func complete_pending(unit: BattleUnitState) -> void:
 	else:
 		declaration.status = &"pending"
 	if plan.pending_action != null:
+		declaration.actual_target_ids.clear()
+		declaration.actual_target_cells.clear()
+		for target in plan.pending_action.targets:
+			if target is BattleUnitState:
+				declaration.actual_target_ids.append(target.unit_id)
+			elif target is BattleObjectState:
+				declaration.actual_target_ids.append(target.object_id)
+			elif target is Vector2i:
+				declaration.actual_target_cells.append(target)
 		for tag in plan.pending_action.provided_tags:
 			if not plan.settled_combo_tags.has(tag):
 				plan.settled_combo_tags.append(tag)
@@ -45,16 +54,24 @@ static func choose_action(controller: BattleController, unit: BattleUnitState, b
 		plan.prepare_execution(unit.current_ap, true)
 	while not plan.is_finished():
 		var declaration := plan.get_current_declaration()
-		if plan.get_current_budget() <= 0 or plan.current_group_reached_action_limit() or declaration == null:
+		# 预算为零仍可能有合法免费牌；WAIT 槽和行动次数上限不会产生动作。
+		if plan.current_group_reached_action_limit() or declaration == null or declaration.mode == EnemyIntentDeclaration.Mode.WAIT:
 			plan.complete_current_group()
 			continue
 		var result := EnemyBehaviorRules.resolve(controller, unit, declaration, mini(unit.current_ap, plan.get_current_budget()))
 		var action := result.action as EnemyIntentAction
 		if action == null:
 			# 当前声明失败即留痕并跳过，不补牌、不换招，也不在本回合等抽牌后重试。
-			declaration.status = &"failed"
+			declaration.status = &"completed" if declaration.completed_action_count > 0 else &"failed"
 			declaration.failure_reason = result.failure_reason
 			continue
+		# 付款前再次读取费用，不能用规划时费用或分配时 AP 掩盖行动间的资源变化。
+		var cost := controller.get_card_ap_cost(unit, action.card) if action.card != null else action.ap_cost
+		if cost > mini(unit.current_ap, plan.get_current_budget()):
+			declaration.status = &"failed"
+			declaration.failure_reason = &"unpayable"
+			continue
+		action.ap_cost = cost
 		EnemyCoordinationService.capture_before_action(action)
 		if not behavior._execute_action(controller, unit, action):
 			declaration.status = &"failed"

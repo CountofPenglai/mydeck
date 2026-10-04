@@ -19,7 +19,7 @@ static func get_label(category: int) -> String:
 		Type.APPROACH: return "接近"
 		Type.DEFEND: return "防御"
 		Type.ATTACK: return "攻击"
-		Type.UTILITY: return "功能"
+		Type.UTILITY: return "强化"
 		Type.CURSE: return "施咒"
 		Type.RETREAT: return "逃离"
 		Type.HARVEST: return "收割"
@@ -34,7 +34,7 @@ static func get_description(category: int) -> String:
 		Type.UTILITY: return "使用强化、附魔、畸变或其它功能行动。"
 		Type.CURSE: return "使用诅咒或咒害牌。"
 		Type.RETREAT: return "远离近战威胁并维持有效射程。"
-		Type.HARVEST: return "接近并追杀生命较低的目标。"
+		Type.HARVEST: return "攻击生命不高于一半的目标，优先收割濒危者。"
 		_: return "本阶段没有明确行动。"
 
 

@@ -41,6 +41,10 @@ class_name EnemyData
 @export var behavior_pool: PackedStringArray = []
 @export var behavior_options: Dictionary = {}
 @export var behavior_states: Array[Dictionary] = []
+@export var intent_scheme_ids: PackedStringArray = []
+@export_enum("melee", "ranged") var distance_style: String = "melee"
+@export var distance_style_by_weapon: PackedStringArray = []
+@export var intent_category_modifiers: Dictionary = {}
 
 func get_rank_label() -> String:
 	return EnemyEnums.rank_label(enemy_rank)

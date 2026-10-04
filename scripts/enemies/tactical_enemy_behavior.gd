@@ -1,7 +1,7 @@
 extends EnemyBehavior
 class_name TacticalEnemyBehavior
 
-# 将敌人回合钩子接入规划／执行模块，并通过战斗公共入口提交行动；保留旧计划兼容路径。
+# 将敌人回合钩子接入规划／执行模块，并通过战斗公共入口提交行动；仅使用统一声明执行器。
 
 func lock_intent(context: Dictionary = {}, enemy_state = null) -> void:
 	var controller := context.get("controller") as BattleController
@@ -16,10 +16,7 @@ func on_turn_start(context: Dictionary = {}, enemy_state = null) -> void:
 	var unit := enemy_state as BattleUnitState
 	if unit == null or unit.enemy_state == null or unit.enemy_state.intent_plan == null:
 		return
-	if not unit.enemy_state.intent_plan.declarations.is_empty():
-		EnemyIntentExecutor.begin_turn(unit)
-	else:
-		unit.enemy_state.intent_plan.prepare_execution(unit.current_ap)
+	EnemyIntentExecutor.begin_turn(unit)
 
 
 func choose_action(context: Dictionary = {}, enemy_state = null) -> Dictionary:
@@ -35,39 +32,8 @@ func choose_action(context: Dictionary = {}, enemy_state = null) -> Dictionary:
 		if started:
 			return {"action_started": true}
 	# 先处理既有敌人的专属预备步骤，再进入新声明执行；不在两个执行器间重复推进同一计划。
-	if plan != null and not plan.declarations.is_empty():
+	if plan != null:
 		return EnemyIntentExecutor.choose_action(controller, unit, self)
-	if plan == null or not plan.execution_prepared:
-		return {"action_started": false}
-	if plan.is_finished():
-		return {"action_started": false}
-	while not plan.is_finished():
-		if plan.get_current_budget() <= 0 or plan.current_group_reached_action_limit():
-			plan.complete_current_group()
-			controller.state_changed.emit()
-			continue
-		var action := EnemyIntentPlanner.choose_action(
-			controller,
-			unit,
-			plan.get_current_category(),
-			mini(unit.current_ap, plan.get_current_budget()),
-			plan.get_current_group().combo_tags
-		)
-		if action == null:
-			plan.complete_current_group()
-			controller.state_changed.emit()
-			continue
-		if not _execute_action(controller, unit, action):
-			plan.complete_current_group()
-			controller.state_changed.emit()
-			continue
-		var group := plan.get_current_group()
-		plan.consume_current_budget(action.ap_cost)
-		for tag in action.provided_tags:
-			if group != null and not group.combo_tags.has(tag):
-				group.combo_tags.append(tag)
-		controller.state_changed.emit()
-		return {"action_started": true}
 	return {"action_started": false}
 
 

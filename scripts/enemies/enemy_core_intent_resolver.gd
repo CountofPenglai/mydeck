@@ -31,7 +31,7 @@ static func resolve(controller: BattleController, unit: BattleUnitState, declara
 		if not EnemyIntentPlanner._has_required_tags(rating.required_tags, combo_tags):
 			continue
 		for targets in EnemyIntentPlanner._get_target_options(controller, unit, card):
-			if not matches_locked_targets(declaration, targets):
+			if not matches_locked_targets(declaration, targets) or not EnemyIntentTargetRules.matches(declaration, targets, plan):
 				continue
 			var preference := rating.target_preference if rating.target_preference >= 0 else entry.target_preference
 			if targets.size() == 1 and targets[0] is BattleUnitState:

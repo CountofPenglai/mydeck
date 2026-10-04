@@ -1,0 +1,125 @@
+extends RefCounted
+class_name EnemyGenericIntentRules
+
+# 通用行为只承诺类别。制定时返回可用证据，执行时重新枚举真实手牌；证据不是预留牌。
+const CATEGORIES := {"attack": 2, "defend": 1, "utility": 3, "curse": 4, "harvest": 6}
+
+static func candidates(_controller: BattleController, unit: BattleUnitState) -> Array[EnemyIntentDeclaration]:
+	var result: Array[EnemyIntentDeclaration] = []
+	var pool := unit.enemy_state.enemy_data.behavior_pool
+	for id in CATEGORIES:
+		if not pool.has(id) and not pool.has("cards") and not (id == "attack" and pool.has("basic_attack")):
+			continue
+		var d := EnemyIntentDeclaration.new()
+		d.mode = EnemyIntentDeclaration.Mode.NORMAL
+		d.category = CATEGORIES[id]
+		d.behavior_id = StringName(id)
+		d.planned_action_count = 8
+		result.append(d)
+	return result
+
+static func evaluate(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration, context: Dictionary) -> Dictionary:
+	var total := maxi(0, int(context.get("projected_ap", u.get_max_ap(c.config))))
+	var cap := mini(total, int(context.get("budget", 2)))
+	var origins: Array[Vector2i] = [u.cell]
+	if context.has("origin"):
+		origins = [context.origin]
+	elif u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
+		# 可达格不承诺为将来落点；移动消耗和行动费用使用同一个预计资源池。
+		var cache: Dictionary = context.get("reachable", {})
+		if not cache.has(total):
+			cache[total] = c.get_reachable_cells_for_ap(u, total)
+		for cell in cache[total]:
+			if cell != u.cell:
+				origins.append(cell)
+	for origin in origins:
+		var move_cost := 0
+		if origin != u.cell and not context.get("move_paid", false):
+			var path := c.get_movement_path(u, origin)
+			if path.is_empty():
+				continue
+			move_cost = u.get_move_ap_cost(c._get_path_movement_cost(u, path), c.config)
+		var budget := mini(cap, total - move_cost)
+		if budget < 0:
+			continue
+		var options := actions(c, u, d, budget, origin, context)
+		# 最便宜的真实行动用于虚拟记账；执行不受这个选择约束。
+		options.sort_custom(func(a: EnemyIntentAction, b: EnemyIntentAction) -> bool: return a.ap_cost < b.ap_cost)
+		if not options.is_empty():
+			var a := options[0]
+			return {"available": true, "cost": a.ap_cost, "card": a.card, "action": a, "origin": origin, "move_cost": move_cost, "reason": &""}
+	return {"available": false, "cost": 0, "card": null, "reason": &"unavailable"}
+
+static func resolve(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration, budget: int) -> Dictionary:
+	var options := actions(c, u, d, mini(u.current_ap, budget), u.cell, {"combo_tags": u.enemy_state.intent_plan.settled_combo_tags})
+	var action := EnemyTargetSelectionService.select_action(c, u, options)
+	return {"action": action, "failure_reason": &"no_legal_action" if action == null else &""}
+
+# 仅记录确定会离开手牌的实体；不假设抽牌或弃牌触发能补回资源，也不修改真实牌区。
+static func reserve_hand_cost(u: BattleUnitState, card: CardData, used: Dictionary) -> void:
+	used[card.get_instance_id()] = true
+	var effect := card.effect as CurseIndustryCardEffect
+	if effect != null and effect.curse_id in ["passing", "universal_love"]:
+		for other in u.hand:
+			if other != null:
+				used[other.get_instance_id()] = true
+
+static func actions(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration, budget: int, origin: Vector2i, context: Dictionary = {}) -> Array[EnemyIntentAction]:
+	var result: Array[EnemyIntentAction] = []
+	if budget < 0 or d.mode == EnemyIntentDeclaration.Mode.WAIT or not EnemyBehaviorStateService.allows(u, d.category):
+		return result
+	var used: Dictionary = context.get("virtual_used_entities", {})
+	var tags: PackedStringArray = context.get("combo_tags", PackedStringArray())
+	var pool := u.enemy_state.enemy_data.behavior_pool
+	for card in u.hand:
+		if card == null or used.has(card.get_instance_id()) or (pool.has("basic_attack") and pool.size() == 1):
+			continue
+		if d.mode == EnemyIntentDeclaration.Mode.CORE and card.card_id != d.card_id:
+			continue
+		var ctx := {"controller": c, "user": u, "card": card, "targeting_origin": origin}
+		var cost := c.get_card_ap_cost(u, card)
+		if cost > budget or not u.can_use_action_category(CardEnums.action_category_for_card(card.card_type), ctx) or not card.can_play(ctx) or not card.can_pay_play_cost(ctx):
+			continue
+		var entry := EnemyIntentPlanner._find_pool_entry(u, card)
+		if entry == null:
+			entry = EnemyTacticalCardCatalog.create_entry(card)
+		var rating := entry.get_intent_rating(d.category)
+		if rating == null or not EnemyIntentPlanner._has_required_tags(rating.required_tags, tags):
+			continue
+		for targets in EnemyIntentPlanner._get_target_options(c, u, card, {"targeting_origin": origin}):
+			if not EnemyIntentTargetRules.matches(d, targets, u.enemy_state.intent_plan) or not _matches_role(u, d.category, entry, rating, targets):
+				continue
+			var a := EnemyIntentAction.new()
+			a.kind = EnemyIntentAction.Kind.CARD
+			a.card = card
+			a.label = card.card_name
+			a.targets = targets
+			a.ap_cost = cost
+			a.provided_tags = rating.provided_tags.duplicate()
+			a.score = EnemyIntentPlanner._score_card_action(c, u, entry, rating, targets, d.category, tags)
+			result.append(a)
+	if d.mode == EnemyIntentDeclaration.Mode.NORMAL and d.category in [2, 6] and pool.has("basic_attack") and c.config.basic_attack_ap_cost <= budget:
+		for target in c.get_hostile_target_candidates(u):
+			if not c.can_basic_attack_target(u, target, origin) or not EnemyIntentTargetRules.matches(d, [target], u.enemy_state.intent_plan):
+				continue
+			if d.category == 6 and EnemyTendencyRules.health_ratio(target) > 0.5:
+				continue
+			var a := EnemyIntentAction.new()
+			a.kind = EnemyIntentAction.Kind.BASIC_ATTACK
+			a.label = "武器打击"
+			a.targets = [target]
+			a.ap_cost = c.config.basic_attack_ap_cost
+			a.score = 8.0 + u.get_attack()
+			result.append(a)
+	return result
+
+static func _matches_role(u: BattleUnitState, category: int, entry: EnemyCardPoolEntry, rating: EnemyCardIntentRating, targets: Array) -> bool:
+	if category == EnemyIntentCategory.Type.HARVEST:
+		if targets.size() != 1 or not EnemyTargetSelectionService.is_hostile(u, targets[0]) or EnemyTendencyRules.health_ratio(targets[0]) > 0.5:
+			return false
+	if targets.size() == 1 and targets[0] is BattleUnitState:
+		var friendly: bool = targets[0].faction == u.faction
+		var preference := rating.target_preference if rating.target_preference >= 0 else entry.target_preference
+		if (preference == EnemyCardPoolEntry.TargetPreference.ALLY and not friendly) or (preference == EnemyCardPoolEntry.TargetPreference.OPPONENT and friendly):
+			return false
+	return true

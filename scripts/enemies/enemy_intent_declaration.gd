@@ -2,9 +2,19 @@ extends Resource
 class_name EnemyIntentDeclaration
 
 # 保存公开的招式约束及其执行状态，不持有或预先消耗具体卡牌实体。
-# 目标时机与目标数据仍采用旧字段，显式／隐式声明的独立建模尚未实现。
+# 显式承诺、目标类型和来源互相独立；参考目标不写入此处的公开锁定字段。
 enum Mode { NORMAL, CORE, WAIT }
 enum TargetTiming { EXECUTION, DECLARATION_UNIT, DECLARATION_AREA }
+enum TargetVisibility { IMPLICIT, EXPLICIT }
+enum TargetKind { NONE, UNIT, AREA }
+enum TargetSource { EXECUTION, DECLARATION, PREVIOUS_ACTUAL }
+
+@export var target_visibility: int = TargetVisibility.IMPLICIT
+@export var target_kind: int = TargetKind.NONE
+@export var target_source: int = TargetSource.EXECUTION
+@export var inherit_slot: int = -1
+var actual_target_ids: PackedInt64Array = []
+var actual_target_cells: Array[Vector2i] = []
 
 @export var mode: int = Mode.WAIT
 @export var category: int = -1
@@ -25,19 +35,6 @@ enum TargetTiming { EXECUTION, DECLARATION_UNIT, DECLARATION_AREA }
 var completed_action_count: int = 0
 var status: StringName = &"pending"
 var failure_reason: StringName
-
-
-# 旧合并模型必须同时匹配目标和协作约束，不能仅凭类别相同吞掉另一份承诺。
-func compatible_with(other: EnemyIntentDeclaration) -> bool:
-	return other != null and mode == other.mode and category == other.category \
-		and card_id == other.card_id and behavior_id == other.behavior_id \
-		and target_selection_timing == other.target_selection_timing \
-		and target_ids == other.target_ids and target_cells == other.target_cells \
-		and coordination_id == other.coordination_id \
-		and required_coordination_tag == other.required_coordination_tag \
-		and provided_coordination_tag == other.provided_coordination_tag \
-		and provided_outcome == other.provided_outcome \
-		and partner_id == other.partner_id and partner_serial == other.partner_serial
 
 
 func get_label() -> String:

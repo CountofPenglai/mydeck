@@ -6,6 +6,8 @@ class_name EnemyBehaviorStateService
 
 static func choose_state(controller: BattleController, unit: BattleUnitState) -> StringName:
 	for state in unit.enemy_state.enemy_data.behavior_states:
+		if state.has("weapon_index") and int(state.weapon_index) != unit.enemy_state.active_weapon_index:
+			continue
 		if EnemyTendencyRules.health_ratio(unit) > float(state.get("health_at_most", 1.0)):
 			continue
 		var partner_tag := str(state.get("partner_tag", ""))

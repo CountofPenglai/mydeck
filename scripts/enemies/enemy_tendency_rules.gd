@@ -22,6 +22,24 @@ static func tags(unit: BattleUnitState) -> PackedStringArray:
 	return unit.enemy_state.enemy_data.intent_tags if unit != null and unit.enemy_state != null and unit.enemy_state.enemy_data != null else PackedStringArray()
 
 
+static func scheme_mode_weights(unit: BattleUnitState) -> Vector2:
+	if tags(unit).has("aggressive"):
+		return Vector2(65, 35)
+	if tags(unit).has("defensive"):
+		return Vector2(45, 55)
+	return Vector2(55, 45)
+
+
+# 距离偏好独立于武器射程；仅显式配置的武器／状态切换才改变偏好。
+static func distance_style(unit: BattleUnitState) -> StringName:
+	var data := unit.enemy_state.enemy_data
+	var value := data.distance_style
+	var index := unit.enemy_state.active_weapon_index
+	if index >= 0 and index < data.distance_style_by_weapon.size():
+		value = data.distance_style_by_weapon[index]
+	return StringName(EnemyBehaviorStateService.definition(unit).get("distance_style", value))
+
+
 # 基础风格三选一；条件倾向可组合，同一标签重复配置只计算一份。
 static func validate(values: PackedStringArray) -> PackedStringArray:
 	var errors := PackedStringArray()

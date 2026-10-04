@@ -1,23 +1,28 @@
 extends RefCounted
 class_name ChapterTwoEnemyCatalog
 
+# 常规类别共享规则；敌人文件只记录偏好和配方，不复制决策算法。
+const GENERIC_BEHAVIORS := ["attack", "defend", "utility", "curse", "harvest", "basic_attack"]
+const RANGED_INTENTS := [&"fortress_crossbow", &"field_priest", &"creation_shard", &"blood_construct", &"corrupt_heart_veil"]
+const CATEGORY_BIASES := {&"field_priest": {1: 3, 3: 3}, &"standard_bearer": {1: 3, 3: 3}, &"blood_construct": {4: 4, 3: 2}, &"corrupt_heart_veil": {4: 4}}
+
 # 第二章敌人的数据工厂：组装属性、牌组与专属内容，并接入共用意图模块，不复制决策算法。
 # INTENT_CONFIG 每项依次为倾向标签、可用行为池；不改变已有固定配方数量。
 const INTENT_CONFIG := {
-	&"gray_shield_guard": [["defensive", "wounded_guard"], ["cards", "basic_attack"]],
-	&"holy_spearman": [["aggressive"], ["cards", "basic_attack"]],
-	&"fortress_crossbow": [["balanced", "keep_distance"], ["cards", "basic_attack"]],
-	&"field_priest": [["defensive", "keep_distance"], ["cards", "basic_attack"]],
-	&"punishment_knight": [["aggressive", "finisher", "wounded_berserk"], ["cards", "basic_attack"]],
-	&"standard_bearer": [["defensive"], ["cards", "basic_attack"]],
-	&"holy_bastion_commander": [["balanced"], ["cards", "basic_attack"]],
-	&"creation_shard": [["balanced"], ["cards", "basic_attack"]],
-	&"blood_construct": [["aggressive"], ["cards", "basic_attack"]],
-	&"corrupt_heart_veil": [["balanced", "keep_distance"], ["cards", "basic_attack"]],
-	&"gray_bastion_paladin": [["balanced"], ["cards", "basic_attack"]],
+	&"gray_shield_guard": [["defensive", "wounded_guard"], GENERIC_BEHAVIORS],
+	&"holy_spearman": [["aggressive"], GENERIC_BEHAVIORS],
+	&"fortress_crossbow": [["balanced", "keep_distance"], GENERIC_BEHAVIORS],
+	&"field_priest": [["defensive", "keep_distance"], GENERIC_BEHAVIORS],
+	&"punishment_knight": [["aggressive", "finisher", "wounded_berserk"], GENERIC_BEHAVIORS],
+	&"standard_bearer": [["defensive"], GENERIC_BEHAVIORS],
+	&"holy_bastion_commander": [["balanced"], GENERIC_BEHAVIORS],
+	&"creation_shard": [["balanced"], GENERIC_BEHAVIORS],
+	&"blood_construct": [["aggressive"], GENERIC_BEHAVIORS],
+	&"corrupt_heart_veil": [["balanced", "keep_distance"], GENERIC_BEHAVIORS],
+	&"gray_bastion_paladin": [["balanced"], GENERIC_BEHAVIORS],
 	&"triumph_statue": [["defensive"], ["defend"]],
-	&"military_god_remains": [["aggressive", "finisher"], ["cards", "basic_attack"]],
-	&"flesh_spawn": [["aggressive"], ["cards", "basic_attack"]],
+	&"military_god_remains": [["aggressive", "finisher"], GENERIC_BEHAVIORS],
+	&"flesh_spawn": [["aggressive"], GENERIC_BEHAVIORS],
 }
 
 const MUTATION_CARDS := ChapterOneEnemyCatalog.MUTATION_CARDS
@@ -100,9 +105,22 @@ static func create_enemy(archetype: StringName, seed: int = -1) -> EnemyState:
 	data.base_attack_range = data.weapon_equipment.attack_range
 	data.deck_rule = _make_deck_rule(spec)
 	data.ai_profile = EnemyTacticalCardCatalog.create_profile(int(spec.get("ai_profile", EnemyAIProfile.Preset.BALANCED)))
-	var intent_config: Array = INTENT_CONFIG.get(archetype, [["balanced"], ["cards", "basic_attack"]])
+	var intent_config: Array = INTENT_CONFIG.get(archetype, [["balanced"], GENERIC_BEHAVIORS])
 	data.intent_tags = PackedStringArray(intent_config[0])
 	data.behavior_pool = PackedStringArray(intent_config[1])
+	data.intent_scheme_ids = PackedStringArray(EnemyIntentSchemeRules.IDS) if archetype != &"triumph_statue" else PackedStringArray()
+	data.distance_style = "ranged" if archetype in RANGED_INTENTS else "melee"
+	data.intent_category_modifiers = CATEGORY_BIASES.get(archetype, {}).duplicate()
+	if archetype == &"blood_construct":
+		data.distance_style_by_weapon = PackedStringArray(["ranged", "melee"])
+		data.intent_category_modifiers.clear()
+		# 距离实时跟随武器；这里只锁定下次制定时的类别加权，不能覆盖回合内倒转。
+		data.behavior_states = [
+			{"id": "blood_ranged", "weapon_index": 0, "modifiers": {4: 4, 3: 2}},
+			{"id": "blood_melee", "weapon_index": 1, "modifiers": {2: 4, 6: 2}},
+		]
+	elif archetype == &"military_god_remains":
+		data.distance_style_by_weapon = PackedStringArray(["melee", "ranged"])
 	data.behavior = TacticalEnemyBehavior.new()
 	data.behavior.behavior_label = "第二章公开意图"
 	data.portrait = get_art_texture(archetype, "portrait")

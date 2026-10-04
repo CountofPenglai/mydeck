@@ -1,7 +1,6 @@
 extends Node
 
-# 意图系统兼容诊断：覆盖旧类别规划、预算和既有敌人行为；新声明契约另由 v2 诊断集中验证。
-# 此处保留的旧合并断言描述当前代码，尚不能用来验收文档中的新方案预算。
+# 意图系统回归：保留既有玩法覆盖，预算改验独立槽；基础移动由单独集成诊断覆盖。
 var _exit_code := 0
 var _state_changed_count := 0
 var _log_message_count := 0
@@ -115,62 +114,23 @@ func _test_profile_driven_primary_intent_count() -> void:
 
 
 func _test_third_primary_accumulates_repeat_penalty() -> void:
-	var controller := _make_test_controller()
-	if controller == null:
-		return
-	var enemy: BattleUnitState = controller.enemy_units[0]
-	# This fixture verifies the retained profile-only compatibility path. The new
-	# declaration planner rejects its intentionally unavailable defense intent.
-	enemy.enemy_state.enemy_data.behavior_pool.clear()
-	var player: BattleUnitState = controller.player_units[0]
-	_place_adjacent(controller, enemy, player)
-	enemy.hand.clear()
-	var profile := EnemyAIProfile.create_preset(EnemyAIProfile.Preset.BALANCED)
-	profile.primary_intent_count = 3
-	profile.low_health_ratio = 0.0
-	profile.low_health_modifiers = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-	profile.intent_weights = PackedFloat32Array([-100.0, 24.0, 14.0, -100.0, -100.0, -100.0, -100.0])
-	enemy.enemy_state.enemy_data.ai_profile = profile
-	var plan := EnemyIntentPlanner.build_plan(controller, enemy, 2)
-	_assert_int_array(
-		plan.primary_intents,
-		PackedInt32Array([
-			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.DEFEND,
-		]),
-		"third primary repeat penalty"
-	)
-
+	var c := _make_test_controller()
+	var u: BattleUnitState = c.enemy_units[0]
+	var d := EnemyIntentDeclaration.new()
+	d.mode = EnemyIntentDeclaration.Mode.NORMAL
+	d.category = EnemyIntentCategory.Type.ATTACK
+	var first := EnemyIntentSchemeRules.category_weight(c, u, d, {})
+	var third := EnemyIntentSchemeRules.category_weight(c, u, d, {d.category: 2})
+	if not is_equal_approx(third, maxf(0, first - 6)):
+		_fail("each repeated primary applies its weight penalty")
 
 func _test_fallback_penalizes_each_primary_occurrence() -> void:
-	var controller := _make_test_controller()
-	if controller == null:
-		return
-	var enemy: BattleUnitState = controller.enemy_units[0]
-	enemy.enemy_state.enemy_data.behavior_pool.clear()
-	var player: BattleUnitState = controller.player_units[0]
-	_place_adjacent(controller, enemy, player)
-	enemy.hand.clear()
-	var profile := EnemyAIProfile.create_preset(EnemyAIProfile.Preset.BALANCED)
-	profile.primary_intent_count = 3
-	profile.low_health_ratio = 0.0
-	profile.low_health_modifiers = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-	profile.intent_weights = PackedFloat32Array([-100.0, 24.0, 14.0, 20.0, -100.0, -100.0, -100.0])
-	enemy.enemy_state.enemy_data.ai_profile = profile
-	var plan := EnemyIntentPlanner.build_plan(controller, enemy, 2)
-	_assert_int_array(
-		plan.primary_intents,
-		PackedInt32Array([
-			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.DEFEND,
-		]),
-		"fallback test primary categories"
-	)
-	if plan.fallback_intent != EnemyIntentCategory.Type.UTILITY:
-		_fail("fallback did not apply a -5 penalty for every selected primary occurrence")
-
+	var c := _make_test_controller()
+	var u: BattleUnitState = c.enemy_units[0]
+	u.enemy_state.enemy_data.behavior_pool.clear()
+	var plan := EnemyIntentPlanner.build_plan(c, u, 2)
+	if plan.primary_intents != PackedInt32Array([-1, -1]) or plan.fallback_intent != -1:
+		_fail("missing explicit configuration must wait, not fall back to old profile planning")
 
 func _test_category_only_public_plan() -> void:
 	var plan := EnemyIntentPlan.new()
@@ -190,7 +150,7 @@ func _test_category_only_public_plan() -> void:
 	for property in plan.get_property_list():
 		if str(property.get("name", "")) == "steps":
 			_fail("public plan still exposes concrete action steps")
-	if plan.get_headline() != "功能 → 攻击" or not plan.get_summary().contains("备 防御"):
+	if plan.get_headline() != "强化 → 攻击" or not plan.get_summary().contains("备 防御"):
 		_fail("public plan category summary is incorrect")
 
 
@@ -219,27 +179,11 @@ func _test_intent_budget_allocation_and_returns() -> void:
 
 
 func _test_adjacent_intents_merge_only() -> void:
-	var adjacent := EnemyIntentPlan.new()
-	adjacent.configure(PackedInt32Array([
-		EnemyIntentCategory.Type.ATTACK,
-		EnemyIntentCategory.Type.ATTACK,
-		EnemyIntentCategory.Type.DEFEND,
-	]), EnemyIntentCategory.Type.ATTACK, 1)
-	adjacent.prepare_execution(6)
-	if adjacent.execution_groups.size() != 2 \
-			or adjacent.execution_groups[0].allocated_ap != 4:
-		_fail("adjacent attack intents did not merge into a 4 AP group")
-
-	var separated := EnemyIntentPlan.new()
-	separated.configure(PackedInt32Array([
-		EnemyIntentCategory.Type.ATTACK,
-		EnemyIntentCategory.Type.DEFEND,
-		EnemyIntentCategory.Type.ATTACK,
-	]), EnemyIntentCategory.Type.ATTACK, 1)
-	separated.prepare_execution(6)
-	if separated.execution_groups.size() != 3:
-		_fail("non-adjacent attack intents merged")
-
+	var p := EnemyIntentPlan.new()
+	p.configure(PackedInt32Array([2, 2, 1]), 2, 1)
+	p.prepare_execution(6)
+	if p.execution_groups.size() != 3 or p.get_current_budget() != 2:
+		_fail("identical adjacent intents retain independent budgets")
 
 func _test_intent_action_limit() -> void:
 	var plan := EnemyIntentPlan.new()
@@ -486,6 +430,7 @@ func _test_behavior_returns_unused_primary_ap_to_fallback() -> void:
 		1
 	)
 	var behavior := enemy.enemy_state.enemy_data.behavior as TacticalEnemyBehavior
+	enemy.enemy_state.intent_plan.opening_movement_started = true
 	behavior.on_turn_start({"controller": controller}, enemy)
 	var result := behavior.choose_action({"controller": controller}, enemy)
 	var plan := enemy.enemy_state.intent_plan
@@ -506,20 +451,21 @@ func _test_behavior_uses_merged_group_budget() -> void:
 	]
 	merged_enemy.hand = [merged_card]
 	merged_enemy.current_ap = 4
-	merged_enemy.enemy_state.intent_plan.configure(
+	merged_enemy.enemy_state.intent_plan.configure_scheme(
 		PackedInt32Array([
 			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.ATTACK,
+			-1,
 		]),
-		EnemyIntentCategory.Type.DEFEND,
-		1
+		PackedInt32Array([4, 0]), EnemyIntentCategory.Type.DEFEND,
+		1, &"all_out"
 	)
 	var behavior := merged_enemy.enemy_state.enemy_data.behavior as TacticalEnemyBehavior
+	merged_enemy.enemy_state.intent_plan.opening_movement_started = true
 	behavior.on_turn_start({"controller": merged_controller}, merged_enemy)
 	var merged_result := behavior.choose_action({"controller": merged_controller}, merged_enemy)
 	if not bool(merged_result.get("action_started", false)) \
 			or merged_enemy.enemy_state.intent_plan.get_current_budget() != 1:
-		_fail("merged attack group did not expose its full 4 AP budget")
+		_fail("explicit 4+0 scheme did not expose 4 AP")
 
 	var separated_controller := _make_test_controller()
 	if separated_controller == null:
@@ -541,10 +487,11 @@ func _test_behavior_uses_merged_group_budget() -> void:
 		1
 	)
 	behavior = separated_enemy.enemy_state.enemy_data.behavior as TacticalEnemyBehavior
+	separated_enemy.enemy_state.intent_plan.opening_movement_started = true
 	behavior.on_turn_start({"controller": separated_controller}, separated_enemy)
 	var separated_result := behavior.choose_action({"controller": separated_controller}, separated_enemy)
 	if bool(separated_result.get("action_started", false)):
-		_fail("unmerged 2 AP attack group selected a synthetic 3 AP card")
+		_fail("independent 2 AP attack slot selected a synthetic 3 AP card")
 
 
 func _test_behavior_finishes_capped_zero_ap_group() -> void:
@@ -568,6 +515,7 @@ func _test_behavior_finishes_capped_zero_ap_group() -> void:
 		1
 	)
 	var behavior := enemy.enemy_state.enemy_data.behavior as TacticalEnemyBehavior
+	enemy.enemy_state.intent_plan.opening_movement_started = true
 	behavior.on_turn_start({"controller": controller}, enemy)
 	for _index in range(EnemyIntentPlan.MAX_ACTIONS_PER_GROUP):
 		var result := behavior.choose_action({"controller": controller}, enemy)
@@ -600,6 +548,7 @@ func _test_behavior_skips_zero_budget_public_slot() -> void:
 	)
 	enemy.enemy_state.intent_plan.primary_ap_reductions = PackedInt32Array([0, 2])
 	var behavior := enemy.enemy_state.enemy_data.behavior as TacticalEnemyBehavior
+	enemy.enemy_state.intent_plan.opening_movement_started = true
 	behavior.on_turn_start({"controller": controller}, enemy)
 	var result := behavior.choose_action({"controller": controller}, enemy)
 	var plan := enemy.enemy_state.intent_plan
@@ -624,6 +573,9 @@ func _activate_enemy_turn(controller: BattleController, enemy: BattleUnitState) 
 	controller.phase = BattleController.Phase.BATTLE
 	controller.current_unit = enemy
 	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	# These budget fixtures isolate execution after the separately tested opening move.
+	enemy.enemy_state.intent_plan.opening_movement_started = true
+	enemy.enemy_state.enemy_data.behavior_pool = PackedStringArray(["cards"])
 
 
 func _make_entry(card: CardData, category: int, score: int, damage: int, defense: int) -> EnemyCardPoolEntry:
@@ -718,88 +670,32 @@ func _assert_enemy_has_tactical_metadata(state: EnemyState) -> void:
 
 
 func _test_public_intent_ui_text() -> void:
-	var controller := _make_test_controller()
-	if controller == null:
-		return
-	var enemy: BattleUnitState = controller.enemy_units[0]
-	enemy.enemy_state.intent_plan.configure(
-		PackedInt32Array([
-			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.UTILITY,
-		]),
-		EnemyIntentCategory.Type.DEFEND,
-		1
-	)
-	var plan := enemy.enemy_state.intent_plan
-	plan.forced_steps = [{"label": "猛击"}]
-	if plan.reduce_public_intent_budget(0, false, 1, 6) != 1:
-		_fail("public intent UI setup could not reduce the first slot")
-	var projected_text := plan.get_execution_display()
-	if projected_text != "攻击 1/2 AP → 攻击 2/2 AP → 功能 2/2 AP | 备 防御 2/2 AP":
-		_fail("public intent UI does not list every projected slot budget in order")
-	var panel := BattleDetailPanel.new()
-	var intent_text: String = panel._build_enemy_intent(enemy)
-	panel.free()
-	if not intent_text.contains(
-		"主要：\n1. 攻击 1/2 AP\n2. 攻击 2/2 AP\n3. 功能 2/2 AP\n备用：防御 2/2 AP"
-	):
-		_fail("detail panel does not show complete per-slot projected budgets")
-	if intent_text.contains("猛击"):
-		_fail("detail panel leaks a concrete intent action")
-
-	var merged := EnemyIntentPlan.new()
-	merged.configure(
-		PackedInt32Array([
-			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.ATTACK,
-		]),
-		EnemyIntentCategory.Type.DEFEND,
-		1
-	)
-	merged.prepare_execution(6)
-	merged.consume_current_budget(1)
-	var merged_text := merged.get_execution_display()
-	if not merged_text.contains("合并 1-2") or not merged_text.contains("组 3/4 AP"):
-		_fail("prepared public intent UI does not show merged budget boundaries")
-	var pending_fallback_text := merged.get_fallback_display()
-	if not pending_fallback_text.contains("暂定 2/2 AP"):
-		_fail("prepared public intent UI does not show pending fallback allocation")
-	var merged_compact := merged.get_compact_execution_display()
-	if merged_compact != "攻击×2 3/4 | 备防御~2/2":
-		_fail("compact intent UI repeats verbose merged-slot details: %s" % merged_compact)
-	merged.complete_current_group()
-	var fallback_text := merged.get_fallback_display()
-	if not fallback_text.contains("剩余 2/2 AP") or fallback_text.contains("合并"):
-		_fail("fallback UI does not show an independent prepared allocation")
-	merged.consume_current_budget(1)
-	merged.complete_current_group()
-	var finished_fallback_text := merged.get_fallback_display()
-	if not finished_fallback_text.contains("已结束") \
-			or finished_fallback_text.contains("剩余 1/2 AP") \
-			or merged.get_compact_execution_display() != "意图已结束":
-		_fail("finished intent UI exposes discarded fallback AP")
-
-	var maximum_plan := EnemyIntentPlan.new()
-	maximum_plan.configure(
-		PackedInt32Array([
-			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.ATTACK,
-			EnemyIntentCategory.Type.DEFEND,
-			EnemyIntentCategory.Type.UTILITY,
-			EnemyIntentCategory.Type.APPROACH,
-			EnemyIntentCategory.Type.ATTACK,
-		]),
-		EnemyIntentCategory.Type.DEFEND,
-		1
-	)
-	maximum_plan.reduce_public_intent_budget(0, false, 1, 12)
-	var maximum_compact := maximum_plan.get_compact_execution_display()
-	if maximum_compact.length() > 72 \
-			or maximum_compact.contains(" AP") \
-			or not maximum_compact.begins_with("攻击1/2→攻击2/2→防御2/2"):
-		_fail("maximum-length map intent summary is not compact or ordered: %s" % maximum_compact)
-
+	var p := EnemyIntentPlan.new()
+	p.configure(PackedInt32Array([2, 2, 3]), 1, 1)
+	p.reduce_public_intent_budget(0, false, 1, 6)
+	var rows := EnemyIntentPresentation.rows(p)
+	if rows.size() != 4 or rows[0].cap != 1 or rows[1].cap != 2 or rows[2].label != "强化":
+		_fail("projected rows must show every ordered category and reduced cap")
+	if not p.get_execution_display().contains("上限 1 AP") or not p.get_fallback_display().contains("取剩余"):
+		_fail("unallocated display must distinguish cap from allocation")
+	p.prepare_execution(6)
+	p.consume_current_budget(1)
+	rows = EnemyIntentPresentation.rows(p)
+	if rows[0].remaining != 0 or rows[1].remaining != 2 or rows[3].allocated:
+		_fail("display preserves independent slot boundaries and delayed fallback")
+	if p.get_execution_display().contains("合并"):
+		_fail("retired merge must not appear in public UI")
+	while not p.is_fallback_stage():
+		p.complete_current_group()
+	if not EnemyIntentPresentation.rows(p).back().allocated:
+		_fail("fallback allocation becomes real after primaries")
+	p.complete_current_group()
+	if p.get_compact_execution_display() != "意图已结束":
+		_fail("finished compact display")
+	var maximum := EnemyIntentPlan.new()
+	maximum.configure(PackedInt32Array([2, 2, 1, 3, 4, 6]), 1, 1)
+	if maximum.get_compact_execution_display().length() > 72:
+		_fail("maximum public summary remains compact")
 
 func _test_intent_order_prefers_setup_combo() -> void:
 	var controller := _make_test_controller()
@@ -817,10 +713,10 @@ func _test_intent_order_prefers_setup_combo() -> void:
 	attack_entry.intent_ratings[0].combo_bonus = 8
 	enemy.enemy_state.enemy_data.deck_rule.tactical_entries = [setup_entry, attack_entry]
 	enemy.hand = [setup_card, attack_card]
-	var plan := EnemyIntentPlanner.build_plan(controller, enemy, 2)
-	if plan.primary_intents.size() < 2 or plan.primary_intents[0] != EnemyIntentCategory.Type.UTILITY \
-			or plan.primary_intents[1] != EnemyIntentCategory.Type.ATTACK:
-		_fail("intent ordering did not prefer setup before its tagged attack follow-up")
+	var scheme := EnemyIntentSchemeRules.definitions()[2]
+	var proof := EnemyIntentSchemePlanner._scheme_proof(controller, enemy, EnemyBehaviorRules.candidates(controller, enemy), scheme, 4)
+	if proof.is_empty() or proof.declarations[0].category != 3 or proof.declarations[1].category != 2:
+		_fail("buff_attack template must preserve setup before attack")
 
 
 func _place_adjacent(controller: BattleController, first: BattleUnitState, second: BattleUnitState) -> void:

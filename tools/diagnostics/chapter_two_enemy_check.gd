@@ -266,6 +266,10 @@ func _test_construct_shared_deck() -> void:
 	owner.ensure_initialized(controller.config, controller.rng)
 	var base_portrait_path := owner.enemy_state.enemy_data.portrait.resource_path
 	var base_battle_path := owner.enemy_state.enemy_data.battle_sprite.resource_path
+	# 模拟真实顺序：先制定正位计划，再在本回合预备动作中倒转。
+	_assert_generic_runtime_plan(controller, owner)
+	if EnemyTendencyRules.distance_style(owner) != &"ranged":
+		_fail("upright construct should keep ranged preference")
 	owner.curse_wave = 2
 	controller.state_changed.connect(_on_state_changed)
 	var signals_before := _state_changed_count
@@ -279,6 +283,11 @@ func _test_construct_shared_deck() -> void:
 	if owner.enemy_state.enemy_data.portrait.resource_path == base_portrait_path \
 			or owner.enemy_state.enemy_data.battle_sprite.resource_path == base_battle_path:
 		_fail("blood construct inversion did not switch both art textures")
+	if EnemyTendencyRules.distance_style(owner) != &"melee":
+		_fail("inverted construct did not activate melee attack preference")
+	_assert_generic_runtime_plan(controller, owner)
+	if EnemyBehaviorStateService.modifier(owner, 2) <= 0:
+		_fail("next declaration did not activate inverted attack preference")
 	var spawn_cell := BattleHexGrid.INVALID_CELL
 	for cell in controller.map_data.get_cells_in_range(owner.cell, 1):
 		if cell != owner.cell and controller.targeting.is_unit_cell_clear(null, cell, false):
@@ -302,6 +311,7 @@ func _test_construct_shared_deck() -> void:
 	owner.discard_pile.append(marker)
 	if not spawn.discard_pile.has(marker):
 		_fail("flesh spawn does not share the owner's discard pile")
+	_assert_generic_runtime_plan(controller, spawn)
 
 
 func _test_paladin_merge() -> void:
@@ -322,6 +332,17 @@ func _test_paladin_merge() -> void:
 		_fail("statue remained after merge")
 	if paladin.get_max_health() != 112:
 		_fail("merge health did not include remaining statue health")
+	_assert_generic_runtime_plan(controller, paladin)
+	paladin.enemy_state.active_weapon_index = 1
+	if EnemyTendencyRules.distance_style(paladin) != &"ranged":
+		_fail("merged military god weapon switch did not update range style")
+
+
+func _assert_generic_runtime_plan(controller: BattleController, unit: BattleUnitState) -> void:
+	var p := EnemyIntentPlanner.build_plan(controller, unit, 2)
+	for d in p.declarations + [p.fallback_declaration]:
+		if d.mode == EnemyIntentDeclaration.Mode.CORE or d.category in [0, 5]:
+			_fail("transformed/spawned enemy returned to a retired intent path")
 
 
 func _test_veil_gospel() -> void:

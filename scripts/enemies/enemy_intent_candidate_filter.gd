@@ -4,39 +4,9 @@ class_name EnemyIntentCandidateFilter
 # 制定阶段的只读可用性门槛：检查状态、实体牌、费用及可执行机会；不标记运行时失败。
 
 static func evaluate(controller: BattleController, unit: BattleUnitState, candidate: EnemyIntentDeclaration, context: Dictionary) -> Dictionary:
-	var unavailable := {"available": false, "weight": 0.0, "cost": 0, "reason": &"unavailable"}
-	if not EnemyBehaviorStateService.allows(unit, candidate.category):
-		return unavailable
 	if not candidate.required_coordination_tag.is_empty() and candidate.partner_id < 0:
-		return unavailable
-	if candidate.target_selection_timing == EnemyIntentDeclaration.TargetTiming.DECLARATION_UNIT and candidate.target_ids.is_empty():
-		return unavailable
-	if candidate.target_selection_timing == EnemyIntentDeclaration.TargetTiming.DECLARATION_AREA and candidate.target_cells.is_empty():
-		return unavailable
-	var budget := int(context.get("budget", 2))
-	if candidate.mode == EnemyIntentDeclaration.Mode.NORMAL:
-		if controller.config.basic_attack_ap_cost > budget or not unit.can_use_action_category(CardEnums.ActionCategory.ATTACK_CARD, {"controller": controller}):
-			return unavailable
-		if not has_possible_basic_target(controller, unit, maxi(0, unit.get_max_ap(controller.config) - controller.config.basic_attack_ap_cost), context):
-			return unavailable
-		return {"available": true, "weight": 1.0, "cost": controller.config.basic_attack_ap_cost, "reason": &""}
-	var used: Dictionary = context.get("virtual_used_entities", {})
-	var matching := EnemyIntentCardMatcher.find_in_hand(unit, candidate.card_id)
-	for card in matching:
-		if used.has(card.get_instance_id()):
-			continue
-		var cost := controller.get_card_ap_cost(unit, card)
-		var card_context := {"controller": controller, "user": unit, "card": card}
-		if cost > budget or not unit.can_use_action_category(CardEnums.action_category_for_card(card.card_type), card_context) \
-			or not card.can_play(card_context) or not card.can_pay_play_cost(card_context):
-			continue
-		var entry := EnemyIntentPlanner._find_pool_entry(unit, card)
-		var rating := entry.get_intent_rating(candidate.category) if entry != null else null
-		if rating != null and not EnemyIntentPlanner._has_required_tags(rating.required_tags, context.get("combo_tags", PackedStringArray())):
-			continue
-		if has_possible_target(controller, unit, card, maxi(0, unit.get_max_ap(controller.config) - cost), context):
-			return {"available": true, "weight": 1.0, "cost": cost, "card": card, "reason": &""}
-	return unavailable
+		return {"available": false, "cost": 0, "reason": &"coordination_unmet"}
+	return EnemyGenericIntentRules.evaluate(controller, unit, candidate, context)
 
 
 static func has_possible_target(controller: BattleController, unit: BattleUnitState, card: CardData, move_budget: int, context: Dictionary = {}) -> bool:
