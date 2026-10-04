@@ -1,6 +1,6 @@
 extends Node
 
-const OUTPUT := "res://docs/superpowers/reports/main-menu"
+var OUTPUT := DiagnosticArtifacts.path("screenshots/main-menu")
 var failures := 0
 
 func _ready() -> void:

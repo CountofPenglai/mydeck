@@ -117,6 +117,6 @@ func _capture_hover(viewport: SubViewport, map: BattleMapView, cell: Vector2i, s
 	viewport.push_input(event, true)
 	await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
-	var directory := ProjectSettings.globalize_path("res://temp/screenshots/map_info")
+	var directory := DiagnosticArtifacts.path("screenshots/map_info")
 	DirAccess.make_dir_recursive_absolute(directory)
 	_expect(viewport.get_texture().get_image().save_png(directory.path_join(state + ".png")) == OK, "screenshot failed")

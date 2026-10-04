@@ -4,8 +4,10 @@ set -u
 godot_binary=${1:?Pass the Godot executable path}
 log_directory=${2:-}
 if [ -z "$log_directory" ]; then
-    mkdir -p temp/logs
-    log_directory=$(mktemp -d temp/logs/headless.XXXXXX)
+    project_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+    artifact_logs="$(dirname -- "$project_root")/mydeck-artifacts/logs"
+    mkdir -p "$artifact_logs"
+    log_directory=$(mktemp -d "$artifact_logs/headless.XXXXXX")
 fi
 mkdir -p "$log_directory"
 failed=0

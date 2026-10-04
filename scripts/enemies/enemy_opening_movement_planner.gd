@@ -3,10 +3,11 @@ class_name EnemyOpeningMovementPlanner
 
 # 执行回合临场规划一次基础移动。按整套独立预算评估行动机会，不预设某张位移牌必出。
 static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, diagnostics: Dictionary = {}) -> EnemyIntentAction:
-	var has_action := false
+	var needed := 0
 	for d in p.declarations + [p.fallback_declaration]:
-		has_action = has_action or (d != null and d.mode != EnemyIntentDeclaration.Mode.WAIT)
-	if not has_action:
+		if d != null and d.mode != EnemyIntentDeclaration.Mode.WAIT:
+			needed += 1
+	if needed == 0:
 		return null # 全部观望没有行动目的，不因距离评分擅自消耗 AP。
 	if not u.can_start_voluntary_movement() or not u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
 		return null
@@ -15,10 +16,6 @@ static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 	var baseline := _score(c, u, p, u.cell, 0, search)
 	var reserve_ap := int(search.evaluation.reserve_ap)
 	var baseline_complete := int(search.stats().skipped_checks) == 0
-	var needed := 0
-	for d in p.declarations:
-		if d.mode != EnemyIntentDeclaration.Mode.WAIT:
-			needed += 1
 	if baseline_complete and search.evaluation.completed == needed and search.reference_distance(u.cell) == maxi(1, u.get_attack_range()):
 		diagnostics.merge(search.stats(), true)
 		diagnostics["reason"] = &"current_satisfactory"
@@ -80,26 +77,37 @@ static func _score(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 	if EnemyTendencyRules.tags(u).has("keep_distance") and distance <= 1:
 		score -= 5.0
 	score -= landing_damage(c, u, cell)
-	var remaining := maxi(0, u.current_ap - cost)
+	var available := maxi(0, u.current_ap - cost)
+	var remaining := available
+	var spent := 0
 	var used := {}
 	var tags := PackedStringArray()
-	for i in range(p.declarations.size()):
-		var d := p.declarations[i]
-		var reduction := p.primary_ap_reductions[i] if i < p.primary_ap_reductions.size() else 0
-		var cap := mini(remaining, maxi(0, p.get_slot_cap(i) - reduction))
-		var allocated_before := u.current_ap - cost - remaining
-		remaining -= cap
-		if d.mode == EnemyIntentDeclaration.Mode.WAIT:
+	for i in range(p.declarations.size() + 1):
+		var is_fallback := i == p.declarations.size()
+		var d := p.fallback_declaration if is_fallback else p.declarations[i]
+		var cap: int
+		var allocated_before: int
+		if is_fallback:
+			# Unused primary allocations return to the residual pool. Only actual
+			# virtual spending prevents a fallback action from using those AP.
+			allocated_before = spent
+			cap = mini(maxi(0, available - spent), maxi(0, EnemyIntentPlan.MAX_AP_PER_SLOT - p.fallback_ap_reduction))
+		else:
+			var reduction := p.primary_ap_reductions[i] if i < p.primary_ap_reductions.size() else 0
+			cap = mini(remaining, maxi(0, p.get_slot_cap(i) - reduction))
+			allocated_before = available - remaining
+			remaining -= cap
+		if d == null or d.mode == EnemyIntentDeclaration.Mode.WAIT:
 			continue
 		var skipped := int(position_search.stats().skipped_checks) if position_search != null else 0
 		var options := EnemyGenericIntentRules.actions(c, u, d, cap, cell, {"virtual_used_entities": used, "combo_tags": tags, "position_search": position_search})
-		if d.mode == EnemyIntentDeclaration.Mode.CORE:
-			options = options.filter(func(a: EnemyIntentAction) -> bool: return a.card != null and a.card.card_id == d.card_id)
 		if options.is_empty():
 			if position_search != null and int(position_search.stats().skipped_checks) > skipped:
 				position_search.evaluation.reserve_ap = maxi(position_search.evaluation.reserve_ap, allocated_before + cap)
+				spent += cap
 			continue
 		var action := EnemyTargetSelectionService.select_action(c, u, options)
+		spent += action.ap_cost
 		if position_search != null:
 			position_search.evaluation.completed += 1
 			position_search.evaluation.attack = position_search.evaluation.attack or d.category in [2, 6]

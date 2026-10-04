@@ -46,7 +46,7 @@ func _ready() -> void:
 			MIN_CAPTURE_SIZE.y,
 		])
 	else:
-		var directory := ProjectSettings.globalize_path("res://temp/screenshots/chapter_two_enemy_art")
+		var directory := DiagnosticArtifacts.path("screenshots/chapter_two_enemy_art")
 		DirAccess.make_dir_recursive_absolute(directory)
 		var error := image.save_png(directory.path_join("chapter_two_enemy_art_preview.png"))
 		if error != OK:

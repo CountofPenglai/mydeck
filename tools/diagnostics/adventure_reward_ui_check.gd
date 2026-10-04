@@ -290,7 +290,7 @@ func _capture(state: String) -> void:
 	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().has("--capture"):
 		return
 	await RenderingServer.frame_post_draw
-	var directory := ProjectSettings.globalize_path("res://../art_source_archive/2026-10-04/reward_ui/verification")
+	var directory := DiagnosticArtifacts.path("screenshots/reward_ui")
 	DirAccess.make_dir_recursive_absolute(directory)
 	_check(get_viewport().get_texture().get_image().save_png(directory.path_join(state + ".png")) == OK, "capture failed")
 

@@ -23,8 +23,8 @@
 命令行严格加载检查：
 
 ```powershell
-New-Item -ItemType Directory -Force "temp\logs" | Out-Null
-& "C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe" --headless --disable-crash-handler --log-file "temp\logs\project_compile.log" --path "D:\py_work\my-deck" --editor --quit
+New-Item -ItemType Directory -Force "../mydeck-artifacts/logs" | Out-Null
+& "C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe" --headless --disable-crash-handler --log-file "../mydeck-artifacts/logs/project_compile.log" --path "D:\py_work\my-deck" --editor --quit
 ```
 
 Godot 会写入 `%APPDATA%\Godot`。在 Codex 受限沙箱中运行时，应按 [environment_memory.md](non_project_docs/environment_memory.md) 的说明申请沙箱外执行。
@@ -48,7 +48,7 @@ Godot 会写入 `%APPDATA%\Godot`。在 Codex 受限沙箱中运行时，应按 
 | `scripts/status/` | 战斗状态及事件 hook 实现 |
 | `resources/` | Godot `.tres` 配置资源，禁止写入战斗期临时状态 |
 | `tools/diagnostics/` | 可独立运行的无头回归诊断场景 |
-| `temp/` | 统一的临时截图、诊断日志与草稿，见 [临时文件约定](temp/README.md)；生成内容不纳入 Git 或 Godot 导入 |
+| `../mydeck-artifacts/` | 项目外统一存放临时截图、诊断日志、草稿和审查工作区，见 [临时文件约定](temp/README.md) |
 | `non_project_docs/` | 架构、实现记录、测试环境和美术规范 |
 
 ## 开发约束

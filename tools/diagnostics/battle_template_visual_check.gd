@@ -12,7 +12,7 @@ func _ready() -> void:
 		printerr("BATTLE_TEMPLATE_VISUAL_CHECK: requires a real renderer")
 		get_tree().quit(1)
 		return
-	var directory := "res://docs/superpowers/reports/battle-map-templates"
+	var directory := DiagnosticArtifacts.path("screenshots/battle-map-templates")
 	DirAccess.make_dir_recursive_absolute(directory)
 	for id in [&"reef_pass", &"bastion_gate"]:
 		for extent in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1080)]:
@@ -122,7 +122,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var u: BattleUnitState = c.player_units[0]
 	if key == KEY_8:
 		playtest_capture += 1
-		await capture(get_viewport(), "res://docs/superpowers/reports/battle-map-templates/manual-%s-%d.png" % [playtest_id, playtest_capture])
+		await capture(get_viewport(), DiagnosticArtifacts.path("screenshots/battle-map-templates/manual-%s-%d.png" % [playtest_id, playtest_capture]))
 		return
 	if key == KEY_7:
 		playtest.battle_hud_root.inspect_card(load("res://resources/cards/battle_slam.tres") as CardData)

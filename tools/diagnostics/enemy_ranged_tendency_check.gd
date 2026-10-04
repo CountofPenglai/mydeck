@@ -11,6 +11,7 @@ func _ready() -> void:
 	if (EnemyOpeningMovementPlanner as Script).has_method("_choose_simple_fallback"):
 		_test_fallbacks()
 		_test_action_budget()
+		_test_fallback_action_budget()
 	else:
 		check(false, "simple fallback consumes settled evidence")
 	print("ENEMY_RANGED_TENDENCY_CHECK: failures=%d" % failures)
@@ -86,3 +87,24 @@ func _test_action_budget() -> void:
 				check(not EnemyGenericIntentRules.actions(c, u, p.declarations.back(), defend_cap, u.cell).is_empty(), "%s leaves the announced defend action executable" % tag)
 				p.configure(categories, 1, 1)
 				u.set_hex_cell(Vector2i(10, 1), c.map_data)
+
+func _test_fallback_action_budget() -> void:
+	for tag in ["ranged_press", "ranged_hold"]:
+		var c := BattleTemplateFixtures.make_controller(["............", "............", "............", "............"], Vector2i(0, 1), [Vector2i(10, 1)])
+		var u: BattleUnitState = c.enemy_units[0]
+		u.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 8)
+		u.enemy_state.enemy_data.intent_tags = PackedStringArray(["balanced", tag])
+		u.hand.assign([load("res://resources/cards/monster_cards/hunker_hide.tres") as CardData])
+		u.current_ap = 1
+		c.current_unit = u
+		c.map_data.hold_positions = [{"id": "near", "cell": Vector2i(9, 1), "watched_cells": [Vector2i(5, 1)]}]
+		var p := EnemyIntentPlan.new()
+		p.configure(PackedInt32Array([2, 2]), 1, 1)
+		u.enemy_state.intent_plan = p
+		var move := EnemyOpeningMovementPlanner.choose(c, u, p)
+		if move != null:
+			c.move_unit_along_path(u, move.path)
+		p.prepare_execution(u.current_ap, true)
+		p.complete_current_group()
+		p.complete_current_group()
+		check(EnemyBehaviorRules.resolve(c, u, p.fallback_declaration, p.get_current_budget()).action != null, "%s preserves the actual fallback defend action after unused primary budgets return" % tag)

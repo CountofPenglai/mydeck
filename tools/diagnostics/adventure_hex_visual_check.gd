@@ -1,8 +1,9 @@
 extends Node
 var failures := 0
-const OUTPUT := "res://docs/superpowers/reports/hex-overworld"
+var OUTPUT := DiagnosticArtifacts.path("screenshots/hex-overworld")
 
 func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(OUTPUT)
 	var session := AdventureSessionService.new()
 	session.save_store = AdventureSaveStore.new("hex_diagnostic_visual")
 	session.start_new_demo(20260921)

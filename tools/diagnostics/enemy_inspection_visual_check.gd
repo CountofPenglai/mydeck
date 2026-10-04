@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_child(background)
 	var panel := (load("res://scenes/ui/battle/battle_detail_panel.tscn") as PackedScene).instantiate() as BattleDetailPanel
 	add_child(panel)
-	DirAccess.make_dir_recursive_absolute("res://temp/screenshots/enemy_inspection")
+	DirAccess.make_dir_recursive_absolute(DiagnosticArtifacts.path("screenshots/enemy_inspection"))
 	for extent in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1080)]:
 		get_window().content_scale_size = extent
 		get_window().size = extent
@@ -36,7 +36,7 @@ func _ready() -> void:
 			push_error("ENEMY_INSPECTION_VISUAL_DIAG: stat value column collapsed")
 			get_tree().quit(1)
 			return
-		get_viewport().get_texture().get_image().save_png("res://temp/screenshots/enemy_inspection/%dx%d.png" % [extent.x, extent.y])
+		get_viewport().get_texture().get_image().save_png(DiagnosticArtifacts.path("screenshots/enemy_inspection/%dx%d.png" % [extent.x, extent.y]))
 		var scroll := panel.get_node("Margin/Stack/Scroll") as ScrollContainer
 		scroll.scroll_vertical = 180
 		var before := scroll.scroll_vertical
@@ -55,7 +55,7 @@ func _ready() -> void:
 		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://temp/screenshots/enemy_inspection/%dx%d-bottom.png" % [extent.x, extent.y])
+		get_viewport().get_texture().get_image().save_png(DiagnosticArtifacts.path("screenshots/enemy_inspection/%dx%d-bottom.png" % [extent.x, extent.y]))
 		var last := panel.enemy_content.get_child(panel.enemy_content.get_child_count() - 1) as Control
 		if last.get_global_rect().end.y > scroll.get_global_rect().end.y + 1:
 			push_error("ENEMY_INSPECTION_VISUAL_DIAG: last rule line cannot scroll into view")

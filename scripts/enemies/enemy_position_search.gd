@@ -11,6 +11,7 @@ var _search: BattlePathfinder.Search
 var _costs: EnemyMovementCosts
 var _cache := {}
 var _reference_targets: Array = []
+var _reference_ranges: Array[int] = []
 var _counts := {"generated_candidates": 0, "legality_checks": 0, "skipped_checks": 0, "path_expansions": 0, "budget_exhausted": false, "exhaustive": false, "reason": &"partial"}
 var evaluation := {"completed": 0, "attack": false}
 
@@ -19,7 +20,9 @@ func _init(c: BattleController, u: BattleUnitState, serial: int, profile: EnemyA
 	_u = u
 	_serial = serial
 	_profile = profile
-	_reference_targets = _select_reference_targets(plan if plan != null else u.enemy_state.intent_plan)
+	var active_plan := plan if plan != null else u.enemy_state.intent_plan
+	_reference_targets = _select_reference_targets(active_plan)
+	_reference_ranges = _select_reference_ranges(active_plan)
 	_costs = EnemyMovementCosts.new(c, u, false)
 	_costs.include_settled_costs(u, c.config, {u.cell: 0})
 	_search = BattlePathfinder.create_search(c.map_data, c.surface_state, u.cell,
@@ -32,25 +35,25 @@ func candidate_origins(_move_ap_budget: int) -> Array[Vector2i]:
 	# Only target-centered rings are generated, never every map cell.
 	var rings: Array[Array] = []
 	for target in _reference_targets:
-		var radius := clampi(_u.get_attack_range(), 1, 24)
-		var ring: Array[Vector2i] = []
-		var center := BattleHexGrid.offset_to_axial(_target_cell(target))
-		var axial := center + BattleHexGrid.AXIAL_DIRECTIONS[4] * radius
-		for direction in BattleHexGrid.AXIAL_DIRECTIONS:
-			for step in range(radius):
-				ring.append(BattleHexGrid.axial_to_offset(axial))
-				axial += direction
-		var nearest := 0
-		for i in range(1, ring.size()):
-			if BattleHexGrid.distance(ring[i], _u.cell) < BattleHexGrid.distance(ring[nearest], _u.cell):
-				nearest = i
-		var ordered: Array = []
-		for i in range(ring.size()):
-			var offset := (i + 1) / 2 * (1 if i % 2 == 1 else -1)
-			if posmod(_u.unit_id + _serial, 2) == 1:
-				offset = -offset
-			ordered.append(ring[posmod(nearest + offset, ring.size())])
-		rings.append(ordered)
+		for radius in _reference_ranges:
+			var ring: Array[Vector2i] = []
+			var center := BattleHexGrid.offset_to_axial(_target_cell(target))
+			var axial := center + BattleHexGrid.AXIAL_DIRECTIONS[4] * radius
+			for direction in BattleHexGrid.AXIAL_DIRECTIONS:
+				for step in range(radius):
+					ring.append(BattleHexGrid.axial_to_offset(axial))
+					axial += direction
+			var nearest := 0
+			for i in range(1, ring.size()):
+				if BattleHexGrid.distance(ring[i], _u.cell) < BattleHexGrid.distance(ring[nearest], _u.cell):
+					nearest = i
+			var ordered: Array = []
+			for i in range(ring.size()):
+				var offset := (i + 1) / 2 * (1 if i % 2 == 1 else -1)
+				if posmod(_u.unit_id + _serial, 2) == 1:
+					offset = -offset
+				ordered.append(ring[posmod(nearest + offset, ring.size())])
+			rings.append(ordered)
 	var cursor := 0
 	while not rings.is_empty() and _counts.generated_candidates < maxi(1, _profile.max_generated_candidates):
 		var attempted := false
@@ -67,6 +70,40 @@ func candidate_origins(_move_ap_budget: int) -> Array[Vector2i]:
 		if not attempted:
 			break
 		cursor += 1
+	return result
+
+# Range hints only select geometry to inspect, never prove action legality.
+# Cap distinct radii as well as the shared candidate-attempt budget.
+func _select_reference_ranges(plan: EnemyIntentPlan) -> Array[int]:
+	var result: Array[int] = []
+	var basic := false
+	var pool := _u.enemy_state.enemy_data.behavior_pool
+	if plan != null:
+		for d: EnemyIntentDeclaration in plan.declarations + [plan.fallback_declaration]:
+			if d == null or d.mode == EnemyIntentDeclaration.Mode.WAIT or d.category not in [2, 6]:
+				continue
+			basic = basic or (d.mode == EnemyIntentDeclaration.Mode.NORMAL and pool.has("basic_attack"))
+			for card in _u.hand:
+				if card == null or (pool.has("basic_attack") and pool.size() == 1):
+					continue
+				if d.mode == EnemyIntentDeclaration.Mode.CORE and card.card_id != d.card_id:
+					continue
+				if _c.get_card_ap_cost(_u, card) > _u.current_ap:
+					continue
+				var entry := EnemyIntentPlanner._find_pool_entry(_u, card)
+				if entry == null:
+					entry = EnemyTacticalCardCatalog.create_entry(card)
+				if entry.get_intent_rating(d.category) == null:
+					continue
+				var slot := card.resolve_equipment_slot({"controller": _c, "user": _u, "card": card})
+				var radius := clampi(card.get_effective_range(_u, slot), 1, 24)
+				if not result.has(radius):
+					result.append(radius)
+				if result.size() == 3:
+					return result
+	var weapon_range := clampi(_u.get_attack_range(), 1, 24)
+	if result.is_empty() or (basic and not result.has(weapon_range)):
+		result.append(weapon_range)
 	return result
 
 func _select_reference_targets(plan: EnemyIntentPlan) -> Array:

@@ -11,6 +11,10 @@ func _ready() -> void:
 		_test_search()
 		_test_committed_target()
 		_test_exhausted_baseline()
+		_test_declared_card_range()
+		_test_monster_projection()
+		_test_fallback_only_score()
+		_test_nonspatial_target_promises()
 	print("ENEMY_POSITION_SEARCH_CHECK: failures=%d" % failures)
 	get_tree().quit(1 if failures else 0)
 func _test_search() -> void:
@@ -150,3 +154,80 @@ func _test_exhausted_baseline() -> void:
 	var trace := {}
 	check(EnemyOpeningMovementPlanner.choose(c, u, p, trace) == null, "exhausted baseline with no settled move stays put")
 	check(trace.path_expansions == 0 and trace.generated_candidates == 0 and trace.legality_checks == search.stats().legality_checks, "exhausted baseline immediately freezes candidate and path work")
+
+func _test_declared_card_range() -> void:
+	for core in [false, true]:
+		var c := BattleTemplateFixtures.make_controller(["............", "............", "............", "............", "............"], Vector2i(0, 2), [Vector2i(3, 2)])
+		var u: BattleUnitState = c.enemy_units[0]
+		c.units.assign([c.player_units[0], u])
+		c.player_units.assign([c.player_units[0]])
+		c.enemy_units.assign([u])
+		u.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 8)
+		u.enemy_state.enemy_data.intent_tags = PackedStringArray(["balanced"])
+		u.enemy_state.enemy_data.behavior_pool = PackedStringArray(["cards"])
+		u.current_ap = 4
+		c.current_unit = u
+		var card := (load("res://resources/cards/battle_slam.tres") as CardData).duplicate(true) as CardData
+		card.override_range = true
+		card.card_range = 1
+		u.hand.assign([card])
+		var p := EnemyIntentPlan.new()
+		p.configure(PackedInt32Array([2]), -1, 1)
+		if core:
+			p.declarations[0].mode = EnemyIntentDeclaration.Mode.CORE
+			p.declarations[0].card_id = card.card_id
+		u.enemy_state.intent_plan = p
+		var trace := {}
+		var move := EnemyOpeningMovementPlanner.choose(c, u, p, trace)
+		check(move != null and not EnemyGenericIntentRules.actions(c, u, p.declarations[0], mini(2, u.current_ap - move.ap_cost), move.cell).is_empty(), "NORMAL and CORE short-range cards guide movement instead of the longer weapon range")
+		check(trace.generated_candidates <= 24 and trace.legality_checks <= 12 and trace.path_expansions <= 64, "card range hints retain the shared budgets")
+
+func _test_monster_projection() -> void:
+	var c := BattleTemplateFixtures.make_controller(["............", "............", "............", "............", "............"], Vector2i(0, 2), [Vector2i(3, 2)])
+	var u: BattleUnitState = c.enemy_units[0]
+	u.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 8)
+	var card := load("res://resources/cards/monster_cards/lashing_tentacle.tres") as CardData
+	check(c._targets_are_valid(u, card, [c.player_units[0]], false, "", CardEnums.CardPlayMode.NORMAL, {"targeting_origin": Vector2i(1, 2)}), "monster unit check uses the legal projected origin")
+	u.set_hex_cell(Vector2i(1, 2), c.map_data)
+	check(c._targets_are_valid(u, card, [c.player_units[0]], false), "same monster target is legal from the real landing")
+	check(not c._targets_are_valid(u, card, [c.player_units[0]], false, "", CardEnums.CardPlayMode.NORMAL, {"targeting_origin": Vector2i(8, 2)}), "projected far origin cannot borrow the real near position")
+	card = load("res://resources/cards/monster_cards/submerge.tres") as CardData
+	var water := Vector2i(10, 2)
+	c.apply_base_surface_element(water, BattleSurfaceState.Element.WATER)
+	var context := {"controller": c, "user": u, "card": card, "targeting_origin": Vector2i(8, 2)}
+	check(card.effect.get_area_target_cells(context).has(water) and c._targets_are_valid(u, card, [water], false, "", CardEnums.CardPlayMode.NORMAL, context), "monster area enumeration and validation share the projected origin")
+	check(u.cell == Vector2i(1, 2), "projection leaves actual occupancy unchanged")
+
+func _test_fallback_only_score() -> void:
+	var c := BattleTemplateFixtures.make_controller(["........", "........", "........"], Vector2i(0, 1), [Vector2i(3, 1)])
+	var u: BattleUnitState = c.enemy_units[0]
+	u.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 8)
+	u.enemy_state.enemy_data.behavior_pool = PackedStringArray(["basic_attack"])
+	u.current_ap = 2
+	var p := EnemyIntentPlan.new()
+	p.configure(PackedInt32Array([-1, -1]), 2, 1)
+	u.enemy_state.intent_plan = p
+	var search := EnemyPositionSearch.new(c, u, 1, EnemyAIProfile.new(), p)
+	EnemyOpeningMovementPlanner._score(c, u, p, u.cell, 0, search)
+	check(search.evaluation.attack and search.evaluation.completed == 1 and search.evaluation.reserve_ap > 0, "WAIT primaries still evaluate and reserve the public fallback attack")
+
+func _test_nonspatial_target_promises() -> void:
+	var c := BattleTemplateFixtures.make_controller(["........", "........", "........"], Vector2i(0, 1), [Vector2i(6, 1)])
+	var u: BattleUnitState = c.enemy_units[0]
+	u.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 8)
+	u.current_ap = 4
+	var p := EnemyIntentPlan.new()
+	p.configure(PackedInt32Array([1]), -1, 1)
+	u.enemy_state.intent_plan = p
+	var d := p.declarations[0]
+	d.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
+	d.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
+	d.target_ids = PackedInt64Array([c.player_units[0].unit_id])
+	for kind in [CardEnums.TargetType.NONE, CardEnums.TargetType.ALL, CardEnums.TargetType.SELF]:
+		var card := (load("res://resources/cards/monster_cards/hunker_hide.tres") as CardData).duplicate(true) as CardData
+		card.target_type = kind
+		u.hand.assign([card])
+		check(EnemyGenericIntentRules.actions(c, u, d, 2, u.cell).is_empty(), "nonspatial cards still obey explicit target promises")
+	d.target_ids = PackedInt64Array([u.unit_id])
+	var search := EnemyPositionSearch.new(c, u, 1, EnemyAIProfile.new(), p)
+	check(not EnemyGenericIntentRules.actions(c, u, d, 2, Vector2i(5, 1), {"position_search": search}).is_empty(), "a permitted self action remains valid after hypothetical movement")

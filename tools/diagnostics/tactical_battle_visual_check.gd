@@ -198,7 +198,7 @@ func _multi_cell_screen_bounds(map: BattleMapView, unit: BattleUnitState) -> Rec
 func _save(viewport: SubViewport, target: Vector2i, state: String) -> void:
 	await _settle()
 	await RenderingServer.frame_post_draw
-	var directory := ProjectSettings.globalize_path("res://temp/screenshots/tactical_ui")
+	var directory := DiagnosticArtifacts.path("screenshots/tactical_ui")
 	DirAccess.make_dir_recursive_absolute(directory)
 	var path := directory.path_join("%dx%d_%s.png" % [target.x, target.y, state])
 	var screenshot := viewport.get_texture().get_image()

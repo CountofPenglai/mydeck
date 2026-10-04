@@ -47,10 +47,11 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log
 	var user := context.get("user") as BattleUnitState
 	if controller == null or user == null:
 		return false
+	var origin: Vector2i = context.get("targeting_origin", user.cell)
 	if kind in [Kind.HUNKER_HIDE, Kind.EMPTY_EYE, Kind.ENLIGHTENED_TUMOR, Kind.EXTRA_LIMBS, Kind.STAMPEDING_FEET, Kind.TEMPORARY_JINX]:
 		return targets.is_empty() or (targets.size() == 1 and targets[0] == user)
 	if kind == Kind.SUBMERGE:
-		return targets.size() == 1 and targets[0] is Vector2i and _is_valid_water_cell(controller, user, targets[0])
+		return targets.size() == 1 and targets[0] is Vector2i and _is_valid_water_cell(controller, user, targets[0], origin)
 	if targets.size() != 1 or not (targets[0] is BattleUnitState):
 		return false
 	var target := targets[0] as BattleUnitState
@@ -60,7 +61,7 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log
 	var allowed_range := card.get_effective_range(user, str(context.get("equipment_slot", ""))) if card != null else user.get_attack_range()
 	if kind == Kind.APPROACH_BITE:
 		allowed_range += 1
-	return user.cell_distance_to(target) <= allowed_range
+	return BattleTargetProjection.distance(controller, user, target, origin, context) <= allowed_range
 
 
 func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Array[BattleUnitState]:
@@ -85,8 +86,9 @@ func get_area_target_cells(context: Dictionary = {}) -> Array[Vector2i]:
 	var user := context.get("user") as BattleUnitState
 	if controller == null or user == null:
 		return result
-	for cell in controller.map_data.get_cells_in_range(user.cell, 4):
-		if _is_valid_water_cell(controller, user, cell):
+	var origin: Vector2i = context.get("targeting_origin", user.cell)
+	for cell in controller.map_data.get_cells_in_range(origin, 4):
+		if _is_valid_water_cell(controller, user, cell, origin):
 			result.append(cell)
 	return result
 
@@ -188,9 +190,9 @@ func _has_adjacent_ally(controller: BattleController, user: BattleUnitState, tar
 	return false
 
 
-func _is_valid_water_cell(controller: BattleController, user: BattleUnitState, cell: Vector2i) -> bool:
+func _is_valid_water_cell(controller: BattleController, user: BattleUnitState, cell: Vector2i, origin: Vector2i) -> bool:
 	return controller.map_data.is_valid_cell(cell) \
-		and controller.map_data.get_distance(user.cell, cell) <= 4 \
+		and controller.map_data.get_distance(origin, cell) <= 4 \
 		and controller.surface_state.get_readable_elements(cell).has(BattleSurfaceState.Element.WATER) \
 		and controller.targeting.is_unit_cell_clear(user, cell, false)
 

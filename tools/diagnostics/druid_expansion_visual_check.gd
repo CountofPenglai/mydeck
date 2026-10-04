@@ -1,7 +1,7 @@
 extends Node
 
 
-const OUTPUT := "res://temp/screenshots/druid_expansion"
+var OUTPUT := DiagnosticArtifacts.path("screenshots/druid_expansion")
 
 var failures := 0
 

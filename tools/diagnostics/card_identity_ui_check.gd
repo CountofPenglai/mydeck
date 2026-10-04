@@ -22,7 +22,7 @@ func _ready() -> void:
 	_check(menu.new_game_confirmation.visible, "start displays overwrite warning")
 	if OS.get_cmdline_user_args().has("--capture-card-ui") and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("/private/tmp/mydeck-new-run-confirmation.png")
+		get_viewport().get_texture().get_image().save_png(DiagnosticArtifacts.path("screenshots/card_identity/new-run-confirmation.png"))
 	menu.new_game_confirmation.hide()
 	_check(FileAccess.file_exists(session.save_store.save_path), "cancel preserves old progress")
 	menu.queue_free()
@@ -81,7 +81,7 @@ func _test_loaded_adventure_ui(session: AdventureSessionService) -> void:
 		"loaded ID reward shows name and full rules without resource path")
 	if OS.get_cmdline_user_args().has("--capture-card-ui") and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("/private/tmp/mydeck-card-id-reward.png")
+		get_viewport().get_texture().get_image().save_png(DiagnosticArtifacts.path("screenshots/card_identity/reward.png"))
 	scene.queue_free()
 	await get_tree().process_frame
 

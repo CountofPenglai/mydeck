@@ -15,11 +15,11 @@
 
 ## 自动验证
 
-最终全量结果：`HEADLESS_SUITE: 109 passed, 0 failed; logs: temp/logs/battle-map-templates-review-green`。
+最终全量结果：`HEADLESS_SUITE: 109 passed, 0 failed; logs: ../mydeck-artifacts/logs/battle-map-templates-review-green`。
 
 ```sh
 GODOT='/Users/zhengce/Library/Application Support/Steam/steamapps/common/Godot Engine/Godot.app/Contents/MacOS/Godot'
-sh tools/diagnostics/run_headless_checks.sh "$GODOT" temp/logs/battle-map-templates-review-green
+sh tools/diagnostics/run_headless_checks.sh "$GODOT" ../mydeck-artifacts/logs/battle-map-templates-review-green
 "$GODOT" --headless --path . tools/diagnostics/enemy_position_search_benchmark.tscn -- --main-menu-diagnostics
 "$GODOT" --path . tools/diagnostics/battle_template_visual_check.tscn -- --main-menu-diagnostics
 ```
@@ -65,7 +65,7 @@ sh tools/diagnostics/run_headless_checks.sh "$GODOT" temp/logs/battle-map-templa
 - 简单退路按原地已验证行动保留 AP，并计入前序槽分配；未查清的槽保守预留。该选择可能减少证据不完整时的移动距离。
 - 审查提及的单位／对象共用数字目标 ID 命名空间属于既有问题，本次不扩大到目标模型重构；已有碰撞风险保留，新增指定目标回归使用独立对象 ID。
 - 既有退出资源清理告警按项目规则处理，根因留待独立排查。
-- 实现保留在上述本地功能分支，未合并或推送。
+- 本报告记录功能分支合并前的验收；后续决策专项审查、临时产物整理及验证见[决策流程审查报告](2026-10-04-enemy-decision-flow-review.md)。
 
 ## 独立审查与修复
 

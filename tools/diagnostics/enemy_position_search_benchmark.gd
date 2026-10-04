@@ -25,7 +25,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	if samples.size() != 10:
 		failures += 1
-	var output := FileAccess.open("res://temp/logs/battle-template-benchmark.json", FileAccess.WRITE)
+	var output := FileAccess.open(DiagnosticArtifacts.path("logs/battle-template-benchmark.json"), FileAccess.WRITE)
 	output.store_string(JSON.stringify(samples))
 	print("ENEMY_POSITION_SEARCH_BENCHMARK: samples=%d failures=%d" % [samples.size(), failures])
 	get_tree().quit(1 if failures else 0)
