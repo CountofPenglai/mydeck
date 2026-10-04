@@ -56,6 +56,9 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 				return PayloadStatus.UNSUPPORTED
 			if not BattleLayoutSnapshot.validate(layout).is_empty():
 				return PayloadStatus.CORRUPT
+			if not battle.get("enemy_archetypes") is Array or battle.enemy_archetypes.is_empty() \
+					or layout.enemy_cells.size() != battle.enemy_archetypes.size():
+				return PayloadStatus.CORRUPT
 	if not CardSaveReferences.validate(payload):
 		return PayloadStatus.CORRUPT
 	return PayloadStatus.CURRENT

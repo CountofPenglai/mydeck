@@ -9,6 +9,8 @@ func _ready() -> void:
 		check(false, "bounded shared position search exists")
 	else:
 		_test_search()
+		_test_committed_target()
+		_test_exhausted_baseline()
 	print("ENEMY_POSITION_SEARCH_CHECK: failures=%d" % failures)
 	get_tree().quit(1 if failures else 0)
 func _test_search() -> void:
@@ -90,3 +92,61 @@ func _test_shared_cards(c: BattleController, u: BattleUnitState) -> void:
 			if result.checked:
 				check(result.legal == c._targets_are_valid(u, card, [target], false, "", CardEnums.CardPlayMode.NORMAL, {"targeting_origin": Vector2i(4, 2)}), "card check reuses real geometry")
 	check(search.stats().legality_checks == 12 and search.stats().skipped_checks == 3, "five cards and three targets share twelve checks")
+
+func _test_committed_target() -> void:
+	var rows := PackedStringArray()
+	rows.resize(9)
+	rows.fill("....................")
+	var c := BattleTemplateFixtures.make_controller(rows, Vector2i(3, 4), [Vector2i(10, 4)])
+	var u: BattleUnitState = c.enemy_units[0]
+	u.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 8)
+	u.enemy_state.enemy_data.behavior_pool = PackedStringArray(["basic_attack"])
+	u.current_ap = 4
+	c.current_unit = u
+	for i in [1, 2]:
+		c.player_units[i].is_deployed = true
+		c.player_units[i].set_hex_cell(Vector2i(12, 3 + i), c.map_data)
+	var decoy := c.spawn_battle_object(BattleObjectDefinition.Kind.ELEMENTAL_TRAP, Vector2i(12, 3))
+	decoy.object_id = 99
+	decoy.owner_faction = BattleUnitState.Faction.PLAYER
+	for inherited in [false, true]:
+		var p := EnemyIntentPlan.new()
+		p.configure(PackedInt32Array([2, 2]) if inherited else PackedInt32Array([2]), 1, 1)
+		p.fallback_declaration.mode = EnemyIntentDeclaration.Mode.WAIT
+		var d: EnemyIntentDeclaration = p.declarations.back()
+		d.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
+		d.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
+		d.target_ids = PackedInt64Array([c.player_units[0].unit_id])
+		if inherited:
+			p.declarations[0].mode = EnemyIntentDeclaration.Mode.WAIT
+			p.declarations[0].completed_action_count = 1
+			p.declarations[0].actual_target_ids = d.target_ids.duplicate()
+			d.target_source = EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL
+			d.inherit_slot = 0
+		u.enemy_state.intent_plan = p
+		var trace := {}
+		var move := EnemyOpeningMovementPlanner.choose(c, u, p, trace)
+		check(move != null and c.map_data.get_distance(move.cell, c.player_units[0].cell) < c.map_data.get_distance(u.cell, c.player_units[0].cell), "opening movement follows the committed or inherited target despite three nearer decoys")
+		check(trace.generated_candidates <= 24 and trace.path_expansions <= 64 and trace.legality_checks <= 12, "committed target priority retains hard budgets")
+
+func _test_exhausted_baseline() -> void:
+	var c := BattleTemplateFixtures.make_controller(["............", "............", "............", "............", "............", "............"], Vector2i(2, 2), [Vector2i(5, 2)])
+	var u: BattleUnitState = c.enemy_units[0]
+	u.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 8)
+	u.current_ap = 4
+	c.current_unit = u
+	for i in range(3):
+		c.player_units[i].is_deployed = true
+		c.player_units[i].set_hex_cell(Vector2i(1 + i, 2), c.map_data)
+	u.hand.clear()
+	for i in range(5):
+		u.hand.append((load("res://resources/cards/battle_slam.tres") as CardData).duplicate(true))
+	var p := EnemyIntentPlan.new()
+	p.configure(PackedInt32Array([2]), 1, 1)
+	u.enemy_state.intent_plan = p
+	var search := EnemyPositionSearch.new(c, u, 1, EnemyIntentPlanner._get_profile(u))
+	EnemyOpeningMovementPlanner._score(c, u, p, u.cell, 0, search)
+	check(search.stats().budget_exhausted and search.stats().path_expansions == 0, "baseline exhausts exact checks before path search")
+	var trace := {}
+	check(EnemyOpeningMovementPlanner.choose(c, u, p, trace) == null, "exhausted baseline with no settled move stays put")
+	check(trace.path_expansions == 0 and trace.generated_candidates == 0 and trace.legality_checks == search.stats().legality_checks, "exhausted baseline immediately freezes candidate and path work")

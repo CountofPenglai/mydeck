@@ -10,6 +10,7 @@ func _ready() -> void:
 	check(not EnemyTendencyRules.validate(["balanced", "ranged_press", "ranged_hold"]).is_empty(), "ranged fallbacks mutually exclusive")
 	if (EnemyOpeningMovementPlanner as Script).has_method("_choose_simple_fallback"):
 		_test_fallbacks()
+		_test_action_budget()
 	else:
 		check(false, "simple fallback consumes settled evidence")
 	print("ENEMY_RANGED_TENDENCY_CHECK: failures=%d" % failures)
@@ -55,3 +56,33 @@ func _test_fallbacks() -> void:
 	var attack := u.get_attack()
 	var plan := EnemyIntentPlanner.build_plan(c, u, 1)
 	check(EnemyOpeningMovementPlanner.choose(c, u, plan) == null and u.hand.is_empty() and u.get_attack() == attack, "no cards produces no free reinforcement or WAIT move")
+
+func _test_action_budget() -> void:
+	for tag in ["ranged_press", "ranged_hold"]:
+		for categories in [PackedInt32Array([1]), PackedInt32Array([2, 1])]:
+			var c := BattleTemplateFixtures.make_controller(["............", "............", "............", "............"], Vector2i(0, 1), [Vector2i(10, 1)])
+			var u: BattleUnitState = c.enemy_units[0]
+			u.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 8)
+			u.enemy_state.enemy_data.intent_tags = PackedStringArray(["balanced", tag])
+			u.hand.assign([load("res://resources/cards/monster_cards/hunker_hide.tres") as CardData])
+			c.current_unit = u
+			c.map_data.hold_positions = [{"id": "near", "cell": Vector2i(9, 1), "watched_cells": [Vector2i(5, 1)]}]
+			var p := EnemyIntentPlan.new()
+			p.configure(categories, 1, 1)
+			u.enemy_state.intent_plan = p
+			# The second slot receives AP only after the first slot's full allocation.
+			var required := 1 if categories.size() == 1 else 3
+			for spare in [0, 1]:
+				u.current_ap = required + spare
+				var trace := {}
+				var move := EnemyOpeningMovementPlanner.choose(c, u, p, trace)
+				var cost := move.ap_cost if move != null else 0
+				check(cost <= spare, "%s preserves public defend AP including earlier slot allocation" % tag)
+				check(trace.path_expansions <= 64 and trace.legality_checks <= 12, "reserving action AP keeps search bounded")
+				if move != null:
+					check(c.move_unit_along_path(u, move.path), "budgeted fallback follows its settled path")
+				p.prepare_execution(u.current_ap, true)
+				var defend_cap := p.primary_allocations[categories.size() - 1]
+				check(not EnemyGenericIntentRules.actions(c, u, p.declarations.back(), defend_cap, u.cell).is_empty(), "%s leaves the announced defend action executable" % tag)
+				p.configure(categories, 1, 1)
+				u.set_hex_cell(Vector2i(10, 1), c.map_data)

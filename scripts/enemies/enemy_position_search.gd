@@ -10,14 +10,16 @@ var _serial: int
 var _search: BattlePathfinder.Search
 var _costs: EnemyMovementCosts
 var _cache := {}
+var _reference_targets: Array = []
 var _counts := {"generated_candidates": 0, "legality_checks": 0, "skipped_checks": 0, "path_expansions": 0, "budget_exhausted": false, "exhaustive": false, "reason": &"partial"}
 var evaluation := {"completed": 0, "attack": false}
 
-func _init(c: BattleController, u: BattleUnitState, serial: int, profile: EnemyAIProfile) -> void:
+func _init(c: BattleController, u: BattleUnitState, serial: int, profile: EnemyAIProfile, plan: EnemyIntentPlan = null) -> void:
 	_c = c
 	_u = u
 	_serial = serial
 	_profile = profile
+	_reference_targets = _select_reference_targets(plan if plan != null else u.enemy_state.intent_plan)
 	_costs = EnemyMovementCosts.new(c, u, false)
 	_costs.include_settled_costs(u, c.config, {u.cell: 0})
 	_search = BattlePathfinder.create_search(c.map_data, c.surface_state, u.cell,
@@ -27,17 +29,12 @@ func _init(c: BattleController, u: BattleUnitState, serial: int, profile: EnemyA
 func candidate_origins(_move_ap_budget: int) -> Array[Vector2i]:
 	var result: Array[Vector2i] = [_u.cell]
 	_counts.generated_candidates = 1
-	var targets: Array = _c.get_hostile_target_candidates(_u)
-	targets.sort_custom(func(a: Variant, b: Variant) -> bool:
-		var da := BattleHexGrid.distance(_u.cell, a.cell)
-		var db := BattleHexGrid.distance(_u.cell, b.cell)
-		return da < db if da != db else _target_key(a) < _target_key(b))
 	# Only target-centered rings are generated, never every map cell.
 	var rings: Array[Array] = []
-	for target in targets.slice(0, maxi(0, _profile.max_reference_targets)):
+	for target in _reference_targets:
 		var radius := clampi(_u.get_attack_range(), 1, 24)
 		var ring: Array[Vector2i] = []
-		var center := BattleHexGrid.offset_to_axial(target.cell)
+		var center := BattleHexGrid.offset_to_axial(_target_cell(target))
 		var axial := center + BattleHexGrid.AXIAL_DIRECTIONS[4] * radius
 		for direction in BattleHexGrid.AXIAL_DIRECTIONS:
 			for step in range(radius):
@@ -71,6 +68,63 @@ func candidate_origins(_move_ap_budget: int) -> Array[Vector2i]:
 			break
 		cursor += 1
 	return result
+
+func _select_reference_targets(plan: EnemyIntentPlan) -> Array:
+	var hostiles: Array = _c.get_hostile_target_candidates(_u)
+	hostiles.sort_custom(func(a: Variant, b: Variant) -> bool:
+		var da := BattleHexGrid.distance(_u.cell, a.cell)
+		var db := BattleHexGrid.distance(_u.cell, b.cell)
+		return da < db if da != db else _target_key(a) < _target_key(b))
+	var result: Array = []
+	var constrained := false
+	var free_target := false
+	if plan != null:
+		for d: EnemyIntentDeclaration in plan.declarations + [plan.fallback_declaration]:
+			if d == null or d.mode == EnemyIntentDeclaration.Mode.WAIT or d.category not in [2, 6]:
+				continue
+			if d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT and d.target_source != EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL:
+				free_target = true
+				continue
+			constrained = true
+			var ids := d.target_ids
+			var cells := d.target_cells
+			if d.target_source == EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL:
+				if d.inherit_slot < 0 or d.inherit_slot >= plan.declarations.size():
+					continue
+				var previous := plan.declarations[d.inherit_slot]
+				if previous.completed_action_count == 0:
+					continue
+				ids = previous.actual_target_ids
+				cells = previous.actual_target_cells
+			var committed: Array = []
+			if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
+				committed.assign(cells)
+			else:
+				for id in ids:
+					for target in hostiles:
+						if (target.unit_id if target is BattleUnitState else target.object_id) == id:
+							committed.append(target)
+							break
+			if EnemyIntentTargetRules.matches(d, committed, plan):
+				for target in committed:
+					if not result.has(target):
+						result.append(target)
+	# Promises get the limited reference slots first; unrestricted declarations
+	# may use remaining slots. An unresolved promise never substitutes a decoy.
+	if free_target or not constrained:
+		for target in hostiles:
+			if not result.has(target):
+				result.append(target)
+	return result.slice(0, maxi(0, _profile.max_reference_targets))
+
+func reference_distance(cell: Vector2i) -> int:
+	var result := 999
+	for target in _reference_targets:
+		result = mini(result, BattleHexGrid.distance(cell, _target_cell(target)))
+	return result
+
+func _target_cell(target: Variant) -> Vector2i:
+	return target if target is Vector2i else target.cell
 
 func ensure_cost(cell: Vector2i) -> int:
 	if _costs.get_ap_cost(cell) >= 0:
@@ -139,6 +193,9 @@ func _checked(key: String, predicate: Callable) -> Dictionary:
 		return {"checked": false, "legal": false}
 	_counts.legality_checks += 1
 	_cache[key] = bool(predicate.call())
+	if _counts.legality_checks >= maxi(0, _profile.max_legality_checks):
+		_counts.budget_exhausted = true
+		_counts.reason = &"legality_budget"
 	return {"checked": true, "legal": _cache[key]}
 
 func _target_key(target: Variant) -> String:

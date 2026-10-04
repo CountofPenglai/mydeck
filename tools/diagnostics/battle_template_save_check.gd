@@ -42,6 +42,7 @@ func _ready() -> void:
 		var second := AdventureBattleScenarioBuilder.build(run, JSON.parse_string(JSON.stringify(payload)))
 		check(first != null and second != null and first.map_data.layout_rows == second.map_data.layout_rows, "saved battle restores same map")
 		check(not first.generate_battlefield_features, "materialized features are loaded once")
+		_test_roster_recovery(run, payload)
 		var legacy := payload.duplicate(true)
 		legacy.erase("battlefield_layout")
 		legacy.battlefield_generation_version = 1
@@ -59,3 +60,28 @@ func _ready() -> void:
 		session.free()
 	print("BATTLE_TEMPLATE_SAVE_CHECK: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)
+
+func _test_roster_recovery(run: PartyRunState, payload: Dictionary) -> void:
+	var pending := run.pending_transaction
+	run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "template_save_check", payload)
+	var store := AdventureSaveStore.new("battle_template_save_check")
+	var valid := store._serialize_run(run)
+	check(AdventureSaveSchema.get_payload_status(valid) == AdventureSaveSchema.PayloadStatus.CURRENT, "template save fixture is current")
+	for field in ["enemy_cells", "player_cells"]:
+		var corrupt := valid.duplicate(true)
+		if field == "enemy_cells":
+			corrupt.pending.payload.battlefield_layout.enemy_cells.pop_back()
+			check(AdventureSaveSchema.get_payload_status(corrupt) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing enemy placement rejects primary before restore")
+		else:
+			corrupt.pending.payload.battlefield_layout.player_cells.resize(1)
+		for entry in [{"path": store.save_path, "data": corrupt}, {"path": store.backup_path, "data": valid}]:
+			var file := FileAccess.open(entry.path, FileAccess.WRITE)
+			file.store_string(JSON.stringify(entry.data))
+			file.close()
+		var restored := store.load_run()
+		check(restored != null and store.load_status == AdventureSaveSchema.LoadStatus.RESTORED_BACKUP, "%s mismatch restores valid backup" % field)
+		check(restored != null and AdventureBattleScenarioBuilder.build(restored, restored.pending_transaction.payload) != null, "recovered template battle can resume")
+	for path in store.get_slot_paths():
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	run.pending_transaction = pending

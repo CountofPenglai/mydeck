@@ -11,23 +11,29 @@ static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 	if not u.can_start_voluntary_movement() or not u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
 		return null
 	var profile := EnemyIntentPlanner._get_profile(u)
-	var search := EnemyPositionSearch.new(c, u, u.enemy_state.intent_serial, profile)
+	var search := EnemyPositionSearch.new(c, u, u.enemy_state.intent_serial, profile, p)
 	var baseline := _score(c, u, p, u.cell, 0, search)
+	var reserve_ap := int(search.evaluation.reserve_ap)
 	var baseline_complete := int(search.stats().skipped_checks) == 0
 	var needed := 0
 	for d in p.declarations:
 		if d.mode != EnemyIntentDeclaration.Mode.WAIT:
 			needed += 1
-	if baseline_complete and search.evaluation.completed == needed and EnemyTendencyRules.nearest_distance(c, u, u.cell) == maxi(1, u.get_attack_range()):
+	if baseline_complete and search.evaluation.completed == needed and search.reference_distance(u.cell) == maxi(1, u.get_attack_range()):
 		diagnostics.merge(search.stats(), true)
 		diagnostics["reason"] = &"current_satisfactory"
 		return null
 	var best := {"cell": u.cell, "cost": 0, "score": baseline, "attack": bool(search.evaluation.attack), "complete": baseline_complete}
 	var attack_candidate: Dictionary = best.duplicate() if baseline_complete and best.attack else {}
-	for cell in search.candidate_origins(u.current_ap):
+	var candidates: Array[Vector2i] = []
+	if baseline_complete and not search.stats().budget_exhausted:
+		candidates = search.candidate_origins(u.current_ap)
+	for cell in candidates:
 		if cell == u.cell:
 			continue
 		var cost := search.ensure_cost(cell)
+		if search.stats().budget_exhausted:
+			break
 		if cost < 0 or cost > u.current_ap:
 			continue
 		var skipped := int(search.stats().skipped_checks)
@@ -41,9 +47,10 @@ static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 			diagnostics.merge(search.stats(), true)
 			diagnostics.merge({"reason": &"good_position", "good": true, "score": score}, true)
 			return _move(cell, cost, search.path_to(cell))
-		if not complete:
+		if not complete or search.stats().budget_exhausted:
 			break
 	best["attack_candidate"] = attack_candidate
+	best["reserve_ap"] = reserve_ap
 	var fallback := _choose_simple_fallback(c, u, p, search, best)
 	diagnostics.merge(search.stats(), true)
 	diagnostics.merge({"good": false, "score": best.score, "fallback_strategy": fallback.strategy}, true)
@@ -62,8 +69,8 @@ static func _move(cell: Vector2i, cost: int, path: Array[Vector2i]) -> EnemyInte
 
 static func _score(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, cell: Vector2i, cost: int, position_search: EnemyPositionSearch = null) -> float:
 	if position_search != null:
-		position_search.evaluation = {"completed": 0, "attack": false}
-	var distance := EnemyTendencyRules.nearest_distance(c, u, cell)
+		position_search.evaluation = {"completed": 0, "attack": false, "reserve_ap": 0}
+	var distance := position_search.reference_distance(cell) if position_search != null else EnemyTendencyRules.nearest_distance(c, u, cell)
 	var preferred := maxi(1, u.get_attack_range())
 	var score := -float(cost) * 1.5 - 4.0 * maxi(0, distance - preferred)
 	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
@@ -80,18 +87,23 @@ static func _score(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 		var d := p.declarations[i]
 		var reduction := p.primary_ap_reductions[i] if i < p.primary_ap_reductions.size() else 0
 		var cap := mini(remaining, maxi(0, p.get_slot_cap(i) - reduction))
+		var allocated_before := u.current_ap - cost - remaining
 		remaining -= cap
 		if d.mode == EnemyIntentDeclaration.Mode.WAIT:
 			continue
+		var skipped := int(position_search.stats().skipped_checks) if position_search != null else 0
 		var options := EnemyGenericIntentRules.actions(c, u, d, cap, cell, {"virtual_used_entities": used, "combo_tags": tags, "position_search": position_search})
 		if d.mode == EnemyIntentDeclaration.Mode.CORE:
 			options = options.filter(func(a: EnemyIntentAction) -> bool: return a.card != null and a.card.card_id == d.card_id)
 		if options.is_empty():
+			if position_search != null and int(position_search.stats().skipped_checks) > skipped:
+				position_search.evaluation.reserve_ap = maxi(position_search.evaluation.reserve_ap, allocated_before + cap)
 			continue
 		var action := EnemyTargetSelectionService.select_action(c, u, options)
 		if position_search != null:
 			position_search.evaluation.completed += 1
 			position_search.evaluation.attack = position_search.evaluation.attack or d.category in [2, 6]
+			position_search.evaluation.reserve_ap = maxi(position_search.evaluation.reserve_ap, allocated_before + action.ap_cost)
 		score += 30.0 + minf(10.0, maxf(0.0, action.score) * 0.1)
 		if action.card != null:
 			EnemyGenericIntentRules.reserve_hand_cost(u, action.card, used)
@@ -114,20 +126,21 @@ static func _choose_simple_fallback(c: BattleController, u: BattleUnitState, _p:
 	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
 	var press := ranged and tags.has("ranged_press")
 	var hold := ranged and tags.has("ranged_hold")
+	var move_budget := maxi(0, u.current_ap - int(best_checked.get("reserve_ap", 0)))
 	var known: Dictionary = best_checked.get("attack_candidate", {}) if press or hold else best_checked
 	if not known.is_empty():
 		var cell: Vector2i = known.cell
 		if cell == u.cell:
 			if press or hold:
 				return current
-		elif BattlePathfinder.can_land(c, u, cell):
+		elif int(known.cost) <= move_budget and BattlePathfinder.can_land(c, u, cell):
 			return {"found": true, "cell": cell, "move_ap": known.cost, "path": search.path_to(cell), "strategy": &"best_checked"}
-	var cells := search.known_landings(u.current_ap)
+	var cells := search.known_landings(move_budget)
 	if press:
 		var ranked: Array[Dictionary] = []
-		var distance := EnemyTendencyRules.nearest_distance(c, u, u.cell)
+		var distance := search.reference_distance(u.cell)
 		for cell in cells:
-			var next_distance := EnemyTendencyRules.nearest_distance(c, u, cell)
+			var next_distance := search.reference_distance(cell)
 			if next_distance < distance and BattlePathfinder.can_land(c, u, cell):
 				ranked.append({"cell": cell, "distance": next_distance, "cost": search.known_cost(cell), "damage": landing_damage(c, u, cell)})
 		ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

@@ -261,6 +261,13 @@ func _deserialize_run(data: Dictionary) -> PartyRunState:
 		result.floor_state = AdventureFloorState.from_dict(floor_data)
 	var pending_data := data.get("pending", {}) as Dictionary
 	result.pending_transaction = PendingAdventureTransaction.from_dict(pending_data)
+	var pending := result.pending_transaction
+	if pending.transaction_type == AdventureEnums.TransactionType.BATTLE and not pending.committed \
+			and int(pending.payload.get("battlefield_generation_version", 1)) == 2:
+		# Active party membership depends on restored health and curse state. Reject
+		# an unbuildable battle here so load_run can try the compatible backup.
+		if AdventureBattleScenarioBuilder.build(result, pending.payload) == null:
+			return null
 	return result
 
 
