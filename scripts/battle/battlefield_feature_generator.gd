@@ -202,3 +202,60 @@ static func _shuffle_cells(cells: Array[Vector2i], rng: RandomNumberGenerator) -
 		var value := cells[index]
 		cells[index] = cells[swap_index]
 		cells[swap_index] = value
+
+
+static func populate_template(template: BattleMapTemplate, map_data: BattleMapData, seed: int, force_abyss: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var terrain_candidates := template.terrain_candidates.duplicate()
+	var object_candidates := template.object_candidates.duplicate()
+	_shuffle_cells(terrain_candidates, rng)
+	_shuffle_cells(object_candidates, rng)
+	var total := rng.randi_range(8, 12)
+	var terrain_count := mini(rng.randi_range(template.terrain_budget.x, template.terrain_budget.y), total)
+	if force_abyss:
+		terrain_count = maxi(1, terrain_count)
+	var used := {}
+	for entry in map_data.terrain_cells:
+		used[entry.cell] = true
+	for entry in map_data.element_cells:
+		used[entry.cell] = true
+	var blocked := {}
+	for entry in map_data.object_placements:
+		used[entry.cell] = true
+		blocked[entry.cell] = true
+	var placed := 0
+	for cell in terrain_candidates:
+		if placed >= terrain_count:
+			break
+		if used.has(cell) or template.protected_cells.has(cell) or not map_data.is_valid_cell(cell):
+			continue
+		var entry := BattleTerrainCell.new()
+		entry.cell = cell
+		entry.terrain = BattleSurfaceState.Terrain.ABYSS if force_abyss and placed == 0 \
+			else BattleSurfaceState.Terrain.SHALLOW_WATER if template.chapter <= 1 else BattleSurfaceState.Terrain.MAGMA_FISSURE
+		map_data.terrain_cells.append(entry)
+		used[cell] = true
+		placed += 1
+	var object_count := mini(rng.randi_range(template.object_budget.x, template.object_budget.y), total - placed)
+	placed = 0
+	for cell in object_candidates:
+		if placed >= object_count:
+			break
+		if used.has(cell) or template.protected_cells.has(cell) or not map_data.is_valid_cell(cell):
+			continue
+		blocked[cell] = true
+		if not BattleMapTemplateService.connected(map_data, blocked):
+			blocked.erase(cell)
+			continue
+		var kind := _pick_object_kind(template.chapter, rng)
+		if not BattleObjectDefinition.create_builtin(kind).destructible:
+			blocked.erase(cell)
+			continue
+		var entry := BattleObjectPlacement.new()
+		entry.cell = cell
+		entry.object_kind = kind
+		entry.fall_direction = _pick_fall_direction(map_data, cell, rng) if kind == BattleObjectDefinition.Kind.UNSTABLE_PILLAR else Vector2i.ZERO
+		map_data.object_placements.append(entry)
+		used[cell] = true
+		placed += 1

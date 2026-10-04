@@ -150,6 +150,17 @@ func setup(new_scenario: BattleScenario) -> void:
 	strike_resolver.setup(self)
 	trap_controller.setup(self)
 
+	# Authored battles must place the complete roster before any unit is created.
+	if not map_data.layout_rows.is_empty():
+		var spawn_seen := {}
+		var valid := scenario.authored_enemy_spawn_cells.size() == scenario.get_enemy_states().size()
+		for cell in scenario.authored_enemy_spawn_cells:
+			valid = valid and map_data.is_enemy_spawn_cell(cell) and not spawn_seen.has(cell) and _is_spawn_cell_valid(cell)
+			spawn_seen[cell] = true
+		if not valid:
+			_emit_log("模板出生配置无效，已终止战斗初始化。")
+			return
+
 	var id := 0
 	for character_template in scenario.get_player_states():
 		if character_template == null:
@@ -182,7 +193,7 @@ func setup(new_scenario: BattleScenario) -> void:
 		BattleDangerService.apply_enemy(enemy_state, scenario.danger_snapshot, current_danger_slot)
 		enemy_state.current_health = enemy_state.get_max_health()
 		enemy_state.generate_deck(rng.randi())
-		var spawn_cell_value: Variant = _find_enemy_spawn_cell_for_enemy(enemy_state)
+		var spawn_cell_value: Variant = scenario.authored_enemy_spawn_cells[current_danger_slot] if not map_data.layout_rows.is_empty() else _find_enemy_spawn_cell_for_enemy(enemy_state)
 		if not (spawn_cell_value is Vector2i):
 			_emit_log("敌方出生区已满，跳过 %s。" % enemy_state.get_enemy_name())
 			continue
