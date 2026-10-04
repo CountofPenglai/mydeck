@@ -120,10 +120,11 @@ func _ready() -> void:
 	await _settle()
 	var empty_view := scene.modal_body.find_child("AdventureDeckView", true, false)
 	_check((empty_view.get("card_list") as ItemList).item_count == 0 and (empty_view.get("empty_label") as Label).visible and not (empty_view.get("detail") as Control).visible, "empty deck leaves stale card details")
-	var cancel := InputEventAction.new()
-	cancel.action = "ui_cancel"
+	var cancel := InputEventKey.new()
+	cancel.keycode = KEY_ESCAPE
 	cancel.pressed = true
 	get_viewport().push_input(cancel)
+	await _settle()
 	_check(not scene.modal_layer.visible, "Esc does not close the deck browser")
 	# Mandatory recovery dialogs retain their existing return-to-menu escape.
 	scene._show_simple_modal("战斗待处理", "测试已锁定的战斗", "进入战斗", func(): pass)

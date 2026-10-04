@@ -1624,7 +1624,8 @@ func _on_modal_footer_pressed() -> void:
 		_return_to_main_menu()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+# Modal dismissal must run before GUI controls consume ui_cancel.
+func _input(event: InputEvent) -> void:
 	if modal_layer != null and modal_layer.visible and _modal_close_to_map and event.is_action_pressed("ui_cancel"):
 		_hide_modal()
 		get_viewport().set_input_as_handled()

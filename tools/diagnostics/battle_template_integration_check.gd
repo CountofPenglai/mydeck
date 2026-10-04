@@ -1,0 +1,113 @@
+extends Node
+class MemorySession extends AdventureSessionService:
+	func _save_only() -> bool:
+		return true
+	func _enter_pending_battle_scene() -> bool:
+		return pending_battle_scenario != null
+var failures := 0
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL: " + label)
+func _ready() -> void:
+	for chapter in [1, 2]:
+		_test_battle(chapter)
+		_test_choke(chapter)
+	print("BATTLE_TEMPLATE_INTEGRATION_CHECK: failures=%d" % failures)
+	get_tree().quit(1 if failures else 0)
+func _test_battle(chapter: int) -> void:
+	var session := MemorySession.new()
+	session.current_run = AdventureRunLifecycle.build_run(710 + chapter, AdventureDefinition.new())
+	session.current_run.floor_index = chapter - 1
+	var room := session.current_run.floor_state.get_current_room()
+	room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
+	room.runtime_data.clear()
+	check(session._prepare_battle_transaction(room, AdventureEnums.EncounterTier.STRONG), "prepare authored adventure battle")
+	var payload := session.current_run.pending_transaction.payload.duplicate(true)
+	var initial := JSON.stringify(payload.battlefield_layout)
+	check(session.restart_pending_battle(), "restart restores pending scenario")
+	check(initial == JSON.stringify(session.current_run.pending_transaction.payload.battlefield_layout), "restart keeps exact initial map")
+	var c := BattleController.new()
+	c.setup(session.consume_pending_battle_scenario())
+	for unit in c.player_units:
+		var deployed := false
+		for cell in c.map_data.player_deployment_cells:
+			if c.deploy_player_unit_at_cell(unit, cell):
+				deployed = true
+				break
+		check(deployed, "party deploys into authored zones")
+	check(c.start_battle(), "authored battle starts")
+	var u: BattleUnitState = c.player_units[0]
+	c.current_unit = u
+	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	u.current_ap = 30
+	u.character_state.weapon_equipment = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 1).get_active_weapon()
+	u.equipment_runtime_states.clear()
+	var target: BattleUnitState = c.enemy_units[0]
+	# Arrange a controlled shooting lane inside the generated chapter map.
+	for other in c.units:
+		if other != u and other != target:
+			other.is_deployed = false
+	for object in c.battle_objects.duplicate():
+		check(object.can_be_damaged(), "random blocker can be destroyed")
+		c.apply_object_damage(u, object, 999, "integration destruction")
+		check(object.destroyed, "object destruction completes")
+	u.set_hex_cell(Vector2i(3, 2), c.map_data)
+	target.set_hex_cell(Vector2i(6, 2), c.map_data)
+	check(not c.can_basic_attack_target(u, target), "permanent wall blocks actual ranged attack")
+	var path := c.get_movement_path(u, Vector2i(6, 4))
+	check(not path.is_empty(), "walking route goes around permanent wall")
+	check(c.move_unit_along_path(u, path) and u.cell == Vector2i(6, 4), "walk executes around wall")
+	check(c.can_basic_attack_target(u, target), "new angle allows actual shot")
+	check(c.basic_attack(u, target), "ranged attack executes after repositioning")
+	# Fresh live target for gap geometry even if the first shot killed its target.
+	target.enemy_state.current_health = target.get_max_health()
+	target.is_deployed = true
+	var row := 3 if chapter == 1 else 7
+	u.set_hex_cell(Vector2i(7, row), c.map_data)
+	target.set_hex_cell(Vector2i(10, row), c.map_data)
+	check(c.can_basic_attack_target(u, target), "gap does not block shot")
+	target.set_hex_cell(Vector2i(10, 5), c.map_data)
+	BattleTemplateFixtures.set_flying(u, true)
+	u.current_ap = 20
+	check(c.move_unit_to_cell(u, Vector2i(10, row)) and u.cell == Vector2i(10, row), "flight crosses authored gap")
+	for enemy in c.enemy_units:
+		c.apply_environment_damage(enemy, 9999, "integration battle finish")
+	c._check_battle_end()
+	check(c.phase == BattleController.Phase.ENDED, "battle reaches completion")
+	check(session.resolve_pending_battle_result(BattleResult.from_controller(c, true)), "victory resolves adventure transaction")
+	check(session.has_pending_reward(), "victory enters actual reward flow")
+	session.settle_pending_reward()
+	check(not session.has_pending_battle(), "settled battle is not restarted")
+	session.free()
+func _test_choke(chapter: int) -> void:
+	var s := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
+	s.scene_prototype = null
+	s.map_data = BattleMapTemplateService.build(BattleMapTemplateService.get_template(&"reef_pass" if chapter == 1 else &"bastion_gate"), 22, false)
+	s.enemies = [ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 1), ChapterTwoEnemyCatalog.create_enemy(&"fortress_crossbow", 2), ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 3)]
+	s.authored_enemy_spawn_cells.assign(BattleMapTemplateService.plan_spawns(s.map_data, s.get_enemy_states(), 12).cells)
+	var c := BattleController.new()
+	c.setup(s)
+	for i in range(c.player_units.size()):
+		c.deploy_player_unit_at_cell(c.player_units[i], Vector2i(2, i + 3))
+	c.phase = BattleController.Phase.BATTLE
+	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	for u in c.enemy_units:
+		c.current_unit = u
+		u.current_ap = 4
+		u.ensure_initialized(c.config, c.rng)
+		var p := EnemyIntentPlan.new()
+		p.configure(PackedInt32Array([2, 2]), 1, 1)
+		u.enemy_state.intent_plan = p
+		var trace := {}
+		var move := EnemyOpeningMovementPlanner.choose(c, u, p, trace)
+		check(int(trace.get("path_expansions", 0)) <= 64 and int(trace.get("legality_checks", 0)) <= 12, "each enemy stays within decision budget")
+		if move != null:
+			check(c.move_unit_along_path(u, move.path), "enemy executes known route")
+		var occupied := {}
+		for unit in c.units:
+			if not unit.is_deployed or not unit.is_alive():
+				continue
+			for cell in unit.get_occupied_cells():
+				check(c.map_data.is_valid_cell(cell) and not occupied.has(cell), "mixed ranged units never overlap in choke")
+				occupied[cell] = true

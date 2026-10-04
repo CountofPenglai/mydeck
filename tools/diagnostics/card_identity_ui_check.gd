@@ -72,8 +72,13 @@ func _test_loaded_adventure_ui(session: AdventureSessionService) -> void:
 	scene.run_state = session.current_run
 	scene._show_reward_modal()
 	await get_tree().process_frame
-	var reward_button := _find_card_button(scene.modal_body, card.card_name)
-	_check(reward_button != null and reward_button.tooltip_text == RulesTextFormatter.format_card(card), "loaded ID reward shows name and full rules without resource path")
+	# Rewards use the two-level selection screen; the old modal body stays hidden.
+	scene.reward_screen.show_cards()
+	await get_tree().process_frame
+	var detail := scene.reward_screen.detail as CardInspectionContent
+	_check(detail != null and detail._card.card_id == card.card_id and detail.title.text == card.card_name
+		and detail.main_rules.text == RulesTextFormatter.card_sections(card).body,
+		"loaded ID reward shows name and full rules without resource path")
 	if OS.get_cmdline_user_args().has("--capture-card-ui") and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("/private/tmp/mydeck-card-id-reward.png")

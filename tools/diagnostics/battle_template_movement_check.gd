@@ -69,5 +69,21 @@ func _ready() -> void:
 	check(c.move_unit_to_cell(u, Vector2i(3, 0)), "basic flight starts")
 	check(u.cell == Vector2i(3, 0) and before_ap - u.current_ap == expected_cost, "preview and paid movement agree")
 	check(c.completed_moves == 1, "movement completes once")
+	c.map_data = BattleTemplateFixtures.map_from_rows(["...", "..~", "..."])
+	c.surface_state.setup(c.map_data)
+	u.set_hex_cell(Vector2i(1, 1), c.map_data)
+	u.character_state.weapon_equipment = load("res://resources/items/druid_double_slime.tres") as EquipmentData
+	u.druid_transformed = false
+	u.equipment_runtime_states.clear()
+	u.notify_equipment_battle_started({"controller": c})
+	var occupied := u.get_occupied_cells()
+	check(occupied.size() == 2, "slime finds an adjacent floor body without using gap")
+	var extra := BattleHexGrid.INVALID_CELL
+	for cell in occupied:
+		check(c.map_data.is_valid_cell(cell), "both slime bodies begin on floor")
+		if cell != u.cell:
+			extra = cell
+	check(c.move_unit_to_cell(u, Vector2i(2, 2)), "slime active body can walk around gap")
+	check(u.get_occupied_cells().has(extra), "independent slime body does not translate with active body")
 	print("BATTLE_TEMPLATE_MOVEMENT_CHECK: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)
