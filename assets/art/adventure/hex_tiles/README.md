@@ -9,8 +9,7 @@
 - 起点 start、问号 mystery、普通战斗 battle、精英 elite、营地 camp、商店 shop、首领 boss。
 - `symbols/high_value.svg`：独立高价值标记，不改变背面类型、不透露真实事件。
 - `front_placeholder.svg`：已揭示图格的简易占位图，256×256，非最终正面美术。
-- `preview.html`：仅美术检查用，不是游戏界面实现。
-- `preview.png`：本机 Godot 实际渲染的组合预览，含 64/96/128 px 辨识检查。
+- 旧 `preview.html`、`preview.png`、`brush_preview.png` 仅用于美术检查，已于2026-10-04按废稿清理；可从Git历史恢复。游戏使用的底纹、边框和全部动态类型符号不变。
 
 组合方式：一个图格节点将底纹裁剪到顶点朝上的正六边形，再叠加对应符号（约占图格高度 48%）。描边、选中、可达、完成状态由节点负责；不要烘焙进共享纹理。禁止用方形按钮的透明角作为点击区域。
 
@@ -30,7 +29,7 @@ Use case: stylized-concept. Generate a NEW production game UI material texture: 
 
 ## 黑色笔触边框
 
-`brush_border.png` 为内置 image_gen 生成的透明 PNG 独立叠加层；`brush_preview.png` 为 Godot 实际组合预览。中心与角落 alpha 均为 0；纸纹和类型符号不烘焙进边框。边框在正方形中的六边形高度约占 92%，绘制时叠加正方形尺寸为图格高度 / 0.92。游戏交互仍按规则六边形判断，不依赖笔触透明度。
+`brush_border.png` 为内置 image_gen 生成的透明 PNG 独立叠加层；旧组合预览已清理，边框本体保留。中心与角落 alpha 均为 0；纸纹和类型符号不烘焙进边框。边框在正方形中的六边形高度约占 92%，绘制时叠加正方形尺寸为图格高度 / 0.92。游戏交互仍按规则六边形判断，不依赖笔触透明度。
 
 完整生成提示词：
 

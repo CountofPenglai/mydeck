@@ -1,0 +1,1558 @@
+{
+  "date": "2026-10-04",
+  "source_commit": "36dad4524a725a13fb921c9758f09493f35f6926",
+  "archive_root_relative_to_project": "../art_source_archive/2026-10-04",
+  "resize_to": [
+    512,
+    768
+  ],
+  "resize_paths": [
+    "assets/art/portraits/chapter_one/abyss_scale_portrait.png",
+    "assets/art/portraits/chapter_one/bandit_blade_portrait.png",
+    "assets/art/portraits/chapter_one/bandit_bow_portrait.png",
+    "assets/art/portraits/chapter_one/fish_champion_portrait.png",
+    "assets/art/portraits/chapter_one/fish_priest_portrait.png",
+    "assets/art/portraits/chapter_one/harpoon_fish_portrait.png",
+    "assets/art/portraits/chapter_one/high_priest_portrait.png",
+    "assets/art/portraits/chapter_one/hungry_fish_portrait.png",
+    "assets/art/portraits/chapter_one/kraken_portrait.png",
+    "assets/art/portraits/chapter_one/unclean_one_portrait.png",
+    "assets/art/portraits/chapter_two/blood_construct_inverted_portrait.png",
+    "assets/art/portraits/chapter_two/blood_construct_portrait.png",
+    "assets/art/portraits/chapter_two/corrupt_heart_veil_phase_two_portrait.png",
+    "assets/art/portraits/chapter_two/corrupt_heart_veil_portrait.png",
+    "assets/art/portraits/chapter_two/creation_shard_portrait.png",
+    "assets/art/portraits/chapter_two/field_priest_portrait.png",
+    "assets/art/portraits/chapter_two/flesh_spawn_portrait.png",
+    "assets/art/portraits/chapter_two/fortress_crossbow_portrait.png",
+    "assets/art/portraits/chapter_two/gray_bastion_paladin_portrait.png",
+    "assets/art/portraits/chapter_two/gray_shield_guard_portrait.png",
+    "assets/art/portraits/chapter_two/holy_bastion_commander_portrait.png",
+    "assets/art/portraits/chapter_two/holy_spearman_portrait.png",
+    "assets/art/portraits/chapter_two/military_god_remains_portrait.png",
+    "assets/art/portraits/chapter_two/punishment_knight_portrait.png",
+    "assets/art/portraits/chapter_two/standard_bearer_portrait.png",
+    "assets/art/portraits/chapter_two/triumph_statue_portrait.png",
+    "assets/art/portraits/melee_marauder_portrait.png",
+    "assets/art/portraits/ranged_cultist_portrait.png"
+  ],
+  "records": [
+    {
+      "source": "assets/art/battle_units/chapter_one/abyss_scale_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/abyss_scale_battle_raw.png",
+      "action": "move",
+      "bytes": 2632774,
+      "sha256": "0df431f2320f88c47bb05d1757f8938a1b993e6d8a875f88e33917d0accc9e86"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/abyss_scale_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/abyss_scale_battle_raw.png.import",
+      "action": "move",
+      "bytes": 1006,
+      "sha256": "2750a169c798f7eb3343a44e936f8c9d1b2fada1b9fcc6ac1a3c178833275131"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/fish_champion_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/fish_champion_battle_raw.png",
+      "action": "move",
+      "bytes": 2769244,
+      "sha256": "f42d6d5cd79265a83deb76ea635df45535ccfe170e996611131e210e0e595bfe"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/fish_champion_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/fish_champion_battle_raw.png.import",
+      "action": "move",
+      "bytes": 1012,
+      "sha256": "d631ed21aca289fc50c203c57e15e9ab267b2b5f936ea93c47796e9754709d35"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/harpoon_fish_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/harpoon_fish_battle_raw.png",
+      "action": "move",
+      "bytes": 2714547,
+      "sha256": "8a98b942ac97738d21d43725a6eb4db8a8a1bdfd80094a351df49a0b69e9a8e5"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/harpoon_fish_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/harpoon_fish_battle_raw.png.import",
+      "action": "move",
+      "bytes": 1009,
+      "sha256": "5c2090fec302edf5aa78018a50d008fb8a1480b64a68282b6762973f0d2af196"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/high_priest_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/high_priest_battle_raw.png",
+      "action": "move",
+      "bytes": 2638982,
+      "sha256": "ac09f7c7195a2da0e5d64011250e2f9ac5f6dafdd21034d4f0b8da241e6bd77e"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/high_priest_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/high_priest_battle_raw.png.import",
+      "action": "move",
+      "bytes": 1006,
+      "sha256": "a838dfa3ac76fb6476e9475e3cbd3b5e12421d0355efee99c02f148c94fa8216"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/hungry_fish_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/hungry_fish_battle_raw.png",
+      "action": "move",
+      "bytes": 2678688,
+      "sha256": "1cb18e9d8d344cc206a385ee95439af6bdc258a40f15c4bdc624272741bf8765"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/hungry_fish_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/hungry_fish_battle_raw.png.import",
+      "action": "move",
+      "bytes": 1005,
+      "sha256": "faba9d240555e011436a1101d8e03e49d1ab0f13f1e5b408820ad778b6701c6c"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/kraken_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/kraken_battle_raw.png",
+      "action": "move",
+      "bytes": 2956259,
+      "sha256": "00dc247ddd64f2b2eb3c3f734e41e8c0033ff43b5bcfd79793d88cfec3b47154"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/kraken_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/kraken_battle_raw.png.import",
+      "action": "move",
+      "bytes": 991,
+      "sha256": "b78a20a4ed43e3d5c2ff25e311975363837bad1bcc75958af56c474f87beda63"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/unclean_one_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/unclean_one_battle_raw.png",
+      "action": "move",
+      "bytes": 2108680,
+      "sha256": "c420d8dc41ccbd5e85404b09090b9ab66b24297d69d0b724761e300338801edc"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/unclean_one_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/chapter_one/unclean_one_battle_raw.png.import",
+      "action": "move",
+      "bytes": 1006,
+      "sha256": "a28add1d8b4de49982402ee3ac7e17c5ef00aed6170fe34296fddc8f743cc5ff"
+    },
+    {
+      "source": "assets/art/battle_units/druid_mira_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/druid_mira_battle_raw.png",
+      "action": "move",
+      "bytes": 2833077,
+      "sha256": "7dd225a7b4750293512f13aa06a566f4893b462ab4cf17a005d38300084b0626"
+    },
+    {
+      "source": "assets/art/battle_units/druid_mira_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/druid_mira_battle_raw.png.import",
+      "action": "move",
+      "bytes": 991,
+      "sha256": "f627f2ae3773914e9f35adfd35989e62947e5758334ef7b4e92e803fd8c1affb"
+    },
+    {
+      "source": "assets/art/battle_units/melee_marauder_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/melee_marauder_battle_raw.png",
+      "action": "move",
+      "bytes": 2682116,
+      "sha256": "b8809f5af1cf303294b0152c265e5acb8ecca722e8eaf77a17e4a9b869493de7"
+    },
+    {
+      "source": "assets/art/battle_units/melee_marauder_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/melee_marauder_battle_raw.png.import",
+      "action": "move",
+      "bytes": 1003,
+      "sha256": "61c085bec52c6e6ea1fba95d27d1c4da438b7f18e64207541ea9ab237e972a24"
+    },
+    {
+      "source": "assets/art/battle_units/ranged_cultist_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/ranged_cultist_battle_raw.png",
+      "action": "move",
+      "bytes": 2896660,
+      "sha256": "1d8492594d80426dd15f729e98ebee19224388741aa04a3ee629ffdb530ed45b"
+    },
+    {
+      "source": "assets/art/battle_units/ranged_cultist_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/ranged_cultist_battle_raw.png.import",
+      "action": "move",
+      "bytes": 1002,
+      "sha256": "a080b1ce7d1a79fdcbce1ee996ab74127a5443477752fbadbc58b8a685b0e701"
+    },
+    {
+      "source": "assets/art/battle_units/ranger_lina_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/ranger_lina_battle_raw.png",
+      "action": "move",
+      "bytes": 2837467,
+      "sha256": "5a767d03f0745d34de69a738709e3ea412389405696c52eed858d052ed5bc47a"
+    },
+    {
+      "source": "assets/art/battle_units/ranger_lina_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/ranger_lina_battle_raw.png.import",
+      "action": "move",
+      "bytes": 994,
+      "sha256": "c65c8c290c28c562221edd168f26859a20546fa7c08ce284598bcd8f0cf62b8c"
+    },
+    {
+      "source": "assets/art/battle_units/warrior_alan_battle_raw.png",
+      "archive": "generation_sources/assets/art/battle_units/warrior_alan_battle_raw.png",
+      "action": "move",
+      "bytes": 2942569,
+      "sha256": "e34bb88391bb4f5af47c28bb41d6ee280aed6864e917fbd154898c8b7aee3775"
+    },
+    {
+      "source": "assets/art/battle_units/warrior_alan_battle_raw.png.import",
+      "archive": "generation_sources/assets/art/battle_units/warrior_alan_battle_raw.png.import",
+      "action": "move",
+      "bytes": 997,
+      "sha256": "59a29febe7bb05c400c5e0aac25abfda7b1493dc902b17d12240548d592d506e"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/abyss_scale_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/abyss_scale_portrait_raw.png",
+      "action": "move",
+      "bytes": 2973230,
+      "sha256": "213113e718d0de171109c315043587ecf0e0228cbefd7bc8038709ace40cd100"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/abyss_scale_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/abyss_scale_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1009,
+      "sha256": "836b8a09bb73fabd14559f2233a4fd736a5ddcef352a34c6f6baf639fb3fafcd"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/bandit_pair_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/bandit_pair_portrait_raw.png",
+      "action": "move",
+      "bytes": 2764747,
+      "sha256": "142aadd5b1169e271f80fd9616707a0fa6fffa0f456a12fe7651c8806d74b5e5"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/bandit_pair_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/bandit_pair_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1008,
+      "sha256": "838ca257a6048578eb3508b4c6f47c70d96b2275c151e6d437cd168ad677be93"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/fish_champion_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/fish_champion_portrait_raw.png",
+      "action": "move",
+      "bytes": 3010187,
+      "sha256": "f1bf48d3df5a35081482c8f5a097e1d061caaa0f410235defd42e5a0edf1d2f2"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/fish_champion_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/fish_champion_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1015,
+      "sha256": "9b1d6d3880efe7c6ad774dc0cfb21cd65f5bf72baf44992b22310db5415eca32"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/fish_priest_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/fish_priest_portrait_raw.png",
+      "action": "move",
+      "bytes": 2620832,
+      "sha256": "70a5af1d9f5f4fb95520ea5f057d63a7ca7399d67bbe5ef2cae0c2e32c800ddc"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/fish_priest_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/fish_priest_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1008,
+      "sha256": "fecb5eaf60159e4f188a3709e8fe7ca081273a8a845580512bf961ef23d3b1ee"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/harpoon_fish_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/harpoon_fish_portrait_raw.png",
+      "action": "move",
+      "bytes": 3054191,
+      "sha256": "9fd0f3a0f3dfcc55bbd7229ab8416fd7ad67c616761594d094574eace2285d66"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/harpoon_fish_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/harpoon_fish_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1012,
+      "sha256": "954581316edac48e06f30bcc689b5e94db7223df18e02774e72be76184572668"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/high_priest_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/high_priest_portrait_raw.png",
+      "action": "move",
+      "bytes": 2971166,
+      "sha256": "d2603cec4c279b01a0b55d79a1ec94b1b9d825e16748006b0b8f6c15b9b6dec9"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/high_priest_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/high_priest_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1009,
+      "sha256": "59dc5eb3cde4398e25a6f553ea54b793f5acca2da420a6773f95787338ef7891"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/hungry_fish_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/hungry_fish_portrait_raw.png",
+      "action": "move",
+      "bytes": 2912611,
+      "sha256": "0ed0d4ab5786f7314bc58f39f9abc60cc3ccabd3f50a0149f6ef97bc259b6ed7"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/hungry_fish_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/hungry_fish_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1008,
+      "sha256": "e3a36ce1c0ad39ce8ad57fd4f317435093fdad458d9989776eced777fb3929b5"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/kraken_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/kraken_portrait_raw.png",
+      "action": "move",
+      "bytes": 2757488,
+      "sha256": "69fb978e236f00c96396ddbaca429bcf77dcf313cf39c178caf6d62f80c41807"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/kraken_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/kraken_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 994,
+      "sha256": "cda171e1205a6fe989f3bca3449436d5f0674c5aa4e3e0330c1b3454eab84bf2"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/unclean_one_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/unclean_one_portrait_raw.png",
+      "action": "move",
+      "bytes": 2363270,
+      "sha256": "dcb0154383d2557fda9f351c3df8c6f8ddbdf60169b71befec3c49dff92ae3cc"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/unclean_one_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/chapter_one/unclean_one_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1009,
+      "sha256": "9c9cf6538b92aa0f898ab8a3e91d620dbeea3702e8c98f5f0aaf0b1bf3655528"
+    },
+    {
+      "source": "assets/art/portraits/druid_mira_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/druid_mira_portrait_raw.png",
+      "action": "move",
+      "bytes": 2732414,
+      "sha256": "83d682e793fa4479f92fa821acfc83d1aaf1dac54c64ea37ecdbbf5e28de3af3"
+    },
+    {
+      "source": "assets/art/portraits/druid_mira_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/druid_mira_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 994,
+      "sha256": "170af68619a7693ed7fa54f3220af8dd23ff8f7d576a4e83c35e721d390e7ec0"
+    },
+    {
+      "source": "assets/art/portraits/melee_marauder_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/melee_marauder_portrait_raw.png",
+      "action": "move",
+      "bytes": 2597034,
+      "sha256": "0f2b1bfb8528dd68bc1616debc8f586b27181b01f5c805bb01ec0a28209611ce"
+    },
+    {
+      "source": "assets/art/portraits/melee_marauder_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/melee_marauder_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1006,
+      "sha256": "0b1cd4322966618bb03607b6311c9fe562ba192e500a1590afd4161eb71d72c1"
+    },
+    {
+      "source": "assets/art/portraits/ranged_cultist_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/ranged_cultist_portrait_raw.png",
+      "action": "move",
+      "bytes": 2635784,
+      "sha256": "bcec98338ebacc778c3e29f87b00ca28eb72948d3a179f27895ca3e2c3362011"
+    },
+    {
+      "source": "assets/art/portraits/ranged_cultist_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/ranged_cultist_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1006,
+      "sha256": "b899308c30fecf137d74dc0dad91ebae537256c51380053cec321cba245ca0c0"
+    },
+    {
+      "source": "assets/art/portraits/ranger_lina_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/ranger_lina_portrait_raw.png",
+      "action": "move",
+      "bytes": 2784242,
+      "sha256": "608e0713c8c1a59452a24895d422938c9672775e3c7f91b7aee0567f843f73d3"
+    },
+    {
+      "source": "assets/art/portraits/ranger_lina_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/ranger_lina_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 997,
+      "sha256": "19b5556c4c731e86306d4895265664557b47bba488c5ba928d41126722bd2fa5"
+    },
+    {
+      "source": "assets/art/portraits/warrior_alan_portrait_raw.png",
+      "archive": "generation_sources/assets/art/portraits/warrior_alan_portrait_raw.png",
+      "action": "move",
+      "bytes": 2723939,
+      "sha256": "fc26a6bb0014a53458e69014cf4020a2e57ab762c60db5ae833d5a726c04661c"
+    },
+    {
+      "source": "assets/art/portraits/warrior_alan_portrait_raw.png.import",
+      "archive": "generation_sources/assets/art/portraits/warrior_alan_portrait_raw.png.import",
+      "action": "move",
+      "bytes": 1000,
+      "sha256": "60501fca0d299ca1e346e24f62c43c229b533a1c16e60d832da28ae4117e702e"
+    },
+    {
+      "source": "assets/art/ui/ap_slot_frame_raw.png",
+      "archive": "generation_sources/assets/art/ui/ap_slot_frame_raw.png",
+      "action": "move",
+      "bytes": 2547602,
+      "sha256": "0a9c792d14578fab3d5c87904c368a0cd86808066f931192cd522ae288c1ffe3"
+    },
+    {
+      "source": "assets/art/ui/ap_slot_frame_raw.png.import",
+      "archive": "generation_sources/assets/art/ui/ap_slot_frame_raw.png.import",
+      "action": "move",
+      "bytes": 969,
+      "sha256": "f9d9f1735623330010d37c3a3c714b2410ea05eb09c99415429305f643eb7de3"
+    },
+    {
+      "source": "assets/art/ui/battle_bottom_hud_raw.png",
+      "archive": "generation_sources/assets/art/ui/battle_bottom_hud_raw.png",
+      "action": "move",
+      "bytes": 2130295,
+      "sha256": "8bfd4e5d3b478f66b4e269a2ca89b2123e608044ede2455d1751525fddfecd23"
+    },
+    {
+      "source": "assets/art/ui/battle_bottom_hud_raw.png.import",
+      "archive": "generation_sources/assets/art/ui/battle_bottom_hud_raw.png.import",
+      "action": "move",
+      "bytes": 981,
+      "sha256": "9e71218afea23f7c6950afd75a2be114eed679c216e1ad54fe633d0c648b342a"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/command_icons_raw.png",
+      "archive": "generation_sources/assets/art/ui/battle_hud/command_icons_raw.png",
+      "action": "move",
+      "bytes": 2288175,
+      "sha256": "26bae4764e576f7506df3cc252dd4d63a0415f72b32c0f33efa09a07fcc25dba"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/command_icons_raw.png.import",
+      "archive": "generation_sources/assets/art/ui/battle_hud/command_icons_raw.png.import",
+      "action": "move",
+      "bytes": 980,
+      "sha256": "7759a1c80eae6b666065070b657693371b1d45dbc7f3fcdec455fef90d91c207"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/current_unit_ring_raw.png",
+      "archive": "generation_sources/assets/art/ui/battle_hud/current_unit_ring_raw.png",
+      "action": "move",
+      "bytes": 2158364,
+      "sha256": "7f4037fcd64118d37147c6cdf15230bffe8e8d9c12eb7f3bbdaa403c2b215a92"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/current_unit_ring_raw.png.import",
+      "archive": "generation_sources/assets/art/ui/battle_hud/current_unit_ring_raw.png.import",
+      "action": "move",
+      "bytes": 991,
+      "sha256": "9743eedf01d1a8024e7d6586d1bada98d08be76a9ab5cd9651fbc1f797baa968"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_ally_frame_raw.png",
+      "archive": "generation_sources/assets/art/ui/battle_hud/turn_ally_frame_raw.png",
+      "action": "move",
+      "bytes": 2291291,
+      "sha256": "ba0f3ab2d6d274d136c7740e71e49f0baeb1c4c1349009017d2da825cdcadd19"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_ally_frame_raw.png.import",
+      "archive": "generation_sources/assets/art/ui/battle_hud/turn_ally_frame_raw.png.import",
+      "action": "move",
+      "bytes": 986,
+      "sha256": "d1ec353d341aaafdfed5c1129324c7e8ed7992141bc1a976e0af0e69591cd576"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_enemy_frame_raw.png",
+      "archive": "generation_sources/assets/art/ui/battle_hud/turn_enemy_frame_raw.png",
+      "action": "move",
+      "bytes": 1963646,
+      "sha256": "2c5f47e5984fd03de3b25f1fac3b7e85375d747c005903e41b7a7ae9d0067121"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_enemy_frame_raw.png.import",
+      "archive": "generation_sources/assets/art/ui/battle_hud/turn_enemy_frame_raw.png.import",
+      "action": "move",
+      "bytes": 988,
+      "sha256": "bf3e9834c11f6bdb9852b998f98aa469372ee28cbc8da7da5aa8ec246a7fa713"
+    },
+    {
+      "source": "assets/art/ui/deck_button_raw.png",
+      "archive": "generation_sources/assets/art/ui/deck_button_raw.png",
+      "action": "move",
+      "bytes": 2747863,
+      "sha256": "d9b83806ba57b1929736ecf06e63c8664a27105ffa020fda5c566eff0038a10b"
+    },
+    {
+      "source": "assets/art/ui/deck_button_raw.png.import",
+      "archive": "generation_sources/assets/art/ui/deck_button_raw.png.import",
+      "action": "move",
+      "bytes": 963,
+      "sha256": "729bb5880f3b2031ef7b76fbdd342f36342b189ac368f619538ad434dda3ceb9"
+    },
+    {
+      "source": "assets/art/ui/hand_card_slot_raw.png",
+      "archive": "generation_sources/assets/art/ui/hand_card_slot_raw.png",
+      "action": "move",
+      "bytes": 3134185,
+      "sha256": "f0a3195f3c82f50c5d0d6f288ff137843572452b7572f176358fa13f9f292c2f"
+    },
+    {
+      "source": "assets/art/ui/hand_card_slot_raw.png.import",
+      "archive": "generation_sources/assets/art/ui/hand_card_slot_raw.png.import",
+      "action": "move",
+      "bytes": 972,
+      "sha256": "1f02d1bff50ec46a758a81db3b90c2382d36e5e3686a2873930644bb4462d3d7"
+    },
+    {
+      "source": "assets/art/ui/small_action_button_raw.png",
+      "archive": "generation_sources/assets/art/ui/small_action_button_raw.png",
+      "action": "move",
+      "bytes": 2943057,
+      "sha256": "b4562669b343fc44b86517958d0c1d199c732fd6f32d1b6c56d5b985a970a285"
+    },
+    {
+      "source": "assets/art/ui/small_action_button_raw.png.import",
+      "archive": "generation_sources/assets/art/ui/small_action_button_raw.png.import",
+      "action": "move",
+      "bytes": 987,
+      "sha256": "7fb8b1e3a2baa927d06dd48f944f95479cbfb309b484ef28195828ae8476dd64"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/brush_preview.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 205438,
+      "sha256": "3f387bbb2cabdd49c6248c74f255c2843b5cb8493bfc6bcfeb7b75af3e423357"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/brush_preview.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 974,
+      "sha256": "00eca117904197d00452053af8f3ed7baab37165174ca13520fdb4eadaf6d16c"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/preview.html",
+      "archive": null,
+      "action": "delete",
+      "bytes": 3174,
+      "sha256": "9308a503dabb1324c75b5cc2aead39acb530b9bf44a66dad9f0b588bbb72921b"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/preview.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 205098,
+      "sha256": "7858fa69b9d3ebbd0c7dbafba2a22c3706dc3fd57db55176f67ce1ba90aaf4c8"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/preview.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 956,
+      "sha256": "fa0d383913a1b3bf47a916e049be7570c1a67d9ff66fffe74a7fb4f56128b9b2"
+    },
+    {
+      "source": "assets/art/battlefields/ruined_keep_courtyard.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 3220689,
+      "sha256": "1c86b0d9fc3df15c584b6916a0721cfaa373549ab9856b09a9b8a9984eda4afd"
+    },
+    {
+      "source": "assets/art/battlefields/ruined_keep_courtyard.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 991,
+      "sha256": "0b6af4bee6c451af125a22ae5426bf3f206a2173e4a5d3fa781ca65e7aabb31d"
+    },
+    {
+      "source": "assets/art/cards/tactical/druid_moonlit_mend.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 2306360,
+      "sha256": "867e27f30336d0ef1c355ae537faa925b702bbfa58708852d1f57dcdb28b4c48"
+    },
+    {
+      "source": "assets/art/cards/tactical/druid_moonlit_mend.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 983,
+      "sha256": "8c7f2d9b8f78fb72328d74fa6fd225c66fcaf0eeab52147107a10aabd022eac8"
+    },
+    {
+      "source": "assets/art/enemies/chapter_one_monsters.svg",
+      "archive": null,
+      "action": "delete",
+      "bytes": 2326,
+      "sha256": "646bdc151e39c29fa307cb7967b269a7fe350dc53560bbf82a710a615a5b8c3b"
+    },
+    {
+      "source": "assets/art/enemies/chapter_one_monsters.svg.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 1080,
+      "sha256": "4df0100e6bd06b2fde3ef29e69957a05a4c47b7671dfd4718f581eb856c5ffd7"
+    },
+    {
+      "source": "assets/art/enemies/melee_marauder.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 2608310,
+      "sha256": "6343448a9ca76fb54c610dfbb62a616378fbf6b26490c2c1ce0e144e98521dd7"
+    },
+    {
+      "source": "assets/art/enemies/melee_marauder.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 965,
+      "sha256": "204f48a67424656a0bacf288a6e40f1609a5ae19811d959dd0c0173208f000d7"
+    },
+    {
+      "source": "assets/art/enemies/ranged_cultist.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 2672651,
+      "sha256": "39ff51692e3f4f858891176bf1c9c64e5acf4d37ced7eb1aea4a9499f6aaf5a2"
+    },
+    {
+      "source": "assets/art/enemies/ranged_cultist.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 965,
+      "sha256": "b0c2e14f1526ad5aa7b1af723458d86ab6f5887827351a63bf9e6f185693e82c"
+    },
+    {
+      "source": "assets/art/ui/ap_orb_full.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 10303,
+      "sha256": "031a6372ebe5a79eadfc72771e70bfb876a78b1093486cdccb6745f58e7365ad"
+    },
+    {
+      "source": "assets/art/ui/ap_orb_full.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 951,
+      "sha256": "e0b1d5ebb7872ed3871c02fd25b91694faa2f0a3401ec07369c26ac0d374cc16"
+    },
+    {
+      "source": "assets/art/ui/ap_slot_frame-pre-brighten.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 153051,
+      "sha256": "1424a82a5c93cf376ff490b01b7c7dc6037f96f6c32a477f5e76e004b341df3d"
+    },
+    {
+      "source": "assets/art/ui/ap_slot_frame-pre-brighten.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 996,
+      "sha256": "9fd82772e9cd6bb907c041168f2c39ec30ea8746791ffd472f07f64d176e9963"
+    },
+    {
+      "source": "assets/art/ui/ap_slot_frame.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 152831,
+      "sha256": "49d9eb4971f9e496bb018b6d4d0a9bd1d746005fe6d40eeb6e5342b492882920"
+    },
+    {
+      "source": "assets/art/ui/ap_slot_frame.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 957,
+      "sha256": "99db471a66270c092515cbba39cb6aedc0f2390326babde9735a4f5929f6de17"
+    },
+    {
+      "source": "assets/art/ui/battle_bottom_hud-pre-brighten.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 563913,
+      "sha256": "272923ffdc8abe635cc75f1eb713dd7f81c800344c599ca6d128418568a9f62d"
+    },
+    {
+      "source": "assets/art/ui/battle_bottom_hud-pre-brighten.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 1007,
+      "sha256": "b9901faf5729e276c4dc0dc734bd83b0fe43bd87c6e9ba97257aa870de9332ca"
+    },
+    {
+      "source": "assets/art/ui/battle_bottom_hud.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 559971,
+      "sha256": "311b3c5103907fbf750b2ea683faaf9851e738b1eece7524875f64885ced1303"
+    },
+    {
+      "source": "assets/art/ui/battle_bottom_hud.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 969,
+      "sha256": "2100d29de80a72610b471d412c58b28c9ebe85ab8094618ec65627bf0f2d6d42"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/bottom_wood_panel.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 2646384,
+      "sha256": "702e9b441981b9f15ee4f7c09bc212bd78c4dd6a97b850ee41418e53458ca1d0"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/bottom_wood_panel.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 980,
+      "sha256": "e811bb0385ef43e07e31452469811a425c990b8d67c72902780d4fe69a5ae173"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/command_icons.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 2180490,
+      "sha256": "503f19480ff516cebbe5b541faaec4d7b52c7998adba532dbf4e273210bcf918"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/command_icons.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 967,
+      "sha256": "8aed8add4360d9004b94572fc3baf88fbbb707f0bd4136bae5e15b5b2319065a"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/current_unit_ring.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 1661360,
+      "sha256": "4e8b16137a9544432c2ce6a4f169a4164fefba55b1dabc13919a02bbde37fd1f"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/current_unit_ring.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 980,
+      "sha256": "f1d9dc1553383c4d8b0f3cb662210e82508147c5a5876d83ddac673f94398186"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/detail_frame.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 2943281,
+      "sha256": "5125a7c5cc80101fab478845661cd783c85e81094bf6523067e99115dd983ec9"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/detail_frame.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 965,
+      "sha256": "1c23fe47db6cdcd17ee04405754e7599e5798aa387cf51fae44427c993b14546"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/panel_frame.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 2847182,
+      "sha256": "b5e24dd38b057a9a4bc997691a60e7dcf4bee2886b334c52e2658c15dd5bf1ad"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/panel_frame.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 962,
+      "sha256": "5c418f51a5f7b64b69d4eef8052568e85df37a3b3780eca26899674839268648"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_ally_frame.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 1905655,
+      "sha256": "c897b1282235dcb8e3ec8b8b1a869dd391a379ee39f0bbb28c8c410dafc0791b"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_ally_frame.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 973,
+      "sha256": "29a30a233878bec8ed166ed717796fe9d8bd231e59b988a0592724eb18566b7b"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_enemy_frame.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 1402496,
+      "sha256": "aaea55506dafb2a4d47516b9ba38d2113d1396cc94822278676a81bef5f943bf"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_enemy_frame.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 977,
+      "sha256": "cffe5481af25125e1ad38bdc27be77fd9cbb262188593f9889ecd7b1159a05df"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_order_rail.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 1000836,
+      "sha256": "50e5c4d4753aac3957154a3bc233db76ec2e4b3cee1c541ed35f5aaefe733079"
+    },
+    {
+      "source": "assets/art/ui/battle_hud/turn_order_rail.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 974,
+      "sha256": "161c354a3b26955ed180d7601bbf1519846563a50516291d57fba8dbc1d4a85d"
+    },
+    {
+      "source": "assets/art/ui/deck_button-pre-brighten.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 134601,
+      "sha256": "85f1142063661fc6ff47dbbd65eece3f92c53ce05dce69c8f3504496e8bcc567"
+    },
+    {
+      "source": "assets/art/ui/deck_button-pre-brighten.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 990,
+      "sha256": "92a56d332ac31bb8d9759227f5cc751459e1cf9082c1ff113eef5ba1e04e4231"
+    },
+    {
+      "source": "assets/art/ui/deck_button.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 134294,
+      "sha256": "6892b408ec7a1faf4027f454ac6422bad7508b544ce1fe2c1c90ae4ea7ca4927"
+    },
+    {
+      "source": "assets/art/ui/deck_button.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 951,
+      "sha256": "5d630775051c55b32f4eba84188df40c4bda8165d37db10655c1ef01d1bbb160"
+    },
+    {
+      "source": "assets/art/ui/discard_button.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 88594,
+      "sha256": "eac842aea2bb8d2ebff070f548f21697afbe5e9c3e0fbf9b3612cb59cf81bfca"
+    },
+    {
+      "source": "assets/art/ui/discard_button.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 960,
+      "sha256": "ca437b9895aa327e5c144b6878cdb849ab1670095212569f99ad5668a71f1aa5"
+    },
+    {
+      "source": "assets/art/ui/hand_card_slot-pre-brighten.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 213615,
+      "sha256": "0c59039bee2885c362dc6a89cac3893a31b0c68752c59080c886869e7955c94f"
+    },
+    {
+      "source": "assets/art/ui/hand_card_slot-pre-brighten.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 999,
+      "sha256": "7c0a2b08f1a78a406ad676509f435549da0a264ee2251e3c3ce342e811cf65fc"
+    },
+    {
+      "source": "assets/art/ui/hand_card_slot.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 208705,
+      "sha256": "9995bf79a8c248eaf9b31bfedcf658dd426d96eed4de4174f97a4029f234b581"
+    },
+    {
+      "source": "assets/art/ui/hand_card_slot.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 960,
+      "sha256": "9cdeedc3d2e18826881e2b7f1a6ebff6c23b519ec38357331ee10011c04dfde1"
+    },
+    {
+      "source": "assets/art/ui/small_action_button-pre-brighten.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 131583,
+      "sha256": "065bce9221cf1a7bc7eec176684e37ae8194a787a6b22883ebcde954fd098400"
+    },
+    {
+      "source": "assets/art/ui/small_action_button-pre-brighten.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 1013,
+      "sha256": "4991035d061d0078784f9804bc1b1c94291d09e07ef6628c6899f562b5c9adbf"
+    },
+    {
+      "source": "assets/art/ui/small_action_button.png",
+      "archive": null,
+      "action": "delete",
+      "bytes": 131529,
+      "sha256": "35fe2668667bc1828691fe8843c9cf72d65790a41cc8e33326bd3f87cda27f64"
+    },
+    {
+      "source": "assets/art/ui/small_action_button.png.import",
+      "archive": null,
+      "action": "delete",
+      "bytes": 975,
+      "sha256": "17d5d0f83cc72962046dc03b1a732ea9e1d21ae46c56f3f8e3a48fc5a729ccc8"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/abyss_scale_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/abyss_scale_portrait.png",
+      "action": "backup",
+      "bytes": 2973230,
+      "sha256": "213113e718d0de171109c315043587ecf0e0228cbefd7bc8038709ace40cd100"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/abyss_scale_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/abyss_scale_portrait.png.import",
+      "action": "backup",
+      "bytes": 997,
+      "sha256": "dc2d2de8ee8bc23d35ad722cedf29af72baa21ebbe856d9cd5c2faa638b14063"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/bandit_blade_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/bandit_blade_portrait.png",
+      "action": "backup",
+      "bytes": 2726499,
+      "sha256": "8ab3b6f8160563b4df7f6d26a995297e908ca48c725ba0008a9a44a24d5f36dc"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/bandit_blade_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/bandit_blade_portrait.png.import",
+      "action": "backup",
+      "bytes": 1000,
+      "sha256": "f09546bfc1a60d018e1aec7946c59dc24fed2108d0e0049ca825e68f854d2250"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/bandit_bow_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/bandit_bow_portrait.png",
+      "action": "backup",
+      "bytes": 2667563,
+      "sha256": "2fdf7d3d69e45fb5c0b4df66dd76a96854ff8b602d025b0b18af0f59bfd65c8c"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/bandit_bow_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/bandit_bow_portrait.png.import",
+      "action": "backup",
+      "bytes": 994,
+      "sha256": "68eb95343c1b91c0c28c6ec356d3ec63493b5f2e89fa5758a1ff908913f8d6fb"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/fish_champion_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/fish_champion_portrait.png",
+      "action": "backup",
+      "bytes": 3010187,
+      "sha256": "f1bf48d3df5a35081482c8f5a097e1d061caaa0f410235defd42e5a0edf1d2f2"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/fish_champion_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/fish_champion_portrait.png.import",
+      "action": "backup",
+      "bytes": 1002,
+      "sha256": "893a7efeec739be39a2bdb41f9ca77bab23ba1844ef53d2594df875dc2bd5703"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/fish_priest_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/fish_priest_portrait.png",
+      "action": "backup",
+      "bytes": 2620832,
+      "sha256": "70a5af1d9f5f4fb95520ea5f057d63a7ca7399d67bbe5ef2cae0c2e32c800ddc"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/fish_priest_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/fish_priest_portrait.png.import",
+      "action": "backup",
+      "bytes": 997,
+      "sha256": "0dd33c555ef09f2fe78e8a8e5696766d01d73116e4ca7d3f42a207aee905ba8c"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/harpoon_fish_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/harpoon_fish_portrait.png",
+      "action": "backup",
+      "bytes": 3054191,
+      "sha256": "9fd0f3a0f3dfcc55bbd7229ab8416fd7ad67c616761594d094574eace2285d66"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/harpoon_fish_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/harpoon_fish_portrait.png.import",
+      "action": "backup",
+      "bytes": 1000,
+      "sha256": "fa7c3d76ed1c16f2fac9e99ebe6aea32404d84f0b8154834961947ec2669f69e"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/high_priest_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/high_priest_portrait.png",
+      "action": "backup",
+      "bytes": 2971166,
+      "sha256": "d2603cec4c279b01a0b55d79a1ec94b1b9d825e16748006b0b8f6c15b9b6dec9"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/high_priest_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/high_priest_portrait.png.import",
+      "action": "backup",
+      "bytes": 996,
+      "sha256": "01cf2807433e486939bc7cfd439a63c9bf789c459bc19a804b0ea785f855af44"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/hungry_fish_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/hungry_fish_portrait.png",
+      "action": "backup",
+      "bytes": 2912611,
+      "sha256": "0ed0d4ab5786f7314bc58f39f9abc60cc3ccabd3f50a0149f6ef97bc259b6ed7"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/hungry_fish_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/hungry_fish_portrait.png.import",
+      "action": "backup",
+      "bytes": 997,
+      "sha256": "4faa549912398f09f7d024845c987be29f8f3411c3f7ce5b72f7b35640b999af"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/kraken_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/kraken_portrait.png",
+      "action": "backup",
+      "bytes": 2757488,
+      "sha256": "69fb978e236f00c96396ddbaca429bcf77dcf313cf39c178caf6d62f80c41807"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/kraken_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/kraken_portrait.png.import",
+      "action": "backup",
+      "bytes": 982,
+      "sha256": "b76cac5f1be78304858982f439cf789a6fff6e8b4553f696f90abd7432a05877"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/unclean_one_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_one/unclean_one_portrait.png",
+      "action": "backup",
+      "bytes": 2363270,
+      "sha256": "dcb0154383d2557fda9f351c3df8c6f8ddbdf60169b71befec3c49dff92ae3cc"
+    },
+    {
+      "source": "assets/art/portraits/chapter_one/unclean_one_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_one/unclean_one_portrait.png.import",
+      "action": "backup",
+      "bytes": 996,
+      "sha256": "6fa79211267e724b6478757d9745f57b981296102f93ed468fa76430bc5c2a20"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/blood_construct_inverted_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/blood_construct_inverted_portrait.png",
+      "action": "backup",
+      "bytes": 3057836,
+      "sha256": "ee133ab438e4da147f0010e534112f2295c88fd5b574cebc353a341f2ea17c09"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/blood_construct_inverted_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/blood_construct_inverted_portrait.png.import",
+      "action": "backup",
+      "bytes": 1036,
+      "sha256": "e1407260cf3d7af636c35117392e6ac791f3595522ed1b8f11cc316ff27cfc19"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/blood_construct_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/blood_construct_portrait.png",
+      "action": "backup",
+      "bytes": 2692942,
+      "sha256": "fb97e7d5cfaa871d4ca0695c873cd5d7a9c5957ee370568d78907ebeb2852881"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/blood_construct_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/blood_construct_portrait.png.import",
+      "action": "backup",
+      "bytes": 1009,
+      "sha256": "7602950e43548b14d43f33c4d2c086678ca004f0484a948d8b1bf6475cc5c3b1"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/corrupt_heart_veil_phase_two_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/corrupt_heart_veil_phase_two_portrait.png",
+      "action": "backup",
+      "bytes": 2895267,
+      "sha256": "525a5e9e1fd0a822b353418cee4a0730ac758b3eedf4ee9a6110e51d4bb4f51e"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/corrupt_heart_veil_phase_two_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/corrupt_heart_veil_phase_two_portrait.png.import",
+      "action": "backup",
+      "bytes": 1048,
+      "sha256": "8e2aa7f56c78a803fbef6ea5f85c6297500349891bfa02a17ae07a2f9833ac0a"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/corrupt_heart_veil_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/corrupt_heart_veil_portrait.png",
+      "action": "backup",
+      "bytes": 2702142,
+      "sha256": "21781bf22e29d73103b46b2aed0ac1897572c1fb0d2026c9c5bd36aedfa30c70"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/corrupt_heart_veil_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/corrupt_heart_veil_portrait.png.import",
+      "action": "backup",
+      "bytes": 1018,
+      "sha256": "c70af9b9d94f9a4b6dd5c5a467d8d353d218cedaef522334d17ad535d2eab16b"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/creation_shard_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/creation_shard_portrait.png",
+      "action": "backup",
+      "bytes": 3022669,
+      "sha256": "39e879530148f1c88a85bd8c4239011829651d40c4bbe5d2a2067c1154bbdee8"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/creation_shard_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/creation_shard_portrait.png.import",
+      "action": "backup",
+      "bytes": 1006,
+      "sha256": "cb8c591d85358c5a6e2f1c7665deb37ae52358b5095c95914745e12f4fdd5cf3"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/field_priest_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/field_priest_portrait.png",
+      "action": "backup",
+      "bytes": 2489637,
+      "sha256": "a47f8255f33df5c0197f2580b7cdf081016866516d00997dc56a86052e39b2e2"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/field_priest_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/field_priest_portrait.png.import",
+      "action": "backup",
+      "bytes": 1000,
+      "sha256": "ad6d387b45450a5ab97d88314b07c6e07ffdd2a38bec0136cb5e36038f5016b9"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/flesh_spawn_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/flesh_spawn_portrait.png",
+      "action": "backup",
+      "bytes": 2479796,
+      "sha256": "6e7686835994e972b9363f5b5f5589d469b0edda8c6bdd282f4b365fc6013009"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/flesh_spawn_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/flesh_spawn_portrait.png.import",
+      "action": "backup",
+      "bytes": 997,
+      "sha256": "c1d1dbe48c3230ce7d4ba9efb37981f6bbd2d36f44f70756039adbb8df2a75bd"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/fortress_crossbow_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/fortress_crossbow_portrait.png",
+      "action": "backup",
+      "bytes": 2747522,
+      "sha256": "5adf1cf286cf425262a78be6f47e17bcd6602332fca0ee032c7d03edf990d1ea"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/fortress_crossbow_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/fortress_crossbow_portrait.png.import",
+      "action": "backup",
+      "bytes": 1015,
+      "sha256": "6b82b17cd954b1ecae6f057021cb085037c8c938a78231e9eb97c4440ea552a5"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/gray_bastion_paladin_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/gray_bastion_paladin_portrait.png",
+      "action": "backup",
+      "bytes": 3179911,
+      "sha256": "cd960ed708634bff61d109ab0fdc5095d297ccd628e7d8663fc3a33a073f4458"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/gray_bastion_paladin_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/gray_bastion_paladin_portrait.png.import",
+      "action": "backup",
+      "bytes": 1023,
+      "sha256": "13316b94c7bb671eb05194c2e30d15388000f2e5071ea48acf77c7763a46efb2"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/gray_shield_guard_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/gray_shield_guard_portrait.png",
+      "action": "backup",
+      "bytes": 2827750,
+      "sha256": "40d13d8f82e7d0a442423f74a919bcca7f1fb5084ac88a9e297632bdcab35269"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/gray_shield_guard_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/gray_shield_guard_portrait.png.import",
+      "action": "backup",
+      "bytes": 1015,
+      "sha256": "877f4ecd7094b3a2f1b0de3df3fcdf37c39d0b7e4251a588c92d15aa9608a3fb"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/holy_bastion_commander_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/holy_bastion_commander_portrait.png",
+      "action": "backup",
+      "bytes": 2589189,
+      "sha256": "567c68b0743d14dfcf7bfb9fb69faf90ba82737dc104f8ffde42d1bd0e4c7d47"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/holy_bastion_commander_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/holy_bastion_commander_portrait.png.import",
+      "action": "backup",
+      "bytes": 1030,
+      "sha256": "05069fc27c7ee82fbecb7276242c300148ea406bb8c42a4bea2e36e0fbe2a14e"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/holy_spearman_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/holy_spearman_portrait.png",
+      "action": "backup",
+      "bytes": 2613754,
+      "sha256": "402f597f7ee1a3e078e69d4844ac515ee6daed8b1f710bd3eba7124baa7679a9"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/holy_spearman_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/holy_spearman_portrait.png.import",
+      "action": "backup",
+      "bytes": 1002,
+      "sha256": "1c7da3fb962c5deff993d0fca188b89db077b3cf6d63facd6650e3efe018fe0d"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/military_god_remains_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/military_god_remains_portrait.png",
+      "action": "backup",
+      "bytes": 3285555,
+      "sha256": "734897dbfacd14480c7f47e150d32dea46b569054c9dfc8452d297edbacd079f"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/military_god_remains_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/military_god_remains_portrait.png.import",
+      "action": "backup",
+      "bytes": 1024,
+      "sha256": "69b032653601d6f460a8a02cb50ab6b2495c45e65bf97c0a3be62b4141af0b43"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/punishment_knight_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/punishment_knight_portrait.png",
+      "action": "backup",
+      "bytes": 3178894,
+      "sha256": "fe653f43b4ccfa7fc7b12dc65fbda120fb9261f68a4c5a2ac5babb56ab41aa2f"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/punishment_knight_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/punishment_knight_portrait.png.import",
+      "action": "backup",
+      "bytes": 1015,
+      "sha256": "29c320ee2f5d76ae68cd7dfe7352204564ddf2829b317c22f933b35ab067314a"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/standard_bearer_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/standard_bearer_portrait.png",
+      "action": "backup",
+      "bytes": 2597037,
+      "sha256": "3b3b274186b5cef68727262227207ce374850645953160c58b9f2b03e2a9cc37"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/standard_bearer_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/standard_bearer_portrait.png.import",
+      "action": "backup",
+      "bytes": 1009,
+      "sha256": "d868cece5e900f47c9ba970450a373e35f633bcd7d8c5dfc85dc3696d68926bb"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/triumph_statue_portrait.png",
+      "archive": "before_resize/assets/art/portraits/chapter_two/triumph_statue_portrait.png",
+      "action": "backup",
+      "bytes": 2933531,
+      "sha256": "9d3e633739183738da989744ead08d2bdeee7d344743eb6bd160346919885f2c"
+    },
+    {
+      "source": "assets/art/portraits/chapter_two/triumph_statue_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/chapter_two/triumph_statue_portrait.png.import",
+      "action": "backup",
+      "bytes": 1006,
+      "sha256": "f32afb71808e374ec2181b803488db89192727fbd88928a7beed74e2e02312f6"
+    },
+    {
+      "source": "assets/art/portraits/melee_marauder_portrait.png",
+      "archive": "before_resize/assets/art/portraits/melee_marauder_portrait.png",
+      "action": "backup",
+      "bytes": 3336607,
+      "sha256": "c9bda2afc0e629d85f82da37bea32eba3e4c518ef54cf05fd52997b40b7b2909"
+    },
+    {
+      "source": "assets/art/portraits/melee_marauder_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/melee_marauder_portrait.png.import",
+      "action": "backup",
+      "bytes": 994,
+      "sha256": "6b45f5ed04bcc0658771d1a85bda286810ceb6a2bbaa2d263d55b9d7a3675114"
+    },
+    {
+      "source": "assets/art/portraits/ranged_cultist_portrait.png",
+      "archive": "before_resize/assets/art/portraits/ranged_cultist_portrait.png",
+      "action": "backup",
+      "bytes": 3329404,
+      "sha256": "078cfac05ae7d70bb6557dd7ab5351b49fd6db991c504dda8fb1178a89a74c4b"
+    },
+    {
+      "source": "assets/art/portraits/ranged_cultist_portrait.png.import",
+      "archive": "before_resize/assets/art/portraits/ranged_cultist_portrait.png.import",
+      "action": "backup",
+      "bytes": 993,
+      "sha256": "0eafcf94fef736fce62bebb872829398126dc16d7f4da13018fd969aadb92db3"
+    }
+  ],
+  "protected": [
+    {
+      "source": "assets/art/battle_units/druid_mira_battle.png",
+      "sha256": "b7e70fd6b6ffa84278de13135d2875fc391b19f9a44e3dd3b03e089f767201ac"
+    },
+    {
+      "source": "assets/art/battle_units/warrior_alan_battle.png",
+      "sha256": "a6fce036963b0c841e60d509f9bf1dc1f93950352ee9e1aba842daf4eb8ee4cd"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/high_priest_battle.png",
+      "sha256": "ac09f7c7195a2da0e5d64011250e2f9ac5f6dafdd21034d4f0b8da241e6bd77e"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/fish_priest_battle.png",
+      "sha256": "7a9b1c18d3d2cc37cba99befd5730c9aad384403d343c411430718ff568f8062"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/harpoon_fish_battle.png",
+      "sha256": "8a98b942ac97738d21d43725a6eb4db8a8a1bdfd80094a351df49a0b69e9a8e5"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/bandit_blade_battle.png",
+      "sha256": "10c46d38c7d9a4e3f2df2e2122f9e91c2151aefa3ff1659b56be5ff3d3548077"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/bandit_bow_battle.png",
+      "sha256": "7a37b4db3a8b763fae4dc663754792b5405248d98977f2535fadf508f2c22393"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/kraken_battle.png",
+      "sha256": "00dc247ddd64f2b2eb3c3f734e41e8c0033ff43b5bcfd79793d88cfec3b47154"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/abyss_scale_battle.png",
+      "sha256": "0df431f2320f88c47bb05d1757f8938a1b993e6d8a875f88e33917d0accc9e86"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/unclean_one_battle.png",
+      "sha256": "c420d8dc41ccbd5e85404b09090b9ab66b24297d69d0b724761e300338801edc"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/fish_champion_battle.png",
+      "sha256": "f42d6d5cd79265a83deb76ea635df45535ccfe170e996611131e210e0e595bfe"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_one/hungry_fish_battle.png",
+      "sha256": "1cb18e9d8d344cc206a385ee95439af6bdc258a40f15c4bdc624272741bf8765"
+    },
+    {
+      "source": "assets/art/battle_units/melee_marauder_battle.png",
+      "sha256": "72b7908d7e9f384c6c0df4d804e4e78dc482b3ca6d0e7cbbdd0883f149006af8"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/holy_bastion_commander_battle.png",
+      "sha256": "ac11334469a9e4dc4e1f06a7cfe13cb651a40c4626478496cea7aacb3410127c"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/creation_shard_battle.png",
+      "sha256": "391b42b73a8efa82160513147250a8cb790178fbf663c8dd1d8d60a01973c9ca"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/standard_bearer_battle.png",
+      "sha256": "86e7a6ff26e553a00d2dc484c247a838e9bd97b63f0afbc4d967a950731edba3"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/corrupt_heart_veil_battle.png",
+      "sha256": "89b65dcb2307dc40cec3fc80f0d3ac8fd33c36be0713b9c86836e81e5ae25cc2"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/corrupt_heart_veil_phase_two_battle.png",
+      "sha256": "7afa2cb9fe7a4b9d1cd93f48bed5f0164be8109eafa3b2c76efe5468bad70cca"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/military_god_remains_battle.png",
+      "sha256": "22d8ba33e395fc50c8c53f47ed89d790f010e0335d037102f6335287cdde2f74"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/flesh_spawn_battle.png",
+      "sha256": "c22e9f0e883adb9b21c2fa11f0542793df0411a74ae7919bef415510438305ea"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/triumph_statue_battle.png",
+      "sha256": "119d3bec385959484776ee40219a7fd7d3ea2ec2cb92dce6a3b158e883df4b8d"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/gray_shield_guard_battle.png",
+      "sha256": "2be270a066ecdc7cc30d2e0a64fe2a6c56b8c740363a6de372f55785c2621dbb"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/gray_bastion_paladin_battle.png",
+      "sha256": "ce1e07e0828d1f611926d04c62a4291185307b8c1859ed2f806835277373489a"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/holy_spearman_battle.png",
+      "sha256": "92c884976d6a21d4ec542ebbc83b6083dbb8712c942cd25a5ad8b3d6089aa469"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/field_priest_battle.png",
+      "sha256": "bb4f40b33f8def976432366128f1cac93aeaeea0944cb16e9f022a2d674f11b6"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/blood_construct_inverted_battle.png",
+      "sha256": "d064dc8a437c5ca5d5c2123e25062ff3464eeda03ea3017d3249331d6de532a5"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/fortress_crossbow_battle.png",
+      "sha256": "dce5b674c08747af1544ad24b28651e177eed96eefe2d2a3e5c674ea5cbe3ac2"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/blood_construct_battle.png",
+      "sha256": "a8beb6dbfb0ae033793a2dfbfccb3cea95bb3be5335306fe0ab2e497a63d6aa1"
+    },
+    {
+      "source": "assets/art/battle_units/chapter_two/punishment_knight_battle.png",
+      "sha256": "45204dcf2167f9ecb22c54b5a4dae41cceaf07201dbb4b0b7f5d5c462b6c5ad9"
+    },
+    {
+      "source": "assets/art/battle_units/ranged_cultist_battle.png",
+      "sha256": "816f86494a0286ad0c7629e014d7ba622d6851019c8d17c50230f2eb49aa3bb6"
+    },
+    {
+      "source": "assets/art/battle_units/ranger_lina_battle.png",
+      "sha256": "15372a2f51b0e0a9ace148981b7ec4fb64bfc7a5e2256a586e3c15c5da7bd750"
+    },
+    {
+      "source": "assets/art/cards/monster_card_mutation.svg",
+      "sha256": "26f450a9c5edfe517404c60c1cd2fa697f79e1bd4b59f88fdd89ab3cde6d7ea2"
+    },
+    {
+      "source": "assets/art/cards/temporary_jinx.svg",
+      "sha256": "25dc6e6312529ff1f6b7dad7c25723f812b5acf6f52e3fb48dfb8fd3ab592748"
+    },
+    {
+      "source": "assets/art/cards/monster_card_basic.svg",
+      "sha256": "205032ffeeb0936a5a6c56a6d351de2171c7bedd319ae2fa80e7240311e4ae42"
+    },
+    {
+      "source": "assets/art/cards/scroll_card_background.png",
+      "sha256": "304bfc382f64790a47d3c31250a34afc5c704ccf90c5ab6d650143005ffaa3f7"
+    },
+    {
+      "source": "assets/art/cards/tactical/gather_momentum_whirlwind.png",
+      "sha256": "35b1d660353d14009e3da7d6e27e89d12547e87cd9d9730e5eb1d3b6e7e112b3"
+    },
+    {
+      "source": "assets/art/cards/tactical/battle_charge.png",
+      "sha256": "01dcb3f8aa5e0cb8151dce808c6ea0329d2f384a0c06d0a2ca1f85c1fd85aac6"
+    },
+    {
+      "source": "assets/art/cards/tactical/ranger_farthest_arrow.png",
+      "sha256": "40171e3dd1b52ce6a60b94adb49dee6a3186cf357506f3753804d8e43537ca1b"
+    },
+    {
+      "source": "assets/art/cards/tactical/defensive_stance.png",
+      "sha256": "3ff67d4a22e22802f6c59c114f1a451ddd4e630550eb0bdc7eeac93fe818051f"
+    },
+    {
+      "source": "assets/art/cards/tactical/movement.png",
+      "sha256": "897be397f9de3cdc252252e2ac1ba9c5b3048977d51b1557dda0d9ac4c892cb8"
+    },
+    {
+      "source": "assets/art/cards/tactical/druid_moonlit_mend_card.png",
+      "sha256": "9fa4bf99c1969d9fffc73ff1f51164f6913006ffdc3316f17b0582daa895a3ff"
+    },
+    {
+      "source": "assets/art/cards/tactical/battle_slam.png",
+      "sha256": "2cdbdb789e07613c187d187a52df12d785f53c51a1389b1754c7e6a502a12f96"
+    },
+    {
+      "source": "assets/art/battlefields/ruined_keep_courtyard_tactical.png",
+      "sha256": "36a2ad14f959007085635b6bebda61ee3b024d1eff32a72bb4f518648cf293ba"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/brush_border.png",
+      "sha256": "180ae9c208b222bec771a68e1f7045d992d37c6082da9ddd7dbda3c7a12b1d61"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/parchment_base.png",
+      "sha256": "cde82f40f44744e2e7bf7295d6448cfec29d810bd3b8210c9a5ae7f86cb7ab84"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/front_placeholder.svg",
+      "sha256": "4e5fbbb1619f45a8d3359c334bdcd08e431aab859672edd9769f41c2db8c9526"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/symbols/shop.svg",
+      "sha256": "08a9ac3391565e42a4246571aac42791567ecfdbfdde3a996a6de0d38b28f077"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/symbols/camp.svg",
+      "sha256": "24dd0e33fdad72826fe5e9a32067d410a2fa0e66513cc19ee3522539242c8070"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/symbols/mystery.svg",
+      "sha256": "912154844220441ed0ff14d2b9b30e40df7af961c41cb3e7bf1db355d9f55a20"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/symbols/boss.svg",
+      "sha256": "f4c8c64cff422f05b3918b525af90dd4a00d987b2582657cfcc9bdc23172ace9"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/symbols/elite.svg",
+      "sha256": "91b0e6f5d9961018c002d3355530cba20398b6fb04d6e9da66f63d7e49b3f315"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/symbols/start.svg",
+      "sha256": "1cb5e417b0e665aa81162266b5b7231a91541bdadb9bdda18bba4a9b9a818fe1"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/symbols/battle.svg",
+      "sha256": "0ab718657bf87c789ed009d4f00b17b98cc6113790d3e65b17cb0c7fb3444064"
+    },
+    {
+      "source": "assets/art/adventure/hex_tiles/symbols/high_value.svg",
+      "sha256": "26179879ab4ba9b525922124946a107eeea40ce2c48f57901f49cbb380e8fca5"
+    },
+    {
+      "source": "assets/art/portraits/warrior_alan_portrait.png",
+      "sha256": "dc7dbbcec2017283737239a94e79329cad9310745316747f36b6ab5c77bbc514"
+    },
+    {
+      "source": "assets/art/portraits/druid_mira_moonlight.png",
+      "sha256": "867e27f30336d0ef1c355ae537faa925b702bbfa58708852d1f57dcdb28b4c48"
+    },
+    {
+      "source": "assets/art/portraits/druid_mira_portrait.png",
+      "sha256": "7093eb65f25f84536ed959200b9cae6b240672a0d17dd23d7a69ef941f52e080"
+    },
+    {
+      "source": "assets/art/portraits/ranger_lina_portrait.png",
+      "sha256": "76df8cd6cfa577c1d535a25680813bbbdb3a1b2528034f77c5c5357f888f66e1"
+    },
+    {
+      "source": "assets/art/characters/warrior_alan.png",
+      "sha256": "f87c27b0198666a72c57ac111e76615fdb619da36a9c571f72fe7fa02a98b403"
+    },
+    {
+      "source": "assets/art/characters/ranger_lina.png",
+      "sha256": "33e2b8044a125b40bf0830ddaaa6591ceb3a360f58486685d17e587f56c51049"
+    },
+    {
+      "source": "assets/art/enemies/chapter_two_monsters.svg",
+      "sha256": "13af6db922f68a863a8496f6e8299e19fbd6ab6dd75b75871882399451e61b3d"
+    },
+    {
+      "source": "export_presets.cfg",
+      "sha256": "a0afbccbf113787b91b5b9289e3af6ec17408e0b74189e33d8292fa80b273930"
+    }
+  ]
+}

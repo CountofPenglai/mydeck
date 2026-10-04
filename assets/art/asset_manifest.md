@@ -1,5 +1,14 @@
 # Art Asset Manifest
 
+## Current cleanup and delivery state — 2026-10-04
+
+- Project-external originals: `../art_source_archive/2026-10-04/` (relative to the project root). `generation_sources/` holds 35 generated `_raw` originals; `before_resize/` holds 28 enemy portrait originals and their import settings. This archive is outside Git and is not included in a push.
+- Enemy detail portraits are now 512×768, downsampled deterministically from 1024×1536 with unchanged aspect ratio and PNG channel type. Battle sprites and player portraits are unchanged.
+- 28 unused drafts/legacy assets (including one HTML preview) and their import files were deleted after runtime-path/UID checks. They remain recoverable from the source Git commit recorded in [the exact cleanup manifest](../../docs/art/archive-2026-10-04.json).
+- **Moonlight original is exclusively the druid portrait:** `portraits/druid_mira_moonlight.png` remains byte-identical at 1254×1254. Its redundant former `cards/tactical/druid_moonlit_mend.png` copy was removed. The Moonlight card continues to use the separate `cards/tactical/druid_moonlit_mend_card.png`; the portrait is not its runtime artwork or source binding.
+- Dynamic overworld symbols and all active assets remain. Earlier unused player portraits are retained under the previous explicit preservation instruction.
+- The sections below preserve historical generation context; paths listed there may have been archived or removed. The cleanup manifest, current resource bindings, and this section take precedence.
+
 Generated with Codex built-in image generation on 2026-06-01.
 
 Character style: serious dark Western fantasy with hand-painted oil and ink. The 2026-10 tactical battle redesign pairs retained dark portraits with lightweight slate UI, fine borders and cream reading panels. Older ornate parchment/leather/metal assets listed below remain as legacy sources.
@@ -17,9 +26,8 @@ Created with the built-in image generator. Exact prompts, edit inputs and origin
 | `cards/tactical/battle_charge.png` | 冲锋 — `resources/cards/battle_charge.tres` |
 | `cards/tactical/gather_momentum_whirlwind.png` | 蓄势/回旋斩 — `resources/cards/gather_momentum_whirlwind.tres` |
 | `cards/tactical/ranger_farthest_arrow.png` | 尽程一矢 — `resources/cards/ranger_farthest_arrow.tres` |
-| `cards/tactical/druid_moonlit_mend.png` | Retained original Moonlight illustration; byte-identical source of the approved independent portrait |
+| `portraits/druid_mira_moonlight.png` | Original Moonlight illustration; exclusively the druid portrait, not card artwork |
 | `cards/tactical/druid_moonlit_mend_card.png` | 512×512 independent 月光/暗月 card — `resources/cards/druid_moonlit_mend.tres` |
-| `portraits/druid_mira_moonlight.png` | 1254×1254 approved Moonlight portrait, unchanged — `resources/characters/sample_druid_data.tres` |
 | `cards/tactical/movement.png` | Persistent movement UI action; not a gameplay card or deck entry |
 | `battlefields/ruined_keep_courtyard_tactical.png` | 1536×1024 edited keep battlefield: muted gray-green, quieter ground, preserved ruin composition; sample map and ruined-keep prototype |
 
@@ -82,7 +90,7 @@ The illustrations have opaque scene backgrounds by design. Portrait masks and UI
 - `enemies/chapter_one_monsters.svg`
   - Ten-cell 128px badge atlas for the Chapter One monster roster; used by both battle tokens and the compact inspect panel.
 
-Raw generated sources for the normalized portrait/battle assets are kept beside the final files with `_raw` suffix.
+Raw generated sources formerly kept beside final files with `_raw` suffix are now in the project-external `generation_sources/` archive described above.
 
 ## Source Location
 

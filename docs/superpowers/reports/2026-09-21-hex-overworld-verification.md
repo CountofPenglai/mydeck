@@ -55,7 +55,7 @@ Terra 子智能体按互不重叠的文件职责实施，并交叉审查。审�
 - [900×720 窄窗口与隐藏商店](hex-overworld/map_narrow.png)
 - [第二章事件详情](hex-overworld/map_chapter2_scout.png)
 - [跨入危险12的敌人预览](hex-overworld/map_danger_preview.png)
-- [黑色笔触边框组合预览](../../../assets/art/adventure/hex_tiles/brush_preview.png)
+- 黑色笔触边框组合预览：已于2026-10-04清理，可按[归档清单](../../art/archive-2026-10-04.json)中的原路径从Git历史恢复。
 - [透明独立边框](../../../assets/art/adventure/hex_tiles/brush_border.png)
 
 ![危险12预览](hex-overworld/map_danger_preview.png)

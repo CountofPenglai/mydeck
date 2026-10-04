@@ -92,7 +92,7 @@ Production game card illustration only, for MyDeck graphic tactical fantasy. Ser
 
 ## druid_moonlit_mend
 
-Final asset: `assets/art/cards/tactical/druid_moonlit_mend.png`
+Current role (2026-10-04): exclusively the druid portrait, `assets/art/portraits/druid_mira_moonlight.png`. The old byte-identical `assets/art/cards/tactical/druid_moonlit_mend.png` duplicate was removed during cleanup; this prompt is historical provenance, not the current Moonlight card-art binding.
 
 Generated original: `/Users/zhengce/.codex/generated_images/01a0ebaa-4f33-7852-8b6c-2f4138c6b556/exec-1c3524da-6596-4bb8-a333-9aceecfb5166.png`
 
@@ -104,3 +104,5 @@ Production game card illustration only, for MyDeck graphic tactical fantasy. Ser
 ## 用户选定的月光立绘副本
 
 原始月光卡图已按用户要求逐字节复制到 `assets/art/portraits/druid_mira_moonlight.png` 作为德鲁伊角色大图，没有重画、裁图、调色或模糊。独立文件用于保护立绘版本，不随今后的卡图简化修改。
+
+2026-10-04 明确：这张原图现在是且仅是德鲁伊头像立绘。月光卡牌绑定独立的 `assets/art/cards/tactical/druid_moonlit_mend_card.png`；清理重复源文件不会改变头像立绘或现有卡图。
