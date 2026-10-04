@@ -99,14 +99,14 @@ static func _get_target_options(controller: BattleController, unit: BattleUnitSt
 		var cells: Array[Vector2i] = card.effect.get_area_target_cells(context)
 		for cell in cells.slice(0, mini(6, cells.size())):
 			var cell_targets: Array = [cell]
-			if controller._targets_are_valid(unit, card, cell_targets, false, "", CardEnums.CardPlayMode.NORMAL, extra_context):
+			if _position_targets_valid(controller, unit, card, cell_targets, extra_context):
 				result.append(cell_targets)
 		return result
 	for target in controller.units:
-		if target != null and target.is_alive() and controller._targets_are_valid(unit, card, [target], false, "", CardEnums.CardPlayMode.NORMAL, extra_context):
+		if target != null and target.is_alive() and _position_targets_valid(controller, unit, card, [target], extra_context):
 			result.append([target])
 	for target in controller.get_hostile_target_candidates(unit):
-		if target is BattleObjectState and controller._targets_are_valid(unit, card, [target], false, "", CardEnums.CardPlayMode.NORMAL, extra_context):
+		if target is BattleObjectState and _position_targets_valid(controller, unit, card, [target], extra_context):
 			result.append([target])
 	return result
 
@@ -175,3 +175,14 @@ static func _has_required_tags(required: PackedStringArray, available: PackedStr
 
 static func _missing_health_ratio(unit: BattleUnitState) -> float:
 	return 1.0 - float(unit.get_current_health()) / float(maxi(1, unit.get_max_health()))
+
+
+static func _position_targets_valid(c: BattleController, u: BattleUnitState, card: CardData, targets: Array, context: Dictionary) -> bool:
+	var declaration := context.get("declaration") as EnemyIntentDeclaration
+	if declaration != null and not EnemyIntentTargetRules.matches(declaration, targets, u.enemy_state.intent_plan):
+		return false
+	var search := context.get("position_search") as EnemyPositionSearch
+	if search != null:
+		var result := search.check_card(card, targets, context.get("targeting_origin", u.cell))
+		return result.checked and result.legal
+	return c._targets_are_valid(u, card, targets, false, "", CardEnums.CardPlayMode.NORMAL, context)

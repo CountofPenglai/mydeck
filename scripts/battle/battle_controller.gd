@@ -724,6 +724,10 @@ func move_current_unit_to_cell(cell: Vector2i) -> bool:
 
 
 func move_unit_to_cell(unit: BattleUnitState, cell: Vector2i) -> bool:
+	return move_unit_along_path(unit, get_movement_path(unit, cell))
+
+
+func move_unit_along_path(unit: BattleUnitState, path: Array[Vector2i]) -> bool:
 	if not _can_submit_turn_action(unit, "移动"):
 		return false
 	if not unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": self, "phase": "action"}):
@@ -733,13 +737,10 @@ func move_unit_to_cell(unit: BattleUnitState, cell: Vector2i) -> bool:
 		_emit_log("%s 当前无法主动移动。" % unit.get_display_name())
 		return false
 
-	if not _is_cell_valid_for_unit(unit, cell, false):
-		return false
-
-	var path := get_movement_path(unit, cell)
-	if path.is_empty():
+	if not BattleCardPathMovement.is_path_valid(self, unit, path):
 		_emit_log("没有通往目标格的合法路径。")
 		return false
+	var cell: Vector2i = path.back()
 	var movement_cost: int = _get_path_movement_cost(unit, path)
 	var ap_cost := unit.get_move_ap_cost(movement_cost, config)
 	if movement_cost <= 0:
@@ -750,8 +751,8 @@ func move_unit_to_cell(unit: BattleUnitState, cell: Vector2i) -> bool:
 		return false
 
 	return push_action_frame(BattleActionFrame.create(
-		Callable(self, "_resolve_direct_move_action"),
-		[unit, cell],
+		Callable(self, "_resolve_path_move_action"),
+		[unit, path.duplicate()],
 		0,
 		"%s 直接移动" % unit.get_display_name(),
 		{"unit": unit, "cell": cell, "ap_cost": ap_cost}
@@ -759,16 +760,17 @@ func move_unit_to_cell(unit: BattleUnitState, cell: Vector2i) -> bool:
 
 
 func _resolve_direct_move_action(unit: BattleUnitState, cell: Vector2i) -> void:
-	if not _is_turn_action_execution_valid(unit):
-		return
-	if not unit.can_start_voluntary_movement():
-		return
-	if not _is_cell_valid_for_unit(unit, cell, false):
-		return
+	_resolve_path_move_action(unit, get_movement_path(unit, cell))
 
-	var path := get_movement_path(unit, cell)
-	if path.is_empty():
+
+func _resolve_path_move_action(unit: BattleUnitState, path: Array[Vector2i]) -> void:
+	if not _is_turn_action_execution_valid(unit) or not unit.can_start_voluntary_movement():
 		return
+	if not unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": self, "phase": "action"}):
+		return
+	if not BattleCardPathMovement.is_path_valid(self, unit, path):
+		return
+	var cell: Vector2i = path.back()
 	var movement_cost: int = _get_path_movement_cost(unit, path)
 	if movement_cost <= 0:
 		return

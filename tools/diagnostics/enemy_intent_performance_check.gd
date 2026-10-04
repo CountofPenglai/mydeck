@@ -81,7 +81,9 @@ func _test_decision(id: StringName, size: Vector2i, distance: int) -> void:
 	var rng_state := c.rng.state
 	c.reset_measurements()
 	start = Time.get_ticks_usec()
-	var move := EnemyOpeningMovementPlanner.choose(c, u, plan)
+	var trace := {}
+	var move := EnemyOpeningMovementPlanner.choose(c, u, plan, trace)
+	check(int(trace.get("path_expansions", 0)) <= 64 and int(trace.get("legality_checks", 0)) <= 12, "opening bounded expansions and shared checks")
 	_report(c, label + " opening", start)
 	check(c.field_calls <= 1 and c.path_calls == 0, "opening evaluation needs no per-cell path search: %s %s" % [id, size])
 	check(c.rng.state == rng_state and u.hand == hand and u.cell == origin, "movement query leaves RNG hand and cell unchanged")

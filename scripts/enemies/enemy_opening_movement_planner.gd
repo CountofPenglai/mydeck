@@ -2,7 +2,7 @@ extends RefCounted
 class_name EnemyOpeningMovementPlanner
 
 # 执行回合临场规划一次基础移动。按整套独立预算评估行动机会，不预设某张位移牌必出。
-static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan) -> EnemyIntentAction:
+static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, diagnostics: Dictionary = {}) -> EnemyIntentAction:
 	var has_action := false
 	for d in p.declarations + [p.fallback_declaration]:
 		has_action = has_action or (d != null and d.mode != EnemyIntentDeclaration.Mode.WAIT)
@@ -10,29 +10,54 @@ static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan) 
 		return null # 全部观望没有行动目的，不因距离评分擅自消耗 AP。
 	if not u.can_start_voluntary_movement() or not u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
 		return null
-	var best_cell := u.cell
-	var best_cost := 0
-	var best_score := _score(c, u, p, u.cell, 0)
-	var movement_costs := EnemyMovementCosts.new(c, u)
-	for cell in movement_costs.reachable_cells(u.current_ap):
+	var profile := EnemyIntentPlanner._get_profile(u)
+	var search := EnemyPositionSearch.new(c, u, u.enemy_state.intent_serial, profile)
+	var baseline := _score(c, u, p, u.cell, 0, search)
+	var baseline_complete := int(search.stats().skipped_checks) == 0
+	var needed := 0
+	for d in p.declarations:
+		if d.mode != EnemyIntentDeclaration.Mode.WAIT:
+			needed += 1
+	if baseline_complete and search.evaluation.completed == needed and EnemyTendencyRules.nearest_distance(c, u, u.cell) == maxi(1, u.get_attack_range()):
+		diagnostics.merge(search.stats(), true)
+		diagnostics["reason"] = &"current_satisfactory"
+		return null
+	var best := {"cell": u.cell, "cost": 0, "score": baseline, "attack": bool(search.evaluation.attack), "complete": baseline_complete}
+	for cell in search.candidate_origins(u.current_ap):
 		if cell == u.cell:
 			continue
-		var cost := movement_costs.get_ap_cost(cell)
-		var score := _score(c, u, p, cell, cost)
-		if score > best_score:
-			best_cell = cell
-			best_score = score
-			best_cost = cost
-	if best_cell == u.cell:
+		var cost := search.ensure_cost(cell)
+		if cost < 0 or cost > u.current_ap:
+			continue
+		var skipped := int(search.stats().skipped_checks)
+		var score := _score(c, u, p, cell, cost, search)
+		var complete := skipped == int(search.stats().skipped_checks)
+		if complete and score > float(best.score):
+			best = {"cell": cell, "cost": cost, "score": score, "attack": bool(search.evaluation.attack), "complete": true}
+		if baseline_complete and complete and search.evaluation.attack and score >= baseline + profile.good_position_gain:
+			diagnostics.merge(search.stats(), true)
+			diagnostics.merge({"reason": &"good_position", "good": true, "score": score}, true)
+			return _move(cell, cost, search.path_to(cell))
+		if not complete:
+			break
+	diagnostics.merge(search.stats(), true)
+	diagnostics.merge({"good": false, "score": best.score, "fallback_strategy": &"best_checked"}, true)
+	return _move(best.cell, best.cost, search.path_to(best.cell)) if best.cell != u.cell else null
+
+static func _move(cell: Vector2i, cost: int, path: Array[Vector2i]) -> EnemyIntentAction:
+	if path.size() < 2:
 		return null
 	var a := EnemyIntentAction.new()
 	a.kind = EnemyIntentAction.Kind.MOVE
 	a.label = "开场移动"
-	a.cell = best_cell
-	a.ap_cost = best_cost
+	a.cell = cell
+	a.ap_cost = cost
+	a.path = path
 	return a
 
-static func _score(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, cell: Vector2i, cost: int) -> float:
+static func _score(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, cell: Vector2i, cost: int, position_search: EnemyPositionSearch = null) -> float:
+	if position_search != null:
+		position_search.evaluation = {"completed": 0, "attack": false}
 	var distance := EnemyTendencyRules.nearest_distance(c, u, cell)
 	var preferred := maxi(1, u.get_attack_range())
 	var score := -float(cost) * 1.5 - 4.0 * maxi(0, distance - preferred)
@@ -42,6 +67,7 @@ static func _score(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 	# 避近是额外的贴身反应，而非再次叠加一整份远程距离惩罚。
 	if EnemyTendencyRules.tags(u).has("keep_distance") and distance <= 1:
 		score -= 5.0
+	score -= landing_damage(c, u, cell)
 	var remaining := maxi(0, u.current_ap - cost)
 	var used := {}
 	var tags := PackedStringArray()
@@ -52,12 +78,15 @@ static func _score(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 		remaining -= cap
 		if d.mode == EnemyIntentDeclaration.Mode.WAIT:
 			continue
-		var options := EnemyGenericIntentRules.actions(c, u, d, cap, cell, {"virtual_used_entities": used, "combo_tags": tags})
+		var options := EnemyGenericIntentRules.actions(c, u, d, cap, cell, {"virtual_used_entities": used, "combo_tags": tags, "position_search": position_search})
 		if d.mode == EnemyIntentDeclaration.Mode.CORE:
 			options = options.filter(func(a: EnemyIntentAction) -> bool: return a.card != null and a.card.card_id == d.card_id)
 		if options.is_empty():
 			continue
 		var action := EnemyTargetSelectionService.select_action(c, u, options)
+		if position_search != null:
+			position_search.evaluation.completed += 1
+			position_search.evaluation.attack = position_search.evaluation.attack or d.category in [2, 6]
 		score += 30.0 + minf(10.0, maxf(0.0, action.score) * 0.1)
 		if action.card != null:
 			EnemyGenericIntentRules.reserve_hand_cost(u, action.card, used)
@@ -65,3 +94,11 @@ static func _score(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 			if not tags.has(tag):
 				tags.append(tag)
 	return score
+
+static func landing_damage(c: BattleController, u: BattleUnitState, cell: Vector2i) -> int:
+	if u.is_flying():
+		return 0
+	var damage := 3 if c.surface_state.is_terrain_effective(cell, BattleSurfaceState.Terrain.MAGMA_FISSURE) else 0
+	if c.surface_state.get_ground_effect(cell) == BattleSurfaceState.Element.LAVA and not c.druid_element_rules.is_surface_protected(u):
+		damage += 3
+	return damage

@@ -13,6 +13,7 @@ var label: String = ""
 var card: CardData
 var targets: Array = []
 var cell: Vector2i = BattleHexGrid.INVALID_CELL
+var path: Array[Vector2i] = []
 var ap_cost: int = 0
 var score: float = 0.0
 var provided_tags: PackedStringArray = []

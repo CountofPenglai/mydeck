@@ -56,7 +56,7 @@ func _execute_action(controller: BattleController, unit: BattleUnitState, action
 			var target = action.targets[0]
 			return controller.basic_attack(unit, target) if target is BattleUnitState else controller.basic_attack_object(unit, target as BattleObjectState)
 		EnemyIntentAction.Kind.MOVE:
-			return controller.move_unit_to_cell(unit, action.cell)
+			return controller.move_unit_along_path(unit, action.path)
 	return false
 
 

@@ -1,6 +1,12 @@
 extends Resource
 class_name EnemyAIProfile
 
+@export var max_reference_targets: int = 3
+@export var max_generated_candidates: int = 24
+@export var max_legality_checks: int = 12
+@export var max_path_expansions: int = 64
+@export var good_position_gain: float = 8.0
+
 enum Preset {
 	BALANCED,
 	RANGED_CONTROL,

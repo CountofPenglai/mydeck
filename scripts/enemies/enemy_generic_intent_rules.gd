@@ -87,7 +87,7 @@ static func actions(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 		var rating := entry.get_intent_rating(d.category)
 		if rating == null or not EnemyIntentPlanner._has_required_tags(rating.required_tags, tags):
 			continue
-		for targets in EnemyIntentPlanner._get_target_options(c, u, card, {"targeting_origin": origin}):
+		for targets in EnemyIntentPlanner._get_target_options(c, u, card, {"targeting_origin": origin, "position_search": context.get("position_search"), "declaration": d}):
 			if not EnemyIntentTargetRules.matches(d, targets, u.enemy_state.intent_plan) or not _matches_role(u, d.category, entry, rating, targets):
 				continue
 			var a := EnemyIntentAction.new()
@@ -101,7 +101,11 @@ static func actions(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 			result.append(a)
 	if d.mode == EnemyIntentDeclaration.Mode.NORMAL and d.category in [2, 6] and pool.has("basic_attack") and c.config.basic_attack_ap_cost <= budget:
 		for target in c.get_hostile_target_candidates(u):
-			if not c.can_basic_attack_target(u, target, origin) or not EnemyIntentTargetRules.matches(d, [target], u.enemy_state.intent_plan):
+			if not EnemyIntentTargetRules.matches(d, [target], u.enemy_state.intent_plan):
+				continue
+			var search := context.get("position_search") as EnemyPositionSearch
+			var legal := search.check_basic(target, origin) if search != null else {"checked": true, "legal": c.can_basic_attack_target(u, target, origin)}
+			if not legal.checked or not legal.legal:
 				continue
 			if d.category == 6 and EnemyTendencyRules.health_ratio(target) > 0.5:
 				continue
