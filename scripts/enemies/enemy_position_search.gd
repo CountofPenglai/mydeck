@@ -90,6 +90,9 @@ func ensure_cost(cell: Vector2i) -> int:
 func known_landings(move_ap_budget: int) -> Array[Vector2i]:
 	return _costs.reachable_cells(move_ap_budget)
 
+func known_cost(cell: Vector2i) -> int:
+	return _costs.get_ap_cost(cell)
+
 func path_to(cell: Vector2i) -> Array[Vector2i]:
 	return [_u.cell] if cell == _u.cell else _search.path_to(cell)
 

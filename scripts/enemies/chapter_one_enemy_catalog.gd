@@ -31,7 +31,7 @@ const INTENT_CONFIG := {
 	&"hungry_fish": [["aggressive"], GENERIC_BEHAVIORS],
 	&"harpoon_fish": [["balanced", "finisher"], GENERIC_BEHAVIORS],
 	&"bandit_blade": [["aggressive", "finisher", "wounded_berserk"], GENERIC_BEHAVIORS],
-	&"bandit_bow": [["balanced", "keep_distance", "finisher"], GENERIC_BEHAVIORS],
+	&"bandit_bow": [["balanced", "keep_distance", "finisher", "ranged_press"], GENERIC_BEHAVIORS],
 	&"fish_priest": [["defensive", "keep_distance"], GENERIC_BEHAVIORS],
 	&"unclean_one": [["balanced"], GENERIC_BEHAVIORS],
 	&"fish_champion": [["aggressive", "wounded_berserk"], GENERIC_BEHAVIORS],

@@ -23,6 +23,7 @@ static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 		diagnostics["reason"] = &"current_satisfactory"
 		return null
 	var best := {"cell": u.cell, "cost": 0, "score": baseline, "attack": bool(search.evaluation.attack), "complete": baseline_complete}
+	var attack_candidate: Dictionary = best.duplicate() if baseline_complete and best.attack else {}
 	for cell in search.candidate_origins(u.current_ap):
 		if cell == u.cell:
 			continue
@@ -34,15 +35,19 @@ static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 		var complete := skipped == int(search.stats().skipped_checks)
 		if complete and score > float(best.score):
 			best = {"cell": cell, "cost": cost, "score": score, "attack": bool(search.evaluation.attack), "complete": true}
+		if complete and search.evaluation.attack and (attack_candidate.is_empty() or score > float(attack_candidate.score)):
+			attack_candidate = {"cell": cell, "cost": cost, "score": score}
 		if baseline_complete and complete and search.evaluation.attack and score >= baseline + profile.good_position_gain:
 			diagnostics.merge(search.stats(), true)
 			diagnostics.merge({"reason": &"good_position", "good": true, "score": score}, true)
 			return _move(cell, cost, search.path_to(cell))
 		if not complete:
 			break
+	best["attack_candidate"] = attack_candidate
+	var fallback := _choose_simple_fallback(c, u, p, search, best)
 	diagnostics.merge(search.stats(), true)
-	diagnostics.merge({"good": false, "score": best.score, "fallback_strategy": &"best_checked"}, true)
-	return _move(best.cell, best.cost, search.path_to(best.cell)) if best.cell != u.cell else null
+	diagnostics.merge({"good": false, "score": best.score, "fallback_strategy": fallback.strategy}, true)
+	return _move(fallback.cell, fallback.move_ap, fallback.path) if fallback.found else null
 
 static func _move(cell: Vector2i, cost: int, path: Array[Vector2i]) -> EnemyIntentAction:
 	if path.size() < 2:
@@ -102,3 +107,56 @@ static func landing_damage(c: BattleController, u: BattleUnitState, cell: Vector
 	if c.surface_state.get_ground_effect(cell) == BattleSurfaceState.Element.LAVA and not c.druid_element_rules.is_surface_protected(u):
 		damage += 3
 	return damage
+
+static func _choose_simple_fallback(c: BattleController, u: BattleUnitState, _p: EnemyIntentPlan, search: EnemyPositionSearch, best_checked: Dictionary) -> Dictionary:
+	var current := {"found": false, "cell": u.cell, "move_ap": 0, "path": [u.cell], "strategy": &"stay"}
+	var tags := EnemyTendencyRules.tags(u)
+	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
+	var press := ranged and tags.has("ranged_press")
+	var hold := ranged and tags.has("ranged_hold")
+	var known: Dictionary = best_checked.get("attack_candidate", {}) if press or hold else best_checked
+	if not known.is_empty():
+		var cell: Vector2i = known.cell
+		if cell == u.cell:
+			if press or hold:
+				return current
+		elif BattlePathfinder.can_land(c, u, cell):
+			return {"found": true, "cell": cell, "move_ap": known.cost, "path": search.path_to(cell), "strategy": &"best_checked"}
+	var cells := search.known_landings(u.current_ap)
+	if press:
+		var ranked: Array[Dictionary] = []
+		var distance := EnemyTendencyRules.nearest_distance(c, u, u.cell)
+		for cell in cells:
+			var next_distance := EnemyTendencyRules.nearest_distance(c, u, cell)
+			if next_distance < distance and BattlePathfinder.can_land(c, u, cell):
+				ranked.append({"cell": cell, "distance": next_distance, "cost": search.known_cost(cell), "damage": landing_damage(c, u, cell)})
+		ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			for key in ["distance", "cost", "damage"]:
+				if a[key] != b[key]:
+					return a[key] < b[key]
+			return a.cell.y < b.cell.y if a.cell.y != b.cell.y else a.cell.x < b.cell.x)
+		if not ranked.is_empty():
+			var pick := ranked[0]
+			return {"found": true, "cell": pick.cell, "move_ap": pick.cost, "path": search.path_to(pick.cell), "strategy": &"press"}
+	elif hold:
+		var anchors := c.map_data.hold_positions.duplicate()
+		for anchor in anchors:
+			if anchor.cell == u.cell:
+				current.strategy = &"hold"
+				return current
+		anchors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var da := BattleHexGrid.distance(u.cell, a.cell)
+			var db := BattleHexGrid.distance(u.cell, b.cell)
+			return da < db if da != db else str(a.id) < str(b.id))
+		var available: Array[Dictionary] = []
+		for anchor in anchors.slice(0, maxi(0, EnemyIntentPlanner._get_profile(u).hold_candidate_limit)):
+			if cells.has(anchor.cell) and BattlePathfinder.can_land(c, u, anchor.cell):
+				available.append(anchor)
+		available.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var ca := search.known_cost(a.cell)
+			var cb := search.known_cost(b.cell)
+			return ca < cb if ca != cb else str(a.id) < str(b.id))
+		if not available.is_empty():
+			var cell: Vector2i = available[0].cell
+			return {"found": true, "cell": cell, "move_ap": search.known_cost(cell), "path": search.path_to(cell), "strategy": &"hold"}
+	return current

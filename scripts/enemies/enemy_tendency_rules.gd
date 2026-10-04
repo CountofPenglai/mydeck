@@ -9,13 +9,15 @@ const MODIFIERS := {
 	"aggressive": [3.0, -3.0, 4.0, 0.0, 0.0, -3.0, 2.0],
 	"defensive": [-3.0, 5.0, -2.0, 1.0, 0.0, 2.0, -1.0],
 	"balanced": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	"ranged_press": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	"ranged_hold": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 	"finisher": [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 6.0],
 	"keep_distance": [-3.0, 1.0, -2.0, 0.0, 0.0, 6.0, 0.0],
 	"wounded_guard": [-2.0, 12.0, -4.0, 2.0, 0.0, 6.0, -2.0],
 	"wounded_berserk": [3.0, -6.0, 10.0, 1.0, 0.0, -3.0, 12.0],
 }
 const LABELS := {"aggressive": "进攻型", "defensive": "防守型", "balanced": "均衡型",
-	"finisher": "收割", "keep_distance": "避近", "wounded_guard": "残血固守", "wounded_berserk": "残血狂攻"}
+	"ranged_press": "受阻前压", "ranged_hold": "据守强化", "finisher": "收割", "keep_distance": "避近", "wounded_guard": "残血固守", "wounded_berserk": "残血狂攻"}
 
 
 static func tags(unit: BattleUnitState) -> PackedStringArray:
@@ -53,6 +55,8 @@ static func validate(values: PackedStringArray) -> PackedStringArray:
 			errors.append("未知倾向：" + tag)
 		if STYLES.has(tag):
 			styles += 1
+	if values.has("ranged_press") and values.has("ranged_hold"):
+		errors.append("受阻前压与据守强化不能同时配置")
 	if styles != 1:
 		errors.append("必须且只能配置一种基础风格")
 	return errors
@@ -76,7 +80,7 @@ static func target_modifier(unit: BattleUnitState, target: Variant) -> float:
 
 
 # 只返回满足条件的标签加法修正；候选可用性由筛选器决定，修正不能激活不可用意图。
-static func intent_modifier(controller: BattleController, unit: BattleUnitState, category: int) -> float:
+static func intent_modifier(controller: BattleController, unit: BattleUnitState, category: int, spatial_summary: Dictionary = {}) -> float:
 	if not EnemyIntentCategory.is_valid(category):
 		return 0.0
 	var result := 0.0
@@ -92,6 +96,9 @@ static func intent_modifier(controller: BattleController, unit: BattleUnitState,
 		if tag == "keep_distance" and nearest_distance(controller, unit, unit.cell) > 1:
 			continue
 		result += float(MODIFIERS[tag][category])
+	if tags(unit).has("ranged_hold") and distance_style(unit) == &"ranged" \
+			and spatial_summary.has("has_attack_evidence") and not spatial_summary.has_attack_evidence and category in [1, 3]:
+		result += 6.0
 	return result
 
 

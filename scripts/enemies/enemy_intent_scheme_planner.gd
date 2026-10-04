@@ -37,23 +37,31 @@ static func build(c: BattleController, u: BattleUnitState, round_number: int) ->
 	var movement_costs: EnemyMovementCosts
 	if not candidates.is_empty() and u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
 		movement_costs = EnemyMovementCosts.new(c, u)
+	var spatial_summary := {"has_attack_evidence": false}
 	var schemes: Array[Dictionary] = []
 	var scheme_weights := PackedFloat32Array()
 	if count >= 2:
 		for scheme in EnemyIntentSchemeRules.definitions():
 			if not u.enemy_state.enemy_data.intent_scheme_ids.has(String(scheme.id)):
 				continue
-			var proof := _scheme_proof(c, u, candidates, scheme, total, movement_costs)
+			var proof := _scheme_proof(c, u, candidates, scheme, total, movement_costs, spatial_summary)
 			if proof.is_empty():
 				continue
-			var weight := float(scheme.weight)
-			for d in proof.declarations:
-				if d.mode != EnemyIntentDeclaration.Mode.WAIT:
-					weight += EnemyIntentSchemeRules.category_modifier(c, u, d.category)
 			schemes.append({"scheme": scheme, "proof": proof})
-			scheme_weights.append(maxf(0.0, weight))
 	var ctx := {"projected_ap": total, "virtual_used_entities": {}, "combo_tags": PackedStringArray(), "movement_costs": movement_costs}
 	var choices := _choices(c, u, candidates, 2, ctx, {})
+	for choice in choices:
+		if choice.declaration.category in [2, 6]:
+			spatial_summary.has_attack_evidence = true
+	# Freeze after existing proofs have been collected; later slots reuse this
+	# evidence without a second spatial search or changing public declarations.
+	ctx["spatial_summary"] = spatial_summary.duplicate()
+	for entry in schemes:
+		var weight := float(entry.scheme.weight)
+		for d in entry.proof.declarations:
+			if d.mode != EnemyIntentDeclaration.Mode.WAIT:
+				weight += EnemyIntentSchemeRules.category_modifier(c, u, d.category, spatial_summary)
+		scheme_weights.append(maxf(0.0, weight))
 	var weights := EnemyTendencyRules.scheme_mode_weights(u)
 	var positive_scheme := false
 	for w in scheme_weights:
@@ -70,6 +78,7 @@ static func build(c: BattleController, u: BattleUnitState, round_number: int) ->
 		caps = selected.scheme.caps.duplicate()
 		declarations.assign(selected.proof.declarations)
 		ctx = selected.proof.context
+		ctx["spatial_summary"] = spatial_summary.duplicate()
 		for d in declarations:
 			occurrences[d.category] = int(occurrences.get(d.category, 0)) + 1
 	while declarations.size() < count:
@@ -111,7 +120,7 @@ static func _draw(c: BattleController, weights: PackedFloat32Array) -> int:
 static func _choices(c: BattleController, u: BattleUnitState, candidates: Array[EnemyIntentDeclaration], cap: int, ctx: Dictionary, occurrences: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for d in candidates:
-		var weight := EnemyIntentSchemeRules.category_weight(c, u, d, occurrences)
+		var weight := EnemyIntentSchemeRules.category_weight(c, u, d, occurrences, ctx.get("spatial_summary", {}))
 		if weight <= 0:
 			continue
 		var context := ctx.duplicate()
@@ -141,7 +150,7 @@ static func _account(ctx: Dictionary, proof: Dictionary, cap: int, u: BattleUnit
 	ctx.projected_ap = maxi(0, int(ctx.projected_ap) - int(proof.get("move_cost", 0)) - cap)
 	ctx.move_paid = true
 
-static func _scheme_proof(c: BattleController, u: BattleUnitState, candidates: Array[EnemyIntentDeclaration], scheme: Dictionary, total: int, movement_costs: EnemyMovementCosts = null) -> Dictionary:
+static func _scheme_proof(c: BattleController, u: BattleUnitState, candidates: Array[EnemyIntentDeclaration], scheme: Dictionary, total: int, movement_costs: EnemyMovementCosts = null, evidence: Dictionary = {}) -> Dictionary:
 	for category in scheme.categories:
 		if category < 0:
 			continue
@@ -158,26 +167,28 @@ static func _scheme_proof(c: BattleController, u: BattleUnitState, candidates: A
 	for origin in origins:
 		var move_cost := 0 if origin == u.cell else movement_costs.get_ap_cost(origin)
 		var ctx := {"projected_ap": maxi(0, total - move_cost), "virtual_used_entities": {}, "combo_tags": PackedStringArray(), "origin": origin, "move_paid": true, "movement_costs": movement_costs}
-		var proof := _prove_steps(c, u, candidates, scheme, ctx, 0, [])
+		var proof := _prove_steps(c, u, candidates, scheme, ctx, 0, [], evidence)
 		if not proof.is_empty():
 			return proof
 	return {}
 
 # 模板只有两个槽：有限回溯真实行动证据，避免第一步贪心占用第二步唯一可用牌。
 # 同一实体不同目标不会改变这里的手牌/AP记账，因此每步只验证一次该实体。
-static func _prove_steps(c: BattleController, u: BattleUnitState, candidates: Array[EnemyIntentDeclaration], scheme: Dictionary, ctx: Dictionary, index: int, ds: Array[EnemyIntentDeclaration]) -> Dictionary:
+static func _prove_steps(c: BattleController, u: BattleUnitState, candidates: Array[EnemyIntentDeclaration], scheme: Dictionary, ctx: Dictionary, index: int, ds: Array[EnemyIntentDeclaration], evidence: Dictionary = {}) -> Dictionary:
 	if index == scheme.categories.size():
 		return {"declarations": ds, "context": ctx}
 	var category: int = scheme.categories[index]
 	if category < 0:
 		var waiting := ds.duplicate()
 		waiting.append(EnemyIntentDeclaration.new())
-		return _prove_steps(c, u, candidates, scheme, ctx, index + 1, waiting)
+		return _prove_steps(c, u, candidates, scheme, ctx, index + 1, waiting, evidence)
 	var cap: int = scheme.caps[index]
 	for d in candidates:
 		if d.category != category or EnemyIntentSchemeRules.category_weight(c, u, d, {}) <= 0:
 			continue
 		var actions := EnemyGenericIntentRules.actions(c, u, d, mini(cap, ctx.projected_ap), ctx.origin, ctx)
+		if d.category in [2, 6] and not actions.is_empty():
+			evidence["has_attack_evidence"] = true
 		var seen := {}
 		for action in actions:
 			if d.mode == EnemyIntentDeclaration.Mode.CORE and (action.card == null or action.card.card_id != d.card_id):
@@ -190,7 +201,7 @@ static func _prove_steps(c: BattleController, u: BattleUnitState, candidates: Ar
 			_account(next, {"card": action.card, "action": action}, cap, u)
 			var declarations := ds.duplicate()
 			declarations.append(d.duplicate(true))
-			var result := _prove_steps(c, u, candidates, scheme, next, index + 1, declarations)
+			var result := _prove_steps(c, u, candidates, scheme, next, index + 1, declarations, evidence)
 			if not result.is_empty():
 				return result
 	return {}

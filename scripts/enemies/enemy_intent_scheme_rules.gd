@@ -19,11 +19,11 @@ static func label(id: StringName) -> String:
 	var index := IDS.find(String(id))
 	return ROWS[index][0] if index >= 0 else "自由方案"
 
-static func category_weight(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration, occurrences: Dictionary = {}) -> float:
-	return maxf(0.0, EnemyBehaviorRules.base_weight(u, d) + category_modifier(c, u, d.category) \
+static func category_weight(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration, occurrences: Dictionary = {}, spatial_summary: Dictionary = {}) -> float:
+	return maxf(0.0, EnemyBehaviorRules.base_weight(u, d) + category_modifier(c, u, d.category, spatial_summary) \
 		- 3.0 * int(occurrences.get(d.category, 0)))
 
-static func category_modifier(c: BattleController, u: BattleUnitState, category: int) -> float:
+static func category_modifier(c: BattleController, u: BattleUnitState, category: int, spatial_summary: Dictionary = {}) -> float:
 	# 固定组合与自由类别使用同一套标签/状态/配置修正，不叠加旧 profile。
-	return EnemyTendencyRules.intent_modifier(c, u, category) + EnemyBehaviorStateService.modifier(u, category) \
+	return EnemyTendencyRules.intent_modifier(c, u, category, spatial_summary) + EnemyBehaviorStateService.modifier(u, category) \
 		+ float(u.enemy_state.enemy_data.intent_category_modifiers.get(category, 0.0))

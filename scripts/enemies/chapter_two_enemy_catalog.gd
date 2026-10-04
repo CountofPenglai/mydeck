@@ -11,7 +11,7 @@ const CATEGORY_BIASES := {&"field_priest": {1: 3, 3: 3}, &"standard_bearer": {1:
 const INTENT_CONFIG := {
 	&"gray_shield_guard": [["defensive", "wounded_guard"], GENERIC_BEHAVIORS],
 	&"holy_spearman": [["aggressive"], GENERIC_BEHAVIORS],
-	&"fortress_crossbow": [["balanced", "keep_distance"], GENERIC_BEHAVIORS],
+	&"fortress_crossbow": [["balanced", "keep_distance", "ranged_hold"], GENERIC_BEHAVIORS],
 	&"field_priest": [["defensive", "keep_distance"], GENERIC_BEHAVIORS],
 	&"punishment_knight": [["aggressive", "finisher", "wounded_berserk"], GENERIC_BEHAVIORS],
 	&"standard_bearer": [["defensive"], GENERIC_BEHAVIORS],
