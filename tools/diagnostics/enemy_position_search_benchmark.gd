@@ -16,16 +16,20 @@ class MeasuredController extends BattleController:
 var failures := 0
 var samples: Array[Dictionary] = []
 func _ready() -> void:
+	# Development smoke check: ten decisions total across both maps and roster sizes.
+	# This sample is deliberately too small for optimization claims.
 	for id in [&"reef_pass", &"bastion_gate"]:
-		for count in [1, 3, 6]:
-			for seed_value in range(-1, 64): # one discarded warm-up per group
-				_run_sample(id, count, seed_value)
-			await get_tree().process_frame
+		for index in range(5):
+			var count: int = [1, 3, 6, 1, 3][index]
+			_run_sample(id, count, index, index % count)
+		await get_tree().process_frame
+	if samples.size() != 10:
+		failures += 1
 	var output := FileAccess.open("res://temp/logs/battle-template-benchmark.json", FileAccess.WRITE)
 	output.store_string(JSON.stringify(samples))
 	print("ENEMY_POSITION_SEARCH_BENCHMARK: samples=%d failures=%d" % [samples.size(), failures])
 	get_tree().quit(1 if failures else 0)
-func _run_sample(id: StringName, count: int, seed_value: int) -> void:
+func _run_sample(id: StringName, count: int, seed_value: int, unit_index: int) -> void:
 	var s := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
 	s.scene_prototype = null
 	s.map_data = BattleMapTemplateService.build(BattleMapTemplateService.get_template(id), seed_value, false)
@@ -39,7 +43,7 @@ func _run_sample(id: StringName, count: int, seed_value: int) -> void:
 		c.deploy_player_unit_at_cell(c.player_units[i], Vector2i(2, 2 + i * 2))
 	c.phase = BattleController.Phase.BATTLE
 	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
-	for u in c.enemy_units:
+	for u: BattleUnitState in [c.enemy_units[unit_index]]:
 		u.current_ap = u.get_max_ap(c.config)
 		c.current_unit = u
 		u.hand.clear()

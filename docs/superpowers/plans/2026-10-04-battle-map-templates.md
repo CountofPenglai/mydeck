@@ -8,7 +8,7 @@
 
 **Tech Stack:** Godot 4.7 / GDScript / `.tres` / 现有 JSON 冒险存档 / Node＋`.tscn` 诊断。当前已确认本机 Godot 为 `4.7.2.stable.steam.ed1daf0bf`。
 
-**Spec:** [章节战斗地图模板设计](../specs/2026-10-04-battle-map-templates-design.md)。用户已确认该设计，本次修订合并职责相关的模块，明确“有限选点→简单退路”，并以 `03644f5`（包含 `6c91f92` 的通用意图方案更新）为代码基线。本文件仅制定实施步骤，所有复选框尚未执行。
+**Spec:** [章节战斗地图模板设计](../specs/2026-10-04-battle-map-templates-design.md)。用户已确认该设计，本次修订合并职责相关的模块，明确“有限选点→简单退路”，并以 `03644f5`（包含 `6c91f92` 的通用意图方案更新）为代码基线。本文件记录实施步骤，复选框反映已完成状态。
 
 ## Global Constraints
 
@@ -290,7 +290,7 @@ _check(before == [unit.cell, unit.current_ap, controller.rng.state], "read-only 
 
 - [x] **写集成场景：** `test_adventure_battle_restore_and_finish` 覆盖两章各一次部署→接敌→绕墙射击→破坏随机物→完成战斗及奖励，再覆盖重启恢复同图。`test_three_ranged_units_share_choke` 覆盖有混合倾向的多敌人，占格不重叠、全部移动合法、每单位每决策预算受限。
 - [x] **运行针对性集成：** Run `battle_template_integration_check` 和任务 1–8 的新诊断，出现失败在所属模块补回归，不在集成脚本绕过正式逻辑。
-- [x] **记录性能与质量差异：** Run `enemy_position_search_benchmark`，两模板各 64 个种子，分别 1／3／6 个远程单位；固定手牌、目标与 RNG，预热后测量。以 `03644f5` 已有的一次费用表＋完整开场候选搜索为基线，对照有限选点＋简单退路；完整参考保留相同方案评分与资源记账，仅解除诊断内的位置／展开限制；报告中位／P95 时间、展开／合法性调用数、找到合法／优质点比例、与完整搜索的评分差。硬门槛是预算及合法性，不虚构预期加速倍数，不以机器耗时决定 AI 行为。
+- [x] **有限搜索冒烟验证（按用户最新要求缩减）：** Run `enemy_position_search_benchmark`，总计 10 次决策，两模板各 5 次，覆盖 1／3／6 名远程单位的队伍场景，每场只抽取一名敌人；固定手牌、目标与 RNG。保留诊断内完整搜索参考及原始计时／评分，仅核验预算、AP、路径和 RNG 约束，不作优化阶段的统计结论，不再自动跑 1,280 次样本。
 - [x] **运行一次最终全量回归：** `sh tools/diagnostics/run_headless_checks.sh "$MYDECK_GODOT" temp/logs/battle-map-templates-final`；Expected `HEADLESS_SUITE: N passed, 0 failed`，N 使用实际统计。先用任务级检查定位问题，全部通过后不无理由重复全量运行。
 - [x] **完成真实操作验收：** 运行任务 6 的真实渲染诊断并查看 24 张图；在两张地图各手动验证一次部署、地面绕路、飞越缺口、墙后不可射击、跨缺口可射击、对象摧毁开路、前压与据守。记录输入步骤和截图，1280×720 与展开详情时必须可操作；不能用 headless PASS 代替图形证据。
 - [x] **写验证报告并提交：** 记录 Godot 版本、最终提交、全部命令／结果、性能样本、实际视觉检查与未通过项；`git diff --check` 后仅提交本任务实际文件，`git commit -m "test: verify chapter battle templates and bounded ai"`。交付代码审查后再决定合并，不在本计划中自动推送。
