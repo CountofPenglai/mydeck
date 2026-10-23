@@ -1,0 +1,6 @@
+interface:
+  display_name: "MyDeck 编程规范"
+  short_description: "MyDeck 玩法开发与审查：十一条规则、结算栈、模块职责及验证边界"
+  default_prompt: "使用 $mydeck-programming，按已确认设计处理本次 MyDeck 开发或代码审查任务。"
+policy:
+  allow_implicit_invocation: true

@@ -3,14 +3,13 @@ class_name PartyRunState
 
 const STARTING_RITUAL_POINTS := 3
 const MIN_RITUAL_DEBT := -2
-const SAVE_VERSION := 8
+const SAVE_VERSION := 9
 
 @export var ritual_points: int = STARTING_RITUAL_POINTS
 @export_group("Adventure")
 @export var save_version: int = SAVE_VERSION
 @export var run_seed: int = 0
-@export var shop_rng_seed: String = ""
-@export var shop_rng_state: String = ""
+var random_streams: RunRandomStreams
 @export var floor_index: int = 0
 @export var floor_count: int = 2
 @export var gold: int = 40
@@ -34,10 +33,7 @@ func initialize_adventure(seed_value: int, heroes: Array[CharacterState], defini
 	var economy := resolved_definition.get_economy()
 	save_version = SAVE_VERSION
 	run_seed = seed_value
-	var shop_rng := RandomNumberGenerator.new()
-	shop_rng.seed = AdventureMapGenerator.derive_seed(seed_value, "shop_stock", 0)
-	shop_rng_seed = str(shop_rng.seed)
-	shop_rng_state = str(shop_rng.state)
+	random_streams = RunRandomStreams.create(seed_value)
 	floor_index = 0
 	floor_count = resolved_definition.floor_count
 	gold = economy.starting_gold

@@ -4,14 +4,15 @@ class_name AdventureShopService
 const RESULTS_KEY := "shop_operation_results"
 
 static func initialize_map(run: PartyRunState) -> bool:
-	if run == null or run.floor_state == null or run.shop_rng_seed.is_empty() or run.shop_rng_state.is_empty():
+	if run == null or run.floor_state == null or run.random_streams == null:
 		return false
 	var shops: Array[AdventureRoomState] = []
 	for room in run.floor_state.rooms:
-		if room != null and room.room_type == AdventureEnums.RoomType.SHOP and not room.shop_initialized:
+		if room != null and (room.room_type == AdventureEnums.RoomType.SHOP or room.content_id == "wilderness_merchant") and not room.shop_initialized:
 			shops.append(room)
 	shops.sort_custom(func(a: AdventureRoomState, b: AdventureRoomState): return a.room_id < b.room_id)
-	var rng := _rng(run)
+	var random_after := RunRandomStreams.from_dict(run.random_streams.to_dict())
+	var rng := random_after.get_stream(&"shop")
 	var generated := {}
 	for room in shops:
 		var stock := AdventureShopStockFactory.initial_stock(run, rng)
@@ -22,7 +23,7 @@ static func initialize_map(run: PartyRunState) -> bool:
 	for room in shops:
 		room.shop_stock = (generated[room.room_id] as Array).duplicate(true)
 		room.shop_initialized = true
-	run.shop_rng_state = str(rng.state)
+	run.random_streams = random_after
 	return true
 
 static func get_stock(room: AdventureRoomState) -> Array[Dictionary]:
@@ -44,7 +45,8 @@ static func prepare_restock(run: PartyRunState, tile_id: String, operation_id: S
 	if room == null or run.floor_state.current_room_id != tile_id or room.room_type != AdventureEnums.RoomType.SHOP \
 			or not bool(room.runtime_data.get("shop_revisit_available", false)) or room.shop_restock_count >= 2:
 		return _failure("当前不能补货。")
-	var rng := _rng(run)
+	var random_after := RunRandomStreams.from_dict(run.random_streams.to_dict())
+	var rng := random_after.get_stream(&"shop")
 	var item := AdventureShopStockFactory.restock_item(run, rng)
 	if item.is_empty():
 		return _failure("没有可用商品。")
@@ -53,13 +55,13 @@ static func prepare_restock(run: PartyRunState, tile_id: String, operation_id: S
 	after_room.shop_stock.append(item.duplicate(true))
 	after_room.shop_restock_count += 1
 	after_room.runtime_data["shop_revisit_available"] = false
-	var danger_change := AdventureDangerService.advance(after, tile_id)
+	var danger_change := AdventureDangerService.advance(after, tile_id, random_after.get_stream(&"map_events"))
 	var result := {
 		"ok": true, "operation_id": operation_id, "danger": after.danger,
 		"danger_change": danger_change, "item": item.duplicate(true),
 	}
 	run.begin_transaction(AdventureEnums.TransactionType.SHOP, operation_id, {
-		"floor_after": after.to_dict(), "rng_after": str(rng.state), "result": result,
+		"floor_after": after.to_dict(), "random_after": random_after.to_dict(), "result": result,
 	})
 	return result.duplicate(true)
 
@@ -76,8 +78,11 @@ static func apply_pending_restock(run: PartyRunState) -> Dictionary:
 	var result: Dictionary = pending.payload.get("result", {})
 	if floor_data.is_empty() or result.is_empty():
 		return _failure("商店事务数据不完整。")
+	var random_after := RunRandomStreams.from_dict(pending.payload.get("random_after", {}))
+	if random_after == null:
+		return _failure("商店事务随机状态无效。")
 	run.floor_state = AdventureFloorState.from_dict(floor_data)
-	run.shop_rng_state = str(pending.payload.get("rng_after", run.shop_rng_state))
+	run.random_streams = random_after
 	previous[pending.transaction_id] = result.duplicate(true)
 	run.adventure_flags[RESULTS_KEY] = previous
 	run.commit_transaction()
@@ -89,10 +94,5 @@ static func restock(run: PartyRunState, tile_id: String, operation_id: String) -
 		return prepared
 	return apply_pending_restock(run)
 
-static func _rng(run: PartyRunState) -> RandomNumberGenerator:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(run.shop_rng_seed)
-	rng.state = int(run.shop_rng_state)
-	return rng
 static func _failure(message: String) -> Dictionary:
 	return {"ok": false, "message": message}

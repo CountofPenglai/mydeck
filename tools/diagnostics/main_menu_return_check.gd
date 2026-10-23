@@ -104,7 +104,7 @@ func _check_map_roundtrip() -> void:
 	_check(scene.find_child("MainMenuButton", true, false) != null, "map offers return")
 	_check(scene.find_child("ModalMainMenuButton", true, false) != null, "forced modal also offers return")
 	var danger := session.current_run.floor_state.danger
-	var rng := session.current_run.shop_rng_state
+	var rng := session.current_run.random_streams.get_stream(&"shop").state
 	var room_id := session.current_run.floor_state.current_room_id
 	for transaction_type in [AdventureEnums.TransactionType.EVENT, AdventureEnums.TransactionType.REWARD]:
 		session.current_run.begin_transaction(transaction_type, "held_choice", {"room_id": room_id})
@@ -112,7 +112,7 @@ func _check_map_roundtrip() -> void:
 		_check(session.prepare_return_to_menu(false).ok, "save pending choice on return")
 		_check(session.prepare_continue().ok, "continue pending choice")
 		_check(JSON.stringify(session.current_run.pending_transaction.to_dict()) == before, "pending choice survives")
-		_check(session.current_run.floor_state.danger == danger and session.current_run.shop_rng_state == rng, "return is not exploration")
+		_check(session.current_run.floor_state.danger == danger and session.current_run.random_streams.get_stream(&"shop").state == rng, "return is not exploration")
 	scene.free()
 	navigation.free()
 	session.save_store.delete_save()

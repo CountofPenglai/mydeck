@@ -3,7 +3,7 @@ class_name AdventureSaveSchema
 
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
-const VERSION := 8
+const VERSION := 9
 
 enum LoadStatus {
 	NONE,
@@ -35,14 +35,22 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 	for key in ["party", "equipment_reward_drawn_paths"]:
 		if not (payload.get(key, null) is Array):
 			return PayloadStatus.CORRUPT
-	for key in ["shop_rng_seed", "shop_rng_state"]:
-		if not _is_rng_string(payload.get(key, null)):
-			return PayloadStatus.CORRUPT
+	var random_data: Variant = payload.get("random_streams")
+	if random_data is Dictionary and random_data.get("version") != RunRandomStreams.VERSION:
+		return PayloadStatus.UNSUPPORTED
+	if not random_data is Dictionary or not RunRandomStreams.validate(random_data) \
+			or not RunRandomStreams.is_int_string(payload.get("run_seed")) or payload.run_seed != random_data.run_seed:
+		return PayloadStatus.CORRUPT
 	if not _is_valid_floor(payload.get("floor", null)) or not _is_valid_pending(payload.get("pending", null)):
 		return PayloadStatus.CORRUPT
 	var pending: Dictionary = payload.pending
+	if int(pending.type) in [AdventureEnums.TransactionType.MOVE, AdventureEnums.TransactionType.SHOP] and not pending.committed:
+		if pending.payload.random_after.run_seed != payload.run_seed:
+			return PayloadStatus.CORRUPT
 	if int(pending.type) == AdventureEnums.TransactionType.BATTLE and not pending.committed:
 		var battle: Dictionary = pending.payload
+		if not _is_integer(battle.get("enemy_chapter")) or not AdventureEnemySnapshot.validate(battle.get("enemy_archetypes"), battle.get("enemy_configs"), int(battle.enemy_chapter)):
+			return PayloadStatus.CORRUPT
 		var generation: Variant = battle.get("battlefield_generation_version", 1)
 		if not _is_integer(generation):
 			return PayloadStatus.CORRUPT
@@ -70,7 +78,12 @@ static func get_version_status(payload: Dictionary) -> PayloadStatus:
 		return PayloadStatus.CORRUPT
 	if int(raw_version) != raw_version:
 		return PayloadStatus.CORRUPT
-	return PayloadStatus.CURRENT if int(raw_version) == VERSION else PayloadStatus.UNSUPPORTED
+	if int(raw_version) != VERSION:
+		return PayloadStatus.UNSUPPORTED
+	var random_data: Variant = payload.get("random_streams")
+	if random_data is Dictionary and random_data.get("version") != RunRandomStreams.VERSION:
+		return PayloadStatus.UNSUPPORTED
+	return PayloadStatus.CURRENT
 
 
 static func _is_rng_string(value: Variant) -> bool:
@@ -102,6 +115,20 @@ static func _is_valid_floor(value: Variant) -> bool:
 	for room_value in floor["rooms"] as Array:
 		if not _is_valid_room(room_value, room_ids, cells):
 			return false
+		if int(room_value.type) in [AdventureEnums.RoomType.NORMAL_BATTLE, AdventureEnums.RoomType.ELITE_BATTLE, AdventureEnums.RoomType.BOSS_BATTLE] \
+				and not room_value.runtime_data.has("encounter"):
+			return false
+		# 危险事件的遭遇同样在地图生成时冻结，不能因尚未达到危险 18 就允许缺失。
+		if int(room_value.type) == AdventureEnums.RoomType.EVENT \
+				and AdventureEventVariantService.CARD_ONLY_EVENTS.has(room_value.content_id) \
+				and not room_value.runtime_data.has("danger_encounter"):
+			return false
+		for key in ["encounter", "danger_encounter"]:
+			if not room_value.runtime_data.has(key):
+				continue
+			var encounter: Variant = room_value.runtime_data[key]
+			if not encounter is Dictionary or not AdventureEnemySnapshot.validate(encounter.get("enemies"), encounter.get("enemy_configs"), EnemyCatalogRouter.chapter_for_floor(int(floor.floor_index))):
+				return false
 	return room_ids.has(floor["current_room_id"])
 
 
@@ -151,7 +178,7 @@ static func _is_valid_shop_stock_entry(value: Variant) -> bool:
 	if str(entry["kind"]) not in ["card", "equipment", "consumable", "camp_supply"]:
 		return false
 	var reference := "card_id" if entry["kind"] == "card" else "path"
-	return entry["kind"] is String and entry.get(reference) is String and entry["name"] is String \
+	return entry["kind"] is String and (entry.get(reference) is String or entry.get(reference) is StringName) and entry["name"] is String \
 		and _is_integer(entry["price"]) and int(entry["price"]) >= 0 \
 		and entry["hero_id"] is String and entry["sold"] is bool
 
@@ -176,7 +203,7 @@ static func _is_valid_pending(value: Variant) -> bool:
 	if transaction_type == AdventureEnums.TransactionType.SHOP:
 		var result: Variant = payload.get("result", null)
 		return _is_valid_map_operation_payload(payload, operation_id, false) \
-			and _is_rng_string(payload.get("rng_after", null)) \
+			and _is_valid_random_snapshot(payload.get("random_after")) \
 			and result is Dictionary and _is_valid_shop_stock_entry((result as Dictionary).get("item", null))
 	return true
 
@@ -184,6 +211,8 @@ static func _is_valid_pending(value: Variant) -> bool:
 static func _is_valid_map_operation_payload(payload: Dictionary, operation_id: String, is_move: bool) -> bool:
 	var floor_after = payload.get("floor_after", null)
 	var result = payload.get("result", null)
+	if not _is_valid_random_snapshot(payload.get("random_after")):
+		return false
 	if not (floor_after is Dictionary) or not _is_valid_floor(floor_after as Dictionary) \
 			or not (result is Dictionary):
 		return false
@@ -202,3 +231,6 @@ static func _is_valid_map_operation_payload(payload: Dictionary, operation_id: S
 
 static func _is_integer(value: Variant) -> bool:
 	return (value is int or value is float) and int(value) == value
+
+static func _is_valid_random_snapshot(value: Variant) -> bool:
+	return value is Dictionary and RunRandomStreams.validate(value)

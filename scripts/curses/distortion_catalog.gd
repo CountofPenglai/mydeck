@@ -111,14 +111,16 @@ static func get_fields_for_milestone_index(milestone_index: int) -> PackedString
 	return PackedStringArray(LOW_FIELDS if milestone_index < 2 else HIGH_FIELDS)
 
 
-static func get_options_for_tier(milestone_index: int, excluded: PackedStringArray, seed: int) -> PackedStringArray:
+static func get_options_for_tier(milestone_index: int, excluded: PackedStringArray, seed: int, source_rng: RandomNumberGenerator = null) -> PackedStringArray:
 	var candidates := get_fields_for_milestone_index(milestone_index)
 	var available := PackedStringArray()
 	for field_id in candidates:
 		if not excluded.has(field_id):
 			available.append(field_id)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+	var rng := source_rng
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.seed = seed
 	var shuffled: Array[String] = []
 	for field_id in available:
 		shuffled.append(field_id)

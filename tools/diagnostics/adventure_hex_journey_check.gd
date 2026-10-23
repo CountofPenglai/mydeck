@@ -15,8 +15,8 @@ func _run_journey(seed: int) -> void:
 		var run := session.current_run
 		_check(run.floor_state.danger == 0, "each map resets danger")
 		_check(run.floor_index == chapter_index, "chapter advances")
-		var initial_shop_rng := run.shop_rng_state
-		var shop_seed := run.shop_rng_seed
+		var initial_shop_rng := run.random_streams.get_stream(&"shop").state
+		var shop_seed := run.random_streams.get_stream(&"shop").seed
 		var saw_scout := false
 		var restocked := false
 		# Explore a deterministic frontier, settling actual generated content.
@@ -62,7 +62,7 @@ func _run_journey(seed: int) -> void:
 		_check(run.floor_state.danger >= 24, "journey reaches final danger tier")
 		_check(run.floor_state.triggered_thresholds.has(6) and run.floor_state.triggered_thresholds.has(12), "both value markers triggered")
 		_check(saw_scout and restocked, "journey includes camp and shop")
-		_check(run.shop_rng_state != initial_shop_rng, "shop stream progresses")
+		_check(run.random_streams.get_stream(&"shop").state != initial_shop_rng, "shop stream progresses")
 		var boss: AdventureRoomState
 		for room in run.floor_state.rooms:
 			if room.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
@@ -88,9 +88,9 @@ func _run_journey(seed: int) -> void:
 		_check(int(run.pending_transaction.payload.danger_snapshot.bonus_percent) == 60, "boss uses capped danger")
 		_settle(session)
 		if chapter_index == 0:
-			var rng_before_next := run.shop_rng_state
+			var rng_before_next := run.random_streams.get_stream(&"shop").state
 			_check(session.enter_next_floor(), "boss reward allows next map")
-			_check(run.shop_rng_state != rng_before_next and run.shop_rng_seed == shop_seed, "next-map stocks continue global stream")
+			_check(run.random_streams.get_stream(&"shop").state != rng_before_next and run.random_streams.get_stream(&"shop").seed == shop_seed, "next-map stocks continue global stream")
 		else:
 			_check(run.run_complete, "second boss completes run")
 	session.save_store.delete_save()

@@ -21,6 +21,9 @@ var map_generator := AdventureMapGenerator.new()
 var save_store := AdventureSaveStore.new()
 var reward_service := AdventureRewardService.new()
 var pending_battle_scenario: BattleScenario
+var random_command_active := false
+var random_command_message := ""
+var random_command_enter_battle := false
 
 
 func _ready() -> void:
@@ -154,6 +157,8 @@ func request_move(target_room_id: String, operation_id: String = "") -> Dictiona
 		return _failure("请先完成当前奖励选择。")
 	var serial := int(run.adventure_flags.get("move_serial", 0)) + 1
 	var id := operation_id if not operation_id.is_empty() else "move_%d" % serial
+	var original_pending := run.pending_transaction.to_dict()
+	var original_flags := run.adventure_flags.duplicate(true)
 	var result := AdventureMapOperationService.prepare_move(run, target_room_id, id)
 	if not result.ok:
 		return _failure(str(result.message))
@@ -161,12 +166,17 @@ func request_move(target_room_id: String, operation_id: String = "") -> Dictiona
 		return result
 	run.adventure_flags["move_serial"] = serial
 	if not _save_only():
-		run.commit_transaction()
+		run.pending_transaction = PendingAdventureTransaction.from_dict(original_pending)
+		run.adventure_flags = original_flags
 		return _failure("移动尚未保存，未应用探索代价。")
 	return _finish_pending_move()
 
 
 func _finish_pending_move() -> Dictionary:
+	var outcome: Variant = AdventureRunCommand.execute(self, _apply_and_activate_pending_move)
+	return outcome if outcome is Dictionary else _failure("无法恢复移动。")
+
+func _apply_and_activate_pending_move() -> Dictionary:
 	var result := AdventureMapOperationService.apply_pending_move(current_run)
 	if not result.ok:
 		return result
@@ -287,6 +297,9 @@ func complete_pending_battle(result: BattleResult) -> void:
 
 
 func resolve_pending_battle_result(result: BattleResult) -> bool:
+	return bool(AdventureRunCommand.execute(self, _resolve_pending_battle_result.bind(result)))
+
+func _resolve_pending_battle_result(result: BattleResult) -> bool:
 	if result == null or current_run == null or current_run.pending_transaction == null:
 		return false
 	var transaction := current_run.pending_transaction
@@ -358,6 +371,10 @@ func get_pending_event_reward() -> Dictionary:
 
 
 func claim_pending_event_reward(action_id: String, hero_id: String, candidate_id: String = "") -> Dictionary:
+	var result: Variant = AdventureRunCommand.execute(self, _claim_pending_event_reward.bind(action_id, hero_id, candidate_id))
+	return result if result is Dictionary else _failure("无法准备事件奖励。")
+
+func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_id: String) -> Dictionary:
 	if not has_pending_event_reward():
 		return _failure("当前没有待选择的事件奖励。")
 	var reward := current_run.adventure_flags["pending_event_reward"] as Dictionary
@@ -562,12 +579,15 @@ func settle_pending_reward() -> void:
 
 
 func enter_next_floor() -> bool:
+	return bool(AdventureRunCommand.execute(self, _enter_next_floor))
+
+func _enter_next_floor() -> bool:
 	if current_run == null or not bool(current_run.adventure_flags.get("interfloor_camp", false)) or has_pending_reward() or has_pending_event_reward():
 		return false
 	_heal_party_percent(0.25)
 	current_run.add_camp_points(definition.get_economy().shelter_camp_points, definition.get_economy().camp_point_cap)
 	current_run.floor_index += 1
-	current_run.floor_state = map_generator.generate(current_run.run_seed, current_run.floor_index, definition)
+	current_run.floor_state = map_generator.generate(current_run.run_seed, current_run.floor_index, definition, current_run.random_streams)
 	AdventureShopService.initialize_map(current_run)
 	current_run.adventure_flags.erase("interfloor_camp")
 	_save_and_emit("进入第 %d 层。" % (current_run.floor_index + 1))
@@ -594,6 +614,10 @@ func can_deliver_adventurer_remains() -> bool:
 
 
 func begin_adventurer_remains_delivery() -> Dictionary:
+	var result: Variant = AdventureRunCommand.execute(self, _begin_adventurer_remains_delivery)
+	return result if result is Dictionary else _failure("无法准备遗骨奖励。")
+
+func _begin_adventurer_remains_delivery() -> Dictionary:
 	if not can_deliver_adventurer_remains():
 		return _failure("只有携带遗骨抵达据点时才能交付。")
 	var room := _current_room_of_type(AdventureEnums.RoomType.SHELTER)
@@ -623,6 +647,9 @@ func begin_adventurer_remains_delivery() -> Dictionary:
 
 
 func use_camp_activity(activity_id: String, hero_id: String = "") -> bool:
+	return bool(AdventureRunCommand.execute(self, _use_camp_activity.bind(activity_id, hero_id)))
+
+func _use_camp_activity(activity_id: String, hero_id: String) -> bool:
 	if not _camp_is_available():
 		return false
 	var camp_room := _current_room_of_type(AdventureEnums.RoomType.SHELTER)
@@ -768,6 +795,11 @@ func infuse_card(druid_id: String, target_hero_id: String, stack_id: String, ele
 
 
 func seal_curse_at_camp(hero_id: String, curse_id: String) -> bool:
+	# 封印可能降低畸变门槛；角色、费用和新奖励选项必须一起保存后发布。
+	return bool(AdventureRunCommand.execute(self, _seal_curse_at_camp.bind(hero_id, curse_id)))
+
+
+func _seal_curse_at_camp(hero_id: String, curse_id: String) -> bool:
 	if not _camp_is_available():
 		return false
 	var hero := _get_hero(hero_id)
@@ -801,6 +833,11 @@ func unseal_curse_at_camp(hero_id: String) -> bool:
 
 
 func transfer_curse_at_camp(source_id: String, curse_id: String, target_id: String) -> bool:
+	# 移走赝作也会解锁畸变里程碑，复用与封印相同的原子命令边界。
+	return bool(AdventureRunCommand.execute(self, _transfer_curse_at_camp.bind(source_id, curse_id, target_id)))
+
+
+func _transfer_curse_at_camp(source_id: String, curse_id: String, target_id: String) -> bool:
 	if not _camp_is_available():
 		return false
 	var source := _get_hero(source_id)
@@ -840,13 +877,11 @@ func get_distortion_reward_options(hero_id: String) -> Array[Dictionary]:
 	var milestone_index := hero.get_pending_distortion_milestone()
 	if milestone_index < 0:
 		return result
-	var excluded := hero.selected_distortion_fields.duplicate()
-	var option_seed := AdventureMapGenerator.derive_seed(
-		current_run.run_seed,
-		"distortion_reward_%s" % hero.adventure_character_id,
-		milestone_index,
-	)
-	var option_ids := DistortionCatalog.get_options_for_tier(milestone_index, excluded, option_seed)
+	var key := AdventureRandomPreparation.distortion_key(hero_id, milestone_index)
+	if not current_run.adventure_flags.has(key):
+		push_warning("AdventureSession: missing prepared distortion choices for %s" % key)
+		return result
+	var option_ids: Array = current_run.adventure_flags[key]
 	for option_id_value in option_ids:
 		var option_id := str(option_id_value)
 		result.append({
@@ -877,6 +912,9 @@ func get_distortion_reward_state(hero_id: String) -> Dictionary:
 
 
 func choose_distortion_reward(hero_id: String, reward_id: String) -> bool:
+	return bool(AdventureRunCommand.execute(self, _choose_distortion_reward.bind(hero_id, reward_id)))
+
+func _choose_distortion_reward(hero_id: String, reward_id: String) -> bool:
 	var hero := _get_hero(hero_id)
 	if hero == null or not hero.has_pending_distortion_reward():
 		return false
@@ -909,6 +947,10 @@ func get_shop_stock() -> Array[Dictionary]:
 
 
 func request_shop_restock(operation_id: String = "") -> Dictionary:
+	var result: Variant = AdventureRunCommand.execute(self, _request_shop_restock.bind(operation_id))
+	return result if result is Dictionary else _failure("无法准备补货。")
+
+func _request_shop_restock(operation_id: String) -> Dictionary:
 	var room := _current_room_of_type(AdventureEnums.RoomType.SHOP)
 	if room == null or current_run.run_complete or current_run.run_failed or has_pending_reward() or has_pending_event_reward():
 		return _failure("当前不能重访商店。")
@@ -1054,6 +1096,10 @@ func get_event_selection(option_id: String) -> Dictionary:
 
 
 func resolve_current_event(option_id: String, selection_value: Variant = {}) -> Dictionary:
+	var result: Variant = AdventureRunCommand.execute(self, _resolve_current_event.bind(option_id, selection_value))
+	return result if result is Dictionary else _failure("无法准备事件操作。")
+
+func _resolve_current_event(option_id: String, selection_value: Variant) -> Dictionary:
 	if has_pending_event_reward() or has_pending_reward() or has_pending_battle():
 		return _failure("请先完成当前战斗或奖励选择。")
 	var room := _current_room_of_type(AdventureEnums.RoomType.EVENT)
@@ -1128,7 +1174,7 @@ func resolve_current_event(option_id: String, selection_value: Variant = {}) -> 
 				return _failure("请选择当前未封印负荷最高的角色。")
 			if _get_available_curse_capacity(hero) < 2:
 				return _failure("%s 无法承担两个普通业。" % hero.get_character_name())
-			var card := reward_service.get_random_card(hero.character_data.character_class, CardEnums.Rarity.EPIC, current_run.run_seed, room.room_id.hash())
+			var card := reward_service.get_random_card(hero.character_data.character_class, CardEnums.Rarity.EPIC, current_run.run_seed, room.room_id.hash(), current_run.random_streams.get_stream(&"card_rewards"))
 			if card != null:
 				var stack := reward_service.create_card_stack(
 					card.card_id,
@@ -1252,6 +1298,7 @@ func get_event_definition(room: AdventureRoomState) -> Dictionary:
 
 func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payload: Dictionary = {}) -> bool:
 	var original_flags := current_run.adventure_flags.duplicate(true)
+	var original_random := current_run.random_streams.to_dict()
 	var original_pending := current_run.pending_transaction
 	var original_scenario := pending_battle_scenario
 	var result := AdventureBattleSetupService.try_create_payload(current_run, room, tier, extra_payload)
@@ -1261,6 +1308,7 @@ func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payl
 	var candidate := _build_battle_scenario(result.payload)
 	if candidate == null:
 		current_run.adventure_flags = original_flags
+		current_run.random_streams = RunRandomStreams.from_dict(original_random)
 		status_message.emit("无法载入战斗布局。")
 		return false
 	# Do not mutate the original transaction object before persistence succeeds.
@@ -1269,6 +1317,7 @@ func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payl
 	pending_battle_scenario = candidate
 	if not _save_only():
 		current_run.adventure_flags = original_flags
+		current_run.random_streams = RunRandomStreams.from_dict(original_random)
 		current_run.pending_transaction = original_pending
 		pending_battle_scenario = original_scenario
 		return false
@@ -1290,6 +1339,9 @@ func _roll_chapter_one_abyss(chapter: int, tier: int, battlefield_seed: int) -> 
 
 
 func _enter_pending_battle_scene() -> bool:
+	if random_command_active:
+		random_command_enter_battle = true
+		return true
 	if pending_battle_scenario == null or pending_battle_scenario.players.is_empty():
 		status_message.emit("没有可以参加战斗的冒险者。")
 		return false
@@ -1350,7 +1402,7 @@ func _create_pending_event_reward(room: AdventureRoomState, event_id: String, st
 					if hero == null or hero.character_data == null:
 						continue
 					required_ids.append(hero.adventure_character_id)
-					var candidates := reward_service.get_card_candidates(hero.character_data.character_class, CardEnums.Rarity.RARE, current_run.run_seed, room.room_id.hash() + hero.adventure_character_id.hash(), 3)
+					var candidates := reward_service.get_card_candidates(hero.character_data.character_class, CardEnums.Rarity.RARE, current_run.run_seed, room.room_id.hash() + hero.adventure_character_id.hash(), 3, current_run.random_streams.get_stream(&"card_rewards"))
 					for candidate_data in candidates:
 						var candidate := candidate_data.duplicate(true)
 						candidate["id"] = "%s_%s" % [hero.adventure_character_id, str(candidate.get("id", "card"))]
@@ -1367,7 +1419,7 @@ func _create_pending_event_reward(room: AdventureRoomState, event_id: String, st
 func _create_pending_card_event_reward(room: AdventureRoomState, hero: CharacterState, rarity: int, title: String, instructions: String, complete_room: bool) -> void:
 	if room == null or hero == null or hero.character_data == null:
 		return
-	var candidates := reward_service.get_card_candidates(hero.character_data.character_class, rarity, current_run.run_seed, room.room_id.hash() + int(room.runtime_data.get("roll_count", 0)) * 313, 3)
+	var candidates := reward_service.get_card_candidates(hero.character_data.character_class, rarity, current_run.run_seed, room.room_id.hash() + int(room.runtime_data.get("roll_count", 0)) * 313, 3, current_run.random_streams.get_stream(&"card_rewards"))
 	var cards: Array[Dictionary] = []
 	for candidate_data in candidates:
 		var candidate := candidate_data.duplicate(true)
@@ -1467,8 +1519,7 @@ func _get_room_shop_stock(room: AdventureRoomState) -> Array[Dictionary]:
 
 func _event_roll(room: AdventureRoomState) -> int:
 	var roll_index := int(room.runtime_data.get("roll_count", 0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(current_run.run_seed, "event_dice", room.room_id.hash() + roll_index * 101)
+	var rng := current_run.random_streams.get_stream(&"map_events")
 	room.runtime_data["roll_count"] = roll_index + 1
 	return rng.randi_range(1, 6)
 
@@ -1486,8 +1537,7 @@ func _add_random_curse(hero: CharacterState, salt: int) -> void:
 			candidates.append(definition_resource)
 	if candidates.is_empty():
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(current_run.run_seed, "event_curse", salt)
+	var rng := current_run.random_streams.get_stream(&"map_events")
 	var definition_resource := candidates[rng.randi_range(0, candidates.size() - 1)]
 	var existing := hero.get_curse(definition_resource.curse_id)
 	if existing != null:
@@ -1623,9 +1673,8 @@ func _get_locked_event_consumables(room: AdventureRoomState, option_id: String) 
 			if entry is Dictionary:
 				result.append((entry as Dictionary).duplicate(true))
 		return result
-	var candidates := reward_service.get_consumable_candidates(current_run.run_seed, room.room_id.hash() + option_id.hash(), 3)
-	room.runtime_data[key] = candidates.duplicate(true)
-	return candidates
+	push_warning("AdventureSession: missing prepared event choices for %s/%s" % [room.room_id, option_id])
+	return []
 
 
 func _event_candidate_path_is_valid(candidates: Array[Dictionary], item_path: String) -> bool:
@@ -1783,13 +1832,30 @@ func _first_inventory_receiver() -> CharacterState:
 
 
 func _save_only() -> bool:
+	if random_command_active:
+		return true
+	if current_run == null:
+		return false
+	# 非命令入口也可能首次准备待展示候选；保存失败时不能泄漏这次抽取。
+	var original_random := current_run.random_streams.to_dict()
+	var original_flags := current_run.adventure_flags.duplicate(true)
+	var room := current_run.floor_state.get_current_room() if current_run.floor_state != null else null
+	var original_room_data: Dictionary = room.runtime_data.duplicate(true) if room != null else {}
+	AdventureRandomPreparation.prepare(current_run)
 	var error := save_store.save_run(current_run)
 	if error != OK:
+		current_run.random_streams = RunRandomStreams.from_dict(original_random)
+		current_run.adventure_flags = original_flags
+		if room != null:
+			room.runtime_data = original_room_data
 		status_message.emit("自动存档失败：%s" % error_string(error))
 	return error == OK
 
 
 func _save_and_emit(message: String) -> void:
+	if random_command_active:
+		random_command_message = message
+		return
 	_save_only()
 	status_message.emit(message)
 	state_changed.emit()

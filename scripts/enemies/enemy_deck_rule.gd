@@ -20,18 +20,20 @@ func find_tactical_entry(card: CardData) -> EnemyCardPoolEntry:
 				return entry
 	return null
 
-func generate_deck(seed: int = -1) -> Array[CardStack]:
+func generate_deck(seed: int = -1, source_rng: RandomNumberGenerator = null) -> Array[CardStack]:
 	var result: Array[CardStack] = []
 
 	for stack in fixed_cards:
 		_add_stack(result, stack)
 
 	var pool := random_pool.duplicate()
-	var rng := RandomNumberGenerator.new()
-	if seed >= 0:
-		rng.seed = seed
-	else:
-		rng.randomize()
+	var rng := source_rng
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		if seed >= 0:
+			rng.seed = seed
+		else:
+			rng.randomize()
 
 	var picks := mini(random_pick_count, pool.size())
 	for _i in range(picks):

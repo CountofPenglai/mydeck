@@ -100,6 +100,7 @@ func _check_forced_event_options() -> void:
 	var target := floor.get_adjacent_rooms(origin_id)[0]
 	target.room_type = AdventureEnums.RoomType.EVENT
 	target.content_id = "nature_blessing"
+	AdventureEncounterContent.populate(floor, session.current_run.random_streams.get_stream(&"enemies"))
 	_check(session.request_move(target.room_id).ok, "forced event entry")
 	var before := session.current_run.pending_transaction.to_dict()
 	_check(not session.resolve_current_event("leave").ok, "no-leave event rejects fabricated exit")
@@ -140,15 +141,15 @@ func _check_shop_and_recovery() -> void:
 		shop.visited = true
 		shop.runtime_data["shop_revisit_available"] = true
 		var before_size := shop.shop_stock.size()
-		var before_rng := run.shop_rng_state
+		var before_rng := run.random_streams.get_stream(&"shop").state
 		_check(session.call("request_shop_restock", "restock_session").ok, "explicit restock succeeds")
 		_check(run.floor_state.get_current_room().shop_stock.size() == before_size + 1, "restock adds one")
 		_check(session.call("request_shop_restock", "restock_session").ok, "duplicate restock is idempotent")
-		_check(run.shop_rng_state != before_rng, "restock advances shop stream")
-		var after_rng := run.shop_rng_state
+		_check(run.random_streams.get_stream(&"shop").state != before_rng, "restock advances shop stream")
+		var after_rng := run.random_streams.get_stream(&"shop").state
 		var after_danger := run.floor_state.danger
 		session._ready()
-		_check(session.current_run.shop_rng_state == after_rng and session.current_run.floor_state.danger == after_danger, "reload preserves shop result")
+		_check(session.current_run.random_streams.get_stream(&"shop").state == after_rng and session.current_run.floor_state.danger == after_danger, "reload preserves shop result")
 	else:
 		_check(false, "explicit shop restock API missing")
 	session.save_store.delete_save()

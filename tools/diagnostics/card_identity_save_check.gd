@@ -12,7 +12,7 @@ func _ready() -> void:
 		_check(store.save_run(run) == OK, "save current run")
 		var loaded := store.load_run()
 		_check(loaded != null and loaded.party[0].deck[0].card_data.card_id == run.party[0].deck[0].card_data.card_id, "ID roundtrip")
-		_check(loaded != null and loaded.shop_rng_state == run.shop_rng_state, "RNG roundtrip")
+		_check(loaded != null and loaded.random_streams.get_stream(&"shop").state == run.random_streams.get_stream(&"shop").state, "RNG roundtrip")
 		payload.party[0].deck[0].card_id = "unknown_999"
 		_check(store._deserialize_run(payload) == null, "unknown ID cannot silently discard deck card")
 	store.delete_save()

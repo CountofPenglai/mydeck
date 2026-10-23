@@ -71,7 +71,7 @@ const STRONG_ENCOUNTERS := [
 ]
 
 
-static func create_enemy(archetype: StringName, seed: int = -1) -> EnemyState:
+static func create_enemy(archetype: StringName, seed: int = -1, source_rng: RandomNumberGenerator = null, build_deck: bool = true) -> EnemyState:
 	var spec := _get_spec(archetype)
 	if spec.is_empty():
 		return null
@@ -105,10 +105,16 @@ static func create_enemy(archetype: StringName, seed: int = -1) -> EnemyState:
 	data.battle_sprite = _load_enemy_art(archetype, "battle")
 	var state := EnemyState.new()
 	state.enemy_data = data
-	state.generate_deck(seed)
+	if build_deck:
+		state.generate_deck(seed, source_rng)
 	state.current_health = state.get_max_health()
 	return state
 
+
+## 仅构建规则资源，不创建单位或加载立绘，供冒险阶段冻结真实牌组。
+static func create_deck_rule(archetype: StringName) -> EnemyDeckRule:
+	var spec := _get_spec(archetype)
+	return null if spec.is_empty() else _make_deck_rule(int(spec.get("basic", 8)), int(spec.get("mutation", 0)), spec.get("class_cards", []), spec.get("curse_cards", []))
 
 static func get_art_texture(archetype: StringName, art_kind: String) -> Texture2D:
 	return _load_enemy_art(archetype, art_kind)
@@ -118,11 +124,11 @@ static func pick_encounter(tier: int, seed: int, last_id: String = "") -> Dictio
 	return (draw_encounter(tier, seed, [], last_id).get("encounter", {}) as Dictionary).duplicate(true)
 
 
-static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: String = "") -> Dictionary:
+static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: String = "", source_rng: RandomNumberGenerator = null) -> Dictionary:
 	if tier == AdventureEnums.EncounterTier.ELITE:
 		return {"encounter": {"id": "kraken_elite", "enemies": [&"kraken"]}, "remaining_ids": []}
 	if tier == AdventureEnums.EncounterTier.BOSS:
-		if absi(seed) % 2 == 0:
+		if (source_rng.randi_range(0, 1) if source_rng != null else absi(seed) % 2) == 0:
 			return {"encounter": {"id": "high_priest_boss", "enemies": [&"high_priest", &"harpoon_fish", &"hungry_fish", &"hungry_fish"]}, "remaining_ids": []}
 		return {"encounter": {"id": "abyss_scale_boss", "enemies": [&"abyss_scale"]}, "remaining_ids": []}
 	var pool := _get_encounter_pool(tier)
@@ -130,8 +136,10 @@ static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: 
 	if available.is_empty():
 		for entry in pool:
 			available.append(str(entry.id))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+	var rng := source_rng
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.seed = seed
 	var chosen_index := rng.randi_range(0, available.size() - 1)
 	if available.size() > 1 and str(available[chosen_index]) == last_id:
 		chosen_index = (chosen_index + 1) % available.size()

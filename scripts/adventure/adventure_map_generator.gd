@@ -4,9 +4,13 @@ class_name AdventureMapGenerator
 const COLUMN_COUNT := 8
 
 
-func generate(run_seed: int, floor_index: int, definition: AdventureDefinition = null) -> AdventureFloorState:
+func generate(run_seed: int, floor_index: int, definition: AdventureDefinition = null, streams: RunRandomStreams = null) -> AdventureFloorState:
 	var resolved_definition := definition if definition != null else AdventureDefinition.new()
-	var target_count := _target_room_count(resolved_definition, run_seed, floor_index)
+	# 无 run 的独立生成／诊断保留入口；冒险流程必须传入整局状态。
+	if streams == null:
+		streams = RunRandomStreams.create(run_seed)
+	var rng := streams.get_stream(&"map_events")
+	var target_count := _target_room_count(resolved_definition, rng)
 	var floor := AdventureFloorState.new()
 	floor.floor_index = floor_index
 	floor.floor_seed = derive_seed(run_seed, "hex_map", floor_index)
@@ -16,8 +20,6 @@ func generate(run_seed: int, floor_index: int, definition: AdventureDefinition =
 		room.room_id = "hex_%02d" % floor.rooms.size()
 		room.cell = cell
 		floor.rooms.append(room)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = floor.floor_seed
 	var start := floor.get_room_at(Vector2i.ZERO)
 	var boss := _choose_boss(floor, start, rng)
 	var visible_shop := _choose_visible_shop(floor, start, boss, rng)
@@ -29,7 +31,7 @@ func generate(run_seed: int, floor_index: int, definition: AdventureDefinition =
 	start.completed = true
 	start.content_revealed = true
 	floor.current_room_id = start.room_id
-	AdventureEncounterContent.populate(floor)
+	AdventureEncounterContent.populate(floor, streams.get_stream(&"enemies"))
 	return floor
 
 
@@ -38,7 +40,7 @@ static func derive_seed(base_seed: int, domain: String, index: int = 0) -> int:
 	return value if value != 0 else 1
 
 
-func _target_room_count(definition: AdventureDefinition, run_seed: int, floor_index: int) -> int:
+func _target_room_count(definition: AdventureDefinition, rng: RandomNumberGenerator) -> int:
 	var minimum := mini(definition.min_rooms, definition.max_rooms)
 	var maximum := maxi(definition.min_rooms, definition.max_rooms)
 	if minimum < 40 or maximum > 55:
@@ -46,8 +48,6 @@ func _target_room_count(definition: AdventureDefinition, run_seed: int, floor_in
 		return 48
 	if minimum == maximum:
 		return minimum
-	var rng := RandomNumberGenerator.new()
-	rng.seed = derive_seed(run_seed, "hex_map_size", floor_index)
 	return rng.randi_range(minimum, maximum)
 
 

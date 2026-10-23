@@ -12,7 +12,9 @@ static func _create_legacy_payload(run: PartyRunState, room: AdventureRoomState,
 		fixed = {}
 	var seed := int(fixed.get("seed", AdventureMapGenerator.derive_seed(run.run_seed, "encounter", room.room_id.hash() + run.floor_index * 1000)))
 	var chapter := EnemyCatalogRouter.chapter_for_floor(run.floor_index)
-	var encounter := fixed if not fixed.is_empty() else EnemyCatalogRouter.pick_encounter(chapter, tier, seed)
+	var encounter := fixed if not fixed.is_empty() else EnemyCatalogRouter.pick_with_rng(chapter, tier, run.random_streams.get_stream(&"enemies"))
+	if not encounter.has("enemy_configs"):
+		encounter["enemy_configs"] = AdventureEnemySnapshot.generate(chapter, encounter.get("enemies", []), run.random_streams.get_stream(&"enemies"))
 	payload.merge({
 		"room_id": room.room_id,
 		"encounter_tier": tier,
@@ -20,6 +22,7 @@ static func _create_legacy_payload(run: PartyRunState, room: AdventureRoomState,
 		"enemy_chapter": chapter,
 		"encounter_id": str(encounter.get("id", "")),
 		"enemy_archetypes": (encounter.get("enemies", []) as Array).duplicate(),
+		"enemy_configs": encounter.enemy_configs.duplicate(true),
 		"enemy_health_percent": run.enemy_health_percent,
 		"starting_hand_bonus": 1 if bool(run.adventure_flags.get("tactical_rehearsal", false)) else 0,
 		"battlefield_seed": AdventureMapGenerator.derive_seed(seed, "battlefield_layout", 0),
@@ -36,7 +39,7 @@ static func _create_legacy_payload(run: PartyRunState, room: AdventureRoomState,
 			if resource is EnemyState:
 				enemies.append(resource)
 		payload["danger_snapshot"] = AdventureBattleDangerService.create_snapshot(
-			danger, chapter, enemies, AdventureMapGenerator.derive_seed(seed, "danger", 0)
+			danger, chapter, enemies, AdventureMapGenerator.derive_seed(seed, "danger", 0), run.random_streams.get_stream(&"enemies")
 		)
 	return payload
 
@@ -67,6 +70,7 @@ static func try_create_payload(run: PartyRunState, room: AdventureRoomState, tie
 		failure.errors.append("冒险或房间缺失")
 		return failure
 	var original_flags := run.adventure_flags.duplicate(true)
+	var original_random := run.random_streams.to_dict()
 	var payload := _create_legacy_payload(run, room, tier, extra)
 	if int(payload.encounter_tier) == AdventureEnums.EncounterTier.BOSS:
 		return {"ok": true, "payload": payload, "errors": PackedStringArray()}
@@ -99,4 +103,5 @@ static func try_create_payload(run: PartyRunState, room: AdventureRoomState, tie
 				payload["generate_battlefield_features"] = false
 				return {"ok": true, "payload": payload, "errors": PackedStringArray()}
 	run.adventure_flags = original_flags
+	run.random_streams = RunRandomStreams.from_dict(original_random)
 	return failure

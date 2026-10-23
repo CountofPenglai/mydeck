@@ -1,5 +1,6 @@
 # 项目工作约定
 
+- 进行本项目的玩法开发、机制诊断或代码审查前，必须完整读取并遵循 `.agents/skills/mydeck-programming/SKILL.md`（`mydeck-programming`）。它是项目确认的十一条编程规范；即使当前技能列表尚未显示，也应按此路径读取。纯美术、排版和不涉及实现的设计讨论不要求加载。
 - 开发临时产物统一放在项目上一层的 `../mydeck-artifacts/`，不要写入仓库内 `temp/`、项目根目录或分散到 `/tmp`。
 - 运行日志放 `logs/`，调试截图放 `screenshots/`，一次性脚本和草稿放 `drafts/`，临时审查副本及计划执行工作区放 `workspaces/`；各任务使用独立子目录。技能的默认临时路径与此冲突时，使用这里的项目外目录。
 - GDScript 诊断使用 `DiagnosticArtifacts.path(relative_path)`；全量检查脚本默认使用同一目录。正式游戏资源和已选入版本管理的报告附件仍按各自目录维护。

@@ -26,7 +26,7 @@ func _test_shop_and_rewards() -> void:
 	session.current_run = AdventureRunLifecycle.build_run(2468, AdventureDefinition.new())
 	var run := session.current_run
 	var hero := run.party[0]
-	var before := run.shop_rng_state
+	var before := run.random_streams.get_stream(&"shop").state
 	var room: AdventureRoomState
 	for value in run.floor_state.rooms:
 		if value.room_type == AdventureEnums.RoomType.SHOP:
@@ -80,7 +80,7 @@ func _test_shop_and_rewards() -> void:
 	_check(run.adventure_flags.pending_reward.claimed_cards == ["a"], "claimed candidate ID survives reload")
 	_check(not session.claim_reward_candidate("a"), "cannot reclaim candidate after reload")
 	_check(session.claim_reward_candidate("b"), "claim second candidate")
-	_check(run.shop_rng_state == before, "retrieving/claiming does not advance shop RNG")
+	_check(run.random_streams.get_stream(&"shop").state == before, "retrieving/claiming does not advance shop RNG")
 	_test_event_roundtrips(session)
 	session.save_store.delete_save()
 	session.free()
@@ -98,7 +98,7 @@ func _test_event_roundtrips(session: AdventureSessionService) -> void:
 		_check(not pending.cards.is_empty(), "real event generates card candidates")
 		if pending.cards.is_empty(): continue
 		var candidate: Dictionary = pending.cards[0]
-		var rng_before := run.shop_rng_state
+		var rng_before := run.random_streams.get_stream(&"shop").state
 		_check(session.save_store.save_run(run) == OK, "real nested event saves")
 		session.current_run = session.save_store.load_run()
 		_check(session.current_run != null, "real nested event loads")
@@ -113,7 +113,7 @@ func _test_event_roundtrips(session: AdventureSessionService) -> void:
 		_check(session.current_run != null, "claimed event reloads")
 		if session.current_run == null: return
 		_check(not session.claim_pending_event_reward("card", candidate.hero_id, candidate.id).ok, "event claim cannot repeat across reload")
-		_check(session.current_run.shop_rng_state == rng_before, "event reload and claim preserve shop RNG")
+		_check(session.current_run.random_streams.get_stream(&"shop").state == rng_before, "event reload and claim preserve shop RNG")
 		var payload := session.save_store._serialize_run(session.current_run)
 		payload.adventure_flags.pending_event_reward.cards[0].card_id = "unknown_999"
 		_check(session.save_store._deserialize_run(payload) == null, "unknown nested event card rejects whole load")

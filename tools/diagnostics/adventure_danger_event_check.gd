@@ -34,6 +34,7 @@ func _ready() -> void:
 	room.content_id = "hermit_house"
 	for tier in [AdventureEnums.EncounterTier.WEAK, AdventureEnums.EncounterTier.MIXED, AdventureEnums.EncounterTier.STRONG]:
 		var flags_before := run.adventure_flags.duplicate(true)
+		var random_before := run.random_streams.to_dict()
 		var gold_before := run.gold
 		var reward: Dictionary = service.call("create_cards_only_reward", run, room, tier)
 		_check(not (reward.cards as Array).is_empty(), "ordinary card candidates required")
@@ -44,6 +45,8 @@ func _ready() -> void:
 		_check(run.gold == gold_before and run.adventure_flags == flags_before, "reward construction cannot grant event effects")
 		var ordinary := room.duplicate(true) as AdventureRoomState
 		ordinary.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
+		# 对比同一序列起点的分布规则，而非两次连续抽取的具体牌。
+		run.random_streams = RunRandomStreams.from_dict(random_before)
 		var expected := service.create_battle_reward(run, ordinary, tier)
 		_check(reward.cards == expected.cards, "same normal encounter card distribution")
 		_check(not room.completed, "constructing reward cannot complete event")
@@ -72,6 +75,12 @@ func _test_session_cards_only() -> void:
 		room.room_type = AdventureEnums.RoomType.EVENT
 		room.content_id = event_id
 		room.visited = true
+		# 正式危险事件在地图生成时已有冻结遭遇；奖励夹具也必须满足保存契约。
+		var encounter := EnemyCatalogRouter.pick_with_rng(1, AdventureEnums.EncounterTier.WEAK, run.random_streams.get_stream(&"enemies"))
+		encounter["enemy_configs"] = AdventureEnemySnapshot.generate(1, encounter.enemies, run.random_streams.get_stream(&"enemies"))
+		encounter["tier"] = AdventureEnums.EncounterTier.WEAK
+		encounter["seed"] = 734
+		room.runtime_data["danger_encounter"] = encounter
 		run.floor_state.rooms.append(room)
 		run.floor_state.current_room_id = room.room_id
 		run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "event_battle", {

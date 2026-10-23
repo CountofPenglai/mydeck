@@ -11,8 +11,7 @@ var _catalog_initialized: bool = false
 
 func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, encounter_tier: int) -> Dictionary:
 	_ensure_catalog()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(run_state.run_seed, "reward", room.room_id.hash() + run_state.floor_index * 1000)
+	var rng := run_state.random_streams.get_stream(&"card_rewards")
 	var reward := {
 		"room_id": room.room_id,
 		"cards": [],
@@ -32,19 +31,19 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 	elif room.room_type == AdventureEnums.RoomType.ELITE_BATTLE:
 		_add_elite_card_candidates(reward, run_state.get_active_party(), rng, 1)
 		reward["equipment"] = _equipment_candidates(
-			run_state, rng, 3, -1, "battle:%s" % room.room_id
+			run_state, run_state.random_streams.get_stream(&"equipment_rewards"), 3, -1, "battle:%d:%s" % [run_state.floor_index, room.room_id]
 		)
 		reward["max_equipment"] = 1
-		reward["ritual_points"] = 1 if rng.randf() < 0.25 else 0
+		reward["ritual_points"] = 1 if run_state.random_streams.get_stream(&"map_events").randf() < 0.25 else 0
 	elif room.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
 		_add_elite_card_candidates(reward, run_state.get_active_party(), rng, 2)
 		if run_state.floor_index < run_state.floor_count - 1:
 			reward["equipment"] = _equipment_candidates(
 				run_state,
-				rng,
+				run_state.random_streams.get_stream(&"equipment_rewards"),
 				3,
 				run_state.floor_index + 1,
-				"battle:%s" % room.room_id
+				"battle:%d:%s" % [run_state.floor_index, room.room_id]
 			)
 			reward["max_equipment"] = 1
 			reward["ritual_points"] = 1
@@ -56,8 +55,7 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 ## Constructs only the ordinary card choice. No event callback or fixed loot.
 func create_cards_only_reward(run_state: PartyRunState, room: AdventureRoomState, encounter_tier: int) -> Dictionary:
 	_ensure_catalog()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(run_state.run_seed, "reward", room.room_id.hash() + run_state.floor_index * 1000)
+	var rng := run_state.random_streams.get_stream(&"card_rewards")
 	var reward := {
 		"room_id": room.room_id,
 		"reward_mode": "cards_only",
@@ -125,16 +123,15 @@ func create_item_stack(item_path: String, stack_id: String) -> InventoryStack:
 	return stack
 
 
-func get_random_consumable(run_seed: int, salt: int) -> ConsumableData:
+func get_random_consumable(run_seed: int, salt: int, source_rng: RandomNumberGenerator = null) -> ConsumableData:
 	_ensure_catalog()
 	if _consumable_pool.is_empty():
 		return null
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(run_seed, "consumable", salt)
+	var rng := _source_or_standalone(source_rng, run_seed, "consumable", salt)
 	return _consumable_pool[rng.randi_range(0, _consumable_pool.size() - 1)]
 
 
-func get_random_card(card_class: int, rarity: int, run_seed: int, salt: int) -> CardData:
+func get_random_card(card_class: int, rarity: int, run_seed: int, salt: int, source_rng: RandomNumberGenerator = null) -> CardData:
 	_ensure_catalog()
 	var candidates: Array[CardData] = []
 	for card in _card_pool:
@@ -144,16 +141,14 @@ func get_random_card(card_class: int, rarity: int, run_seed: int, salt: int) -> 
 		candidates = _cards_for_class(card_class)
 	if candidates.is_empty():
 		return null
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(run_seed, "event_card", salt)
+	var rng := _source_or_standalone(source_rng, run_seed, "event_card", salt)
 	return candidates[rng.randi_range(0, candidates.size() - 1)]
 
 
-func get_consumable_candidates(run_seed: int, salt: int, count: int = 3) -> Array[Dictionary]:
+func get_consumable_candidates(run_seed: int, salt: int, count: int = 3, source_rng: RandomNumberGenerator = null) -> Array[Dictionary]:
 	_ensure_catalog()
 	var candidates: Array[ConsumableData] = _consumable_pool.duplicate()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(run_seed, "event_consumables", salt)
+	var rng := _source_or_standalone(source_rng, run_seed, "event_consumables", salt)
 	_shuffle(candidates, rng)
 	var result: Array[Dictionary] = []
 	for index in range(mini(maxi(0, count), candidates.size())):
@@ -162,7 +157,7 @@ func get_consumable_candidates(run_seed: int, salt: int, count: int = 3) -> Arra
 	return result
 
 
-func get_card_candidates(card_class: int, rarity: int, run_seed: int, salt: int, count: int = 3) -> Array[Dictionary]:
+func get_card_candidates(card_class: int, rarity: int, run_seed: int, salt: int, count: int = 3, source_rng: RandomNumberGenerator = null) -> Array[Dictionary]:
 	_ensure_catalog()
 	var candidates: Array[CardData] = []
 	for card in _card_pool:
@@ -170,8 +165,7 @@ func get_card_candidates(card_class: int, rarity: int, run_seed: int, salt: int,
 			candidates.append(card)
 	if candidates.is_empty():
 		candidates = _cards_for_class(card_class)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(run_seed, "event_cards", salt)
+	var rng := _source_or_standalone(source_rng, run_seed, "event_cards", salt)
 	_shuffle(candidates, rng)
 	var result: Array[Dictionary] = []
 	for index in range(mini(maxi(0, count), candidates.size())):
@@ -189,15 +183,23 @@ func get_card_candidates(card_class: int, rarity: int, run_seed: int, salt: int,
 
 func get_equipment_candidates(run_state: PartyRunState, salt: int, count: int = 3, floor_override: int = -1) -> Array[Dictionary]:
 	_ensure_catalog()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(run_state.run_seed, "event_equipment", salt)
+	var rng := run_state.random_streams.get_stream(&"equipment_rewards")
 	return _equipment_candidates(
 		run_state,
 		rng,
 		count,
 		floor_override,
-		"event:%d:%d" % [salt, floor_override]
+		"event:%d:%d:%d" % [run_state.floor_index, salt, floor_override]
 	)
+
+
+## 独立目录工具／诊断的确定性入口；冒险调用必须注入所属用途序列。
+func _source_or_standalone(source: RandomNumberGenerator, seed_value: int, domain: String, salt: int) -> RandomNumberGenerator:
+	if source != null:
+		return source
+	var rng := RandomNumberGenerator.new()
+	rng.seed = AdventureMapGenerator.derive_seed(seed_value, domain, salt)
+	return rng
 
 
 func _add_normal_card_candidates(reward: Dictionary, party: Array[CharacterState], tier: int, rng: RandomNumberGenerator) -> void:

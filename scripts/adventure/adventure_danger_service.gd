@@ -9,7 +9,7 @@ static func bonus_percent(danger: int) -> int:
 	return 0
 
 ## Caller persists this mutation together with the triggering travel/restock.
-static func advance(floor: AdventureFloorState, excluded_tile_id: String) -> Dictionary:
+static func advance(floor: AdventureFloorState, excluded_tile_id: String, rng: RandomNumberGenerator = null) -> Dictionary:
 	var before: int = floor.danger
 	floor.danger += 1
 	var marked: Array[String] = []
@@ -24,8 +24,8 @@ static func advance(floor: AdventureFloorState, excluded_tile_id: String) -> Dic
 			if room.high_value and room.room_type != AdventureEnums.RoomType.BOSS_BATTLE:
 				candidates.append(room)
 		candidates.sort_custom(func(a: AdventureRoomState, b: AdventureRoomState): return a.room_id < b.room_id)
-		var rng := RandomNumberGenerator.new()
-		rng.seed = AdventureMapGenerator.derive_seed(floor.floor_seed, "high_value_marks", threshold)
+		if rng == null:
+			rng = RunRandomStreams.create(floor.floor_seed).get_stream(&"map_events")
 		var count := 1 if threshold == 6 else 2
 		for i in range(mini(count, candidates.size())):
 			var chosen: AdventureRoomState = candidates.pop_at(rng.randi_range(0, candidates.size() - 1))

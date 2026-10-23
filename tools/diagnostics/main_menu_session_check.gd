@@ -61,7 +61,8 @@ func _check_limited_write_child() -> void:
 	var result := session.start_new_game(702, true)
 	_check(not result.ok, "partial write reports failure")
 	_check(session.current_run == original, "partial write never publishes candidate")
-	var small_run := PartyRunState.new()
+	# 合法完整存档才能进入写入阶段；空 Run 现在会先被 schema 拒绝。
+	var small_run := session.save_store._deserialize_run(session.save_store._serialize_run(original))
 	small_run.adventure_flags["write_limit_padding"] = "x".repeat(1500)
 	_check(session.save_store.save_run(small_run) != OK, "buffered write flushed incompletely is rejected")
 	_check(FileAccess.file_exists(session.save_store.temp_path), "failure occurred after temporary file opened")
@@ -135,7 +136,7 @@ func _check_checkpoint(session: AdventureSessionService) -> void:
 	_check(session.save_store.save_run(run) == OK, "battle fixture saved")
 	var health := run.party[0].current_health
 	var gold := run.gold
-	var rng := run.shop_rng_state
+	var rng := run.random_streams.get_stream(&"shop").state
 	var bytes := FileAccess.get_file_as_string(session.save_store.save_path)
 	run.party[0].current_health = 1
 	run.gold = 999
@@ -143,7 +144,7 @@ func _check_checkpoint(session: AdventureSessionService) -> void:
 	_check(result.ok, "battle returns by reload")
 	_check(session.current_run != run and session.current_run.party[0] != run.party[0], "fresh hero references")
 	_check(session.current_run.party[0].current_health == health and session.current_run.gold == gold, "midbattle changes discarded")
-	_check(session.current_run.shop_rng_state == rng, "shop RNG unchanged")
+	_check(session.current_run.random_streams.get_stream(&"shop").state == rng, "shop RNG unchanged")
 	_check(FileAccess.get_file_as_string(session.save_store.save_path) == bytes, "battle return never writes partial state")
 	result = session.call("prepare_continue")
 	_check(result.ok and result.scene_path == AdventureSessionService.BATTLE_SCENE_PATH, "continue routes checkpoint to battle")

@@ -4,7 +4,7 @@ class_name AdventureBattleDangerService
 const MutationPool := preload("res://scripts/adventure/adventure_battle_danger_mutation_pool.gd")
 
 
-static func create_snapshot(danger: int, chapter: int, enemies: Array[EnemyState], seed: int) -> Dictionary:
+static func create_snapshot(danger: int, chapter: int, enemies: Array[EnemyState], seed: int, source_rng: RandomNumberGenerator = null) -> Dictionary:
 	var bonus := AdventureDangerService.bonus_percent(danger)
 	var snapshot := {
 		"danger": danger,
@@ -31,8 +31,10 @@ static func create_snapshot(danger: int, chapter: int, enemies: Array[EnemyState
 			elif health == highest:
 				slots.append(slot)
 		if slots.size() > 1:
-			var rng := RandomNumberGenerator.new()
-			rng.seed = seed
+			var rng := source_rng
+			if rng == null:
+				rng = RandomNumberGenerator.new()
+				rng.seed = seed
 			slots = [slots[rng.randi_range(0, slots.size() - 1)]]
 	else:
 		for slot in range(enemies.size()):
@@ -40,7 +42,7 @@ static func create_snapshot(danger: int, chapter: int, enemies: Array[EnemyState
 				slots.append(slot)
 	var assignments: Array[Dictionary] = []
 	for slot in slots:
-		var assignment := _assignment(chapter, enemies[slot], seed, slot)
+		var assignment := _assignment(chapter, enemies[slot], seed, slot, source_rng)
 		if assignment.is_empty():
 			push_error("Danger mutation pool has no valid candidate for initial enemy slot %d." % slot)
 			continue
@@ -106,12 +108,14 @@ static func transfer_form(old_state: EnemyState, new_state: EnemyState) -> void:
 	new_state.danger_mutation_fields = old_state.danger_mutation_fields.duplicate()
 
 
-static func _assignment(chapter: int, state: EnemyState, seed: int, index: int) -> Dictionary:
+static func _assignment(chapter: int, state: EnemyState, seed: int, index: int, source_rng: RandomNumberGenerator = null) -> Dictionary:
 	var candidates := MutationPool.candidates(chapter, state)
 	if candidates.is_empty():
 		return {}
-	var rng := RandomNumberGenerator.new()
-	rng.seed = AdventureMapGenerator.derive_seed(seed, "danger_mutation", index)
+	var rng := source_rng
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.seed = AdventureMapGenerator.derive_seed(seed, "danger_mutation", index)
 	var total := 0
 	for field_id in candidates:
 		total += MutationPool.weight(chapter, field_id)

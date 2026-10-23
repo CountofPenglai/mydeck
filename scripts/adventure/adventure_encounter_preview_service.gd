@@ -35,6 +35,8 @@ static func describe(run: PartyRunState, room: AdventureRoomState) -> Dictionary
 			"mutations": fields,
 		})
 	var label := "本场锁定危险 %d" % predicted_danger if locked else ("预计进入时危险 %d（首次探索 +1）" % predicted_danger if not room.visited else "预计进入时危险 %d" % predicted_danger)
+	if not locked and predicted_danger >= 6:
+		label += "；畸变将在进入战斗时随机确定。"
 	if room.completed:
 		label += "；该固定遭遇已完成，无需再战。"
 	return {
@@ -59,10 +61,4 @@ static func _preview_payload(run: PartyRunState, encounter: Dictionary, danger: 
 	var tier := int(encounter.get("tier", AdventureEnums.EncounterTier.WEAK))
 	var chapter := EnemyCatalogRouter.chapter_for_floor(run.floor_index)
 	var archetypes: Array = encounter.get("enemies", []) as Array
-	var states: Array[EnemyState] = []
-	for index in range(archetypes.size()):
-		var state := EnemyCatalogRouter.create_enemy(chapter, StringName(archetypes[index]), AdventureMapGenerator.derive_seed(seed, "enemy_deck", index))
-		if state != null:
-			state.max_health_percent = run.enemy_health_percent
-			states.append(state)
-	return {"room_id": "", "encounter_tier": tier, "enemy_chapter": chapter, "enemy_archetypes": archetypes.duplicate(), "battle_seed": seed, "enemy_health_percent": run.enemy_health_percent, "danger_snapshot": AdventureBattleDangerService.create_snapshot(danger, chapter, states, AdventureMapGenerator.derive_seed(seed, "danger", 0))}
+	return {"room_id": "", "encounter_tier": tier, "enemy_chapter": chapter, "enemy_archetypes": archetypes.duplicate(), "enemy_configs": encounter.get("enemy_configs", []).duplicate(true), "battle_seed": seed, "enemy_health_percent": run.enemy_health_percent, "danger_snapshot": {"danger": danger, "bonus_percent": AdventureDangerService.bonus_percent(danger), "initial_assignments": []}}

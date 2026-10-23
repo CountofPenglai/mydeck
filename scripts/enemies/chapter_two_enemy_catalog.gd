@@ -80,7 +80,7 @@ const COMMANDER_ESCORTS := [
 ]
 
 
-static func create_enemy(archetype: StringName, seed: int = -1) -> EnemyState:
+static func create_enemy(archetype: StringName, seed: int = -1, source_rng: RandomNumberGenerator = null, build_deck: bool = true) -> EnemyState:
 	var spec := _get_spec(archetype)
 	if spec.is_empty():
 		return null
@@ -129,10 +129,16 @@ static func create_enemy(archetype: StringName, seed: int = -1) -> EnemyState:
 	state.enemy_data = data
 	if spec.has("fixed_max_health"):
 		state.fixed_max_health_override = int(spec.fixed_max_health)
-	state.generate_deck(seed)
+	if build_deck:
+		state.generate_deck(seed, source_rng)
 	state.current_health = state.get_max_health()
 	return state
 
+
+## 与实际敌人共用配方；生成快照时不加载角色美术和战斗状态。
+static func create_deck_rule(archetype: StringName) -> EnemyDeckRule:
+	var spec := _get_spec(archetype)
+	return null if spec.is_empty() else _make_deck_rule(spec)
 
 static func get_art_texture(
 		archetype: StringName,
@@ -172,11 +178,13 @@ static func pick_encounter(tier: int, seed: int, last_id: String = "") -> Dictio
 	return (draw_encounter(tier, seed, [], last_id).get("encounter", {}) as Dictionary).duplicate(true)
 
 
-static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: String = "") -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: String = "", source_rng: RandomNumberGenerator = null) -> Dictionary:
+	var rng := source_rng
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.seed = seed
 	if tier == AdventureEnums.EncounterTier.ELITE:
-		if absi(seed) % 2 != 0:
+		if (rng.randi_range(0, 1) if source_rng != null else absi(seed) % 2) != 0:
 			return {"encounter": {"id": "blood_construct_elite", "enemies": [&"blood_construct"]}, "remaining_ids": []}
 		var escorts: Array = COMMANDER_ESCORTS[rng.randi_range(0, COMMANDER_ESCORTS.size() - 1)]
 		return {
@@ -187,7 +195,7 @@ static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: 
 			"remaining_ids": [],
 		}
 	if tier == AdventureEnums.EncounterTier.BOSS:
-		if absi(seed) % 2 == 0:
+		if (rng.randi_range(0, 1) if source_rng != null else absi(seed) % 2) == 0:
 			return {"encounter": {"id": "corrupt_heart_veil_boss", "enemies": [&"corrupt_heart_veil"]}, "remaining_ids": []}
 		return {"encounter": {"id": "gray_bastion_paladin_boss", "enemies": [&"gray_bastion_paladin", &"triumph_statue"]}, "remaining_ids": []}
 	var pool := _get_encounter_pool(tier)

@@ -57,7 +57,7 @@ func _ready() -> void:
 		_check(deck_button != null, "party member has no deck entry")
 		if deck_button == null:
 			continue
-		var before := [hero.deck.duplicate(), card_stack.count, hero.card_adventure_modifiers.duplicate(true), scene.run_state.shop_rng_state, scene.run_state.gold]
+		var before := [hero.deck.duplicate(), card_stack.count, hero.card_adventure_modifiers.duplicate(true), scene.run_state.random_streams.get_stream(&"shop").state, scene.run_state.gold]
 		deck_button.pressed.emit()
 		await _settle()
 		var deck := scene.modal_body.find_child("AdventureDeckView", true, false)
@@ -87,7 +87,7 @@ func _ready() -> void:
 			_check(druid_detail.main_rules.text.contains("X等于6"), "dual card cannot show inverted rules")
 			druid_detail.face_button.pressed.emit()
 			_check(druid_detail.main_rules.text.contains("4点"), "dual card cannot return to upright rules")
-		_check(before == [hero.deck, card_stack.count, hero.card_adventure_modifiers, scene.run_state.shop_rng_state, scene.run_state.gold], "deck inspection changed run data")
+		_check(before == [hero.deck, card_stack.count, hero.card_adventure_modifiers, scene.run_state.random_streams.get_stream(&"shop").state, scene.run_state.gold], "deck inspection changed run data")
 		_find_button(scene.modal_layer, "关闭").pressed.emit()
 		_check(not scene.modal_layer.visible, "deck close did not return to map")
 	# Large decks and long rules scroll independently; selection and empty states stay readable.

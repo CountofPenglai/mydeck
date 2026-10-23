@@ -2,7 +2,7 @@ extends RefCounted
 class_name AdventureEncounterContent
 
 ## Freeze encounters at generation. Traversal, scouting and reloads do not draw.
-static func populate(floor: AdventureFloorState) -> void:
+static func populate(floor: AdventureFloorState, source_rng: RandomNumberGenerator = null) -> void:
 	if floor == null or floor.get_current_room() == null:
 		return
 	var start: AdventureRoomState = null
@@ -12,6 +12,7 @@ static func populate(floor: AdventureFloorState) -> void:
 			break
 	if start == null:
 		return
+	var rng := source_rng if source_rng != null else RunRandomStreams.create(floor.floor_seed).get_stream(&"enemies")
 	var ordered: Array[AdventureRoomState] = floor.rooms.duplicate()
 	ordered.sort_custom(func(a: AdventureRoomState, b: AdventureRoomState):
 		var da := BattleHexGrid.distance(start.cell, a.cell)
@@ -35,8 +36,10 @@ static func populate(floor: AdventureFloorState) -> void:
 		if room.runtime_data.has(key):
 			continue
 		var seed := AdventureMapGenerator.derive_seed(floor.floor_seed, key, room.room_id.hash())
-		var encounter := EnemyCatalogRouter.pick_encounter(EnemyCatalogRouter.chapter_for_floor(floor.floor_index), tier, seed)
+		var chapter := EnemyCatalogRouter.chapter_for_floor(floor.floor_index)
+		var encounter := EnemyCatalogRouter.pick_with_rng(chapter, tier, rng)
 		var fixed := encounter.duplicate(true)
+		fixed["enemy_configs"] = AdventureEnemySnapshot.generate(chapter, fixed.get("enemies", []), rng)
 		fixed["tier"] = tier
 		fixed["seed"] = seed
 		room.runtime_data[key] = fixed

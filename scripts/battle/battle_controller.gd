@@ -192,7 +192,10 @@ func setup(new_scenario: BattleScenario) -> void:
 		enemy_state.ensure_initialized(rng.randi())
 		BattleDangerService.apply_enemy(enemy_state, scenario.danger_snapshot, current_danger_slot)
 		enemy_state.current_health = enemy_state.get_max_health()
-		enemy_state.generate_deck(rng.randi())
+		# 保留旧战斗序列的消费位置，但不覆盖冒险阶段已经锁定的出场牌组。
+		var legacy_deck_seed := rng.randi()
+		if not enemy_state.adventure_deck_locked:
+			enemy_state.generate_deck(legacy_deck_seed)
 		var spawn_cell_value: Variant = scenario.authored_enemy_spawn_cells[current_danger_slot] if not map_data.layout_rows.is_empty() else _find_enemy_spawn_cell_for_enemy(enemy_state)
 		if not (spawn_cell_value is Vector2i):
 			_emit_log("敌方出生区已满，跳过 %s。" % enemy_state.get_enemy_name())

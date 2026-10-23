@@ -1,7 +1,8 @@
 extends Node
+class MemoryStore extends AdventureSaveStore:
+	func save_run(run: PartyRunState) -> Error:
+		return OK if AdventureSaveSchema.get_payload_status(_serialize_run(run)) == AdventureSaveSchema.PayloadStatus.CURRENT else ERR_INVALID_DATA
 class MemorySession extends AdventureSessionService:
-	func _save_only() -> bool:
-		return true
 	func _enter_pending_battle_scene() -> bool:
 		return pending_battle_scenario != null
 var failures := 0
@@ -17,11 +18,23 @@ func _ready() -> void:
 	get_tree().quit(1 if failures else 0)
 func _test_battle(chapter: int) -> void:
 	var session := MemorySession.new()
+	session.save_store = MemoryStore.new("battle_template_integration_memory")
 	session.current_run = AdventureRunLifecycle.build_run(710 + chapter, AdventureDefinition.new())
 	session.current_run.floor_index = chapter - 1
-	var room := session.current_run.floor_state.get_current_room()
-	room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
-	room.runtime_data.clear()
+	# 使用该章的真实冻结遭遇；不把起点临时改成缺失出场快照的战斗格。
+	if chapter == 2:
+		session.current_run.floor_state = AdventureMapGenerator.new().generate(session.current_run.run_seed, 1, session.definition, session.current_run.random_streams)
+	var room: AdventureRoomState
+	for candidate in session.current_run.floor_state.rooms:
+		if candidate.room_type == AdventureEnums.RoomType.NORMAL_BATTLE and int(AdventureEncounterContent.get_encounter(candidate).tier) == AdventureEnums.EncounterTier.STRONG:
+			room = candidate
+			break
+	session.current_run.floor_state.current_room_id = room.room_id
+	# 此诊断验证地图／移动／奖励衔接，不混入随机敌人的死亡召唤或变身阶段。
+	var fixed := AdventureEncounterContent.get_encounter(room)
+	fixed.enemies = ["bandit_bow" if chapter == 1 else "fortress_crossbow"]
+	fixed.enemy_configs = AdventureEnemySnapshot.generate(chapter, fixed.enemies, session.current_run.random_streams.get_stream(&"enemies"))
+	room.runtime_data.encounter = fixed
 	check(session._prepare_battle_transaction(room, AdventureEnums.EncounterTier.STRONG), "prepare authored adventure battle")
 	var payload := session.current_run.pending_transaction.payload.duplicate(true)
 	var initial := JSON.stringify(payload.battlefield_layout)

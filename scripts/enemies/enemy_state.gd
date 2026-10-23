@@ -12,6 +12,7 @@ class_name EnemyState
 @export var danger_snapshot_seed: int = 0
 @export var danger_mutation_fields: PackedStringArray = []
 @export var deck: Array[CardStack] = []
+@export var adventure_deck_locked: bool = false
 @export var extra_ap_bonus: int = 0
 @export var strength_bonus: int = 0
 @export var agility_bonus: int = 0
@@ -35,19 +36,19 @@ func ensure_initialized(seed: int = -1) -> void:
 	if current_health < 0:
 		current_health = get_max_health()
 
-	if deck.is_empty():
+	if deck.is_empty() and not adventure_deck_locked:
 		generate_deck(seed)
 	if intent_plan == null:
 		intent_plan = EnemyIntentPlan.new()
 
 
-func generate_deck(seed: int = -1) -> void:
+func generate_deck(seed: int = -1, source_rng: RandomNumberGenerator = null) -> void:
 	deck.clear()
 
 	if enemy_data == null or enemy_data.deck_rule == null:
 		return
 
-	deck = enemy_data.deck_rule.generate_deck(seed)
+	deck = enemy_data.deck_rule.generate_deck(seed, source_rng)
 
 
 func get_enemy_name() -> String:

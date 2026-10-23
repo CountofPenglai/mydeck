@@ -31,7 +31,7 @@ func save_run(run_state: PartyRunState) -> Error:
 		load_status = AdventureSaveSchema.LoadStatus.UNSUPPORTED_SCHEMA
 		return ERR_FILE_UNRECOGNIZED
 	var payload := _serialize_run(run_state)
-	if not CardSaveReferences.validate(payload):
+	if AdventureSaveSchema.get_payload_status(payload) != AdventureSaveSchema.PayloadStatus.CURRENT:
 		return ERR_INVALID_DATA
 	var contents := JSON.stringify(payload, "\t")
 	var file := FileAccess.open(temp_path, FileAccess.WRITE)
@@ -198,9 +198,8 @@ func _serialize_run(run_state: PartyRunState) -> Dictionary:
 			party_data.append(_serialize_character(hero))
 	return {
 		"version": AdventureSaveSchema.VERSION,
-		"run_seed": run_state.run_seed,
-		"shop_rng_seed": run_state.shop_rng_seed,
-		"shop_rng_state": run_state.shop_rng_state,
+		"run_seed": str(run_state.run_seed),
+		"random_streams": run_state.random_streams.to_dict() if run_state.random_streams != null else {},
 		"floor_index": run_state.floor_index,
 		"floor_count": run_state.floor_count,
 		"gold": run_state.gold,
@@ -230,8 +229,9 @@ func _deserialize_run(data: Dictionary) -> PartyRunState:
 	var result := PartyRunState.new()
 	result.save_version = PartyRunState.SAVE_VERSION
 	result.run_seed = int(data.get("run_seed", 0))
-	result.shop_rng_seed = str(data.get("shop_rng_seed", ""))
-	result.shop_rng_state = str(data.get("shop_rng_state", ""))
+	result.random_streams = RunRandomStreams.from_dict(data.get("random_streams", {}))
+	if result.random_streams == null:
+		return null
 	result.floor_index = int(data.get("floor_index", 0))
 	result.floor_count = int(data.get("floor_count", 2))
 	result.gold = int(data.get("gold", 40))

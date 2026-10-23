@@ -23,11 +23,11 @@ func _test_hidden_preview_is_empty_and_revealed_preview_is_pure() -> void:
 	if room == null:
 		return
 	room.content_revealed = true
-	var before := JSON.stringify(run.floor_state.to_dict()) + run.shop_rng_state + JSON.stringify(run.adventure_flags)
+	var before := JSON.stringify(run.floor_state.to_dict()) + JSON.stringify(run.random_streams.to_dict()) + JSON.stringify(run.adventure_flags)
 	var preview := AdventureEncounterPreviewService.describe(run, room)
 	_check(not preview.is_empty() and int(preview.get("predicted_danger", -1)) == run.floor_state.danger + 1, "first visit predicts danger cost")
 	_check("首次探索 +1" in str(preview.get("text", "")), "text labels first-entry danger")
-	_check(before == JSON.stringify(run.floor_state.to_dict()) + run.shop_rng_state + JSON.stringify(run.adventure_flags), "preview must be pure")
+	_check(before == JSON.stringify(run.floor_state.to_dict()) + JSON.stringify(run.random_streams.to_dict()) + JSON.stringify(run.adventure_flags), "preview must be pure")
 
 
 func _test_normal_threshold_previews_match_session_entry() -> void:
@@ -125,9 +125,12 @@ func _assert_preview_matches_pending_payload(preview: Dictionary, pending: Pendi
 	var payload: Dictionary = pending.payload
 	var snapshot: Dictionary = payload.get("danger_snapshot", {}) as Dictionary
 	_check(pending.transaction_type == AdventureEnums.TransactionType.BATTLE, "%s creates a battle transaction" % label)
-	_check((preview.get("danger_snapshot", {}) as Dictionary).get("initial_assignments", []) == snapshot.get("initial_assignments", []), "%s preview assignments match Session payload" % label)
+	_check((preview.get("danger_snapshot", {}) as Dictionary).get("initial_assignments", []).is_empty(), "%s unlocked preview must not predict random mutations" % label)
+	_check(not snapshot.get("initial_assignments", []).is_empty(), "%s entry locks actual mutations" % label)
 	_check(int(preview.get("damage_bonus_percent", -1)) == int(snapshot.get("bonus_percent", -2)), "%s preview exposes the locked damage bonus" % label)
-	_check(_preview_healths(preview) == _runtime_healths(null, payload), "%s preview health matches real battle payload" % label)
+	var unmutated := payload.duplicate(true)
+	unmutated.danger_snapshot.initial_assignments = []
+	_check(_preview_healths(preview) == _runtime_healths(null, unmutated), "%s preview health shows guaranteed danger scaling before unknown mutations" % label)
 
 
 func _runtime_healths(run: PartyRunState, payload: Dictionary) -> Array[int]:

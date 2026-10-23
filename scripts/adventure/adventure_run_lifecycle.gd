@@ -59,7 +59,7 @@ static func build_run(seed_value: int, definition: AdventureDefinition) -> Party
 		heroes.append(hero)
 	var run := PartyRunState.new()
 	run.initialize_adventure(seed_value, heroes, definition)
-	run.floor_state = AdventureMapGenerator.new().generate(seed_value, 0, definition)
+	run.floor_state = AdventureMapGenerator.new().generate(seed_value, 0, definition, run.random_streams)
 	AdventureShopService.initialize_map(run)
 	return run
 

@@ -10,6 +10,7 @@ var failures := 0
 func _ready() -> void:
 	_check_default_slot_and_legacy_isolation()
 	_check_unsupported_schema_is_rejected()
+	_check_unsupported_random_protocol_is_preserved()
 	_check_unknown_backup_is_not_overwritten()
 	_check_only_backup_is_preserved_when_saving()
 	_check_numeric_rng_fields_are_rejected()
@@ -58,12 +59,24 @@ func _check_unsupported_schema_is_rejected() -> void:
 		store.delete_save()
 
 
+func _check_unsupported_random_protocol_is_preserved() -> void:
+	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT)
+	store.delete_save()
+	var run := _make_complete_run(331)
+	var payload := store._serialize_run(run)
+	payload.random_streams.version = RunRandomStreams.VERSION + 1
+	var contents := JSON.stringify(payload)
+	_write_text(store.save_path, contents)
+	_check(store.load_run() == null and store.load_status == AdventureSaveSchema.LoadStatus.UNSUPPORTED_SCHEMA, "unknown RNG protocol cannot load")
+	_check(store.save_run(run) == ERR_FILE_UNRECOGNIZED and _read_text(store.save_path) == contents, "unknown RNG protocol preserved until confirmed replacement")
+	store.delete_save()
+
+
 func _check_current_schema_round_trip_preserves_rng_strings() -> void:
 	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	store.delete_save()
 	var run := _make_complete_run(1234)
-	run.shop_rng_seed = LARGE_RNG_VALUE
-	run.shop_rng_state = LARGE_RNG_VALUE
+	run.random_streams.get_stream(&"shop").state = int(LARGE_RNG_VALUE)
 	var serialized := store._serialize_run(run)
 	_check(AdventureSaveSchema._is_valid_floor(serialized.get("floor", null)), "complete round-trip fixture must satisfy floor structure")
 	_check(AdventureSaveSchema._is_valid_pending(serialized.get("pending", null)), "complete round-trip fixture must satisfy pending structure")
@@ -72,7 +85,7 @@ func _check_current_schema_round_trip_preserves_rng_strings() -> void:
 	var loaded := store.load_run()
 	_check(loaded != null, "complete current-schema save must load")
 	if loaded != null:
-		_check(loaded.shop_rng_seed == LARGE_RNG_VALUE and loaded.shop_rng_state == LARGE_RNG_VALUE, "shop RNG strings must survive exactly")
+		_check(loaded.random_streams.get_stream(&"shop").seed == run.random_streams.get_stream(&"shop").seed and loaded.random_streams.get_stream(&"shop").state == int(LARGE_RNG_VALUE), "shop RNG strings must survive exactly")
 		_check(loaded.floor_state != null and loaded.floor_state.danger == 12, "floor danger must survive the round trip")
 		var room := loaded.floor_state.get_room("runtime_shop") if loaded.floor_state != null else null
 		_check(room != null and room.shop_initialized and room.shop_restock_count == 1, "room shop state must survive the round trip")
@@ -112,25 +125,24 @@ func _check_only_backup_is_preserved_when_saving() -> void:
 
 func _check_numeric_rng_fields_are_rejected() -> void:
 	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
-	for rng_key in ["shop_rng_seed", "shop_rng_state"]:
+	for rng_key in ["seed", "state"]:
 		store.delete_save()
 		var run := PartyRunState.new()
 		run.initialize_adventure(4321, [], AdventureDefinition.new())
 		var numeric_payload := store._serialize_run(run)
-		numeric_payload[rng_key] = 9223372036854775806
+		numeric_payload.random_streams.streams.shop[rng_key] = 9223372036854775806
 		_write_text(store.save_path, JSON.stringify(numeric_payload))
 		_check(store.load_run() == null, "%s must reject a numeric RNG value" % rng_key)
 		_check(store.load_status == AdventureSaveSchema.LoadStatus.CORRUPT_SAVE, "%s must report corrupt schema data" % rng_key)
 		store.delete_save()
 	var run := _make_complete_run(1234)
-	run.shop_rng_seed = LARGE_RNG_VALUE
-	run.shop_rng_state = LARGE_RNG_VALUE
+	run.random_streams.get_stream(&"shop").state = int(LARGE_RNG_VALUE)
 	_check(store.save_run(run) == OK, "current-schema save must succeed")
 	var loaded := store.load_run()
 	_check(loaded != null, "current-schema save must load")
 	if loaded != null:
-		_check(loaded.shop_rng_seed == LARGE_RNG_VALUE, "shop RNG seed must survive as an exact string")
-		_check(loaded.shop_rng_state == LARGE_RNG_VALUE, "shop RNG state must survive as an exact string")
+		_check(loaded.random_streams.get_stream(&"shop").seed == run.random_streams.get_stream(&"shop").seed, "shop RNG seed must survive as an exact string")
+		_check(loaded.random_streams.get_stream(&"shop").state == int(LARGE_RNG_VALUE), "shop RNG state must survive as an exact string")
 		_check(store.load_status == AdventureSaveSchema.LoadStatus.LOADED_PRIMARY, "primary load must report success")
 	store.delete_save()
 
@@ -296,7 +308,7 @@ func _make_complete_run(seed: int) -> PartyRunState:
 	run.floor_state = floor
 	run.begin_transaction(AdventureEnums.TransactionType.SHOP, "shop_pending", {
 		"floor_after": floor.to_dict(),
-		"rng_after": run.shop_rng_state,
+		"random_after": run.random_streams.to_dict(),
 		"result": {
 			"ok": true,
 			"operation_id": "shop_pending",

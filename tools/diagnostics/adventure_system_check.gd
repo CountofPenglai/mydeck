@@ -267,7 +267,11 @@ func _test_map_generation() -> void:
 	definition.floor_count = 2
 	var minimum_rooms := 99
 	var maximum_rooms := 0
-	for seed_value in range(1, 251):
+	var seed_count := 250
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--seed-end="):
+			seed_count = clampi(int(argument.trim_prefix("--seed-end=")), 1, 250)
+	for seed_value in range(1, seed_count + 1):
 		for floor_index in range(2):
 			var floor := generator.generate(seed_value * 7919, floor_index, definition)
 			var errors: PackedStringArray = AdventureMapValidator.validate(floor)
@@ -276,12 +280,12 @@ func _test_map_generation() -> void:
 				return
 			minimum_rooms = mini(minimum_rooms, floor.rooms.size())
 			maximum_rooms = maxi(maximum_rooms, floor.rooms.size())
-			if seed_value % 25 == 0:
+			if seed_value % 25 == 0 or seed_value == seed_count:
 				var duplicate := generator.generate(seed_value * 7919, floor_index, definition)
 				if _floor_signature(floor) != _floor_signature(duplicate):
 					_fail("ADVENTURE_DIAG: deterministic topology mismatch at seed %d floor %d" % [seed_value, floor_index])
 					return
-	print("ADVENTURE_DIAG: validated 500 floors, room span %d-%d" % [minimum_rooms, maximum_rooms])
+	print("ADVENTURE_DIAG: validated %d floors, room span %d-%d" % [seed_count * 2, minimum_rooms, maximum_rooms])
 
 
 func _test_save_round_trip() -> void:
@@ -494,6 +498,8 @@ func _test_distortion_map_ui() -> void:
 	service.current_run = run
 	service.save_store = AdventureSaveStore.new("distortion_ui_diagnostic")
 	service.save_store.delete_save()
+	# 测试直接修改进度，模拟正式命令在展示 UI 前的候选准备与保存。
+	service._save_only()
 	var first_options := service.get_distortion_reward_options(hero.adventure_character_id)
 	var second_options := service.get_distortion_reward_options(hero.adventure_character_id)
 	if first_options.size() != 3 or first_options != second_options:
@@ -1006,14 +1012,14 @@ func _test_event_choices_and_feedback() -> void:
 	else:
 		var hidden_shop := shop_rooms[0]
 		var stock_before := hidden_shop.shop_stock.duplicate(true)
-		var rng_before := shop_run.shop_rng_state
+		var rng_before := shop_run.random_streams.get_stream(&"shop").state
 		var first_read := AdventureShopService.get_stock(hidden_shop)
 		var second_read := AdventureShopService.get_stock(hidden_shop)
 		var stock_kinds := {}
 		for stock_entry in first_read:
 			stock_kinds[str(stock_entry.get("kind", ""))] = int(stock_kinds.get(str(stock_entry.get("kind", "")), 0)) + 1
 		if hidden_shop.content_revealed or first_read.is_empty() or first_read != second_read \
-				or hidden_shop.shop_stock != stock_before or shop_run.shop_rng_state != rng_before \
+				or hidden_shop.shop_stock != stock_before or shop_run.random_streams.get_stream(&"shop").state != rng_before \
 				or int(stock_kinds.get("card", 0)) <= 0 or int(stock_kinds.get("equipment", 0)) <= 0 \
 				or int(stock_kinds.get("consumable", 0)) <= 0:
 			_fail("ADVENTURE_DIAG: hidden generated shop stock must contain cards, equipment, consumables, and remain a pure read")
@@ -1126,6 +1132,7 @@ func _create_event_service(event_id: String, save_slot: String) -> AdventureSess
 		event_room.visited = true
 		event_room.content_revealed = true
 		run.floor_state.current_room_id = event_room.room_id
+		AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
 	var service := AdventureSessionService.new()
 	service.current_run = run
 	service.save_store = AdventureSaveStore.new(save_slot)

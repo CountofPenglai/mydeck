@@ -27,10 +27,21 @@ func _run() -> void:
 	var run := session.current_run
 	var room := run.floor_state.get_adjacent_rooms(run.floor_state.current_room_id)[0]
 	room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
-	_check(session.request_move(room.room_id).ok, "enter combat tile")
+	room.content_id = "normal_diagnostic"
+	# 随机开局的相邻格未必原本是战斗；改型后也必须准备冻结的出场配置。
+	AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
+	var moved: bool = session.request_move(room.room_id).ok
+	_check(moved, "enter combat tile")
+	if not moved:
+		get_tree().quit(1)
+		return
 	var bytes := FileAccess.get_file_as_string(session.save_store.save_path)
 	var health := session.current_run.party[0].current_health
-	_check(session.resume_pending_battle(), "actual encounter scene opens")
+	var opened := session.resume_pending_battle()
+	_check(opened, "actual encounter scene opens")
+	if not opened:
+		get_tree().quit(1)
+		return
 	await get_tree().scene_changed
 	var battle := get_tree().current_scene as BattleScene
 	_check(battle != null and battle.get_menu_return_state().ok, "battle return available at deployment")

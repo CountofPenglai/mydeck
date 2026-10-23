@@ -18,6 +18,7 @@ static func prepare_move(run: PartyRunState, target_id: String, operation_id: St
 	if path.is_empty():
 		return _failure("只能经已探索区域到达相邻新图格。")
 	var after := AdventureFloorState.from_dict(run.floor_state.to_dict())
+	var random_after := RunRandomStreams.from_dict(run.random_streams.to_dict())
 	var origin := after.get_current_room()
 	var target := after.get_room(target_id)
 	var first_visit := not target.visited
@@ -27,7 +28,7 @@ static func prepare_move(run: PartyRunState, target_id: String, operation_id: St
 		origin.runtime_data["shop_revisit_available"] = false
 	var danger_change: Dictionary = {}
 	if first_visit:
-		danger_change = AdventureDangerService.advance(after, target_id)
+		danger_change = AdventureDangerService.advance(after, target_id, random_after.get_stream(&"map_events"))
 	after.current_room_id = target_id
 	target.visited = true
 	target.content_revealed = true
@@ -40,7 +41,7 @@ static func prepare_move(run: PartyRunState, target_id: String, operation_id: St
 		"path": path, "operation_id": operation_id,
 	}
 	run.begin_transaction(AdventureEnums.TransactionType.MOVE, operation_id, {
-		"floor_after": after.to_dict(), "result": result,
+		"floor_after": after.to_dict(), "random_after": random_after.to_dict(), "result": result,
 	})
 	return result.duplicate(true)
 
@@ -58,7 +59,11 @@ static func apply_pending_move(run: PartyRunState) -> Dictionary:
 	var previous: Dictionary = run.adventure_flags.get(RESULTS_KEY, {})
 	if previous.has(pending.transaction_id):
 		return previous[pending.transaction_id].duplicate(true)
+	var random_after := RunRandomStreams.from_dict(pending.payload.get("random_after", {}))
+	if random_after == null:
+		return _failure("移动事务随机状态无效。")
 	run.floor_state = AdventureFloorState.from_dict(floor_data)
+	run.random_streams = random_after
 	previous[pending.transaction_id] = result.duplicate(true)
 	run.adventure_flags[RESULTS_KEY] = previous
 	return result.duplicate(true)
