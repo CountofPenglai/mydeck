@@ -9,6 +9,10 @@ static func on_battle_started(controller: BattleController) -> void:
 	if controller == null:
 		return
 	for unit in controller.enemy_units:
+		if _id(unit) == &"hungry_fish":
+			HungryFishAbility.on_battle_started(controller, unit)
+		if _id(unit) == &"kraken":
+			KrakenAbility.spawn_arms(controller, unit, 3, unit.cell, 4)
 		if _id(unit) == &"abyss_scale":
 			unit.enemy_state.runtime_state["abyss_phase"] = 1
 			unit.enemy_state.runtime_state[ABYSS_SHARED_ARMOR_KEY] = ABYSS_SHARED_ARMOR
@@ -29,48 +33,31 @@ static func on_turn_started(controller: BattleController, unit: BattleUnitState)
 	if unit.faction == BattleUnitState.Faction.ENEMY and _has_living_priest(controller) and _is_on_water(controller, unit):
 		controller.heal_unit(unit, unit, 2, "引潮光环")
 	match _id(unit):
+		&"harpoon_fish":
+			HarpoonFishAbility.on_turn_started(controller, unit)
 		&"fish_priest", &"high_priest":
 			controller.apply_base_surface_element(unit.cell, BattleSurfaceState.Element.WATER)
 		&"fish_champion":
 			if unit.enemy_state.active_weapon_index == 0:
 				unit.enemy_state.runtime_state["momentum"] = mini(5, int(unit.enemy_state.runtime_state.get("momentum", 0)) + 1)
 		&"kraken":
-			var ratio := float(unit.get_current_health()) / float(maxi(1, unit.get_max_health()))
-			var slots := 3 if ratio > 0.66 else (2 if ratio > 0.33 else 1)
-			unit.current_ap *= slots
-			unit.enemy_state.runtime_state["kraken_slots"] = slots
-			var extra_draw := slots - 1
-			if extra_draw > 0:
-				unit.draw_cards(extra_draw, controller.rng, {
-					"controller": controller,
-					"reason": "kraken_health_threshold",
-					"extra_draw": true,
-				})
+			KrakenAbility.recycle_excess(controller, unit)
+
 
 
 static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -> void:
 	if controller == null or unit == null or not unit.is_alive():
 		return
+	if _id(unit) == &"kraken":
+		KrakenAbility.spawn_arms(controller, unit, 1, unit.cell, 4)
 	if _id(unit) == &"abyss_scale":
 		controller.lose_life(unit, unit, 3, "深渊衰竭", {"environmental": true})
 		if unit.is_alive() and int(unit.enemy_state.runtime_state.get("abyss_phase", 1)) == 2:
 			unit.gain_armor(3, {"controller": controller, "reason": "abyss_phase_two"})
 
 
-static func on_movement_completed(controller: BattleController, unit: BattleUnitState, context: Dictionary) -> void:
-	if controller == null or unit == null or _id(unit) != &"harpoon_fish" or bool(context.get("forced", false)):
-		return
-	if controller.current_unit != unit or int(unit.enemy_state.runtime_state.get("harpoon_ap_turn", -1)) == unit.turn_serial:
-		return
-	var start_cell := context.get("start_cell", unit.cell) as Vector2i
-	var end_cell := context.get("end_cell", unit.cell) as Vector2i
-	var started_in_water := _cell_has_water(controller, start_cell)
-	var ended_in_water := _cell_has_water(controller, end_cell)
-	if started_in_water == ended_in_water:
-		return
-	unit.enemy_state.runtime_state["harpoon_ap_turn"] = unit.turn_serial
-	unit.current_ap += 2
-	controller._emit_log("%s 跨越水域边界，获得2 AP。" % unit.get_display_name())
+static func on_movement_completed(_controller: BattleController, _unit: BattleUnitState, _context: Dictionary) -> void:
+	pass
 
 
 static func on_card_played(controller: BattleController, unit: BattleUnitState, card: CardData) -> void:
@@ -124,25 +111,6 @@ static func break_abyss_shared_armor(controller: BattleController, unit: BattleU
 static func try_handle_lethal(controller: BattleController, source: BattleUnitState, target: BattleUnitState, context: Dictionary) -> bool:
 	if controller == null or target == null or target.enemy_state == null:
 		return false
-	if _id(target) == &"hungry_fish" and not bool(target.enemy_state.runtime_state.get("reversed", false)):
-		target.enemy_state.runtime_state["reversed"] = true
-		target.enemy_state.runtime_state["max_health_override"] = 7
-		target.enemy_state.runtime_state["strength_override"] = 0
-		target.enemy_state.runtime_state["agility_override"] = 2
-		target.enemy_state.runtime_state["base_damage_override"] = 3
-		target.enemy_state.runtime_state["range_override"] = 1
-		target.clear_armor({"controller": controller, "reason": "reverse_fish"})
-		target.statuses.clear()
-		target.set_current_health(target.get_max_health())
-		target.battle_action_flags.erase("death_notified")
-		controller._emit_log("%s 原地逆位，转化为逆位鱼人。" % target.get_display_name())
-		return true
-	if _id(target) == &"hungry_fish" and bool(target.enemy_state.runtime_state.get("reversed", false)):
-		var nearest := controller.get_nearest_opponent(target)
-		if nearest != null and target.cell_distance_to(nearest) <= target.get_attack_range():
-			var stun := StunStatus.new()
-			stun.stacks = 2
-			nearest.add_status(stun)
 	_notify_high_priests_of_death(controller, source, target, context)
 	return false
 
@@ -152,8 +120,9 @@ static func modify_agility(unit: BattleUnitState, current: int) -> int:
 		return current
 	if unit.enemy_state.runtime_state.has("agility_override"):
 		current = int(unit.enemy_state.runtime_state.agility_override)
-	if _id(unit) == &"harpoon_fish" and unit.battle_controller != null and _is_on_water(unit.battle_controller, unit):
-		current += 3
+	var bonus := unit.get_status("enemy_turn_agility_bonus") as EnemyTurnAgilityBonusStatus
+	if bonus != null:
+		current += bonus.stacks
 	return current
 
 

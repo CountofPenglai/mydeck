@@ -55,6 +55,8 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		elif d != null and d.target_source == EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL:
 			row.target = "沿用第 %d 项的实际目标" % (d.inherit_slot + 1)
 	var scheme := EnemyIntentSchemeRules.label(p.scheme_id) if p != null else "自由方案"
+	if data.archetype_id == &"kraken" and c != null:
+		stats.append({"label": "存活腕足", "value": str(BattleAttackCoverage.arms(c, u).size())})
 	var lines := PackedStringArray(["基础数值"])
 	for stat in stats:
 		lines.append("%s：%s" % [stat.label, stat.value])
@@ -64,6 +66,8 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		lines.append(EnemyIntentPresentation.slot_text(row))
 	# 完整武器、永久畸变与牌组规则保留在折叠区，避免精简首页时丢失可检查信息。
 	var traits := RulesTextFormatter.format_enemy_unit(u)
+	if u.has_status("tenacity"):
+		traits += "\n坚韧 %d：死亡结算开始时消耗1层，生命变为1并取消该次死亡（包括斩杀）；最多9层，不衰减，战后清理。" % u.get_status("tenacity").stacks
 	if p != null and not p.planned_manifest_fields.is_empty():
 		traits += "\n显化：" + "、".join(p.planned_manifest_fields)
 	if p != null and p.expected_decay_life > 0:

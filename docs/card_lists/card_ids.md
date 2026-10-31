@@ -10,9 +10,9 @@ if card == null:
 
 每次返回独立卡牌及可变子资源。已经选中的手牌继续使用原实体，不重新取牌。
 
-当前登记 126 种（100 个静态资源、26 个动态定义）。跨职业牌和玩家诅咒使用 `neutral_`；`enemy_` 仅用于敌人专用定义。初次登记校正归属后退役的 `warrior_011`、`enemy_017` 永不复用。
+当前登记 143 种（117 个静态资源、26 个动态定义）。跨职业牌和玩家诅咒使用 `neutral_`；`enemy_` 仅用于敌人专用定义。初次登记校正归属后退役的 `warrior_011`、`enemy_017` 永不复用。
 
-存档版本升级至 8，不转换旧存档。玩家始终可以开始新冒险；进入主菜单不删档，取消覆盖保留原文件。确认开始后先验证新进度写入，再替换当前槽位的主档并清理旧备份/临时文件/旧槽位文件（包括不兼容或损坏文件），删除不可恢复；普通自动保存仍保护不兼容版本。
+存档版本升级至 10，不转换旧存档。玩家始终可以开始新冒险；进入主菜单不删档，取消覆盖保留原文件。确认开始后先验证新进度写入，再替换当前槽位的主档并清理旧备份/临时文件/旧槽位文件（包括不兼容或损坏文件），删除不可恢复；普通自动保存仍保护不兼容版本。
 
 | ID | 常量 | 当前名称 | 定义来源 |
 | --- | --- | --- | --- |
@@ -142,3 +142,25 @@ if card == null:
 | `enemy_041` | `ENEMY_CH2_WATCHFUL_STANCE` | 公开戒备 | `dynamic:chapter_two:WATCHFUL_STANCE` |
 | `neutral_016` | `CORROSION_HARM` | 咒害·蛊蚀 | `dynamic:corrosion` |
 | `enemy_042` | `ENEMY_CH2_GOSPEL` | 福音 | `dynamic:chapter_two:GOSPEL` |
+
+## 2026-10-31 第一章敌人新增牌
+
+| ID | 常量 | 当前名称 | 定义来源 |
+| --- | --- | --- | --- |
+| `enemy_043` | `ENEMY_STRIKE_MELEE` | 打击 | `res://resources/cards/monster_cards/strike_melee.tres` |
+| `enemy_044` | `ENEMY_STRIKE_RANGED` | 打击 | `res://resources/cards/monster_cards/strike_ranged.tres` |
+| `enemy_045` | `ENEMY_PARRY` | 招架 | `res://resources/cards/monster_cards/parry.tres` |
+| `enemy_046` | `ENEMY_PURSUING_SLASH` | 追斩 | `res://resources/cards/monster_cards/pursuing_slash.tres` |
+| `enemy_047` | `ENEMY_RETREAT_SHOT` | 退射 | `res://resources/cards/monster_cards/retreat_shot.tres` |
+| `enemy_048` | `ENEMY_COVERING_SHOT` | 掩射 | `res://resources/cards/monster_cards/covering_shot.tres` |
+| `enemy_049` | `ENEMY_HUNGRY_BITE` | 饥噬 | `res://resources/cards/monster_cards/hungry_bite.tres` |
+| `enemy_050` | `ENEMY_HOOK_THRUST` | 钩叉 | `res://resources/cards/monster_cards/hook_thrust.tres` |
+| `enemy_051` | `ENEMY_STILL_WATER_HIDE` | 静水潜伏 | `res://resources/cards/monster_cards/still_water_hide.tres` |
+| `enemy_052` | `ENEMY_OMEN_MELEE` | 险恶预兆 | `res://resources/cards/monster_cards/omen_melee.tres` |
+| `enemy_053` | `ENEMY_OMEN_RANGED` | 险恶预兆 | `res://resources/cards/monster_cards/omen_ranged.tres` |
+| `enemy_054` | `ENEMY_HUNTER_PULL` | 钩索牵引 | `res://resources/cards/monster_cards/hunter_pull.tres` |
+| `enemy_055` | `ENEMY_HUNTER_CUT` | 近战切割 | `res://resources/cards/monster_cards/hunter_cut.tres` |
+| `enemy_056` | `ENEMY_ANCHOR_GUARD` | 锚定 | `res://resources/cards/monster_cards/anchor_guard.tres` |
+| `enemy_057` | `ENEMY_ANCHOR_SLAM` | 沉锚轰落 | `res://resources/cards/monster_cards/anchor_slam.tres` |
+| `enemy_058` | `ENEMY_KRAKEN_AREA` | 腕潮拍落 | `res://resources/cards/monster_cards/kraken_area.tres` |
+| `enemy_059` | `ENEMY_KRAKEN_STRANGLE` | 绞杀 | `res://resources/cards/monster_cards/kraken_strangle.tres` |

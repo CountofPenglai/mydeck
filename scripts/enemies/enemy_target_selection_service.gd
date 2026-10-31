@@ -8,7 +8,7 @@ static func is_hostile(unit: BattleUnitState, target: Variant) -> bool:
 	if target is BattleUnitState:
 		return target.is_alive() and target.faction != unit.faction
 	if target is BattleObjectState:
-		return target.is_targetable() and target.is_trap and target.owner_faction != unit.faction
+		return BattleMinionRules.is_hostile_object(target, unit.faction)
 	return false
 
 
@@ -53,7 +53,9 @@ static func select_action(controller: BattleController, unit: BattleUnitState, a
 			continue
 		var key := action.card.get_instance_id() if action.card != null else -1
 		var old := per_card.get(key) as EnemyIntentAction
-		if old == null or precedes(controller, unit, action.targets[0], old.targets[0]):
+		var coordination := SunkenHuntCoordination.action_score(controller, unit, action, unit.cell)
+		var old_coordination := SunkenHuntCoordination.action_score(controller, unit, old, unit.cell) if old != null else -INF
+		if old == null or coordination > old_coordination or (coordination == old_coordination and (precedes(controller, unit, action.targets[0], old.targets[0]) or (action.targets[0] == old.targets[0] and action.score > old.score))):
 			per_card[key] = action
 	for action in per_card.values():
 		candidates.append(action)

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/enemy_retreat_shot_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/monster_card_basic.svg" id="3"]
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_047"
+card_name = "退射"
+description = "远程。进行1次武器打击，然后移动至2格内的目标位置。"
+card_text = "远程。进行1次武器打击，然后移动至2格内的目标位置。"
+resolution_rules = "先选择打击目标再选择落点，可选择原格；全部选择完成后支付2 AP。整次攻击及派生结算后，从当前位置重新检查到原定落点最多2步的可通行路径，无路则留在原地，已完成攻击不回滚。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 2
+damage_type = 3
+target_type = 1
+ap_cost = 2
+effect = SubResource("Effect")

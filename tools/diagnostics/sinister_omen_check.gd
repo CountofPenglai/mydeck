@@ -1,0 +1,41 @@
+extends Node
+
+class DrawObserver extends StatusEffect:
+	var count := 0
+	func on_card_drawn(_u: BattleUnitState, _card: CardData, _context: Dictionary = {}) -> void:
+		count += 1
+
+var failures := 0
+
+func _ready() -> void:
+	var c := EnemyReworkFixture.create([&"drowned_hunter"])
+	var u := c.enemy_units[0]
+	var target := c.player_units[0]
+	var pull := CardRegistry.get_card(CardIds.ENEMY_HUNTER_PULL)
+	var cut := CardRegistry.get_card(CardIds.ENEMY_HUNTER_CUT)
+	var omen := CardRegistry.get_card(CardIds.ENEMY_OMEN_RANGED)
+	u.hand.assign([pull, omen])
+	u.draw_pile.assign([CardRegistry.get_card(CardIds.ENEMY_HUNTER_PULL), cut, CardRegistry.get_card(CardIds.ENEMY_HUNTER_CUT), CardRegistry.get_card(CardIds.ENEMY_STRIKE_RANGED)])
+	var before := c.rng.state
+	_check(EnemySinisterOmenEffect.candidate_ids(u) == [CardIds.ENEMY_HUNTER_CUT] and c.rng.state == before, "missing kinds only and read-only")
+	var observer := DrawObserver.new()
+	observer.status_id = "draw_observer"
+	observer.stacks = 1
+	u.add_status(observer)
+	target.set_current_health(1)
+	_check(c.play_card(u, omen, [target]), "omen plays")
+	_check(u.hand.has(cut) and observer.count == 1 and not target.is_alive(), "kill still draws real entity with normal event")
+	u.draw_pile.clear()
+	u.discard_pile.assign([pull])
+	before = c.rng.state
+	_check(EnemySinisterOmenEffect.candidate_ids(u).is_empty() and c.rng.state == before and u.discard_pile.size() == 1, "empty pile does not reshuffle or consume")
+	u.hand.clear()
+	u.draw_pile.assign([pull, CardRegistry.get_card(CardIds.ENEMY_HUNTER_PULL), cut])
+	_check(EnemySinisterOmenEffect.candidate_ids(u).size() == 2, "copies do not increase kind weight")
+	print("SINISTER_OMEN: %s" % ("PASS" if failures == 0 else "FAIL"))
+	get_tree().quit(failures)
+
+func _check(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("SINISTER_OMEN: FAIL " + label)

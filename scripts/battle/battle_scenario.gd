@@ -5,6 +5,8 @@ class_name BattleScenario
 @export var scene_prototype: Resource
 @export var map_data: BattleMapData
 @export var seed: int = 1001
+@export var battle_id: String = ""
+@export var battle_rng_start: Dictionary = {}
 @export var players: Array[Resource] = []
 @export var enemies: Array[Resource] = []
 @export var authored_enemy_spawn_cells: Array[Vector2i] = []

@@ -32,6 +32,7 @@ class_name EnemyData
 
 @export_group("Deck and Behavior")
 @export var deck_rule: EnemyDeckRule
+@export var unique_card_ids: PackedStringArray = []
 @export var behavior: EnemyBehavior
 @export var ai_profile: EnemyAIProfile
 

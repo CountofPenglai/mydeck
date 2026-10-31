@@ -3,7 +3,7 @@ class_name RunRandomStreams
 
 ## 整局持有的用途序列；业务层负责生成时点，模块只负责派生、精确持久化和恢复。
 const VERSION := 1
-const IDS := [&"map_events", &"enemies", &"card_rewards", &"equipment_rewards", &"shop"]
+const IDS := [&"map_events", &"enemies", &"card_rewards", &"equipment_rewards", &"shop", &"battle"]
 var run_seed: int
 var _streams: Dictionary = {}
 
@@ -31,7 +31,7 @@ func has_stream(id: StringName) -> bool:
 
 func get_stream(id: StringName) -> RandomNumberGenerator:
 	if not has_stream(id):
-		push_error("RunRandomStreams: unavailable stream '%s' (battle is deferred)" % id)
+		push_error("RunRandomStreams: unavailable stream '%s'" % id)
 		return null
 	return _streams[id]
 

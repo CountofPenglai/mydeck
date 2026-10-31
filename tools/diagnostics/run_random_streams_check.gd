@@ -19,7 +19,7 @@ func _ready() -> void:
 	_check(a.to_dict().streams.enemies == before.streams.enemies, "enemy isolation")
 	var restored = module.from_dict(JSON.parse_string(JSON.stringify(a.to_dict())))
 	_check(restored != null, "int64 JSON roundtrip")
-	for id in [&"map_events", &"enemies", &"card_rewards", &"equipment_rewards", &"shop"]:
+	for id in RunRandomStreams.IDS:
 		for i in range(10):
 			_check(a.get_stream(id).randi() == restored.get_stream(id).randi(), "continuation " + str(id))
 	var invalid: Dictionary = before.duplicate(true)
@@ -31,7 +31,7 @@ func _ready() -> void:
 	invalid = before.duplicate(true)
 	invalid.streams.shop.state = 123.0
 	_check(not module.validate(invalid), "numeric JSON state rejected")
-	_check(not a.has_stream(&"battle"), "battle remains unavailable")
+	_check(a.has_stream(&"battle"), "battle stream available")
 	_finish()
 
 func _check(ok: bool, message: String) -> void:

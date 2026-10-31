@@ -64,6 +64,7 @@ var config: BattleConfig
 var map_data: BattleMapData
 var scene_prototype
 var rng := RandomNumberGenerator.new()
+var battle_id: String = ""
 var phase: int = Phase.DEPLOYMENT
 var units: Array[BattleUnitState] = []
 var player_units: Array[BattleUnitState] = []
@@ -125,7 +126,16 @@ func setup(new_scenario: BattleScenario) -> void:
 	map_data = source_map_data.duplicate(true) if source_map_data != null else BattleMapData.new()
 	if scene_prototype != null and scene_prototype.scene_texture != null:
 		map_data.background_texture = scene_prototype.scene_texture
-	rng.seed = scenario.seed
+	battle_id = scenario.battle_id
+	# 冒险使用已保存的整局序列工作快照；独立场景显式创建本地整局上下文。
+	if not scenario.battle_rng_start.is_empty():
+		var random_context := BattleRandomContext.from_snapshot(scenario.battle_rng_start)
+		if random_context == null:
+			_emit_log("战斗随机快照无效，已终止初始化。")
+			return
+		rng = random_context.get_rng()
+	else:
+		rng = RunRandomStreams.create(scenario.seed).get_stream(&"battle")
 	_reset_runtime_state()
 	surface_state.setup(map_data)
 	_load_authored_battle_objects()
@@ -139,7 +149,8 @@ func setup(new_scenario: BattleScenario) -> void:
 			battlefield_seed,
 			scenario.force_abyss_features,
 			battle_objects.size(),
-			battle_objects
+			battle_objects,
+			rng
 		)
 		battle_objects.append_array(generated_objects)
 	resolution_runner.setup(self)
@@ -189,13 +200,10 @@ func setup(new_scenario: BattleScenario) -> void:
 		var enemy_state := _create_runtime_enemy_state(enemy_template)
 		if enemy_state == null:
 			continue
-		enemy_state.ensure_initialized(rng.randi())
+		enemy_state.ensure_initialized(-1, rng)
 		BattleDangerService.apply_enemy(enemy_state, scenario.danger_snapshot, current_danger_slot)
 		enemy_state.current_health = enemy_state.get_max_health()
-		# 保留旧战斗序列的消费位置，但不覆盖冒险阶段已经锁定的出场牌组。
-		var legacy_deck_seed := rng.randi()
-		if not enemy_state.adventure_deck_locked:
-			enemy_state.generate_deck(legacy_deck_seed)
+		# 出场牌组在遭遇事务中已生成；不再为锁定牌组空耗战斗随机数。
 		var spawn_cell_value: Variant = scenario.authored_enemy_spawn_cells[current_danger_slot] if not map_data.layout_rows.is_empty() else _find_enemy_spawn_cell_for_enemy(enemy_state)
 		if not (spawn_cell_value is Vector2i):
 			_emit_log("敌方出生区已满，跳过 %s。" % enemy_state.get_enemy_name())
@@ -3666,11 +3674,14 @@ func lose_life(source: BattleUnitState, target: BattleUnitState, amount: int, la
 
 
 func _notify_unit_death(source: BattleUnitState, target: BattleUnitState, context: Dictionary = {}) -> void:
-	if target == null or bool(target.battle_action_flags.get("death_notified", false)):
+	if target == null or target.is_alive() or bool(target.battle_action_flags.get("death_notified", false)):
+		return
+	if BattleDeathService.try_prevent_death(target, context):
 		return
 	if EnemyRuleDispatcher.try_handle_lethal(self, source, target, context):
 		return
 	target.battle_action_flags["death_notified"] = true
+	EnemyRuleDispatcher.on_death(self, target, context)
 	druid_battle_rules.clear_source_statuses(target)
 	target.notify_death(context)
 	if source != null and source != target:
@@ -3829,8 +3840,7 @@ func get_hostile_target_candidates(unit: BattleUnitState) -> Array:
 	for other in get_opposing_units(unit):
 		candidates.append(other)
 	for battle_object in battle_objects:
-		if battle_object != null and battle_object.is_trap and battle_object.is_targetable() \
-				and battle_object.owner_faction != unit.faction:
+		if BattleMinionRules.is_hostile_object(battle_object, unit.faction):
 			candidates.append(battle_object)
 	return candidates
 
@@ -3905,7 +3915,7 @@ func can_basic_attack_target(attacker: BattleUnitState, target, origin: Vector2i
 		return false
 	if not attacker.can_use_attack_mode("", {"controller": self, "target_object": target}):
 		return false
-	if map_data.get_distance(origin, target_cell) > BattleTargetProjection.attack_range(self, attacker, target_cell, "", origin):
+	if not BattleAttackCoverage.contains_cell(self, attacker, target_cell, {"targeting_origin": origin}):
 		return false
 	var profile := attacker.build_strike_profile_object()
 	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
@@ -4055,6 +4065,8 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 			lines.append("、".join(blocking))
 		if battle_object.definition != null and not battle_object.definition.description.is_empty():
 			lines.append(battle_object.definition.description)
+		if battle_object.owner != null:
+			lines.append("所有者：" + battle_object.owner.get_display_name())
 		sections.append("\n".join(lines))
 	return "\n\n".join(sections)
 
@@ -4152,7 +4164,7 @@ func _get_enemy_behavior(unit: BattleUnitState) -> EnemyBehavior:
 
 
 func _lock_all_enemy_intents() -> void:
-	for unit in enemy_units:
+	for unit in SunkenHuntCoordination.declaration_order(enemy_units):
 		_lock_enemy_intent(unit)
 
 
@@ -4231,7 +4243,7 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 				if object_profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
 						and not targeting.has_line_of_sight(origin, target_object.cell):
 					return false
-			if map_data.get_distance(origin, target_object.cell) > object_range:
+			if map_data.get_distance(origin, target_object.cell) > object_range and not BattleAttackCoverage.extended_cell(self, user, target_object.cell, object_context):
 				return false
 			continue
 		if not (target is BattleUnitState) or not target.is_alive():
@@ -4266,15 +4278,16 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 
 		if card.effect != null and card.effect.validates_target_geometry(target_context):
 			continue
-		var distance := BattleTargetProjection.distance(self, user, target, origin, {"controller": self, "equipment_slot": equipment_slot, "card": card})
+		var distance := BattleTargetProjection.distance(self, user, target, origin, target_context)
 		var card_range := card.get_effective_range(user, equipment_slot)
 		if card.effect != null and card.effect.uses_weapon_target_geometry(target_context):
 			var profile := user.build_strike_profile_object(equipment_slot, {"controller": self, "target": target})
-			var effective_weapon_range := BattleTargetProjection.attack_range(self, user, target.cell, equipment_slot, origin, target)
+			var projected_cell: Vector2i = target_context.get("projected_target_cells", {}).get(target.unit_id, target.cell)
+			var effective_weapon_range := BattleTargetProjection.attack_range(self, user, projected_cell, equipment_slot, origin, target)
 			var targetless_weapon_range := user.get_attack_range(equipment_slot, {"controller": self})
 			card_range += effective_weapon_range - targetless_weapon_range
 			if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
-					and not BattleTargetProjection.has_sight(self, user, target, origin):
+					and not BattleTargetProjection.has_sight(self, user, target, origin, target_context):
 				if write_log:
 					_emit_log("%s \u4e0e %s \u4e4b\u95f4\u7684\u89c6\u7ebf\u88ab\u963b\u6321\u3002" % [
 						user.get_display_name(),
@@ -4401,7 +4414,12 @@ func _check_battle_end() -> bool:
 
 	var enemies_alive := false
 	for unit in enemy_units:
-		if unit.is_alive():
+		if BattleMinionRules.blocks_victory(unit):
+			enemies_alive = true
+			break
+
+	for object in battle_objects:
+		if object.owner_faction == BattleUnitState.Faction.ENEMY and BattleMinionRules.blocks_victory(object):
 			enemies_alive = true
 			break
 
@@ -4427,6 +4445,7 @@ func _commit_battle_result(victory: bool) -> void:
 	if battle_result_committed:
 		return
 	battle_result_committed = true
+	BattleDeathService.clear_battle_statuses(units)
 	for unit in player_units:
 		if unit == null or unit.character_state == null:
 			continue
@@ -4444,7 +4463,8 @@ func _commit_battle_result(victory: bool) -> void:
 		if unit == null or unit.character_state == null:
 			continue
 		var source := runtime_character_sources.get(unit.character_state) as CharacterState
-		if source != null:
+		if source != null and battle_id.is_empty():
+			# 独立战斗保留原写回；冒险由结果事务统一提交，不能提前改真实队伍。
 			unit.character_state.commit_curse_state_to(source)
 			source.current_health = maxi(1, unit.get_current_health()) if victory else unit.get_current_health()
 			source.ranger_element_inventory = unit.character_state.ranger_element_inventory.duplicate(true)

@@ -63,4 +63,15 @@ static func create_card(card_id: StringName) -> CardData:
 	else:
 		card.effect = ChapterTwoEnemyCardEffect.new()
 	card.effect.set("kind", spec[6])
+	if card_id == CardIds.ENEMY_CH1_CHARGE:
+		# 怪物与玩家共用目标／落点和结算规则，仅参数不同。
+		var charge := ChargeCardEffect.new()
+		charge.fixed_target_radius = 3
+		charge.long_charge_damage_bonus = 0
+		card.effect = charge
+		card.attack_mode = CardEnums.AttackMode.MELEE
+		card.card_range = 3
+		card.description = "近战。选择范围3内的1名敌人，再选择其相邻的1个合法落点。移动至该格，然后进行1次武器打击。"
+		card.card_text = card.description
+		card.resolution_rules = "目标半径3，实际路径最多4步，可绕至目标身后；已相邻可选择原格。目标和落点选定后统一付费，逐格结算地表，无法抵达或打击不合法时不打击。"
 	return card

@@ -48,10 +48,10 @@ func _execute_action(controller: BattleController, unit: BattleUnitState, action
 		return false
 	match action.kind:
 		EnemyIntentAction.Kind.CARD:
-			if not unit.hand.has(action.card) or not controller._targets_are_valid(unit, action.card, action.targets, false):
+			if not unit.hand.has(action.card) or not controller._targets_are_valid(unit, action.card, action.targets, false, "", CardEnums.CardPlayMode.NORMAL, action.play_context):
 				return false
 			unit.enemy_state.remember_seen_card(action.card)
-			return controller.play_card(unit, action.card, action.targets)
+			return controller.play_card(unit, action.card, action.targets, action.play_context)
 		EnemyIntentAction.Kind.BASIC_ATTACK:
 			var target = action.targets[0]
 			return controller.basic_attack(unit, target) if target is BattleUnitState else controller.basic_attack_object(unit, target as BattleObjectState)

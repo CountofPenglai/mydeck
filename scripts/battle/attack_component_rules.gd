@@ -1,0 +1,44 @@
+extends RefCounted
+class_name AttackComponentRules
+
+## 只读组件解析：卡牌效果／显式选择优先；未指定才取武器默认模式。
+## 近远程描述组件和视线，力量／敏捷／智力仍由该组件独立决定。
+static func resolve(user: BattleUnitState, card: CardData, context: Dictionary = {}) -> Dictionary:
+	if user == null:
+		return _failure("missing_user")
+	var slot := str(context.get("equipment_slot", ""))
+	if card != null and card.effect != null:
+		var fixed := card.effect.get_fixed_equipment_slot(context)
+		if not fixed.is_empty():
+			slot = fixed
+	var mode := card.attack_mode if card != null else CardEnums.AttackMode.UNRESTRICTED
+	var root := user.get_active_weapon_equipment()
+	var paired := root != null and root.paired_component != null and root.paired_attack_mode == EquipmentData.PairedAttackMode.SELECT_ONE
+	if slot.is_empty():
+		var requested := mode
+		if requested == CardEnums.AttackMode.UNRESTRICTED and paired:
+			requested = root.default_attack_mode
+		slot = "weapon" if root != null else "unarmed"
+		if paired and requested != CardEnums.AttackMode.UNRESTRICTED and not _matches(root, requested):
+			slot = "paired"
+	var component := root
+	if slot == "paired":
+		if not paired:
+			return _failure("missing_paired_component")
+		component = root.paired_component
+	elif slot == "reserve" and user.enemy_state != null:
+		component = user.enemy_state.get_weapon_for_slot(slot)
+	elif slot not in ["", "weapon", "main", "off", "weapon_alt", "unarmed"]:
+		return _failure("unknown_attack_slot")
+	if mode != CardEnums.AttackMode.UNRESTRICTED and not _matches(component, mode):
+		return _failure("attack_mode_mismatch")
+	if not user.can_use_attack_mode(slot, context):
+		return _failure("attack_component_unavailable")
+	return {"ok": true, "slot": slot, "range_type": component.range_type if component != null else EquipmentData.WeaponRangeType.MELEE, "error": &""}
+
+static func _matches(component: EquipmentData, mode: int) -> bool:
+	var range_type := component.range_type if component != null else EquipmentData.WeaponRangeType.MELEE
+	return range_type == (EquipmentData.WeaponRangeType.RANGED if mode == CardEnums.AttackMode.RANGED else EquipmentData.WeaponRangeType.MELEE)
+
+static func _failure(reason: StringName) -> Dictionary:
+	return {"ok": false, "slot": "", "range_type": -1, "error": reason}

@@ -23,6 +23,10 @@ func perform_strike_with_multiplier(attacker: BattleUnitState, target: BattleUni
 func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, target: BattleUnitState, source = null, damage_modifier: int = 0, damage_multiplier: float = 1.0, label: String = "打击", equipment_slot: String = "", options: Dictionary = {}) -> int:
 	if controller == null or attacker == null or target == null or not attacker.is_alive() or not target.is_alive():
 		return 0
+	var component := AttackComponentRules.resolve(attacker, source as CardData, {"controller": controller, "user": attacker, "equipment_slot": equipment_slot})
+	if not component.ok:
+		return 0
+	equipment_slot = component.slot
 	if not attacker.can_use_attack_mode(equipment_slot, {"controller": controller, "target": target, "source": source}):
 		return 0
 
@@ -136,6 +140,10 @@ func perform_object_strike_with_modifier(
 	if controller == null or attacker == null or target == null \
 			or not attacker.is_alive() or not target.can_be_damaged():
 		return 0
+	var component := AttackComponentRules.resolve(attacker, source as CardData, {"controller": controller, "user": attacker, "equipment_slot": equipment_slot})
+	if not component.ok:
+		return 0
+	equipment_slot = component.slot
 	var profile_context := {
 		"controller": controller,
 		"source": source,

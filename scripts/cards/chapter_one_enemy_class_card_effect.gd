@@ -60,10 +60,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			if target != null and target.is_alive() and user.get_armor_stacks() > 0:
 				_apply_stun(target, 1)
 		Kind.CHARGE:
-			_move_toward(controller, user, target, 2)
-			if target != null and target.is_alive() \
-					and user.cell_distance_to(target) <= controller.get_effective_attack_range_against(user, target):
-				controller.perform_strike(user, target, card, "冲锋")
+			push_error("怪物冲锋必须配置共享ChargeCardEffect")
 		Kind.DEFENSIVE_STANCE:
 			user.gain_armor(6, _context(controller, user, card))
 		Kind.PERILOUS_ASSAULT:
@@ -93,22 +90,6 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 				user.add_status(status)
 			status.add_stacks(2)
 			user.draw_cards(1, controller.rng, _context(controller, user, card))
-
-
-func _move_toward(controller: BattleController, user: BattleUnitState, target: BattleUnitState, max_steps: int) -> void:
-	if target == null:
-		return
-	var best := user.cell
-	var best_distance := user.cell_distance_to(target)
-	for cell in controller.map_data.get_cells_in_range(user.cell, max_steps):
-		if not controller.targeting.is_unit_cell_clear(user, cell, false):
-			continue
-		var distance := controller.map_data.get_distance(cell, target.cell)
-		if distance < best_distance:
-			best = cell
-			best_distance = distance
-	if best != user.cell:
-		controller.apply_card_path_movement_to_cell(user, best, -1, true, "冲锋")
 
 
 func _deal_intelligence_damage(

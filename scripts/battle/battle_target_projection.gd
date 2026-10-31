@@ -4,6 +4,11 @@ class_name BattleTargetProjection
 # 提供假想起点的只读距离、视线和武器射程计算，不移动真实单位，不触发移动效果。
 # 硬性目标权限仍由主控的正常校验链处理；真实起点复用原接口，保留既有规则。
 static func distance(controller: BattleController, user: BattleUnitState, target: BattleUnitState, origin: Vector2i, context: Dictionary = {}) -> int:
+	var target_cell: Vector2i = context.get("projected_target_cells", {}).get(target.unit_id, target.cell)
+	if BattleAttackCoverage.extended_cell(controller, user, target_cell, context):
+		return mini(controller.map_data.get_distance(origin, target_cell), user.get_attack_range(str(context.get("equipment_slot", ""))))
+	if context.get("projected_target_cells", {}).has(target.unit_id):
+		return controller.map_data.get_distance(origin, context.projected_target_cells[target.unit_id])
 	if origin == user.cell:
 		return user.get_range_distance_to(target, context)
 	var result := 999
@@ -14,7 +19,9 @@ static func distance(controller: BattleController, user: BattleUnitState, target
 	return result
 
 
-static func has_sight(controller: BattleController, user: BattleUnitState, target: BattleUnitState, origin: Vector2i) -> bool:
+static func has_sight(controller: BattleController, user: BattleUnitState, target: BattleUnitState, origin: Vector2i, context: Dictionary = {}) -> bool:
+	if context.get("projected_target_cells", {}).has(target.unit_id):
+		return controller.targeting.has_line_of_sight(origin, context.projected_target_cells[target.unit_id])
 	if origin == user.cell:
 		return controller.targeting.has_line_of_sight_between_units(user, target)
 	for cell in target.get_occupied_cells():

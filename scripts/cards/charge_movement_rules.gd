@@ -6,13 +6,14 @@ static func get_legal_landings(context: Dictionary, target: BattleUnitState, tar
 	var result: Array[Vector2i] = []
 	var c := context.get("controller") as BattleController
 	var u := context.get("user") as BattleUnitState
-	if not _target_allowed(context, target) or c.map_data.get_distance(u.cell, target.cell) > target_radius:
+	var origin: Vector2i = context.get("targeting_origin", u.cell if u != null else BattleHexGrid.INVALID_CELL)
+	if not _target_allowed(context, target) or c.map_data.get_distance(origin, target.cell) > target_radius:
 		return result
 	for occupied in target.get_occupied_cells():
 		for cell in BattleHexGrid.neighbors(occupied):
 			if result.has(cell) or not can_strike_from(context, target, cell):
 				continue
-			var path := c.get_movement_path(u, cell, true)
+			var path := BattleCardPathMovement.query_path(c, u, origin, cell, target_radius + 1)
 			if path.is_empty() or path.size() - 1 > target_radius + 1:
 				continue
 			if cell != u.cell and not u.can_start_voluntary_movement():
@@ -52,7 +53,4 @@ static func move_to_landing(context: Dictionary, landing: Vector2i, max_steps: i
 	var u := context.get("user") as BattleUnitState
 	if c == null or u == null:
 		return {"reached": false, "steps": 0}
-	var path := c.get_movement_path(u, landing, true)
-	if path.is_empty() or path.size() - 1 > max_steps:
-		return {"reached": false, "steps": 0}
-	return BattleCardPathMovement.execute(c, u, path, label)
+	return BattleCardPathMovement.move_to_committed_cell(c, u, landing, max_steps, label)

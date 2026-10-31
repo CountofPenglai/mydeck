@@ -17,6 +17,7 @@ static func pick_weighted(weights: PackedFloat32Array, roll: float) -> int:
 
 static func build(c: BattleController, u: BattleUnitState, round_number: int) -> EnemyIntentPlan:
 	u.enemy_state.behavior_state_id = EnemyBehaviorStateService.choose_state(c, u)
+	u.enemy_state.runtime_state["retain_core_cards"] = EnemyTendencyRules.health_ratio(u) > 0.5
 	u.enemy_state.intent_serial += 1
 	var count := clampi(EnemyIntentPlanner._get_profile(u).primary_intent_count, 1, 6)
 	var candidates := EnemyBehaviorRules.candidates(c, u)
@@ -27,7 +28,7 @@ static func build(c: BattleController, u: BattleUnitState, round_number: int) ->
 		if id not in ["cards", "basic_attack"] and not EnemyGenericIntentRules.CATEGORIES.has(id) and not id.begins_with("card:"):
 			errors.append("未知行为：" + id)
 	for id in u.enemy_state.enemy_data.intent_scheme_ids:
-		if not EnemyIntentSchemeRules.IDS.has(id):
+		if not EnemyIntentSchemeRules.IDS.has(id) and ChapterOneIntentSchemeCatalog.find(StringName(id)) == null:
 			errors.append("未知方案：" + id)
 	if not errors.is_empty():
 		c._emit_log("%s 意图配置无效：%s" % [u.get_display_name(), "；".join(errors)])
@@ -40,11 +41,18 @@ static func build(c: BattleController, u: BattleUnitState, round_number: int) ->
 	var spatial_summary := {"has_attack_evidence": false}
 	var schemes: Array[Dictionary] = []
 	var scheme_weights := PackedFloat32Array()
+	var definitions := EnemyIntentSchemeRules.definitions()
+	var special := ChapterOneIntentSchemeCatalog.for_archetype(u.enemy_state.enemy_data.archetype_id)
+	# 只有数据配置显式启用专属方案时替换通用池，未重做敌人不受影响。
+	if not special.is_empty() and u.enemy_state.enemy_data.intent_scheme_ids.has(String(special[0].scheme_id)):
+		definitions.clear()
+		for definition in special:
+			definitions.append(definition.to_dict())
 	if count >= 2:
-		for scheme in EnemyIntentSchemeRules.definitions():
+		for scheme in definitions:
 			if not u.enemy_state.enemy_data.intent_scheme_ids.has(String(scheme.id)):
 				continue
-			var proof := _scheme_proof(c, u, candidates, scheme, total, movement_costs, spatial_summary)
+			var proof := EnemySpecialSchemeProof.prove(c, u, scheme.definition, total, movement_costs) if scheme.has("definition") else _scheme_proof(c, u, candidates, scheme, total, movement_costs, spatial_summary)
 			if proof.is_empty():
 				continue
 			schemes.append({"scheme": scheme, "proof": proof})
@@ -58,22 +66,33 @@ static func build(c: BattleController, u: BattleUnitState, round_number: int) ->
 	ctx["spatial_summary"] = spatial_summary.duplicate()
 	for entry in schemes:
 		var weight := float(entry.scheme.weight)
-		for d in entry.proof.declarations:
-			if d.mode != EnemyIntentDeclaration.Mode.WAIT:
-				weight += EnemyIntentSchemeRules.category_modifier(c, u, d.category, spatial_summary)
+		if entry.scheme.has("definition"):
+			weight += EnemySchemeWeightRules.modifier(c, u, entry.scheme.definition, entry.proof)
+		else:
+			for d in entry.proof.declarations:
+				if d.mode != EnemyIntentDeclaration.Mode.WAIT:
+					weight += EnemyIntentSchemeRules.category_modifier(c, u, d.category, spatial_summary)
 		scheme_weights.append(maxf(0.0, weight))
 	var weights := EnemyTendencyRules.scheme_mode_weights(u)
 	var positive_scheme := false
 	for w in scheme_weights:
 		positive_scheme = positive_scheme or w > 0
 	var mode_weights := PackedFloat32Array([weights.x if positive_scheme else 0.0, weights.y if not choices.is_empty() else 0.0])
-	var mode := _draw(c, mode_weights)
+	var root := EnemyDecisionNode.leaf(&"intent_mode", 1.0, {})
+	var scheme_node := EnemyDecisionNode.leaf(&"scheme", mode_weights[0], {})
+	for i in range(schemes.size()):
+		scheme_node.children.append(EnemyDecisionNode.leaf(schemes[i].scheme.id, scheme_weights[i], {"mode": 0, "index": i}))
+	root.children.append(scheme_node)
+	root.children.append(EnemyDecisionNode.leaf(&"free", mode_weights[1], {"mode": 1}))
+	var decision := EnemyDecisionTree.choose(root, {}, c.rng)
+	u.enemy_state.runtime_state["intent_decision"] = {"path": decision.path, "weights": decision.weights}
+	var mode := int(decision.payload.get("mode", -1))
 	var declarations: Array[EnemyIntentDeclaration] = []
 	var caps := PackedInt32Array()
 	var id: StringName = &""
 	var occurrences := {}
 	if mode == 0:
-		var selected := schemes[_draw(c, scheme_weights)]
+		var selected := schemes[int(decision.payload.index)]
 		id = selected.scheme.id
 		caps = selected.scheme.caps.duplicate()
 		declarations.assign(selected.proof.declarations)
@@ -95,7 +114,22 @@ static func build(c: BattleController, u: BattleUnitState, round_number: int) ->
 	# 备用可接收退回的 AP，但不会重复预占主意图已经作为证据使用的牌。
 	var fallback_ctx := ctx.duplicate(true)
 	fallback_ctx.projected_ap = mini(2, total)
-	var fallback := _select(c, _choices(c, u, candidates, 2, fallback_ctx, occurrences))
+	var fallback_candidates := candidates.duplicate()
+	if u.enemy_state.enemy_data.archetype_id == &"drowned_hunter":
+		fallback_candidates.clear()
+		var ranged := EnemyIntentDeclaration.new()
+		ranged.mode = EnemyIntentDeclaration.Mode.NORMAL
+		ranged.category = EnemyIntentCategory.Type.ATTACK
+		ranged.attack_mode = CardEnums.AttackMode.RANGED
+		ranged.planned_action_count = 8
+		fallback_candidates.append(ranged)
+	var fallback_choices := _choices(c, u, fallback_candidates, 2, fallback_ctx, occurrences)
+	if u.enemy_state.enemy_data.archetype_id == &"sunken_anchor":
+		for choice in fallback_choices:
+			if choice.declaration.category == EnemyIntentCategory.Type.DEFEND:
+				fallback_choices = [choice]
+				break
+	var fallback := _select(c, fallback_choices)
 	var fallback_d: EnemyIntentDeclaration = fallback.get("declaration", EnemyIntentDeclaration.new())
 	var primary := PackedInt32Array()
 	for d in declarations:
@@ -109,13 +143,13 @@ static func build(c: BattleController, u: BattleUnitState, round_number: int) ->
 	return plan
 
 static func _draw(c: BattleController, weights: PackedFloat32Array) -> int:
-	var positive: Array[int] = []
+	var node := EnemyDecisionNode.leaf(&"free_intent", 1.0, {})
 	for i in range(weights.size()):
-		if weights[i] > 0:
-			positive.append(i)
-	if positive.size() <= 1:
-		return positive[0] if positive.size() == 1 else -1
-	return pick_weighted(weights, c.rng.randf())
+		node.children.append(EnemyDecisionNode.leaf(StringName(str(i)), weights[i], {"index": i}))
+	if weights.is_empty():
+		return -1
+	var result := EnemyDecisionTree.choose(node, {}, c.rng)
+	return int(result.payload.index) if result.available else -1
 
 static func _choices(c: BattleController, u: BattleUnitState, candidates: Array[EnemyIntentDeclaration], cap: int, ctx: Dictionary, occurrences: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []

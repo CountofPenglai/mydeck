@@ -75,29 +75,46 @@ static func actions(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 	for card in u.hand:
 		if card == null or used.has(card.get_instance_id()) or (pool.has("basic_attack") and pool.size() == 1):
 			continue
+		if EnemyCardRetentionRules.reserved_for_later(u, card, d, context):
+			continue
+		# 重型区域牌必须有本次显式中心；不能借自由攻击/备用偷放未预警范围伤害。
+		if card.card_id in [CardIds.ENEMY_ANCHOR_SLAM, CardIds.ENEMY_KRAKEN_AREA] and not (d.card_id == card.card_id and (d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT or context.get("planning_scheme", false))):
+			continue
 		if d.mode == EnemyIntentDeclaration.Mode.CORE and card.card_id != d.card_id:
 			continue
-		var ctx := {"controller": c, "user": u, "card": card, "targeting_origin": origin}
+		var ctx := context.merged({"controller": c, "user": u, "card": card, "targeting_origin": origin}, true)
+		if d.attack_mode != CardEnums.AttackMode.UNRESTRICTED:
+			var component := AttackComponentRules.resolve(u, card, ctx)
+			if not component.ok or int(component.range_type) != (EquipmentData.WeaponRangeType.RANGED if d.attack_mode == CardEnums.AttackMode.RANGED else EquipmentData.WeaponRangeType.MELEE):
+				continue
 		var cost := c.get_card_ap_cost(u, card)
-		if cost > budget or not u.can_use_action_category(CardEnums.action_category_for_card(card.card_type), ctx) or not card.can_play(ctx) or not card.can_pay_play_cost(ctx):
+		if cost > budget or not u.can_use_action_category(CardEnums.action_category_for_card(card.card_type), ctx) or not card.can_play(ctx):
 			continue
 		var entry := EnemyIntentPlanner._find_pool_entry(u, card)
 		if entry == null:
 			entry = EnemyTacticalCardCatalog.create_entry(card)
 		var rating := entry.get_intent_rating(d.category)
+		if d.any_card and not entry.intent_ratings.is_empty():
+			rating = entry.intent_ratings[0]
 		if rating == null or not EnemyIntentPlanner._has_required_tags(rating.required_tags, tags):
 			continue
-		for targets in EnemyIntentPlanner._get_target_options(c, u, card, {"targeting_origin": origin, "position_search": context.get("position_search"), "declaration": d}):
-			if not EnemyIntentTargetRules.matches(d, targets, u.enemy_state.intent_plan) or not _matches_role(u, d.category, entry, rating, targets):
+		for choice in EnemyIntentPlanner.get_target_configurations(c, u, card, ctx.merged({"declaration": d}, true)):
+			var targets: Array = choice.targets
+			if not EnemyIntentTargetRules.matches(d, targets, u.enemy_state.intent_plan) or (not d.any_card and not _matches_role(u, d.category, entry, rating, targets)):
 				continue
 			var a := EnemyIntentAction.new()
 			a.kind = EnemyIntentAction.Kind.CARD
 			a.card = card
 			a.label = card.card_name
 			a.targets = targets
+			a.play_context = choice.context
+			a.evaluation_origin = origin
 			a.ap_cost = cost
 			a.provided_tags = rating.provided_tags.duplicate()
 			a.score = EnemyIntentPlanner._score_card_action(c, u, entry, rating, targets, d.category, tags)
+			a.score += EnemyCardRetentionRules.score_modifier(u, card, {"committed_step": d.mode == EnemyIntentDeclaration.Mode.CORE})
+			a.score += EnemyCardPositionRules.score(c, u, card, targets, choice.context, origin)
+			a.score += SunkenHuntCoordination.action_score(c, u, a, origin)
 			result.append(a)
 	if d.mode == EnemyIntentDeclaration.Mode.NORMAL and d.category in [2, 6] and pool.has("basic_attack") and c.config.basic_attack_ap_cost <= budget:
 		for target in c.get_hostile_target_candidates(u):
@@ -115,6 +132,7 @@ static func actions(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 			a.targets = [target]
 			a.ap_cost = c.config.basic_attack_ap_cost
 			a.score = 8.0 + u.get_attack()
+			a.score += SunkenHuntCoordination.action_score(c, u, a, origin)
 			result.append(a)
 	return result
 

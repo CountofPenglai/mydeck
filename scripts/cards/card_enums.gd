@@ -1,6 +1,8 @@
 extends RefCounted
 class_name CardEnums
 
+enum AttackMode { UNRESTRICTED, MELEE, RANGED }
+
 enum Rarity {
 	COMMON,
 	RARE,

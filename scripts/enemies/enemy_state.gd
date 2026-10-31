@@ -29,7 +29,7 @@ var seen_card_ids: PackedStringArray = []
 const MAX_HEALTH_PER_STRENGTH := 3
 const HEALTH_GROWTH_PER_STRENGTH_LEVEL := 1
 
-func ensure_initialized(seed: int = -1) -> void:
+func ensure_initialized(seed: int = -1, source_rng: RandomNumberGenerator = null) -> void:
 	if enemy_data == null:
 		return
 
@@ -37,7 +37,7 @@ func ensure_initialized(seed: int = -1) -> void:
 		current_health = get_max_health()
 
 	if deck.is_empty() and not adventure_deck_locked:
-		generate_deck(seed)
+		generate_deck(seed, source_rng)
 	if intent_plan == null:
 		intent_plan = EnemyIntentPlan.new()
 
@@ -54,8 +54,6 @@ func generate_deck(seed: int = -1, source_rng: RandomNumberGenerator = null) -> 
 func get_enemy_name() -> String:
 	if enemy_data == null:
 		return "未绑定敌人"
-	if enemy_data.archetype_id == &"hungry_fish" and bool(runtime_state.get("reversed", false)):
-		return "逆位鱼人"
 
 	return enemy_data.enemy_name
 
@@ -98,7 +96,8 @@ func get_damage_bonus(context: Dictionary = {}) -> int:
 	var bonus := flat_damage_bonus
 	match _resolve_damage_type(context):
 		CardEnums.DamageType.AGILITY:
-			bonus += CharacterAttributeRules.get_damage_bonus(get_agility())
+			var unit := context.get("unit") as BattleUnitState
+			bonus += CharacterAttributeRules.get_damage_bonus(unit.get_agility() if unit != null else get_agility())
 		CardEnums.DamageType.INTELLIGENCE:
 			bonus += CharacterAttributeRules.get_damage_bonus(get_intelligence())
 		_:
@@ -114,7 +113,7 @@ func get_damage_reduction() -> int:
 func build_strike_profile_object(_equipment_slot: String = "", context: Dictionary = {}) -> StrikeProfile:
 	var profile := StrikeProfile.new()
 	var weapon := get_weapon_for_slot(_equipment_slot)
-	profile.primary_slot = "weapon" if _equipment_slot.is_empty() else _equipment_slot
+	profile.primary_slot = get_default_weapon_slot() if _equipment_slot.is_empty() else _equipment_slot
 	profile.primary_equipment = weapon
 	profile.primary_range_type = EquipmentData.WeaponRangeType.MELEE
 	profile.primary_damage_type = _resolve_damage_type(context)
@@ -187,9 +186,23 @@ func get_active_weapon() -> EquipmentData:
 
 
 func get_weapon_for_slot(slot: String) -> EquipmentData:
+	if slot.is_empty():
+		slot = get_default_weapon_slot()
 	if slot == "reserve" and enemy_data != null:
 		return enemy_data.reserve_weapon_equipment
-	return get_active_weapon()
+	var weapon := get_active_weapon()
+	if weapon != null and weapon.paired_component != null and weapon.paired_attack_mode == EquipmentData.PairedAttackMode.SELECT_ONE:
+		if slot == "paired":
+			return weapon.paired_component
+	return weapon
+
+
+func get_default_weapon_slot() -> String:
+	var weapon := get_active_weapon()
+	if weapon != null and weapon.paired_component != null and weapon.paired_attack_mode == EquipmentData.PairedAttackMode.SELECT_ONE:
+		if weapon.default_attack_mode != CardEnums.AttackMode.UNRESTRICTED and not AttackComponentRules._matches(weapon, weapon.default_attack_mode):
+			return "paired"
+	return "weapon"
 
 
 func can_switch_weapon() -> bool:

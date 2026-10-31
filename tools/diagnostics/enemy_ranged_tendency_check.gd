@@ -56,10 +56,12 @@ func _test_fallbacks() -> void:
 	u.hand.clear()
 	var attack := u.get_attack()
 	var plan := EnemyIntentPlanner.build_plan(c, u, 1)
-	check(EnemyOpeningMovementPlanner.choose(c, u, plan) == null and u.hand.is_empty() and u.get_attack() == attack, "no cards produces no free reinforcement or WAIT move")
+	var approach := EnemyOpeningMovementPlanner.choose(c, u, plan)
+	check((approach == null or approach.ap_cost <= mini(2, u.current_ap)) and u.hand.is_empty() and u.get_attack() == attack, "waiting may approach but never grants cards, stats or free movement")
 
 func _test_action_budget() -> void:
-	for tag in ["ranged_press", "ranged_hold"]:
+	# 接敌型允许让出防御预算（由enemy_engagement_check验证）；据守型仍保证原行动。
+	for tag in ["ranged_hold"]:
 		for categories in [PackedInt32Array([1]), PackedInt32Array([2, 1])]:
 			var c := BattleTemplateFixtures.make_controller(["............", "............", "............", "............"], Vector2i(0, 1), [Vector2i(10, 1)])
 			var u: BattleUnitState = c.enemy_units[0]
@@ -89,7 +91,7 @@ func _test_action_budget() -> void:
 				u.set_hex_cell(Vector2i(10, 1), c.map_data)
 
 func _test_fallback_action_budget() -> void:
-	for tag in ["ranged_press", "ranged_hold"]:
+	for tag in ["ranged_hold"]:
 		var c := BattleTemplateFixtures.make_controller(["............", "............", "............", "............"], Vector2i(0, 1), [Vector2i(10, 1)])
 		var u: BattleUnitState = c.enemy_units[0]
 		u.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 8)

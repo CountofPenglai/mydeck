@@ -171,14 +171,14 @@ func _move_into_weapon_range(controller: BattleController, user: BattleUnitState
 	var best := BattleHexGrid.INVALID_CELL
 	var best_distance := user.cell_distance_to(target)
 	for cell in controller.map_data.get_cells_in_range(user.cell, max_steps):
-		if not controller.targeting.is_unit_cell_clear(user, cell, false):
+		if BattleCardPathMovement.query_path(controller, user, user.cell, cell, max_steps).is_empty():
 			continue
 		var distance := controller.map_data.get_distance(cell, target.cell)
 		if distance < best_distance:
 			best = cell
 			best_distance = distance
 	if best != BattleHexGrid.INVALID_CELL:
-		controller.apply_card_path_movement_to_cell(user, best, -1, true, "逼近啃咬")
+		BattleCardPathMovement.move_to_committed_cell(controller, user, best, max_steps, "逼近啃咬")
 
 
 func _has_adjacent_ally(controller: BattleController, user: BattleUnitState, target: BattleUnitState) -> bool:

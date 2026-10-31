@@ -6,11 +6,14 @@ class_name ChargeCardEffect
 @export_range(0, 12, 1) var target_range_bonus: int = 3
 @export_range(0, 12, 1) var long_charge_threshold: int = 5
 @export_range(0, 99, 1) var long_charge_damage_bonus: int = 3
+@export var fixed_target_radius: int = -1
 
 func _init() -> void:
 	uses_strike = true
 
 func modify_effective_range(user_value, _equipment_slot: String, current_range: int) -> int:
+	if fixed_target_radius >= 0:
+		return fixed_target_radius
 	var user := user_value as BattleUnitState
 	if user == null or user.battle_controller == null:
 		return current_range

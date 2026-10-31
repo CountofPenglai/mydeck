@@ -74,6 +74,12 @@ static func modify_move_distance(unit: BattleUnitState, current: int) -> int:
 	return ChapterTwoEnemyRules.modify_move_distance(unit, current)
 
 
+static func on_death(controller: BattleController, target: BattleUnitState, context: Dictionary) -> void:
+	if target.enemy_state != null and target.enemy_state.enemy_data.archetype_id == &"hungry_fish":
+		HungryFishAbility.on_death(controller, target, context)
+	if target.enemy_state != null and target.enemy_state.enemy_data.archetype_id == &"kraken":
+		KrakenAbility.clear_owned(controller, target)
+
 static func try_handle_lethal(controller: BattleController, source: BattleUnitState, target: BattleUnitState, context: Dictionary) -> bool:
 	if ChapterOneEnemyRules.try_handle_lethal(controller, source, target, context):
 		return true

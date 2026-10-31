@@ -7,6 +7,10 @@ static func describe(run: PartyRunState, room: AdventureRoomState) -> Dictionary
 	var payload := _locked_payload(run, room)
 	var locked := not payload.is_empty()
 	var predicted_danger := int(payload.get("danger_snapshot", {}).get("danger", run.floor_state.danger)) if locked else run.floor_state.danger + (0 if room.visited else 1)
+	if not locked and ChapterOneEliteSelection.is_pending(run, room):
+		return {"text": "精英战斗：具体遭遇入场确定。预计危险 %d，敌人数值增幅 %d%%。" % [predicted_danger, AdventureDangerService.bonus_percent(predicted_danger)],
+			"enemies": [], "danger_snapshot": {}, "current_danger": run.floor_state.danger, "predicted_danger": predicted_danger,
+			"damage_bonus_percent": AdventureDangerService.bonus_percent(predicted_danger), "locked": false, "encounter_pending": true}
 	if not locked:
 		var dangerous_event := room.room_type == AdventureEnums.RoomType.EVENT \
 			and bool(AdventureEventVariantService.resolve(room.content_id, predicted_danger).get("auto_battle", false))

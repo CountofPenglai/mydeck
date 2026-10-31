@@ -150,14 +150,14 @@ func _move_toward(controller: BattleController, user: BattleUnitState, target: B
 	var best := user.cell
 	var best_distance := user.cell_distance_to(target)
 	for cell in controller.map_data.get_cells_in_range(user.cell, distance):
-		if not controller.targeting.is_unit_cell_clear(user, cell, false):
+		if BattleCardPathMovement.query_path(controller, user, user.cell, cell, distance).is_empty():
 			continue
 		var candidate_distance := controller.map_data.get_distance(cell, target.cell)
 		if candidate_distance < best_distance:
 			best = cell
 			best_distance = candidate_distance
 	if best != user.cell:
-		controller.apply_card_path_movement_to_cell(user, best, -1, true, "军阵推进")
+		BattleCardPathMovement.move_to_committed_cell(controller, user, best, distance, "军阵推进")
 
 
 func _move_away(controller: BattleController, user: BattleUnitState, target: BattleUnitState, distance: int) -> void:
@@ -166,11 +166,11 @@ func _move_away(controller: BattleController, user: BattleUnitState, target: Bat
 	var best := user.cell
 	var best_distance := user.cell_distance_to(target)
 	for cell in controller.map_data.get_cells_in_range(user.cell, distance):
-		if not controller.targeting.is_unit_cell_clear(user, cell, false):
+		if BattleCardPathMovement.query_path(controller, user, user.cell, cell, distance).is_empty():
 			continue
 		var candidate_distance := controller.map_data.get_distance(cell, target.cell)
 		if candidate_distance > best_distance:
 			best = cell
 			best_distance = candidate_distance
 	if best != user.cell:
-		controller.apply_card_path_movement_to_cell(user, best, -1, true, "闪避步")
+		BattleCardPathMovement.move_to_committed_cell(controller, user, best, distance, "闪避步")

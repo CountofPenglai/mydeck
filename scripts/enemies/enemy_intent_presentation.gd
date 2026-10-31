@@ -19,7 +19,10 @@ static func rows(p: EnemyIntentPlan) -> Array[Dictionary]:
 		if p.is_finished() and status in [&"pending", &"executing"]:
 			status = &"completed"
 		var category := p.fallback_intent if fallback else p.primary_intents[i]
-		result.append({"index": 0 if fallback else i, "fallback": fallback, "label": EnemyIntentCategory.get_label(category), "category": category,
+		var label := d.card_label if d != null and d.mode == EnemyIntentDeclaration.Mode.CORE else EnemyIntentCategory.get_label(category)
+		if d != null and d.any_card:
+			label = "任意牌"
+		result.append({"index": 0 if fallback else i, "fallback": fallback, "label": label, "category": category,
 			"base_cap": base, "cap": maxi(0, base - reduction), "allocated": group != null,
 			"allocation": group.allocated_ap if group != null else 0, "remaining": group.remaining_ap if group != null else 0,
 			"status": STATUS.get(status, "待执行"), "reason": REASONS.get(d.failure_reason, "行动条件未满足") if d != null and status == &"failed" else "",
@@ -42,3 +45,17 @@ static func compact(p: EnemyIntentPlan) -> String:
 		var amount: int = row.remaining if row.allocated else row.cap
 		parts.append("%s%s%d" % ["备" if row.fallback else "", row.label, amount])
 	return " → ".join(parts)
+
+## 预警只读公开声明，不根据玩家当前位置重选中心，不检查敌人隐藏手牌。
+static func area_warnings(c: BattleController) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for unit in c.enemy_units:
+		var p := unit.enemy_state.intent_plan
+		if not unit.is_alive() or p == null or p.is_finished():
+			continue
+		for d in p.declarations:
+			if d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT or d.target_kind != EnemyIntentDeclaration.TargetKind.AREA or d.status not in [&"pending", &"executing"]:
+				continue
+			for center in d.target_cells:
+				result.append({"owner": unit, "center": center, "cells": c.map_data.get_cells_in_range(center, 1), "label": d.card_label})
+	return result

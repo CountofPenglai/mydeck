@@ -22,6 +22,16 @@ static func _ratings_for(card: CardData) -> Array[EnemyCardIntentRating]:
 	if card == null:
 		return []
 	match card.card_id:
+		CardIds.ENEMY_OMEN_MELEE, CardIds.ENEMY_OMEN_RANGED: return [_rating(EnemyIntentCategory.Type.ATTACK, 12, 4, 0, 0, 1)]
+		CardIds.ENEMY_HUNTER_PULL, CardIds.ENEMY_HUNTER_CUT, CardIds.ENEMY_KRAKEN_STRANGLE: return [_rating(EnemyIntentCategory.Type.ATTACK, 12, 5), _rating(EnemyIntentCategory.Type.HARVEST, 12, 5)]
+		CardIds.ENEMY_KRAKEN_AREA, CardIds.ENEMY_ANCHOR_SLAM: return [_rating(EnemyIntentCategory.Type.ATTACK, 12, 5)]
+		CardIds.ENEMY_ANCHOR_GUARD: return [_rating(EnemyIntentCategory.Type.DEFEND, 10, 0, 5)]
+		CardIds.ENEMY_PURSUING_SLASH: return [_rating(EnemyIntentCategory.Type.ATTACK, 10, 4), _rating(EnemyIntentCategory.Type.HARVEST, 12, 8)]
+		CardIds.ENEMY_COVERING_SHOT, CardIds.ENEMY_HUNGRY_BITE, CardIds.ENEMY_HOOK_THRUST: return [_rating(EnemyIntentCategory.Type.ATTACK, 11, 4), _rating(EnemyIntentCategory.Type.HARVEST, 10, 4)]
+		CardIds.ENEMY_RETREAT_SHOT: return [_rating(EnemyIntentCategory.Type.ATTACK, 10, 4), _rating(EnemyIntentCategory.Type.RETREAT, 10, 4, 0, 0, 0, 2)]
+		CardIds.ENEMY_STILL_WATER_HIDE: return [_rating(EnemyIntentCategory.Type.DEFEND, 10, 0, 3), _rating(EnemyIntentCategory.Type.RETREAT, 10, 0, 3, 0, 0, 4)]
+		CardIds.ENEMY_STRIKE_MELEE, CardIds.ENEMY_STRIKE_RANGED: return [_rating(EnemyIntentCategory.Type.ATTACK, 10, 4), _rating(EnemyIntentCategory.Type.HARVEST, 9, 4)]
+		CardIds.ENEMY_PARRY: return [_rating(EnemyIntentCategory.Type.DEFEND, 10, 0, 5)]
 		CardIds.MONSTER_APPROACH_BITE: return [_rating(EnemyIntentCategory.Type.APPROACH, 12, 3, 0, 0, 0, 1), _rating(EnemyIntentCategory.Type.ATTACK, 9, 3), _rating(EnemyIntentCategory.Type.HARVEST, 10, 3)]
 		CardIds.MONSTER_DRAG_TEAR: return [_rating(EnemyIntentCategory.Type.ATTACK, 10, 4, 0, 0, 0, 0, 1), _rating(EnemyIntentCategory.Type.UTILITY, 8, 2, 0, 0, 0, 1), _rating(EnemyIntentCategory.Type.HARVEST, 8, 4)]
 		CardIds.MONSTER_PACK_HUNT: return [_rating(EnemyIntentCategory.Type.ATTACK, 11, 5), _rating(EnemyIntentCategory.Type.HARVEST, 10, 5)]

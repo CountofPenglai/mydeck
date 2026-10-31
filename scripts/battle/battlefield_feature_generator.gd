@@ -13,13 +13,13 @@ static func generate(
 	seed: int,
 	force_abyss: bool = false,
 	start_object_id: int = 0,
-	existing_objects: Array[BattleObjectState] = []
+	existing_objects: Array[BattleObjectState] = [],
+	source_rng: RandomNumberGenerator = null
 ) -> Array[BattleObjectState]:
 	var objects: Array[BattleObjectState] = []
 	if map_data == null or surface_state == null:
 		return objects
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+	var rng := source_rng if source_rng != null else RunRandomStreams.create(seed).get_stream(&"battle")
 	var candidates := _get_feature_candidates(map_data)
 	if candidates.is_empty():
 		return objects
@@ -204,9 +204,8 @@ static func _shuffle_cells(cells: Array[Vector2i], rng: RandomNumberGenerator) -
 		cells[swap_index] = value
 
 
-static func populate_template(template: BattleMapTemplate, map_data: BattleMapData, seed: int, force_abyss: bool) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+static func populate_template(template: BattleMapTemplate, map_data: BattleMapData, seed: int, force_abyss: bool, source_rng: RandomNumberGenerator = null) -> void:
+	var rng := source_rng if source_rng != null else RunRandomStreams.create(seed).get_stream(&"battle")
 	var terrain_candidates := template.terrain_candidates.duplicate()
 	var object_candidates := template.object_candidates.duplicate()
 	_shuffle_cells(terrain_candidates, rng)

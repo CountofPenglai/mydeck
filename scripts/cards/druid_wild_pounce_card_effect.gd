@@ -76,8 +76,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var c := context.get("controller") as BattleController
 	var u := context.get("user") as BattleUnitState
 	if not _inverse(context):
-		var path := c.get_movement_path(u, targets[0], true)
-		BattleCardPathMovement.execute(c, u, path, "逐野")
+		BattleCardPathMovement.move_to_committed_cell(c, u, targets[0], 2, "逐野")
 		if u.is_alive() and u.is_deployed:
 			c.request_druid_form_change(u, true, context)
 		return

@@ -1,5 +1,22 @@
 extends RefCounted
 class_name CardIds
+const ENEMY_KRAKEN_STRANGLE: StringName = &"enemy_059" # 绞杀
+const ENEMY_KRAKEN_AREA: StringName = &"enemy_058" # 腕潮拍落
+const ENEMY_ANCHOR_SLAM: StringName = &"enemy_057" # 沉锚轰落
+const ENEMY_ANCHOR_GUARD: StringName = &"enemy_056" # 锚定
+const ENEMY_HUNTER_CUT: StringName = &"enemy_055" # 近战切割
+const ENEMY_HUNTER_PULL: StringName = &"enemy_054" # 钩索牵引
+const ENEMY_OMEN_RANGED: StringName = &"enemy_053" # 险恶预兆
+const ENEMY_OMEN_MELEE: StringName = &"enemy_052" # 险恶预兆
+const ENEMY_HOOK_THRUST: StringName = &"enemy_050" # 钩叉
+const ENEMY_HUNGRY_BITE: StringName = &"enemy_049" # 饥噬
+const ENEMY_COVERING_SHOT: StringName = &"enemy_048" # 掩射
+const ENEMY_PURSUING_SLASH: StringName = &"enemy_046" # 追斩
+const ENEMY_STILL_WATER_HIDE: StringName = &"enemy_051" # 静水潜伏
+const ENEMY_RETREAT_SHOT: StringName = &"enemy_047" # 退射
+const ENEMY_PARRY: StringName = &"enemy_045" # 招架
+const ENEMY_STRIKE_RANGED: StringName = &"enemy_044" # 打击
+const ENEMY_STRIKE_MELEE: StringName = &"enemy_043" # 打击
 
 # 固定种类编号：只追加、不重排；常量名便于读代码，不是另一套身份。
 const ARMED_AND_ARMORED: StringName = &"warrior_001" # 披坚执锐

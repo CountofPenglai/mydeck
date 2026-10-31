@@ -10,6 +10,7 @@ class_name BattleObjectState
 var destruction_queued: bool = false
 var destroyed: bool = false
 var triggered_action_ids: Dictionary = {}
+var combat_tags: PackedStringArray = []
 var owner: BattleUnitState
 var owner_faction: int = BattleUnitState.Faction.PLAYER
 var threat_level: int = 0
@@ -71,7 +72,7 @@ func get_health_ratio() -> float:
 
 
 func get_threat_level() -> int:
-	return threat_level if is_trap and is_active() else 0
+	return threat_level if (is_trap or combat_tags.has("enemy")) and is_active() else 0
 
 
 func mark_triggered(action_id: int) -> bool:

@@ -6,13 +6,29 @@ class_name BattleMapTemplateService
 const TEMPLATES := [preload("res://resources/battle/templates/reef_pass.tres"), preload("res://resources/battle/templates/bastion_gate.tres")]
 const FALLBACK := preload("res://resources/battle/templates/compatibility_field.tres")
 
+## 固定首领场地也转换为完整布局快照；保留格子与出生区域，不另抽地图。
+static func freeze_fixed_map(source: BattleMapData) -> BattleMapData:
+	if source == null:
+		return null
+	var map := source.duplicate(true) as BattleMapData
+	if map.layout_rows.is_empty():
+		for cell in map.get_all_cells():
+			if map.is_player_deployment_cell(cell):
+				map.player_deployment_cells.append(cell)
+			if map.is_enemy_spawn_cell(cell):
+				map.enemy_spawn_cells.append(cell)
+		for row in range(map.grid_rows):
+			map.layout_rows.append(".".repeat(map.grid_columns))
+	map.rebuild_layout_geometry()
+	return map
+
 static func get_template(id: StringName) -> BattleMapTemplate:
 	for template: BattleMapTemplate in TEMPLATES:
 		if template.template_id == id:
 			return template
 	return FALLBACK if id == FALLBACK.template_id else null
 
-static func select(chapter: int, tier: int, enemy_archetypes: Array, seed: int) -> BattleMapTemplate:
+static func select(chapter: int, tier: int, enemy_archetypes: Array, seed: int, source_rng: RandomNumberGenerator = null) -> BattleMapTemplate:
 	if tier == AdventureEnums.EncounterTier.BOSS:
 		return null
 	var choices: Array[BattleMapTemplate] = []
@@ -26,11 +42,10 @@ static func select(chapter: int, tier: int, enemy_archetypes: Array, seed: int) 
 			choices.append(template)
 	if choices.is_empty():
 		return FALLBACK
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+	var rng := source_rng if source_rng != null else RunRandomStreams.create(seed).get_stream(&"battle")
 	return choices[rng.randi_range(0, choices.size() - 1)]
 
-static func build(template: BattleMapTemplate, feature_seed: int, force_abyss: bool) -> BattleMapData:
+static func build(template: BattleMapTemplate, feature_seed: int, force_abyss: bool, source_rng: RandomNumberGenerator = null) -> BattleMapData:
 	if template == null or template.authored_map == null:
 		return null
 	var map := template.authored_map.duplicate(true) as BattleMapData
@@ -39,7 +54,7 @@ static func build(template: BattleMapTemplate, feature_seed: int, force_abyss: b
 		return null
 	if force_abyss and template.terrain_candidates.is_empty():
 		return null
-	BattlefieldFeatureGenerator.populate_template(template, map, feature_seed, force_abyss)
+	BattlefieldFeatureGenerator.populate_template(template, map, feature_seed, force_abyss, source_rng)
 	if not validate(template, map).is_empty():
 		map = template.authored_map.duplicate(true) as BattleMapData
 		map.rebuild_layout_geometry()
@@ -144,11 +159,10 @@ static func connected(map: BattleMapData, blocked: Dictionary = {}) -> bool:
 		index += 1
 	return seen.size() == floors.size()
 
-static func plan_spawns(map: BattleMapData, enemies: Array[EnemyState], seed: int) -> Dictionary:
+static func plan_spawns(map: BattleMapData, enemies: Array[EnemyState], seed: int, source_rng: RandomNumberGenerator = null) -> Dictionary:
 	var result := {"ok": false, "cells": [], "errors": PackedStringArray()}
 	var available: Array[Vector2i] = map.enemy_spawn_cells.duplicate()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
+	var rng := source_rng if source_rng != null else RunRandomStreams.create(seed).get_stream(&"battle")
 	BattlefieldFeatureGenerator._shuffle_cells(available, rng)
 	for object in map.object_placements:
 		available.erase(object.cell)

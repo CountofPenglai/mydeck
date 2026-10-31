@@ -3,6 +3,23 @@ class_name CardDefinitionIndex
 
 # 加载位置不参与业务身份。新增/移动资源只维护此表及定义中的固定 ID。
 const PATHS := {
+	CardIds.ENEMY_KRAKEN_STRANGLE: "res://resources/cards/monster_cards/kraken_strangle.tres",
+	CardIds.ENEMY_KRAKEN_AREA: "res://resources/cards/monster_cards/kraken_area.tres",
+	CardIds.ENEMY_ANCHOR_SLAM: "res://resources/cards/monster_cards/anchor_slam.tres",
+	CardIds.ENEMY_ANCHOR_GUARD: "res://resources/cards/monster_cards/anchor_guard.tres",
+	CardIds.ENEMY_HUNTER_CUT: "res://resources/cards/monster_cards/hunter_cut.tres",
+	CardIds.ENEMY_HUNTER_PULL: "res://resources/cards/monster_cards/hunter_pull.tres",
+	CardIds.ENEMY_OMEN_RANGED: "res://resources/cards/monster_cards/omen_ranged.tres",
+	CardIds.ENEMY_OMEN_MELEE: "res://resources/cards/monster_cards/omen_melee.tres",
+	CardIds.ENEMY_HOOK_THRUST: "res://resources/cards/monster_cards/hook_thrust.tres",
+	CardIds.ENEMY_HUNGRY_BITE: "res://resources/cards/monster_cards/hungry_bite.tres",
+	CardIds.ENEMY_COVERING_SHOT: "res://resources/cards/monster_cards/covering_shot.tres",
+	CardIds.ENEMY_PURSUING_SLASH: "res://resources/cards/monster_cards/pursuing_slash.tres",
+	CardIds.ENEMY_STILL_WATER_HIDE: "res://resources/cards/monster_cards/still_water_hide.tres",
+	CardIds.ENEMY_RETREAT_SHOT: "res://resources/cards/monster_cards/retreat_shot.tres",
+	CardIds.ENEMY_PARRY: "res://resources/cards/monster_cards/parry.tres",
+	CardIds.ENEMY_STRIKE_RANGED: "res://resources/cards/monster_cards/strike_ranged.tres",
+	CardIds.ENEMY_STRIKE_MELEE: "res://resources/cards/monster_cards/strike_melee.tres",
 	CardIds.ARMED_AND_ARMORED: "res://resources/cards/armed_and_armored.tres",
 	CardIds.ATTACK_DEFENSE_DANCE: "res://resources/cards/attack_defense_dance.tres",
 	CardIds.BARBARIC_BRAWL: "res://resources/cards/barbaric_brawl.tres",

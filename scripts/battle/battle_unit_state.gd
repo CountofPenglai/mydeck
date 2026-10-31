@@ -1,6 +1,8 @@
 extends Resource
 class_name BattleUnitState
 
+var combat_tags: PackedStringArray = []
+
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
 const RangerCombatState = preload("res://scripts/ranger/ranger_combat_state.gd")
 const MageCombatState = preload("res://scripts/mage/mage_combat_state.gd")
@@ -1025,6 +1027,13 @@ func get_attack_weapon_options() -> Array:
 
 	if enemy_state != null:
 		var weapon := enemy_state.get_active_weapon()
+		if weapon != null and weapon.paired_component != null and weapon.paired_attack_mode == EquipmentData.PairedAttackMode.SELECT_ONE:
+			var options: Array = []
+			for slot in ["weapon", "paired"]:
+				var component := enemy_state.get_weapon_for_slot(slot)
+				if can_use_attack_mode(slot):
+					options.append({"slot": slot, "label": component.item_name, "weapon": component, "equipment": component, "base_damage": component.base_damage, "range": get_attack_range(slot), "range_type": component.range_type})
+			return options
 		return [{
 			"slot": "weapon",
 			"label": weapon.item_name if weapon != null else "天生武器",
@@ -1038,6 +1047,8 @@ func get_attack_weapon_options() -> Array:
 
 
 func can_use_attack_mode(equipment_slot: String, context: Dictionary = {}) -> bool:
+	if equipment_slot == "__invalid_component":
+		return false
 	if not ranger_state.active_weapon_lock_slot.is_empty() and ranger_state.active_weapon_lock_slot != equipment_slot:
 		return false
 	for entry in _get_equipment_effect_entries():
@@ -1178,6 +1189,8 @@ func get_range_distance_to(other: BattleUnitState, context: Dictionary = {}) -> 
 		return distance
 	for origin in get_alternate_range_origins(context):
 		distance = mini(distance, BattleHexGrid.distance(origin, other.cell))
+	if BattleAttackCoverage.extended_cell(battle_controller, self, other.cell, context):
+		distance = mini(distance, get_attack_range(str(context.get("equipment_slot", ""))))
 	return distance
 
 
@@ -1271,6 +1284,16 @@ func draw_cards_detailed(count: int, rng: RandomNumberGenerator, context: Dictio
 		_notify_draw_action_completed(drawn_cards, context)
 
 	return drawn_cards
+
+
+## 定向抽牌沿正常抽牌通知链，但不触发空库重洗。
+func draw_specific_card(card: CardData, context: Dictionary = {}) -> bool:
+	if not move_draw_card_to_hand(card):
+		return false
+	_notify_card_drawn(card, context)
+	var drawn: Array[CardData] = [card]
+	_notify_draw_action_completed(drawn, context)
+	return true
 
 
 func reveal_top_cards(count: int, rng: RandomNumberGenerator, context: Dictionary = {}) -> Array[CardData]:
@@ -2242,6 +2265,8 @@ func _reset_druid_state() -> void:
 
 
 func add_status(status: StatusEffect) -> void:
+	if status is TenacityStatus:
+		status.add_stacks(0)
 	if status == null or status.status_id.is_empty() or status.stacks <= 0:
 		return
 

@@ -13,8 +13,8 @@ func _ready() -> void:
 	_test_card_catalog()
 	_test_enemy_catalog()
 	_test_encounter_catalog()
-	_test_reverse_fish()
-	_test_kraken_threshold_draw()
+	_test_tenacious_fish()
+	_test_kraken_no_threshold_bonus()
 	_test_champion_weapon_switch()
 	_test_abyss_shared_armor()
 	_test_tactical_turn()
@@ -113,7 +113,7 @@ func _test_encounter_catalog() -> void:
 			_fail("tier %d encounter bag repeated before exhaustion" % tier)
 
 
-func _test_reverse_fish() -> void:
+func _test_tenacious_fish() -> void:
 	var scenario := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
 	scenario.scene_prototype = null
 	scenario.enemies.clear()
@@ -121,13 +121,14 @@ func _test_reverse_fish() -> void:
 	var controller := BattleController.new()
 	controller.setup(scenario)
 	var fish := controller.enemy_units[0]
+	ChapterOneEnemyRules.on_battle_started(controller)
 	controller.apply_damage(null, fish, 999, "diagnostic", {"fixed_damage": true})
-	if not fish.is_alive() or not bool(fish.enemy_state.runtime_state.get("reversed", false)) or fish.get_max_health() != 7:
-		_fail("hungry fish did not reverse on first lethal damage")
+	if not fish.is_alive() or fish.get_current_health() != 1 or fish.get_max_health() != 15:
+		_fail("hungry fish did not consume tenacity while preserving base maximum health")
 
 
-func _test_kraken_threshold_draw() -> void:
-	for case in [[0.8, 2], [0.5, 1], [0.3, 0]]:
+func _test_kraken_no_threshold_bonus() -> void:
+	for case in [[0.8, 0], [0.5, 0], [0.3, 0]]:
 		var scenario := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
 		scenario.scene_prototype = null
 		scenario.enemies.clear()
@@ -140,8 +141,11 @@ func _test_kraken_threshold_draw() -> void:
 			kraken.draw_pile.append(draw_template)
 		kraken.enemy_state.current_health = maxi(1, int(ceil(float(kraken.get_max_health()) * float(case[0]))))
 		var hand_before := kraken.hand.size()
+		kraken.current_ap = 4
 		ChapterOneEnemyRules.on_turn_started(controller, kraken)
 		var drawn := kraken.hand.size() - hand_before
+		if kraken.current_ap != 4:
+			_fail("kraken still multiplies AP")
 		if drawn != int(case[1]):
 			_fail("kraken at %.0f%% health drew %d extra cards instead of %d" % [float(case[0]) * 100.0, drawn, int(case[1])])
 
@@ -275,6 +279,12 @@ func _test_tactical_turn() -> void:
 		_fail("could not deploy tactical-turn player")
 		return
 	var enemy := controller.enemy_units[0]
+	# 固定可执行目标，避免随机出生距离使本诊断只覆盖观望。
+	for cell in controller.map_data.get_cells_in_range(player.cell, 1):
+		if cell != player.cell and controller.targeting.is_unit_cell_clear(enemy, cell, false):
+			enemy.set_hex_cell(cell, controller.map_data)
+			break
+	enemy.hand.assign([CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE), CardRegistry.get_card(CardIds.ENEMY_HOOK_THRUST)])
 	var enemy_start_cell := enemy.cell
 	if not controller.start_battle():
 		_fail("could not start tactical-turn battle")

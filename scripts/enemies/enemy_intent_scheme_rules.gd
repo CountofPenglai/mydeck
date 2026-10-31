@@ -16,6 +16,9 @@ static func definitions() -> Array[Dictionary]:
 	return result
 
 static func label(id: StringName) -> String:
+	var specialized := ChapterOneIntentSchemeCatalog.find(id)
+	if specialized != null:
+		return specialized.label
 	var index := IDS.find(String(id))
 	return ROWS[index][0] if index >= 0 else "自由方案"
 

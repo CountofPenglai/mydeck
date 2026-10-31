@@ -33,6 +33,7 @@ enum PairedAttackMode {
 @export var base_damage: int = 1
 @export_range(0, 12, 1) var attack_range: int = 1
 @export var range_type: int = WeaponRangeType.MELEE
+@export_enum("不限", "近战", "远程") var default_attack_mode: int = CardEnums.AttackMode.MELEE
 @export_enum("力量", "敏捷", "智力") var damage_type: int = CardEnums.DamageType.STRENGTH
 @export var damage_bonus: int = 0
 @export var damage_reduction: int = 0
@@ -76,6 +77,7 @@ func get_display_tags() -> PackedStringArray:
 	if not is_weapon():
 		return subcategories.duplicate()
 	var tags := PackedStringArray()
+	tags.append("远程" if range_type == WeaponRangeType.RANGED else "近战")
 	if equip_category == EquipCategory.ONE_HAND:
 		tags.append("单手")
 	elif equip_category == EquipCategory.TWO_HAND:

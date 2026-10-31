@@ -80,6 +80,22 @@ static func has_legal_action(
 	return choose_action(controller, unit, category, ap_budget, combo_tags) != null
 
 
+## 将同一目标的不同落点展开为真实可提交行动，不提前支付或移动单位。
+static func get_target_configurations(controller: BattleController, unit: BattleUnitState, card: CardData, extra_context: Dictionary = {}) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var context := extra_context.merged({"controller": controller, "user": unit, "card": card}, true)
+	for targets in _get_target_options(controller, unit, card, extra_context):
+		var choices: Array[Dictionary] = [{}]
+		if card.effect != null and card.effect.provides_landing_target_cells():
+			choices.clear()
+			for cell in card.effect.get_landing_target_cells(context, targets):
+				choices.append({"landing_cell": cell})
+		for choice in choices:
+			var resolved := context.merged(choice, true)
+			if card.can_pay_play_cost(resolved) and controller._targets_are_valid(unit, card, targets, false, "", CardEnums.CardPlayMode.NORMAL, resolved):
+				result.append({"targets": targets, "context": choice})
+	return result
+
 static func _get_target_options(controller: BattleController, unit: BattleUnitState, card: CardData, extra_context: Dictionary = {}) -> Array:
 	var result: Array = []
 	var context := {"controller": controller, "user": unit, "card": card}
@@ -97,7 +113,7 @@ static func _get_target_options(controller: BattleController, unit: BattleUnitSt
 		return result
 	if target_type == CardEnums.TargetType.AREA and card.effect != null and card.effect.provides_area_target_cells():
 		var cells: Array[Vector2i] = card.effect.get_area_target_cells(context)
-		for cell in cells.slice(0, mini(6, cells.size())):
+		for cell in cells:
 			var cell_targets: Array = [cell]
 			if _position_targets_valid(controller, unit, card, cell_targets, extra_context):
 				result.append(cell_targets)

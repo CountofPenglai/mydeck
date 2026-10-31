@@ -12,6 +12,9 @@ var kind: int = Kind.CARD
 var label: String = ""
 var card: CardData
 var targets: Array = []
+var play_context: Dictionary = {}
+# 只读评分的假想起点，不向实际出牌上下文传播。
+var evaluation_origin: Vector2i = BattleHexGrid.INVALID_CELL
 var cell: Vector2i = BattleHexGrid.INVALID_CELL
 var path: Array[Vector2i] = []
 var ap_cost: int = 0

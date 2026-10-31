@@ -254,6 +254,7 @@ func _draw_map_space() -> void:
 	_draw_static_zones()
 	_draw_template_structures()
 	_draw_battle_objects()
+	_draw_enemy_area_warnings()
 	_draw_target_preview()
 	_draw_units()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -592,12 +593,12 @@ func _draw_basic_attack_preview() -> void:
 	var profile := unit.build_strike_profile_object(equipment_slot)
 	for cell in controller.map_data.get_all_cells():
 		var attack_range := controller.get_effective_attack_range_at_cell(unit, cell, equipment_slot)
-		if BattleHexGrid.distance(unit.cell, cell) <= attack_range \
+		if BattleAttackCoverage.contains_cell(controller, unit, cell, {"equipment_slot": equipment_slot, "range": attack_range}) \
 				and (profile.primary_range_type != EquipmentData.WeaponRangeType.RANGED \
 				or controller.targeting.has_line_of_sight(unit.cell, cell)):
 			_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
 	for target in controller.get_opposing_units(unit):
-		if unit.cell_distance_to(target) <= controller.get_effective_attack_range_against(unit, target, equipment_slot) \
+		if unit.get_range_distance_to(target, {"equipment_slot": equipment_slot}) <= controller.get_effective_attack_range_against(unit, target, equipment_slot) \
 				and (profile.primary_range_type != EquipmentData.WeaponRangeType.RANGED \
 				or controller.targeting.has_line_of_sight_between_units(unit, target)):
 			_draw_target_marker(target)
@@ -609,7 +610,7 @@ func _draw_basic_attack_preview() -> void:
 			battle_object.cell,
 			equipment_slot
 		)
-		if BattleHexGrid.distance(unit.cell, battle_object.cell) <= attack_range:
+		if BattleAttackCoverage.contains_cell(controller, unit, battle_object.cell, {"equipment_slot": equipment_slot, "range": attack_range}):
 			if profile.primary_range_type != EquipmentData.WeaponRangeType.RANGED \
 					or controller.targeting.has_line_of_sight(unit.cell, battle_object.cell):
 				_draw_object_target_marker(battle_object)
@@ -639,7 +640,7 @@ func _draw_card_target_preview(preview: Dictionary) -> void:
 				var effective_range := card_range + controller.get_effective_attack_range_at_cell(unit, cell, equipment_slot) - targetless_weapon_range
 				if card.effect is RangerHuntMomentCardEffect and profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
 					effective_range = controller.get_effective_attack_range_at_cell(unit, cell, equipment_slot) + 2
-				if BattleHexGrid.distance(unit.cell, cell) <= effective_range:
+				if BattleAttackCoverage.contains_cell(controller, unit, cell, {"card": card, "equipment_slot": equipment_slot, "range": effective_range}):
 					_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
 		else:
 			_draw_range_cells(unit.cell, card_range, false)
@@ -734,6 +735,10 @@ func _draw_battle_objects() -> void:
 		var center := controller.map_data.cell_to_map(battle_object.cell)
 		var color := battle_object.definition.map_color
 		match battle_object.definition.kind:
+			BattleObjectDefinition.Kind.KRAKEN_ARM:
+				var points := PackedVector2Array([center + Vector2(-15, 19), center + Vector2(-8, -4), center + Vector2(5, -23), center + Vector2(16, -19), center + Vector2(8, -9), center + Vector2(7, 19)])
+				draw_colored_polygon(points, color)
+				draw_polyline(points + PackedVector2Array([points[0]]), color.lightened(0.4), 2.0)
 			BattleObjectDefinition.Kind.EXPLOSIVE_BARREL:
 				draw_circle(center, 17.0, color)
 				draw_arc(center, 17.0, 0.0, TAU, 24, color.lightened(0.4), 3.0)
@@ -772,6 +777,19 @@ func _draw_battle_objects() -> void:
 		)
 
 
+func _draw_enemy_area_warnings() -> void:
+	if controller.phase != BattleController.Phase.BATTLE:
+		return
+	for warning in EnemyIntentPresentation.area_warnings(controller):
+		for cell in warning.cells:
+			_draw_hex_cell(cell, Color(0.72, 0.31, 0.22, 0.12), Color(0.80, 0.39, 0.27, 0.75))
+		var center := controller.map_data.cell_to_map(warning.center)
+		# 十字与环形共同标出固定中心，避免只靠颜色表达威胁。
+		draw_arc(center, 10.0, 0, TAU, 20, Color(0.96, 0.69, 0.46), 2.0)
+		draw_line(center - Vector2(15, 0), center + Vector2(15, 0), Color(0.96, 0.69, 0.46), 2.0)
+		draw_line(center - Vector2(0, 15), center + Vector2(0, 15), Color(0.96, 0.69, 0.46), 2.0)
+
+
 func _draw_units() -> void:
 	for unit in controller.units:
 		if not unit.is_deployed or not unit.is_alive():
@@ -792,7 +810,8 @@ func _draw_units() -> void:
 		UnitPortraitToken.draw_token(self, unit, unit.position, _display_token_radius(unit), color, unit == controller.current_unit, unit == inspected_enemy)
 		# The current operation owns the tactical overlay intensity.
 		if unit == controller.current_unit and (battle_scene == null or battle_scene.input_mode == BattleScene.InputMode.NONE):
-			_draw_range_cells(unit.cell, unit.get_attack_range(), false, Color(color.r, color.g, color.b, 0.24))
+			for coverage_cell in BattleAttackCoverage.get_cells(controller, unit):
+				_draw_hex_cell(coverage_cell, Color.TRANSPARENT, Color(color.r, color.g, color.b, 0.24))
 			for origin in unit.get_alternate_range_origins({"controller": controller}):
 				_draw_range_cells(origin, unit.get_attack_range(), false, Color(color.r, color.g, color.b, 0.18))
 

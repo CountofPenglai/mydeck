@@ -8,6 +8,7 @@ enum Kind {
 	UNSTABLE_PILLAR,
 	RUBBLE,
 	ELEMENTAL_TRAP,
+	KRAKEN_ARM,
 }
 
 @export var kind: int = Kind.EXPLOSIVE_BARREL
@@ -60,6 +61,11 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.blocks_line_of_sight = true
 			definition.persistent_element = BattleSurfaceState.Element.EARTH
 			definition.map_color = Color(0.38, 0.36, 0.31)
+		Kind.KRAKEN_ARM:
+			definition.display_name = "腕足"
+			definition.description = "敌方爪牙物件。占据所在格，不阻挡视线；自身及相邻格属于所有者的武器攻击覆盖。不会阻塞战斗结束。"
+			definition.max_health = 8
+			definition.map_color = Color(0.30, 0.46, 0.43)
 		Kind.ELEMENTAL_TRAP:
 			definition.display_name = "元素陷阱"
 			definition.description = "受到攻击后，在该攻击完整结算后爆炸，将当前元素地表扩散至相邻合法格。"

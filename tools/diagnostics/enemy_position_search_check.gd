@@ -54,7 +54,8 @@ func _test_search() -> void:
 	plan.configure(PackedInt32Array([2, 2]), 1, 1)
 	for d in plan.declarations + [plan.fallback_declaration]:
 		d.mode = EnemyIntentDeclaration.Mode.WAIT
-	check(EnemyOpeningMovementPlanner.choose(c, u, plan) == null, "all WAIT never moves")
+	var waiting_move := EnemyOpeningMovementPlanner.choose(c, u, plan)
+	check(waiting_move != null and waiting_move.ap_cost <= 2, "all WAIT may approach from outside weapon range")
 	_test_scheme_score(c, u)
 	_test_shared_cards(c, u)
 	var trace := {}

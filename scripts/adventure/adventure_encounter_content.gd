@@ -1,7 +1,7 @@
 extends RefCounted
 class_name AdventureEncounterContent
 
-## Freeze encounters at generation. Traversal, scouting and reloads do not draw.
+## 普通遭遇在生成时冻结；第一章精英只保存待定类型，具体组合在实际入场抽取。
 static func populate(floor: AdventureFloorState, source_rng: RandomNumberGenerator = null) -> void:
 	if floor == null or floor.get_current_room() == null:
 		return
@@ -37,6 +37,9 @@ static func populate(floor: AdventureFloorState, source_rng: RandomNumberGenerat
 			continue
 		var seed := AdventureMapGenerator.derive_seed(floor.floor_seed, key, room.room_id.hash())
 		var chapter := EnemyCatalogRouter.chapter_for_floor(floor.floor_index)
+		if chapter == 1 and tier == AdventureEnums.EncounterTier.ELITE:
+			room.runtime_data["encounter_pending"] = true
+			continue
 		var encounter := EnemyCatalogRouter.pick_with_rng(chapter, tier, rng)
 		var fixed := encounter.duplicate(true)
 		fixed["enemy_configs"] = AdventureEnemySnapshot.generate(chapter, fixed.get("enemies", []), rng)

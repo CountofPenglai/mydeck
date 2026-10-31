@@ -3,7 +3,7 @@ class_name AdventureSaveSchema
 
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
-const VERSION := 9
+const VERSION := 10
 
 enum LoadStatus {
 	NONE,
@@ -49,12 +49,16 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 			return PayloadStatus.CORRUPT
 	if int(pending.type) == AdventureEnums.TransactionType.BATTLE and not pending.committed:
 		var battle: Dictionary = pending.payload
+		if not BattleRandomContext.is_valid_snapshot(battle.get("battle_rng_start")) \
+				or not battle.get("battle_id") is String or battle.battle_id.is_empty() \
+				or battle.battle_rng_start != random_data.streams.battle:
+			return PayloadStatus.CORRUPT
 		if not _is_integer(battle.get("enemy_chapter")) or not AdventureEnemySnapshot.validate(battle.get("enemy_archetypes"), battle.get("enemy_configs"), int(battle.enemy_chapter)):
 			return PayloadStatus.CORRUPT
-		var generation: Variant = battle.get("battlefield_generation_version", 1)
+		var generation: Variant = battle.get("battlefield_generation_version")
 		if not _is_integer(generation):
 			return PayloadStatus.CORRUPT
-		if int(generation) not in [1, 2]:
+		if int(generation) != 2:
 			return PayloadStatus.UNSUPPORTED
 		if int(generation) == 2:
 			if not battle.get("battlefield_layout") is Dictionary:
@@ -115,8 +119,13 @@ static func _is_valid_floor(value: Variant) -> bool:
 	for room_value in floor["rooms"] as Array:
 		if not _is_valid_room(room_value, room_ids, cells):
 			return false
+		var pending_elite: bool = room_value.runtime_data.get("encounter_pending", false) == true
+		if room_value.runtime_data.has("encounter_pending") and not pending_elite:
+			return false
+		if pending_elite and (EnemyCatalogRouter.chapter_for_floor(int(floor.floor_index)) != 1 or int(room_value.type) != AdventureEnums.RoomType.ELITE_BATTLE or bool(room_value.completed) or room_value.runtime_data.has("encounter")):
+			return false
 		if int(room_value.type) in [AdventureEnums.RoomType.NORMAL_BATTLE, AdventureEnums.RoomType.ELITE_BATTLE, AdventureEnums.RoomType.BOSS_BATTLE] \
-				and not room_value.runtime_data.has("encounter"):
+				and not room_value.runtime_data.has("encounter") and not pending_elite:
 			return false
 		# 危险事件的遭遇同样在地图生成时冻结，不能因尚未达到危险 18 就允许缺失。
 		if int(room_value.type) == AdventureEnums.RoomType.EVENT \

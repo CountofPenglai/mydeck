@@ -21,6 +21,8 @@ var actual_target_cells: Array[Vector2i] = []
 @export var behavior_id: StringName
 @export var card_id: StringName
 @export var card_label: String
+@export var attack_mode: int = CardEnums.AttackMode.UNRESTRICTED
+@export var any_card: bool = false
 @export var target_selection_timing: int = TargetTiming.EXECUTION
 @export var target_ids: PackedInt64Array = []
 @export var target_cells: Array[Vector2i] = []
@@ -38,7 +40,7 @@ var failure_reason: StringName
 
 
 func get_label() -> String:
-	var label := card_label if mode == Mode.CORE else EnemyIntentCategory.get_label(category)
+	var label := card_label if mode == Mode.CORE else ("任意牌" if any_card else EnemyIntentCategory.get_label(category))
 	if status == &"failed":
 		return "%s（失败：%s）" % [label, failure_reason]
 	return label

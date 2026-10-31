@@ -297,15 +297,25 @@ func complete_pending_battle(result: BattleResult) -> void:
 
 
 func resolve_pending_battle_result(result: BattleResult) -> bool:
-	return bool(AdventureRunCommand.execute(self, _resolve_pending_battle_result.bind(result)))
+	var resolved: Variant = AdventureRunCommand.execute(self, _resolve_pending_battle_result.bind(result))
+	return resolved is bool and resolved
 
 func _resolve_pending_battle_result(result: BattleResult) -> bool:
 	if result == null or current_run == null or current_run.pending_transaction == null:
 		return false
 	var transaction := current_run.pending_transaction
 	if transaction.transaction_type != AdventureEnums.TransactionType.BATTLE:
-		return transaction.transaction_type == AdventureEnums.TransactionType.REWARD and has_pending_reward()
+		return not result.battle_id.is_empty() and result.battle_id == str(current_run.adventure_flags.get("last_completed_battle_id", ""))
 	var payload := transaction.payload
+	if result.battle_id != str(payload.get("battle_id", "")) or result.battle_id.is_empty() \
+			or not BattleRandomContext.is_valid_snapshot(result.battle_rng_after) \
+			or result.battle_rng_after.seed != payload.battle_rng_start.seed:
+		return false
+	if not AdventureBattlePartyCommit.apply(current_run, result):
+		return false
+	# 此方法在AdventureRunCommand草稿中执行；游标、结果与奖励只提交一次。
+	current_run.random_streams.get_stream(&"battle").state = int(result.battle_rng_after.state)
+	current_run.adventure_flags["last_completed_battle_id"] = result.battle_id
 	var room := current_run.floor_state.get_room(str(payload.get("room_id", ""))) \
 		if current_run.floor_state != null else null
 	var event_battle := bool(payload.get("event_battle", false))
@@ -1297,6 +1307,9 @@ func get_event_definition(room: AdventureRoomState) -> Dictionary:
 
 
 func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payload: Dictionary = {}) -> bool:
+	if has_pending_battle():
+		return str(current_run.pending_transaction.payload.get("room_id", "")) == room.room_id
+	var original_room := room.runtime_data.duplicate(true)
 	var original_flags := current_run.adventure_flags.duplicate(true)
 	var original_random := current_run.random_streams.to_dict()
 	var original_pending := current_run.pending_transaction
@@ -1307,15 +1320,17 @@ func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payl
 		return false
 	var candidate := _build_battle_scenario(result.payload)
 	if candidate == null:
+		room.runtime_data = original_room
 		current_run.adventure_flags = original_flags
 		current_run.random_streams = RunRandomStreams.from_dict(original_random)
 		status_message.emit("无法载入战斗布局。")
 		return false
 	# Do not mutate the original transaction object before persistence succeeds.
 	current_run.pending_transaction = PendingAdventureTransaction.new()
-	current_run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "battle_%s" % room.room_id, result.payload)
+	current_run.begin_transaction(AdventureEnums.TransactionType.BATTLE, str(result.payload.battle_id), result.payload)
 	pending_battle_scenario = candidate
 	if not _save_only():
+		room.runtime_data = original_room
 		current_run.adventure_flags = original_flags
 		current_run.random_streams = RunRandomStreams.from_dict(original_random)
 		current_run.pending_transaction = original_pending

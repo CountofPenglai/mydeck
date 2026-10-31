@@ -43,6 +43,7 @@ const MUTATION_FIELD_LABELS: Dictionary = {
 @export_range(0, 12, 1) var card_range: int = 2
 @export var can_target_battle_objects: bool = false
 @export var effect: CardEffect
+@export_enum("不限", "近战", "远程") var attack_mode: int = CardEnums.AttackMode.UNRESTRICTED
 
 @export_group("Mutation")
 @export var mutation_fields: PackedStringArray = []
@@ -102,6 +103,9 @@ func get_printed_elements() -> Array[int]:
 	return result
 
 func can_play(context: Dictionary = {}) -> bool:
+	var user := context.get("user") as BattleUnitState
+	if user != null and attack_mode != CardEnums.AttackMode.UNRESTRICTED and not AttackComponentRules.resolve(user, self, context).ok:
+		return false
 	if effect == null:
 		return true
 
@@ -175,6 +179,8 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 
 
 func requires_weapon_choice(context: Dictionary = {}) -> bool:
+	if attack_mode != CardEnums.AttackMode.UNRESTRICTED:
+		return false
 	if effect == null:
 		return false
 
@@ -494,6 +500,10 @@ func get_play_timing_label() -> String:
 
 
 func resolve_equipment_slot(context: Dictionary = {}) -> String:
+	var user := context.get("user") as BattleUnitState
+	if user != null and (attack_mode != CardEnums.AttackMode.UNRESTRICTED or (effect != null and effect.uses_weapon_target_geometry(context))):
+		var resolved := AttackComponentRules.resolve(user, self, context)
+		return resolved.slot if resolved.ok else "__invalid_component"
 	var equipment_slot := str(context.get("equipment_slot", ""))
 	if effect == null:
 		return equipment_slot

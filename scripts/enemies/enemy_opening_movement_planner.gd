@@ -3,17 +3,24 @@ class_name EnemyOpeningMovementPlanner
 
 # 执行回合临场规划一次基础移动。按整套独立预算评估行动机会，不预设某张位移牌必出。
 static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, diagnostics: Dictionary = {}) -> EnemyIntentAction:
+	var special := ChapterOneIntentSchemeCatalog.find(p.scheme_id)
+	if special != null:
+		return _choose_special(c, u, p, special, diagnostics)
 	var needed := 0
 	for d in p.declarations + [p.fallback_declaration]:
 		if d != null and d.mode != EnemyIntentDeclaration.Mode.WAIT:
 			needed += 1
-	if needed == 0:
-		return null # 全部观望没有行动目的，不因距离评分擅自消耗 AP。
+	# 全部观望也可以接敌：当回合没有合法攻击不等于后续回合也应原地等待。
 	if not u.can_start_voluntary_movement() or not u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
 		return null
 	var profile := EnemyIntentPlanner._get_profile(u)
 	var search := EnemyPositionSearch.new(c, u, u.enemy_state.intent_serial, profile, p)
+	if needed == 0 and not EnemyEngagementRules.enabled(u, p, search.reference_distance(u.cell)):
+		diagnostics.merge(search.stats(), true)
+		diagnostics["reason"] = &"wait_in_position"
+		return null # 观望只在需要接敌时移动；进入射程后不能误用受阻前压贴脸。
 	var baseline := _score(c, u, p, u.cell, 0, search)
+	var baseline_attack := bool(search.evaluation.attack)
 	var reserve_ap := int(search.evaluation.reserve_ap)
 	var baseline_complete := int(search.stats().skipped_checks) == 0
 	if baseline_complete and search.evaluation.completed == needed and search.reference_distance(u.cell) == maxi(1, u.get_attack_range()):
@@ -48,10 +55,53 @@ static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 			break
 	best["attack_candidate"] = attack_candidate
 	best["reserve_ap"] = reserve_ap
+	best["may_approach"] = baseline_complete and not baseline_attack and EnemyEngagementRules.enabled(u, p, search.reference_distance(u.cell))
 	var fallback := _choose_simple_fallback(c, u, p, search, best)
 	diagnostics.merge(search.stats(), true)
 	diagnostics.merge({"good": false, "score": best.score, "fallback_strategy": fallback.strategy}, true)
 	return _move(fallback.cell, fallback.move_ap, fallback.path) if fallback.found else null
+
+## 组合移动按整套真实手牌证明，保留已公布中心，不把后续冲锋/回撤当普通步行。
+static func _choose_special(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan, definition: EnemySchemeDefinition, diagnostics: Dictionary) -> EnemyIntentAction:
+	if not u.can_start_voluntary_movement() or not u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
+		return null
+	var movement := EnemyMovementCosts.new(c, u)
+	for i in range(definition.steps.size()):
+		definition.steps[i].budget = maxi(0, plan.get_slot_cap(i) - (plan.primary_ap_reductions[i] if i < plan.primary_ap_reductions.size() else 0))
+	var best_cell := u.cell
+	var best_cost := 0
+	var best_score := -INF
+	var origins: Array[Vector2i] = [u.cell]
+	origins.append_array(movement.reachable_cells(u.current_ap))
+	for origin in origins:
+		var cost := 0 if origin == u.cell else movement.get_ap_cost(origin)
+		if definition.scheme_id == &"hunter_pull_followup" and not SunkenHuntCoordination.get_pending_area(c, u).is_empty():
+			var actions := EnemyGenericIntentRules.actions(c, u, plan.declarations[0], mini(definition.steps[0].budget, u.current_ap - cost), origin)
+			for action in actions:
+				var score := action.score - cost * 10.0 - landing_damage(c, u, origin) * 3.0
+				if score > best_score:
+					best_cell = origin
+					best_cost = cost
+					best_score = score
+			continue
+		var proof := EnemySpecialSchemeProof.prove(c, u, definition, u.current_ap - cost, movement, origin, plan.declarations)
+		# 回合中资源／手牌变化不应让可执行的前段也被放弃；只评估，不改公开声明。
+		var quality := EnemySpecialSchemeProof.partial_score(c, u, plan, u.current_ap - cost, origin) if proof.is_empty() else 100000.0 + float(proof.quality)
+		var score := quality - cost * 10.0 - landing_damage(c, u, origin) * 3.0
+		if score > best_score:
+			best_cell = origin
+			best_cost = cost
+			best_score = score
+	diagnostics["reason"] = &"special_scheme"
+	if best_score == -INF and EnemyEngagementRules.enabled(u, plan, EnemyTendencyRules.nearest_distance(c, u, u.cell)):
+		var approach := EnemyEngagementRules.choose(c, u, movement.reachable_cells(EnemyEngagementRules.MAX_APPROACH_AP), movement.get_ap_cost,
+			func(cell: Vector2i) -> int: return EnemyTendencyRules.nearest_distance(c, u, cell))
+		if not approach.is_empty():
+			diagnostics["reason"] = &"approach"
+			return _move(approach.cell, approach.cost, c.get_movement_path(u, approach.cell))
+	if best_cell == u.cell:
+		return null
+	return _move(best_cell, best_cost, c.get_movement_path(u, best_cell))
 
 static func _move(cell: Vector2i, cost: int, path: Array[Vector2i]) -> EnemyIntentAction:
 	if path.size() < 2:
@@ -130,6 +180,15 @@ static func landing_damage(c: BattleController, u: BattleUnitState, cell: Vector
 
 static func _choose_simple_fallback(c: BattleController, u: BattleUnitState, _p: EnemyIntentPlan, search: EnemyPositionSearch, best_checked: Dictionary) -> Dictionary:
 	var current := {"found": false, "cell": u.cell, "move_ap": 0, "path": [u.cell], "strategy": &"stay"}
+	# 射程外优先采用已证明“移动后付得起攻击”的位置，不再为原地防御锁住全部AP。
+	# 没有这样的证据才作最多2 AP的接敌；均复用已确定路径，不扩张搜索或消费随机。
+	if best_checked.get("may_approach", false):
+		var attack: Dictionary = best_checked.get("attack_candidate", {})
+		if not attack.is_empty() and attack.cell != u.cell and attack.cost <= u.current_ap and BattlePathfinder.can_land(c, u, attack.cell):
+			return {"found": true, "cell": attack.cell, "move_ap": attack.cost, "path": search.path_to(attack.cell), "strategy": &"engage_attack"}
+		var approach := EnemyEngagementRules.choose(c, u, search.known_landings(EnemyEngagementRules.MAX_APPROACH_AP), search.known_cost, search.reference_distance)
+		if not approach.is_empty():
+			return {"found": true, "cell": approach.cell, "move_ap": approach.cost, "path": search.path_to(approach.cell), "strategy": &"approach"}
 	var tags := EnemyTendencyRules.tags(u)
 	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
 	var press := ranged and tags.has("ranged_press")

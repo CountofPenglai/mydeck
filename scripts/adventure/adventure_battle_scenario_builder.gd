@@ -44,6 +44,10 @@ static func build(run: PartyRunState, payload: Dictionary) -> BattleScenario:
 			scenario.enemies.append(enemy)
 		birth_index += 1
 	scenario.seed = int(payload.get("battle_seed", run.run_seed))
+	scenario.battle_id = str(payload.get("battle_id", ""))
+	scenario.battle_rng_start = (payload.get("battle_rng_start", {}) as Dictionary).duplicate(true)
+	if payload.has("battle_rng_start") and not BattleRandomContext.is_valid_snapshot(scenario.battle_rng_start):
+		return null
 	scenario.danger_snapshot = (payload.get("danger_snapshot", {}) as Dictionary).duplicate(true)
 	scenario.generate_battlefield_features = bool(payload.get("generate_battlefield_features", true))
 	scenario.feature_chapter = enemy_chapter
@@ -52,6 +56,8 @@ static func build(run: PartyRunState, payload: Dictionary) -> BattleScenario:
 	scenario.force_abyss_features = bool(payload.get("force_abyss_features", false))
 	var generation: Variant = payload.get("battlefield_generation_version", 1)
 	if not (generation is int or generation is float) or int(generation) != generation or int(generation) not in [1, 2]:
+		return null
+	if not scenario.battle_id.is_empty() and int(generation) != 2:
 		return null
 	if int(generation) == 2:
 		if not payload.get("battlefield_layout") is Dictionary:
