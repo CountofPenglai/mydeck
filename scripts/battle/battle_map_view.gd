@@ -5,6 +5,7 @@ const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
 const MovementContours = preload("res://scripts/battle/ui/movement_contours.gd")
 const UnitPortraitToken = preload("res://scripts/battle/ui/unit_portrait_token.gd")
+const TerrainRenderer = preload("res://scripts/battle/battle_terrain_renderer_3d.gd")
 const MOVE_BLUE := Color(0.48, 0.72, 0.9, 0.95)
 const MOVEMENT_STATE_POLL_INTERVAL := 0.15
 
@@ -45,11 +46,15 @@ var _card_landing_preview_cells: Array[Vector2i] = []
 var _card_landing_preview_valid := false
 var inspected_enemy: BattleUnitState
 var _camera_actor_signature: Array = []
+var terrain_renderer: BattleTerrainRenderer3D
 
 
 func setup(scene: BattleScene, battle_controller: BattleController) -> void:
 	battle_scene = scene
 	controller = battle_controller
+	if terrain_renderer == null:
+		terrain_renderer = TerrainRenderer.new()
+		add_child(terrain_renderer)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	if not mouse_exited.is_connected(_clear_movement_hover):
@@ -76,6 +81,8 @@ func set_fit_safe_rect(value: Rect2) -> void:
 
 
 func invalidate_preview_cache() -> void:
+	if terrain_renderer != null and controller != null:
+		terrain_renderer.sync_state(controller.map_data, controller.surface_state, controller.battle_objects)
 	# A scene refresh can invalidate before the non-MOVE process tick. Clear the
 	# landing independently, so subsequent MOVE entry cannot revive that hover.
 	if battle_scene == null or battle_scene.input_mode != BattleScene.InputMode.MOVE:
@@ -131,11 +138,11 @@ func _update_movement_hover(local_position: Vector2) -> void:
 
 
 func screen_to_map(local_position: Vector2) -> Vector2:
-	return (local_position - view_offset) / view_zoom
+	return TerrainRenderer.ground_transform(view_offset, view_zoom).affine_inverse() * local_position
 
 
 func map_to_screen(map_position: Vector2) -> Vector2:
-	return map_position * view_zoom + view_offset
+	return TerrainRenderer.ground_transform(view_offset, view_zoom) * map_position
 
 
 func _notification(what: int) -> void:
@@ -215,7 +222,7 @@ func _finish_pointer(position: Vector2) -> void:
 	_pointer_down = false
 	_is_panning = false
 	if was_click and battle_scene != null:
-		battle_scene.handle_map_click(screen_to_map(position))
+		battle_scene.handle_map_click(_pick_map_position(position))
 
 
 func _update_pointer_drag(position: Vector2, relative: Vector2) -> void:
@@ -238,22 +245,23 @@ func _draw() -> void:
 	if controller == null or controller.map_data == null:
 		return
 
+	terrain_renderer.set_view(size, view_offset, view_zoom)
 	_draw_full_bleed_background()
 	_draw_map_space()
+	_draw_screen_space_units()
+	_draw_battle_objects()
 	_draw_screen_space_unit_labels()
 	_draw_movement_labels()
 
 
 func _draw_map_space() -> void:
-	draw_set_transform(view_offset, 0.0, Vector2(view_zoom, view_zoom))
+	draw_set_transform_matrix(TerrainRenderer.ground_transform(view_offset, view_zoom))
 	_draw_background()
-	_draw_terrain_layers()
 	_draw_ground_effects()
 	_draw_air_effects()
 	_draw_element_markers()
 	_draw_static_zones()
 	_draw_template_structures()
-	_draw_battle_objects()
 	_draw_enemy_area_warnings()
 	_draw_target_preview()
 	_draw_units()
@@ -261,29 +269,13 @@ func _draw_map_space() -> void:
 
 
 func _draw_full_bleed_background() -> void:
-	var texture := controller.map_data.background_texture
-	if texture == null:
-		draw_rect(Rect2(Vector2.ZERO,size), BattleTheme.SLATE)
-		return
-	var texture_size := texture.get_size()
-	var cover := maxf(size.x / texture_size.x,size.y / texture_size.y)
-	var covered_size := texture_size * cover
-	draw_texture_rect(texture,Rect2((size - covered_size) * 0.5,covered_size),false)
+	draw_texture_rect(terrain_renderer.get_texture(), Rect2(Vector2.ZERO, size), false)
 
 
 func _draw_background() -> void:
-	if not controller.map_data.layout_rows.is_empty():
-		_draw_template_base()
-		return
-	var map_rect := Rect2(Vector2.ZERO, controller.map_data.map_size)
-	if controller.map_data.background_texture != null:
-		draw_texture_rect(controller.map_data.background_texture, map_rect, false)
-	else:
-		draw_rect(map_rect, Color(0.105, 0.12, 0.12, 1), true)
-
 	for cell in controller.map_data.get_all_cells():
 		var polygon := controller.map_data.get_cell_polygon(cell)
-		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color(0.7, 0.74, 0.7, 0.34), 1.0, true)
+		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color(0.65, 0.71, 0.65, 0.20), 1.0 / view_zoom, true)
 
 
 func _draw_static_zones() -> void:
@@ -294,17 +286,6 @@ func _draw_static_zones() -> void:
 			_draw_hex_cell(cell, Color(0.15, 0.45, 0.8, 0.18), Color(0.25, 0.6, 0.95, 0.55))
 		elif controller.map_data.is_enemy_spawn_cell(cell):
 			_draw_hex_cell(cell, Color(0.85, 0.25, 0.18, 0.14), Color(0.9, 0.38, 0.25, 0.48))
-
-
-func _draw_terrain_layers() -> void:
-	if controller == null or controller.surface_state == null:
-		return
-	for cell in controller.map_data.get_all_cells():
-		var terrain := controller.surface_state.get_terrain(cell)
-		if terrain == BattleSurfaceState.Terrain.NONE:
-			continue
-		var fill := BattleSurfaceState.terrain_color(terrain)
-		_draw_hex_cell(cell, fill, fill.lightened(0.24))
 
 
 func _draw_ground_effects() -> void:
@@ -716,65 +697,32 @@ func _build_effect_preview_context(unit: BattleUnitState, card: CardData, equipm
 
 
 func _draw_target_marker(unit: BattleUnitState) -> void:
-	draw_circle(unit.position, unit.token_radius + 8.0, LEGAL_FILL)
-	draw_arc(unit.position, unit.token_radius + 8.0, 0.0, TAU, 48, LEGAL_STROKE, 3.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var center := map_to_screen(unit.position)
+	var radius := _display_token_radius(unit) * view_zoom + 8.0
+	draw_circle(center, radius, LEGAL_FILL)
+	draw_arc(center, radius, 0.0, TAU, 48, LEGAL_STROKE, 3.0)
+	draw_set_transform_matrix(TerrainRenderer.ground_transform(view_offset, view_zoom))
 
 
 func _draw_object_target_marker(battle_object: BattleObjectState) -> void:
-	var position := controller.map_data.cell_to_map(battle_object.cell)
-	draw_circle(position, 26.0, LEGAL_FILL)
-	draw_arc(position, 26.0, 0.0, TAU, 32, LEGAL_STROKE, 3.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var bounds := terrain_renderer.object_screen_bounds(battle_object).grow(4.0)
+	draw_rect(bounds, LEGAL_FILL)
+	draw_rect(bounds, LEGAL_STROKE, false, 2.0)
+	draw_set_transform_matrix(TerrainRenderer.ground_transform(view_offset, view_zoom))
 
 
 func _draw_battle_objects() -> void:
-	if controller == null:
-		return
+	# Model bodies are 3D; health and target feedback stay crisp in screen space.
 	for battle_object in controller.battle_objects:
 		if battle_object == null or not battle_object.is_active():
 			continue
-		var center := controller.map_data.cell_to_map(battle_object.cell)
-		var color := battle_object.definition.map_color
-		match battle_object.definition.kind:
-			BattleObjectDefinition.Kind.KRAKEN_ARM:
-				var points := PackedVector2Array([center + Vector2(-15, 19), center + Vector2(-8, -4), center + Vector2(5, -23), center + Vector2(16, -19), center + Vector2(8, -9), center + Vector2(7, 19)])
-				draw_colored_polygon(points, color)
-				draw_polyline(points + PackedVector2Array([points[0]]), color.lightened(0.4), 2.0)
-			BattleObjectDefinition.Kind.EXPLOSIVE_BARREL:
-				draw_circle(center, 17.0, color)
-				draw_arc(center, 17.0, 0.0, TAU, 24, color.lightened(0.4), 3.0)
-				draw_line(center + Vector2(-12.0, -4.0), center + Vector2(12.0, -4.0), Color(0.2, 0.08, 0.03), 3.0)
-			BattleObjectDefinition.Kind.WATER_CISTERN:
-				var rect := Rect2(center - Vector2(18.0, 20.0), Vector2(36.0, 40.0))
-				draw_rect(rect, color, true)
-				draw_rect(rect, color.lightened(0.38), false, 3.0)
-			BattleObjectDefinition.Kind.WIND_TOTEM:
-				var points := PackedVector2Array([
-					center + Vector2(0.0, -24.0),
-					center + Vector2(17.0, 18.0),
-					center + Vector2(-17.0, 18.0),
-				])
-				draw_colored_polygon(points, color)
-				draw_polyline(points + PackedVector2Array([points[0]]), color.lightened(0.35), 2.0)
-			BattleObjectDefinition.Kind.UNSTABLE_PILLAR:
-				var rect := Rect2(center - Vector2(15.0, 25.0), Vector2(30.0, 50.0))
-				draw_rect(rect, color, true)
-				draw_rect(rect, color.lightened(0.28), false, 3.0)
-			BattleObjectDefinition.Kind.RUBBLE:
-				var points := PackedVector2Array([
-					center + Vector2(-24.0, 12.0),
-					center + Vector2(-10.0, -18.0),
-					center + Vector2(8.0, -12.0),
-					center + Vector2(23.0, 15.0),
-				])
-				draw_colored_polygon(points, color)
-				draw_polyline(points + PackedVector2Array([points[0]]), color.lightened(0.3), 2.0)
-		var bar_rect := Rect2(center + Vector2(-22.0, 27.0), Vector2(44.0, 5.0))
-		draw_rect(bar_rect, Color(0.08, 0.08, 0.08, 0.9), true)
-		draw_rect(
-			Rect2(bar_rect.position, Vector2(bar_rect.size.x * battle_object.get_health_ratio(), bar_rect.size.y)),
-			Color(0.42, 0.9, 0.46, 0.95),
-			true
-		)
+		var center := map_to_screen(controller.map_data.cell_to_map(battle_object.cell))
+		var width := clampf(40.0 * view_zoom, 28.0, 60.0)
+		var bar_rect := Rect2(center + Vector2(-width * 0.5, 15.0), Vector2(width, 4.0))
+		draw_rect(bar_rect.grow(1), Color(0.05, 0.07, 0.07, 0.95))
+		draw_rect(Rect2(bar_rect.position, Vector2(width * battle_object.get_health_ratio(), 4.0)), Color(0.48, 0.73, 0.50))
 
 
 func _draw_enemy_area_warnings() -> void:
@@ -807,13 +755,22 @@ func _draw_units() -> void:
 				if cell != unit.cell:
 					var center := controller.map_data.cell_to_map(cell)
 					draw_circle(center, 4.0 / view_zoom, color)
-		UnitPortraitToken.draw_token(self, unit, unit.position, _display_token_radius(unit), color, unit == controller.current_unit, unit == inspected_enemy)
 		# The current operation owns the tactical overlay intensity.
 		if unit == controller.current_unit and (battle_scene == null or battle_scene.input_mode == BattleScene.InputMode.NONE):
 			for coverage_cell in BattleAttackCoverage.get_cells(controller, unit):
 				_draw_hex_cell(coverage_cell, Color.TRANSPARENT, Color(color.r, color.g, color.b, 0.24))
 			for origin in unit.get_alternate_range_origins({"controller": controller}):
 				_draw_range_cells(origin, unit.get_attack_range(), false, Color(color.r, color.g, color.b, 0.18))
+
+
+func _draw_screen_space_units() -> void:
+	# Portraits intentionally remain foreground tokens, including behind tall cover.
+	for unit in controller.units:
+		if not unit.is_deployed or not unit.is_alive():
+			continue
+		var color := Color(0.78, 0.38, 0.3) if unit.faction == BattleUnitState.Faction.ENEMY else Color(0.45, 0.67, 0.79)
+		UnitPortraitToken.draw_token(self, unit, map_to_screen(unit.position),
+			_display_token_radius(unit) * view_zoom, color, unit == controller.current_unit, unit == inspected_enemy)
 
 
 func _draw_range_cells(origin_cell: Vector2i, cell_range: int, require_clear: bool, stroke: Color = LEGAL_STROKE) -> void:
@@ -894,16 +851,10 @@ func _draw_unit_label(unit: BattleUnitState, font: Font) -> void:
 func _reset_view_to_fit() -> void:
 	if controller == null or controller.map_data == null or size.x <= 0.0 or size.y <= 0.0:
 		return
-	var map_size := controller.map_data.map_size
-	if map_size.x <= 0.0 or map_size.y <= 0.0:
-		return
-	# Keep the full-window backdrop, with the battlefield at the user-selected
-	# 95% of cover scale. The safe rectangle bounds navigation, not this scale.
+	var bounds := TerrainRenderer.projected_map_bounds(controller.map_data)
+	var safe := _get_fit_safe_rect()
 	view_zoom = _cover_zoom() * CAMERA_DEFAULT_COVER_RATIO
-	view_offset = (size - map_size * view_zoom) * 0.5
-	if not controller.map_data.layout_rows.is_empty():
-		var safe := _get_fit_safe_rect()
-		view_offset = safe.position + (safe.size - map_size * view_zoom) * 0.5
+	view_offset = safe.position + (safe.size - bounds.size * view_zoom) * 0.5 - bounds.position * view_zoom
 	_clamp_view_offset()
 	_camera_actor_signature.clear()
 	_ensure_active_unit_visible()
@@ -913,18 +864,16 @@ func _reset_view_to_fit() -> void:
 func _cover_zoom() -> float:
 	if controller == null or controller.map_data == null:
 		return 1.0
-	var extent := controller.map_data.map_size
-	if not controller.map_data.layout_rows.is_empty():
-		var safe := _get_fit_safe_rect()
-		return minf(safe.size.x / maxf(extent.x, 1.0), safe.size.y / maxf(extent.y, 1.0))
-	return maxf(size.x / maxf(extent.x,1.0), size.y / maxf(extent.y,1.0))
+	var extent := TerrainRenderer.projected_map_bounds(controller.map_data).size
+	var safe := _get_fit_safe_rect()
+	return minf(safe.size.x / maxf(extent.x, 1.0), safe.size.y / maxf(extent.y, 1.0))
 
 
 func _zoom_at(cursor: Vector2, factor: float) -> void:
 	var anchor := screen_to_map(cursor)
 	var cover := _cover_zoom()
 	view_zoom = clampf(view_zoom * factor,cover * CAMERA_MIN_COVER_RATIO,cover * CAMERA_MAX_COVER_RATIO)
-	view_offset = cursor - anchor * view_zoom
+	view_offset = cursor - TerrainRenderer.ground_transform(Vector2.ZERO, view_zoom) * anchor
 	_clamp_view_offset()
 	_user_adjusted_view = true
 	_clear_movement_hover()
@@ -957,27 +906,31 @@ func _clamp_view_offset() -> void:
 		return
 
 	var safe_rect := _get_fit_safe_rect()
-	var map_screen_size := controller.map_data.map_size * view_zoom
+	var bounds := TerrainRenderer.projected_map_bounds(controller.map_data)
+	var map_screen_size := bounds.size * view_zoom
+	var visual_origin := view_offset + bounds.position * view_zoom
 	var keep_visible_margin := minf(120.0, minf(safe_rect.size.x, safe_rect.size.y) * 0.25)
 	if map_screen_size.x <= safe_rect.size.x:
 		var center_x := safe_rect.position.x + (safe_rect.size.x - map_screen_size.x) * 0.5
-		view_offset.x = clampf(view_offset.x, center_x - keep_visible_margin, center_x + keep_visible_margin)
+		visual_origin.x = clampf(visual_origin.x, center_x - keep_visible_margin, center_x + keep_visible_margin)
 	else:
-		view_offset.x = clampf(
-			view_offset.x,
+		visual_origin.x = clampf(
+			visual_origin.x,
 			safe_rect.end.x - map_screen_size.x - keep_visible_margin,
 			safe_rect.position.x + keep_visible_margin
 		)
 
 	if map_screen_size.y <= safe_rect.size.y:
 		var center_y := safe_rect.position.y + (safe_rect.size.y - map_screen_size.y) * 0.5
-		view_offset.y = clampf(view_offset.y, center_y - keep_visible_margin, center_y + keep_visible_margin)
+		visual_origin.y = clampf(visual_origin.y, center_y - keep_visible_margin, center_y + keep_visible_margin)
 	else:
-		view_offset.y = clampf(
-			view_offset.y,
+		visual_origin.y = clampf(
+			visual_origin.y,
 			safe_rect.end.y - map_screen_size.y - keep_visible_margin,
 			safe_rect.position.y + keep_visible_margin
 		)
+
+	view_offset = visual_origin - bounds.position * view_zoom
 
 
 func _get_fit_safe_rect() -> Rect2:
@@ -989,51 +942,59 @@ func _get_fit_safe_rect() -> Rect2:
 func _get_tooltip(at_position: Vector2) -> String:
 	if controller == null or controller.map_data == null:
 		return ""
-	var cell := controller.map_data.map_to_cell(screen_to_map(at_position))
+	var cell := controller.map_data.map_to_cell(_pick_map_position(at_position, true))
 	return controller.get_cell_detail_text(cell)
 
 
-# Topology is drawn from the same polygons used by movement/targeting. Marks are
-# deterministic accents only: no texture or decorative line creates collision.
-func _draw_template_base() -> void:
-	var map := controller.map_data
-	var reef := map.theme_id == &"reef"
-	var floor_color := Color("384b48") if reef else Color("474844")
-	for cell in map.get_all_cells():
-		var tone := float(posmod(cell.x * 7 + cell.y * 11, 5) - 2) * 0.009
-		var polygon := map.get_cell_polygon(cell)
-		draw_colored_polygon(polygon, floor_color.lightened(tone))
-		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color(0.6, 0.66, 0.62, 0.23), 1.0, true)
-		if posmod(cell.x * 3 + cell.y, 5) == 0:
-			var center := map.cell_to_map(cell)
-			draw_line(center + Vector2(-11, 7), center + Vector2(5, 3), Color(0.13, 0.18, 0.16, 0.28), 1.5, true)
-
-
+# Irregular art never shrinks the blocked footprint used by shared grid rules.
 func _draw_template_structures() -> void:
 	var map := controller.map_data
-	if map.layout_rows.is_empty():
-		return
-	var reef := map.theme_id == &"reef"
 	for cell in map.get_layout_cells():
 		var kind := map.get_cell_kind(cell)
-		if kind not in [BattleMapData.CellKind.GAP, BattleMapData.CellKind.SOLID]:
+		if kind not in [BattleMapData.CellKind.SOLID, BattleMapData.CellKind.GAP]:
 			continue
 		var polygon := map.get_cell_polygon(cell)
-		var center := map.cell_to_map(cell)
-		var solid := kind == BattleMapData.CellKind.SOLID
-		var fill := (Color("69706a") if reef else Color("77776d")) if solid else Color("101d22")
-		draw_colored_polygon(polygon, fill)
-		for index in range(polygon.size()):
-			var a := polygon[index]
-			var b := polygon[(index + 1) % polygon.size()]
-			var midpoint := (a + b) * 0.5
-			var neighbor := map.map_to_cell(midpoint + (midpoint - center).normalized() * 3.0)
-			if map.get_cell_kind(neighbor) == kind:
-				continue
-			draw_line(a, b, Color("a1a99a") if solid else Color("617d80"), 3.0 if solid else 2.0, true)
-		if solid:
-			var ridge := PackedVector2Array([center + Vector2(-18, 11), center + Vector2(-8, -15), center + Vector2(19, -4)])
-			draw_polyline(ridge, Color(0.2, 0.24, 0.22, 0.6), 2.0, true)
-			draw_line(center + Vector2(-8, -15), center + Vector2(6, 16), Color(0.78, 0.79, 0.7, 0.26), 1.5, true)
-		else:
-			draw_line(center + Vector2(-10, -3), center + Vector2(10, -3), Color(0.2, 0.35, 0.38, 0.45), 1.0, true)
+		var color := Color(0.68, 0.64, 0.52, 0.46) if kind == BattleMapData.CellKind.SOLID else Color(0.40, 0.51, 0.54, 0.60)
+		draw_polyline(polygon + PackedVector2Array([polygon[0]]), color, 1.0 / view_zoom, true)
+
+
+func _pick_map_position(local_position: Vector2, inspecting := false) -> Vector2:
+	var ground := screen_to_map(local_position)
+	if controller == null or battle_scene == null:
+		return ground
+	var mode := battle_scene.input_mode
+	var pick_bodies := inspecting or mode in [BattleScene.InputMode.NONE,
+		BattleScene.InputMode.BASIC_ATTACK_TARGET, BattleScene.InputMode.CURSE_TARGET]
+	if mode == BattleScene.InputMode.CARD_TARGET:
+		var preview := battle_scene.get_map_preview_context()
+		# A card may ask for a ground cell before its eventual SINGLE target
+		# (e.g. invocation's surface + strike). Preserve that staged selection.
+		pick_bodies = inspecting or (not bool(preview.pending_extra_context.get("preplay_cell_pending", false)) \
+			and int(preview.pending_target_type) == CardEnums.TargetType.SINGLE)
+	if not pick_bodies or (controller.phase == BattleController.Phase.DEPLOYMENT and not inspecting):
+		return ground
+	# Match the 2D portrait silhouette before testing a raised object body. Area,
+	# landing and movement selections always use the ground plane instead.
+	var nearest: BattleUnitState
+	var nearest_distance := INF
+	for unit in controller.units:
+		if not unit.is_deployed or not unit.is_alive():
+			continue
+		var distance := local_position.distance_to(map_to_screen(unit.position))
+		if distance <= _display_token_radius(unit) * view_zoom + 3.0 and distance < nearest_distance:
+			nearest = unit
+			nearest_distance = distance
+	if nearest != null:
+		return controller.map_data.cell_to_map(nearest.cell)
+	terrain_renderer.set_view(size, view_offset, view_zoom)
+	var nearest_object: BattleObjectState
+	var depth := -INF
+	for object in controller.battle_objects:
+		if object == null or not object.is_active():
+			continue
+		if terrain_renderer.object_screen_bounds(object).grow(2).has_point(local_position):
+			var center := controller.map_data.cell_to_map(object.cell)
+			if center.y > depth:
+				depth = center.y
+				nearest_object = object
+	return controller.map_data.cell_to_map(nearest_object.cell) if nearest_object != null else ground

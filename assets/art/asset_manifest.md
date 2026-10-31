@@ -1,5 +1,12 @@
 # Art Asset Manifest
 
+## Hex 3D battle environment — 2026-10-31
+
+- [Style and production reference](../../docs/art/hex-environment-3d-style.md): muted, worn stone volumes adapted to the existing dark painterly fantasy direction.
+- [Hex kit v1](environment_3d/hex_kit_v1/README.md): 17 real GLB meshes for reef/bastion floors, irregular rock clusters, ruined walls, adjacency links, water/magma, exposed edges and all seven battle object kinds. Deterministic offline source is `tools/art/build_hex_terrain_kit.py`; no textures or external modeling dependency.
+- Source models total 5,395 triangles / 666,048 bytes. Counts describe unique source files, not an instantiated battlefield or runtime performance.
+- `tools/art/hex_terrain_preview.tscn` is an independent Godot art viewer with five views; captures/logs go to the shared project-external artifacts directory. Actual battles use `BattleTerrainRenderer3D` through `BattleMapView`; rules and collision remain on the existing hex grid. See [integration report](../../docs/reports/battle-3d-integration.md).
+
 ## Current cleanup and delivery state — 2026-10-04
 
 - Project-external originals: `../art_source_archive/2026-10-04/` (relative to the project root). `generation_sources/` holds 35 generated `_raw` originals; `before_resize/` holds 28 enemy portrait originals and their import settings. This archive is outside Git and is not included in a push.
