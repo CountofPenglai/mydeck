@@ -17,6 +17,8 @@ enum InputMode {
 }
 
 @export var scenario: BattleScenario
+@export var animate_effects := true
+var effect_player: BattleEffectPlayer
 
 var controller := BattleController.new()
 var selected_deploy_unit: BattleUnitState
@@ -174,6 +176,10 @@ func _ready() -> void:
 		startup_scenario.enemies.append(ChapterOneEnemyCatalog.create_enemy(&"hungry_fish", 1001))
 		startup_scenario.enemies.append(ChapterOneEnemyCatalog.create_enemy(&"harpoon_fish", 1002))
 	controller.setup(startup_scenario)
+	if animate_effects:
+		effect_player = BattleEffectPlayer.new()
+		add_child(effect_player)
+		effect_player.bind(controller, map_view)
 	selected_deploy_unit = controller.get_first_undeployed_player()
 	_menu_return = preload("res://scenes/ui/battle_return_menu.tscn").instantiate() as BattleReturnMenu
 	_menu_return.safety_probe = get_menu_return_state
@@ -195,8 +201,9 @@ func get_menu_return_state() -> Dictionary:
 
 func _exit_tree() -> void:
 	if controller != null and controller.resolution_runner != null:
-		controller.resolution_runner.cancel_pending_hand_card_choice()
-		controller.resolution_runner.cancel_pending_unit_target_choice()
+		controller.resolution_runner.close_scene()
+		controller.action_resolution_active = false
+		controller.cards_in_flight.clear()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -229,6 +236,7 @@ func _close_battle_menu() -> void:
 
 func _set_battle_menu_visible(value: bool) -> void:
 	battle_menu.visible = value
+	controller.resolution_runner.timing.paused = value
 	if value:
 		resume_battle_button.grab_focus()
 	else:
@@ -309,6 +317,7 @@ func _on_battle_finished(result: BattleResult) -> void:
 	var has_pending_battle := adventure_session != null and adventure_session.has_method("has_pending_battle") \
 		and bool(adventure_session.call("has_pending_battle"))
 	_return_to_map_button.visible = has_pending_battle
+	_return_to_map_button.disabled = controller.is_resolving_actions()
 	var grants_reward := result.victory and adventure_session != null \
 		and adventure_session.has_method("pending_battle_grants_reward") \
 		and bool(adventure_session.call("pending_battle_grants_reward"))
@@ -317,7 +326,7 @@ func _on_battle_finished(result: BattleResult) -> void:
 
 
 func _on_return_to_map_pressed() -> void:
-	if _adventure_result == null:
+	if _adventure_result == null or controller.is_resolving_actions():
 		return
 	var adventure_session := get_node_or_null("/root/AdventureSession")
 	if adventure_session == null or not adventure_session.has_method("complete_pending_battle"):
@@ -793,6 +802,8 @@ func _refresh() -> void:
 	_refresh_scheduled = false
 	if not is_inside_tree():
 		return
+	if _return_to_map_button != null and _adventure_result != null:
+		_return_to_map_button.disabled = controller.is_resolving_actions()
 	if input_mode == InputMode.MOVE and (controller.current_unit != _movement_action_unit \
 		or controller.phase != BattleController.Phase.BATTLE \
 		or controller.turn_flow_state != BattleController.TurnFlowState.ACTIVE):

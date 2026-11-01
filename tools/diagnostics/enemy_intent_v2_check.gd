@@ -93,7 +93,12 @@ func _test_identity_and_contract() -> void:
 	declaration.mode = 1
 	var resolver = load("res://scripts/enemies/enemy_core_intent_resolver.gd")
 	enemy.hand = [copy]
+	# 预算只是上限；部署阶段尚未获得回合AP，不能把预算当成实际资源。
+	enemy.current_ap = 0
 	var resolved: Dictionary = resolver.resolve(c, enemy, declaration, 2)
+	_check(resolved.action == null and resolved.failure_reason == &"unpayable", "core rejects zero actual AP despite allocated budget")
+	enemy.current_ap = 2
+	resolved = resolver.resolve(c, enemy, declaration, 2)
 	_check(resolved.action != null and resolved.action.card == copy, "core uses same-kind surviving entity")
 	enemy.hand.clear()
 	enemy.draw_pile = [card]

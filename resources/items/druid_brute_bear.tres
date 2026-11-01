@@ -9,6 +9,7 @@ script = ExtResource("2")
 
 [sub_resource type="Resource" id="Bear"]
 script = ExtResource("1")
+strike_motion = 1
 base_damage = 3
 equip_category = 1
 passive_effects = Array[Resource]([SubResource("Effect")])
@@ -19,6 +20,7 @@ icon = ExtResource("3")
 
 [resource]
 script = ExtResource("1")
+strike_motion = 1
 base_damage = 4
 attack_range = 2
 back_face = SubResource("Bear")

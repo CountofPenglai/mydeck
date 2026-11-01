@@ -87,10 +87,16 @@ func _test_review_boundaries() -> void:
 	var player: BattleUnitState = c.player_units[0]
 	u.is_deployed = true
 	player.is_deployed = true
+	u.set_hex_cell(Vector2i(8, 4), c.map_data)
+	player.set_hex_cell(Vector2i(1, 4), c.map_data)
 	u.current_ap = 6
 	var wait_plan := EnemyIntentPlan.new()
 	wait_plan.configure(PackedInt32Array([-1, -1]), -1, 1)
-	check(EnemyOpeningMovementPlanner.choose(c, u, wait_plan) == null, "all WAIT never spends opening movement")
+	# 2026-10-31 已确认：观望也可花至多 2 AP 接敌；缓存不能改变这个既有选择。
+	var raw_wait_move := EnemyOpeningMovementPlanner._choose(c, u, wait_plan, {})
+	var wait_move := EnemyOpeningMovementPlanner.choose(c, u, wait_plan)
+	check(wait_move != null and wait_move.ap_cost <= 2 and c.map_data.get_distance(wait_move.cell, player.cell) < c.map_data.get_distance(u.cell, player.cell), "distant WAIT may approach within two AP")
+	check(raw_wait_move != null and wait_move != null and raw_wait_move.path == wait_move.path and raw_wait_move.ap_cost == wait_move.ap_cost, "cached WAIT keeps the original movement choice")
 	for cell in c.map_data.get_cells_in_range(u.cell, 1):
 		if cell != u.cell:
 			player.set_hex_cell(cell, c.map_data)

@@ -1,6 +1,19 @@
 extends Resource
 class_name CardEffect
 
+# 普通效果完成后的停顿；触发调用在结算条目上覆盖为 0，不修改此资源。
+@export_range(0.0, 5.0, 0.01) var resolution_time: float = 0.25
+@export_enum("跟随武器:-1", "斩击:0", "打击:1", "突刺:2") var strike_motion: int = -1
+
+
+func get_strike_motion() -> int:
+	return strike_motion
+
+
+# 仅负责入队的卡牌由子步骤负责停顿，避免支付／分发阶段重复等待。
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return false
+
 @export var effect_priority: int = 0
 @export var uses_strike: bool = false
 

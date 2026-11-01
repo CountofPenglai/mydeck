@@ -32,3 +32,7 @@ func _push_survivor(controller: BattleController, user: BattleUnitState, target:
 	# Runs after all strike descendants. Zero damage still pushes; a dead target never moves.
 	if controller != null and user != null and target != null and target.is_alive():
 		controller.force_move_away(target, user.cell, 1, user)
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

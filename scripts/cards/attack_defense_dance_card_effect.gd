@@ -53,3 +53,7 @@ func _switch_and_follow_up(controller: BattleController, user: BattleUnitState, 
 
 	user.gain_armor(weapon_base_damage, context)
 	controller._emit_log("%s 的攻守轮舞转入防守，获得 %d 护甲。" % [user.get_display_name(), weapon_base_damage])
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

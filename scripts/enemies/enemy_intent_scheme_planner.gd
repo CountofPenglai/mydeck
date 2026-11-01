@@ -16,6 +16,10 @@ static func pick_weighted(weights: PackedFloat32Array, roll: float) -> int:
 	return -1
 
 static func build(c: BattleController, u: BattleUnitState, round_number: int) -> EnemyIntentPlan:
+	return BattlePlanningQueries.evaluate(c, func() -> EnemyIntentPlan: return _build(c, u, round_number))
+
+
+static func _build(c: BattleController, u: BattleUnitState, round_number: int) -> EnemyIntentPlan:
 	u.enemy_state.behavior_state_id = EnemyBehaviorStateService.choose_state(c, u)
 	u.enemy_state.runtime_state["retain_core_cards"] = EnemyTendencyRules.health_ratio(u) > 0.5
 	u.enemy_state.intent_serial += 1

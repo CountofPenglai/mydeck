@@ -137,3 +137,7 @@ func _has_valid_selected_payload(context: Dictionary) -> bool:
 			return false
 		seen.append(card)
 	return seen.size() <= MAX_DISCARD_COUNT
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

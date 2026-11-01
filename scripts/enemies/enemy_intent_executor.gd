@@ -66,14 +66,12 @@ static func choose_action(controller: BattleController, unit: BattleUnitState, b
 			declaration.failure_reason = result.failure_reason
 			continue
 		# 付款前再次读取费用，不能用规划时费用或分配时 AP 掩盖行动间的资源变化。
-		var cost := controller.get_card_ap_cost(unit, action.card) if action.card != null else action.ap_cost
-		if cost > mini(unit.current_ap, plan.get_current_budget()):
+		if not EnemyActionRules.prepare(controller, unit, action, plan.get_current_budget()):
 			declaration.status = &"failed"
 			declaration.failure_reason = &"unpayable"
 			continue
-		action.ap_cost = cost
 		EnemyCoordinationService.capture_before_action(action)
-		if not behavior._execute_action(controller, unit, action):
+		if not behavior._execute_action(controller, unit, action, plan.get_current_budget()):
 			declaration.status = &"failed"
 			declaration.failure_reason = &"submission_failed"
 			continue

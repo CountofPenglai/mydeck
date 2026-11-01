@@ -73,3 +73,7 @@ func _is_valid_landing(controller: BattleController, user: BattleUnitState, cell
 		if BattleHexGrid.distance(enemy.cell, cell) == 1:
 			return true
 	return false
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

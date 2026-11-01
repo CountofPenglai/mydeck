@@ -39,3 +39,7 @@ func _add_discard_debt(user: BattleUnitState, amount: int) -> void:
 		status = DISCARD_DEBT_STATUS.new() as StatusEffect
 		status.stacks = 1
 		user.add_status(status)
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

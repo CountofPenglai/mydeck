@@ -47,3 +47,7 @@ func _apply_breach(controller: BattleController, user: BattleUnitState, target: 
 	target.remove_status(status.status_id)
 	target.add_status(status)
 	controller._emit_log("%s 被凿开破绽：下一段友方正数伤害 x%.1f。" % [target.get_display_name(), breach_multiplier])
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

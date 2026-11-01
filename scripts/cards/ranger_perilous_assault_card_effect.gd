@@ -54,3 +54,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 
 func _is_combo(context: Dictionary) -> bool:
 	return int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) == CardEnums.CardPlayMode.COMBO
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

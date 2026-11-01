@@ -28,3 +28,7 @@ func _finish_choice(selected: Array[CardData], context: Dictionary, inverse: boo
 		u.move_hand_card_to_mana(card, context)
 	else:
 		u.move_discard_card_to_mana(card, context)
+
+
+func uses_queued_resolution_steps(context: Dictionary = {}, _targets: Array = []) -> bool:
+	return int(context.get("druid_orientation", 0)) == CardEnums.DruidOrientation.INVERTED

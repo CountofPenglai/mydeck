@@ -91,3 +91,7 @@ func _selected_cards(context: Dictionary) -> Array[CardData]:
 			if value is CardData and not result.has(value as CardData):
 				result.append(value as CardData)
 	return result
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

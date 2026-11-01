@@ -2226,6 +2226,7 @@ func gain_armor(amount: int, context: Dictionary = {}) -> int:
 		add_status(armor)
 	else:
 		armor.add_stacks(actual)
+		_publish_defense_gain(armor, get_armor_stacks() - previous)
 	notify_armor_changed(previous, get_armor_stacks(), context)
 	return actual
 
@@ -2272,11 +2273,14 @@ func add_status(status: StatusEffect) -> void:
 
 	var existing := get_status(status.status_id)
 	if existing != null:
+		var previous := existing.stacks
 		existing.add_stacks(status.stacks)
+		_publish_defense_gain(existing, existing.stacks - previous)
 		_notify_distortion_negative_status_added(status)
 		return
 
 	statuses.append(status if status.resource_path.is_empty() else status.duplicate(true))
+	_publish_defense_gain(status, status.stacks)
 	_notify_distortion_negative_status_added(status)
 
 
@@ -2658,7 +2662,7 @@ func _notify_equipment_effects(method_name: String, extra_args: Array = [], cont
 		]
 		args.append_array(extra_args)
 		args.append(context)
-		effect.callv(method_name, args)
+		_invoke_immediate_trigger(Callable(effect, method_name), args)
 
 
 func _notify_all_equipment_runtime_effects(method_name: String, extra_args: Array = [], context: Dictionary = {}) -> void:
@@ -2676,7 +2680,7 @@ func _notify_all_equipment_runtime_effects(method_name: String, extra_args: Arra
 			var args := [self, runtime.equipment, raw_entry.get("component") as EquipmentData, runtime]
 			args.append_array(extra_args)
 			args.append(context)
-			effect.callv(method_name, args)
+			_invoke_immediate_trigger(Callable(effect, method_name), args)
 
 
 func _equipment_runtime_key(equipment: EquipmentData) -> String:
@@ -2759,13 +2763,13 @@ func _execute_curse_trigger(curse: CurseInstance, effect: CurseEffect, method_na
 
 func _dispatch_trigger(callback: Callable, args: Array, priority: int, label: String, context: Dictionary) -> void:
 	if bool(context.get("immediate", false)):
-		callback.callv(args)
+		_invoke_immediate_trigger(callback, args)
 		return
 	var controller: BattleController = context.get("controller") as BattleController
 	if controller != null and controller.get_current_action_id() > 0:
 		controller.enqueue_trigger(callback, args, priority, label, context)
 	else:
-		callback.callv(args)
+		_invoke_immediate_trigger(callback, args)
 
 
 func _script_defines_method(resource: Resource, method_name: String) -> bool:
@@ -2894,3 +2898,15 @@ func _resolve_token_radius(default_radius: float) -> float:
 		return data_radius
 
 	return default_radius
+
+
+func _invoke_immediate_trigger(callback: Callable, args: Array) -> void:
+	if battle_controller != null:
+		battle_controller.resolution_runner.invoke_trigger(callback, args)
+	else:
+		callback.callv(args)
+
+
+func _publish_defense_gain(status: StatusEffect, amount: int) -> void:
+	if amount > 0 and status.status_id in ["armor", "block", "abyss_shared_armor"]:
+		BattleEffectEvent.publish(battle_controller, BattleEffectEvent.Kind.SHIELD, self, self, amount)

@@ -23,7 +23,7 @@ func pay(context: Dictionary = {}) -> bool:
 	if controller == null:
 		_apply_stun(user)
 	else:
-		controller.enqueue_effect(
+		controller.resolution_runner.enqueue_trigger(
 			Callable(self, "_apply_stun"),
 			[user],
 			0,

@@ -34,6 +34,7 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 		return
 
 	var targets := _get_targets(context, controller, user)
+	controller.resolution_runner.timing.begin_group()
 	for target in targets:
 		controller.enqueue_effect(
 			Callable(controller, "perform_strike_with_options"),
@@ -48,6 +49,7 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 				"weapon_only": true,
 			}
 		)
+	controller.resolution_runner.timing.end_group()
 
 
 func can_activate_from_exile(context: Dictionary = {}) -> bool:
@@ -96,3 +98,7 @@ func _get_targets(context: Dictionary, controller: BattleController, user: Battl
 		BattleController.UnitFilter.OPPONENTS,
 		"weapon"
 	)
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

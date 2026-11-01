@@ -39,6 +39,9 @@ enum PairedAttackMode {
 @export var damage_reduction: int = 0
 @export var curse_load_limit_bonus: int = 0
 
+@export_group("Presentation")
+@export_enum("自动:-1", "斩击:0", "打击:1", "突刺:2") var strike_motion: int = -1
+
 @export_group("Use Rules")
 @export_enum("武器", "防具", "饰品") var equip_slot: int = EquipSlot.WEAPON
 @export_enum("单手", "双手", "副手") var equip_category: int = EquipCategory.ONE_HAND

@@ -24,3 +24,7 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 		"百味齐备：抽牌",
 		context
 	)
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

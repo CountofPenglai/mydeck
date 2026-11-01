@@ -12,6 +12,8 @@ var continuation: Callable
 var zones: PackedStringArray = PackedStringArray(["hand"])
 var card_filter: Callable
 var cancel_submits_empty := false
+var resolution_is_trigger := false
+var resolution_time := 0.25
 
 
 static func create(

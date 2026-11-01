@@ -71,3 +71,7 @@ func _resolve_followup(controller: BattleController, user: BattleUnitState, targ
 	controller._emit_log("%s 获得 %d 层眩晕。" % [user.get_display_name(), self_stun_stacks])
 	controller.state_changed.emit()
 	controller._check_battle_end()
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

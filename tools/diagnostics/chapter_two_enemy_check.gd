@@ -380,7 +380,13 @@ func _test_gospel_reward_and_load() -> void:
 		return
 	var session := AdventureSessionService.new()
 	session.save_store = AdventureSaveStore.new("chapter_two_enemy_diag")
-	session.start_new_demo(20260726)
+	# 诊断存档放项目外工作区，避免依赖系统 user:// 写权限或接触玩家存档。
+	for property in ["save_path", "temp_path", "backup_path", "legacy_save_path", "legacy_backup_path"]:
+		session.save_store.set(property, DiagnosticArtifacts.path("workspaces/chapter-two-enemy/" + str(session.save_store.get(property)).get_file()))
+	if session.start_new_demo(20260726) == null:
+		_fail("could not initialize isolated gospel save fixture")
+		session.free()
+		return
 	var hero := session.current_run.party[0]
 	var base_limit := hero.get_curse_load_limit()
 	session.current_run.adventure_flags["pending_reward"] = {

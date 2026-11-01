@@ -47,6 +47,7 @@ var _card_landing_preview_valid := false
 var inspected_enemy: BattleUnitState
 var _camera_actor_signature: Array = []
 var terrain_renderer: BattleTerrainRenderer3D
+var effect_player: BattleEffectPlayer
 
 
 func setup(scene: BattleScene, battle_controller: BattleController) -> void:
@@ -250,6 +251,8 @@ func _draw() -> void:
 	_draw_map_space()
 	_draw_screen_space_units()
 	_draw_battle_objects()
+	if effect_player != null:
+		effect_player.draw_effects(self)
 	_draw_screen_space_unit_labels()
 	_draw_movement_labels()
 

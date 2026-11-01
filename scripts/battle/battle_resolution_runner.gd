@@ -10,6 +10,7 @@ signal hand_card_choice_requested(choice)
 signal hand_card_choice_cleared
 signal unit_target_choice_requested(choice)
 signal unit_target_choice_cleared
+signal effect_settled
 
 const MAX_EFFECTS_PER_ACTION := 32
 const MAX_EFFECTS_PER_CARD := MAX_EFFECTS_PER_ACTION
@@ -38,6 +39,9 @@ var resolved_actions_in_pump: int = 0
 var current_frame_after_callback_started: bool = false
 var current_frame_ap_finalization_started: bool = false
 var current_frame_completion_notified: bool = false
+var timing := BattleEffectTiming.new()
+var _closing_scene := false
+var _resume_after_queue_first := false
 
 
 func setup(new_controller: BattleController) -> void:
@@ -46,6 +50,8 @@ func setup(new_controller: BattleController) -> void:
 
 
 func reset() -> void:
+	timing.reset()
+	_resume_after_queue_first = false
 	queue_scopes = [[]]
 	queue_sequence = 0
 	queue_depth = 0
@@ -68,6 +74,23 @@ func reset() -> void:
 	current_frame_completion_notified = false
 	hand_card_choice_cleared.emit()
 	unit_target_choice_cleared.emit()
+
+
+func close_scene() -> void:
+	# 保留已支付可选选择的“空选保证效果”契约，但关闭等待、拒绝后续行动并清理旧队列。
+	_closing_scene = true
+	timing.enabled = false
+	timing.remaining = 0.0
+	action_queue.clear()
+	for attempt in MAX_EFFECTS_PER_ACTION:
+		if pending_hand_card_choice != null:
+			cancel_pending_hand_card_choice()
+		elif pending_unit_target_choice != null:
+			cancel_pending_unit_target_choice()
+		else:
+			break
+	reset()
+	_closing_scene = false
 
 
 func get_current_action_id() -> int:
@@ -126,6 +149,8 @@ func request_zone_card_choice(
 	choice.zones = zones
 	choice.card_filter = card_filter
 	choice.cancel_submits_empty = cancel_submits_empty
+	choice.resolution_is_trigger = timing.is_trigger()
+	choice.resolution_time = timing.default_effect_time()
 	if choice.get_live_cards().is_empty():
 		# There is no player decision to make. Continue with an empty result rather
 		# than silently selecting a card or leaving the action permanently locked.
@@ -149,7 +174,9 @@ func submit_hand_card_choice(selected: Array[CardData]) -> bool:
 	var continuation: Callable = choice.continuation
 	pending_hand_card_choice = null
 	hand_card_choice_cleared.emit()
-	enqueue_effect(continuation, [selected.duplicate()], 0, "手牌选择：已确认")
+	var entry := _enqueue(continuation, [selected.duplicate()], 0, "手牌选择：已确认", null, choice.resolution_time, choice.resolution_is_trigger)
+	if entry != null:
+		entry.default_effect_time = choice.resolution_time
 	_resume_suspended_action()
 	return true
 
@@ -188,8 +215,10 @@ func request_unit_target_choice(owner: BattleUnitState, source_card: CardData, p
 	choice.continuation = continuation
 	choice.candidates.assign(candidates)
 	choice.target_filter = target_filter
+	choice.resolution_is_trigger = timing.is_trigger()
+	choice.resolution_time = timing.default_effect_time()
 	if choice.get_live_targets().is_empty():
-		enqueue_effect(continuation, [null], 0, "单位选择：无合法目标")
+		enqueue_effect(continuation, [null], 0, "单位选择：无合法目标", null, 0.0)
 		return true
 	pending_unit_target_choice = choice
 	unit_target_choice_requested.emit(choice)
@@ -203,7 +232,9 @@ func submit_unit_target_choice(target: BattleUnitState = null) -> bool:
 	var continuation: Callable = choice.continuation
 	pending_unit_target_choice = null
 	unit_target_choice_cleared.emit()
-	enqueue_effect(continuation, [target], 0, "单位选择：已确认" if target != null else "单位选择：跳过")
+	var entry := _enqueue(continuation, [target], 0, "单位选择：已确认" if target != null else "单位选择：跳过", null, choice.resolution_time if target != null else 0.0, choice.resolution_is_trigger)
+	if entry != null:
+		entry.default_effect_time = choice.resolution_time
 	_resume_suspended_action()
 	return true
 
@@ -225,30 +256,72 @@ func _has_pending_choice() -> bool:
 	return pending_hand_card_choice != null or pending_unit_target_choice != null
 
 
-func enqueue_effect(callback: Callable, args: Array = [], priority: int = 0, label: String = "", context = null) -> void:
-	_enqueue(callback, args, priority, label, context)
+func enqueue_effect(callback: Callable, args: Array = [], priority: int = 0, label: String = "", context = null, resolution_time: float = -1.0) -> void:
+	_enqueue(callback, args, priority, label, context, resolution_time)
 
 
 func enqueue_trigger(callback: Callable, args: Array = [], priority: int = 0, label: String = "", context = null) -> void:
-	_enqueue(callback, args, priority, label, context)
+	_enqueue(callback, args, priority, label, context, 0.0, true)
+
+
+func enqueue_inline_steps(steps: Array[Callable], label: String, context: Dictionary = {}) -> void:
+	# 将原有同步循环拆成可停顿步骤。循环产生的触发仍在全部步骤后执行，不能借动画改变规则顺序。
+	if not action_active and queue_depth == 0:
+		for step in steps:
+			step.call()
+		return
+	for step in steps:
+		if not step.is_valid():
+			continue
+		var entry := timing.make_entry(step, [], 0, queue_sequence, label, context)
+		entry.inline_step = true
+		_get_current_effect_queue().append(entry)
+		queue_sequence += 1
+
+
+func invoke_trigger(callback: Callable, args: Array = []) -> Variant:
+	if not callback.is_valid():
+		return null
+	var entry := timing.make_entry(callback, args, 0, queue_sequence, "同步触发", null, 0.0, true)
+	timing.enter(entry)
+	var result: Variant = callback.callv(args)
+	timing.wait_after_effect(timing.leave(entry, _atomic_scope_active()))
+	return result
+
+
+func advance_presentation(delta: float) -> void:
+	if not timing.advance(delta):
+		return
+	if action_active:
+		_resume_suspended_action()
+	else:
+		resolve_effect_queue()
+
+
+func _is_suspended() -> bool:
+	return _has_pending_choice() or timing.is_waiting()
+
+
+func _atomic_scope_active() -> bool:
+	return is_attack_scope_active() or not descendant_after_scopes.is_empty()
 
 
 func enqueue_after_current_effect_queue(callback: Callable, args: Array = [], label: String = "") -> void:
 	if not callback.is_valid():
 		return
 	if not attack_after_scopes.is_empty():
-		(attack_after_scopes.back() as Array).append(BattleResolutionEntry.create(callback, args, 0, queue_sequence, label, null))
+		(attack_after_scopes.back() as Array).append(timing.make_entry(callback, args, 0, queue_sequence, label, null, 0.0))
 		queue_sequence += 1
 		return
 	if not descendant_after_scopes.is_empty():
-		(descendant_after_scopes.back() as Array).append(BattleResolutionEntry.create(callback, args, 0, queue_sequence, label, null))
+		(descendant_after_scopes.back() as Array).append(timing.make_entry(callback, args, 0, queue_sequence, label, null, 0.0))
 		queue_sequence += 1
 		return
 	if not action_active:
-		after_current_effect_queue.append(BattleResolutionEntry.create(callback, args, 0, queue_sequence, label, null))
+		after_current_effect_queue.append(timing.make_entry(callback, args, 0, queue_sequence, label, null, 0.0))
 		queue_sequence += 1
 		return
-	after_current_effect_queue.append(BattleResolutionEntry.create(callback, args, 0, queue_sequence, label, null))
+	after_current_effect_queue.append(timing.make_entry(callback, args, 0, queue_sequence, label, null, 0.0))
 	queue_sequence += 1
 
 
@@ -274,6 +347,7 @@ func end_attack_scope() -> void:
 		_drain_current_effect_queue()
 	attack_after_scopes.pop_back()
 	_pop_effect_queue_scope()
+	timing.wait_after_effect(timing.take_atomic_wait(_atomic_scope_active()))
 	if attack_after_scopes.is_empty() and not is_draining_actions and not action_queue.is_empty():
 		_drain_action_queue()
 
@@ -298,6 +372,7 @@ func end_descendant_scope() -> void:
 		_drain_current_effect_queue()
 	descendant_after_scopes.pop_back()
 	_pop_effect_queue_scope()
+	timing.wait_after_effect(timing.take_atomic_wait(_atomic_scope_active()))
 
 
 # Bottle damage must settle descendants before payload placement, while trap
@@ -309,7 +384,7 @@ func drain_active_attack_effects() -> void:
 
 
 func push_action_frame(frame: BattleActionFrame) -> bool:
-	if frame == null or not frame.callback.is_valid():
+	if _closing_scene or frame == null or not frame.callback.is_valid():
 		return false
 	# A hand-card choice suspends one specific action frame. Effects already
 	# queued by that frame remain resumable, but accepting a fresh action here
@@ -323,6 +398,7 @@ func push_action_frame(frame: BattleActionFrame) -> bool:
 			controller._emit_log("待结算行动达到 %d 个，新行动未加入队列。" % MAX_PENDING_ACTIONS)
 		return false
 
+	frame.is_trigger = frame.is_trigger or timing.is_trigger()
 	action_queue.append(frame)
 	if not is_draining_actions and queue_depth <= 0 and not is_attack_scope_active():
 		_drain_action_queue()
@@ -330,12 +406,21 @@ func push_action_frame(frame: BattleActionFrame) -> bool:
 
 
 func resolve_effect_queue() -> void:
-	if queue_depth > 0 or is_attack_scope_active():
+	if queue_depth > 0 or is_attack_scope_active() or _is_suspended():
 		return
 	if queue_scopes.is_empty():
 		queue_scopes.append([])
+	if _resume_after_queue_first:
+		_resume_after_queue_first = false
+		_drain_after_current_effect_queue()
+		if _is_suspended():
+			return
 	_drain_current_effect_queue()
+	if _is_suspended():
+		return
 	_drain_after_current_effect_queue()
+	if _is_suspended():
+		return
 	if not is_draining_actions and not action_queue.is_empty():
 		_drain_action_queue()
 
@@ -356,7 +441,7 @@ func truncate_current_effect_queue(size: int) -> void:
 
 
 func _drain_action_queue() -> void:
-	if is_draining_actions or action_queue.is_empty():
+	if is_draining_actions or action_queue.is_empty() or _is_suspended():
 		return
 
 	is_draining_actions = true
@@ -367,7 +452,7 @@ func _drain_action_queue() -> void:
 
 
 func _continue_action_drain() -> void:
-	if not is_draining_actions or _has_pending_choice():
+	if not is_draining_actions or _is_suspended():
 		return
 	while not action_queue.is_empty():
 		if resolved_actions_in_pump >= MAX_ACTIONS_PER_PUMP:
@@ -399,7 +484,7 @@ func _continue_action_drain() -> void:
 		current_action_effect_count = 0
 		effect_limit_reached = false
 		current_action_id = 0
-	if _has_pending_choice():
+	if _is_suspended():
 		return
 	if controller != null:
 		controller._end_action_resolution()
@@ -409,22 +494,26 @@ func _continue_action_drain() -> void:
 		controller._notify_action_resolution_finished()
 
 
-func _enqueue(callback: Callable, args: Array, priority: int, label: String, context) -> void:
+func _enqueue(callback: Callable, args: Array, priority: int, label: String, context, duration: float = -1.0, trigger: bool = false) -> BattleResolutionEntry:
 	if not callback.is_valid():
-		return
+		return null
 	if not _can_enqueue_resolution_item():
-		return
+		return null
 
 	var queue := _get_current_effect_queue()
-	queue.append(BattleResolutionEntry.create(
+	var entry := timing.make_entry(
 		callback,
 		args,
 		priority,
 		queue_sequence,
 		label,
-		context
-	))
+		context,
+		duration,
+		trigger
+	)
+	queue.append(entry)
 	queue_sequence += 1
+	return entry
 
 
 func _resolve_action_frame(frame: BattleActionFrame) -> bool:
@@ -438,24 +527,30 @@ func _resolve_action_frame(frame: BattleActionFrame) -> bool:
 	current_frame_completion_notified = false
 	after_current_effect_queue.clear()
 	_push_effect_queue_scope()
-	enqueue_effect(
+	_enqueue(
 		frame.callback,
 		frame.args,
 		frame.priority,
 		frame.label,
-		frame.context
+		frame.context,
+		0.0,
+		frame.is_trigger
 	)
 	_drain_current_effect_queue()
-	if _has_pending_choice():
+	if _is_suspended():
 		return false
 	return _finish_current_action_frame(frame)
 
 
 func _resume_suspended_action() -> void:
-	if not is_draining_actions or not action_active or current_action_frame == null:
+	if not is_draining_actions or not action_active or current_action_frame == null or _is_suspended():
 		return
-	_drain_current_effect_queue()
-	if _has_pending_choice():
+	if _resume_after_queue_first:
+		_resume_after_queue_first = false
+		_drain_after_current_effect_queue()
+	else:
+		_drain_current_effect_queue()
+	if _is_suspended():
 		return
 	if not _finish_current_action_frame(current_action_frame):
 		return
@@ -468,25 +563,28 @@ func _resume_suspended_action() -> void:
 
 func _finish_current_action_frame(frame: BattleActionFrame) -> bool:
 	_drain_after_current_effect_queue()
-	if _has_pending_choice():
+	if _is_suspended():
 		return false
 	if not current_frame_after_callback_started and frame.after_callback.is_valid():
 		current_frame_after_callback_started = true
+		var after_entry := timing.make_entry(frame.after_callback, frame.after_args, 0, queue_sequence, frame.label, frame.context, 0.0, frame.is_trigger)
+		timing.enter(after_entry)
 		frame.after_callback.callv(frame.after_args)
+		timing.wait_after_effect(timing.leave(after_entry, _atomic_scope_active()))
 		_drain_current_effect_queue()
-		if _has_pending_choice():
+		if _is_suspended():
 			return false
 		_drain_after_current_effect_queue()
-		if _has_pending_choice():
+		if _is_suspended():
 			return false
 	if controller != null and not current_frame_ap_finalization_started:
 		current_frame_ap_finalization_started = true
 		controller._finalize_ap_action(frame, current_action_id)
 		_drain_current_effect_queue()
-		if _has_pending_choice():
+		if _is_suspended():
 			return false
 		_drain_after_current_effect_queue()
-		if _has_pending_choice():
+		if _is_suspended():
 			return false
 	if controller != null and not current_frame_completion_notified:
 		current_frame_completion_notified = true
@@ -500,13 +598,17 @@ func _finish_current_action_frame(frame: BattleActionFrame) -> bool:
 
 
 func _drain_after_current_effect_queue() -> void:
+	if _is_suspended():
+		return
 	while not after_current_effect_queue.is_empty():
 		var entry: BattleResolutionEntry = after_current_effect_queue.pop_front() as BattleResolutionEntry
 		_execute_effect_queue_entry(entry)
-		if _has_pending_choice():
+		if timing.is_waiting() and not _has_pending_choice():
+			_resume_after_queue_first = true
+		if _is_suspended():
 			return
 	_drain_current_effect_queue()
-	if _has_pending_choice():
+	if _is_suspended():
 		return
 
 
@@ -514,11 +616,15 @@ func _drain_current_effect_queue() -> void:
 	var queue := _get_current_effect_queue()
 	queue_depth += 1
 	while not queue.is_empty():
-		if _has_pending_choice():
+		if _is_suspended():
 			break
 		if effect_limit_reached:
-			queue.clear()
-			break
+			# 已开始的同步回调即使触发队列封顶也会完成其循环；拆分后的剩余步骤保留同一契约。
+			for index in range(queue.size() - 1, -1, -1):
+				if not (queue[index] as BattleResolutionEntry).inline_step:
+					queue.remove_at(index)
+			if queue.is_empty():
+				break
 		queue.sort_custom(Callable(self, "_compare_effect_queue_entries"))
 		var entry: BattleResolutionEntry = queue.pop_front() as BattleResolutionEntry
 		_execute_effect_queue_entry(entry)
@@ -526,14 +632,20 @@ func _drain_current_effect_queue() -> void:
 
 
 func _execute_effect_queue_entry(entry: BattleResolutionEntry) -> void:
-	if entry == null or not _record_effect_resolution():
+	# inline_step 只是已计数回调的拆分，不额外消耗规则的防循环额度。
+	if entry == null or (not entry.inline_step and not _record_effect_resolution()):
 		return
 	if not entry.callback.is_valid():
 		return
+	timing.enter(entry)
 	entry.callback.callv(entry.args)
+	timing.wait_after_effect(timing.leave(entry, _atomic_scope_active()))
+	effect_settled.emit()
 
 
 func _compare_effect_queue_entries(a: BattleResolutionEntry, b: BattleResolutionEntry) -> bool:
+	if a.inline_step != b.inline_step:
+		return a.inline_step
 	if a.priority == b.priority:
 		return a.order < b.order
 	return a.priority > b.priority

@@ -13,6 +13,12 @@ static func move_to_committed_cell(controller: BattleController, unit: BattleUni
 
 ## 规划与交互共用的只读路径查询，支持假想开场移动后的起点。
 static func query_path(controller: BattleController, unit: BattleUnitState, origin: Vector2i, destination: Vector2i, max_steps: int) -> Array[Vector2i]:
+	if controller != null and unit != null and controller.planning_queries != null:
+		return controller.planning_queries.path(controller, unit, origin, destination, max_steps)
+	return _query_path_uncached(controller, unit, origin, destination, max_steps)
+
+
+static func _query_path_uncached(controller: BattleController, unit: BattleUnitState, origin: Vector2i, destination: Vector2i, max_steps: int) -> Array[Vector2i]:
 	if controller == null or unit == null or not BattlePathfinder.can_land(controller, unit, destination):
 		return []
 	if origin != destination and not unit.can_start_voluntary_movement():

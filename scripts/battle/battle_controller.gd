@@ -26,6 +26,7 @@ const BattleTrapController = preload("res://scripts/battle/battle_trap_controlle
 
 signal log_message(message: String)
 signal state_changed
+signal effect_presented(event: BattleEffectEvent)
 signal basic_attack_triggered(context: Dictionary)
 signal equipment_switch_started(context: Dictionary)
 signal equipment_switched_out(context: Dictionary)
@@ -80,6 +81,7 @@ var action_resolution_active: bool = false
 var internal_action_submission_depth: int = 0
 var resolution_state_notification_active: bool = false
 var resolution_runner := BattleResolutionRunner.new()
+var planning_queries: BattlePlanningQueries # 仅 AI 同步查询作用域持有，不能跨行动保存。
 var druid_twin_spell_service := DruidTwinSpellService.new()
 var druid_element_rules := DruidElementRules.new()
 var druid_battle_rules := DruidBattleRules.new()
@@ -481,7 +483,7 @@ func _resolve_turn_start_action(unit: BattleUnitState) -> void:
 	_queue_global_effects("on_turn_start", unit)
 	unit.notify_equipment_turn_start({"controller": self, "phase": "turn_start"})
 	_apply_surface_turn_start(unit)
-	enqueue_effect(
+	resolution_runner.enqueue_trigger(
 		Callable(unit, "resolve_distortion_turn_start"),
 		[],
 		-70,
@@ -489,25 +491,25 @@ func _resolve_turn_start_action(unit: BattleUnitState) -> void:
 		{"unit": unit, "phase": "distortion_turn_start"}
 	)
 	if not (unbound_skip_enemy_pending and unit.faction == BattleUnitState.Faction.ENEMY):
-		enqueue_effect(
+		resolution_runner.enqueue_trigger(
 			Callable(unit, "notify_draw_phase_before"),
 			[{"controller": self, "phase": "draw_phase_before", "draw_source": "draw_phase"}],
 			-80,
 			"%s 抽牌阶段前" % unit.get_display_name()
 		)
-		enqueue_effect(
+		resolution_runner.enqueue_trigger(
 			Callable(self, "_resolve_draw_phase"),
 			[unit],
 			-90,
 			"%s 抽牌阶段" % unit.get_display_name()
 		)
-		enqueue_effect(
+		resolution_runner.enqueue_trigger(
 			Callable(self, "_resolve_warlock_corruption"),
 			[unit],
 			-95,
 			"%s 腐化" % unit.get_display_name()
 		)
-		enqueue_effect(
+		resolution_runner.enqueue_trigger(
 			Callable(self, "_resolve_distortion_post_draw"),
 			[unit],
 			-100,
@@ -693,7 +695,7 @@ func _resolve_turn_end_action(unit: BattleUnitState) -> void:
 	unit.current_ap = 0
 	_queue_unit_status_effects("on_turn_end", unit)
 	_queue_global_effects("on_turn_end", unit)
-	enqueue_effect(
+	resolution_runner.enqueue_trigger(
 		Callable(unit, "notify_zone_turn_end"),
 		[{"controller": self, "unit": unit, "phase": "turn_end"}],
 		-90,
@@ -701,7 +703,7 @@ func _resolve_turn_end_action(unit: BattleUnitState) -> void:
 	)
 	unit.notify_equipment_turn_end({"controller": self, "phase": "turn_end"})
 	_resolve_ranger_turn_end(unit)
-	enqueue_effect(
+	resolution_runner.enqueue_trigger(
 		Callable(unit, "exile_expiring_temporary_cards"),
 		[self],
 		-100,
@@ -1070,7 +1072,8 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 		[frame, context_dict],
 		CARD_EFFECT_CONTINUATION_PRIORITY,
 		"%s 支付后效果" % frame.card.card_name,
-		context_dict
+		context_dict,
+		0.0
 	)
 
 
@@ -1147,7 +1150,7 @@ func _execute_paid_card_effect(frame: BattleCardFrame, context_dict: Dictionary)
 	for duplicate_target in duplicate_targets:
 		var duplicate_context := context_dict.duplicate(true)
 		duplicate_context["equipment_duplicate"] = true
-		enqueue_effect(
+		enqueue_trigger(
 			Callable(frame.card, "play"),
 			[duplicate_context, [duplicate_target]],
 			(frame.card.effect.effect_priority if frame.card.effect != null else 0) - 100,
@@ -1458,6 +1461,7 @@ func _resolve_basic_attack_action(attacker: BattleUnitState, target: BattleUnitS
 	_close_ranger_combo_window(attacker)
 	attacker.current_ap -= config.basic_attack_ap_cost
 	_record_action_ap_spent(attacker, config.basic_attack_ap_cost)
+	resolution_runner.timing.mark_primary_effect()
 	perform_strike(attacker, target, null, "普通攻击", equipment_slot)
 	state_changed.emit()
 	_check_battle_end()
@@ -1513,6 +1517,7 @@ func _resolve_basic_attack_object_action(
 	_close_ranger_combo_window(attacker)
 	attacker.current_ap -= config.basic_attack_ap_cost
 	_record_action_ap_spent(attacker, config.basic_attack_ap_cost)
+	resolution_runner.timing.mark_primary_effect()
 	perform_object_strike_with_modifier(
 		attacker,
 		target,
@@ -2628,6 +2633,14 @@ func consume_ranger_stealth_for_attack(unit: BattleUnitState, override_multiplie
 	return multiplier
 
 
+# 只读查询已抵消的整次行动；零伤害表现不能为查询再消费潜行或反制。
+func is_hostile_action_cancelled(source: BattleUnitState, target: BattleUnitState) -> bool:
+	if source == null or target == null or source.faction == target.faction:
+		return false
+	var action_id := get_current_action_id()
+	return action_id > 0 and stealth_cancelled_actions.has("%d:%d" % [action_id, target.unit_id])
+
+
 func should_cancel_hostile_effect(source: BattleUnitState, target: BattleUnitState, effect_kind: String = "效果", source_card: CardData = null) -> bool:
 	if source == null or target == null or source.faction == target.faction:
 		return false
@@ -2640,7 +2653,7 @@ func should_cancel_hostile_effect(source: BattleUnitState, target: BattleUnitSta
 				"damage_type": source_card.damage_type,
 				"distortion_field": "empty_eye",
 			})
-			enqueue_effect(
+			resolution_runner.enqueue_trigger(
 				Callable(self, "apply_damage"),
 				[source, target, maxi(0, backlash), "空目反噬", {
 					"source_card": source_card,
@@ -2657,7 +2670,7 @@ func should_cancel_hostile_effect(source: BattleUnitState, target: BattleUnitSta
 		return false
 	var action_id := get_current_action_id()
 	var key := "%d:%d" % [action_id, target.unit_id]
-	if action_id > 0 and stealth_cancelled_actions.has(key):
+	if is_hostile_action_cancelled(source, target):
 		return true
 	if not target.is_stealthed():
 		return false
@@ -3284,13 +3297,17 @@ func apply_object_damage(
 	if target == null:
 		return 0
 	notify_object_attacked(source, target, metadata)
-	if not target.can_be_damaged() or amount <= 0:
+	if not target.can_be_damaged():
+		return 0
+	if amount <= 0:
+		BattleEffectEvent.publish_damage(self, source, target, 0, metadata)
 		return 0
 	var before := target.current_health
 	target.current_health = maxi(0, target.current_health - amount)
 	var actual := before - target.current_health
 	if actual <= 0:
 		return 0
+	BattleEffectEvent.publish_damage(self, source, target, actual, metadata)
 	var source_name := source.get_display_name() if source != null else "\u73af\u5883"
 	_emit_log("%s \u5bf9 %s \u9020\u6210 %d \u70b9%s\u3002" % [
 		source_name,
@@ -3310,7 +3327,7 @@ func apply_object_damage(
 		var action_id := get_current_action_id()
 		if action_id <= 0:
 			action_id = -target.object_id - 1
-		enqueue_effect(
+		resolution_runner.enqueue_trigger(
 			Callable(self, "_resolve_battle_object_destruction"),
 			[target, source_cell, action_id],
 			-30,
@@ -3497,7 +3514,7 @@ func _resolve_ranger_turn_end(unit: BattleUnitState) -> void:
 func _queue_ranger_combo_reward(unit: BattleUnitState, threshold: int) -> void:
 	match threshold:
 		2:
-			enqueue_effect(Callable(unit, "draw_cards"), [1, rng, {"controller": self, "reason": "ranger_combo_2"}], 0, "连击2：抽牌")
+			resolution_runner.enqueue_trigger(Callable(unit, "draw_cards"), [1, rng, {"controller": self, "reason": "ranger_combo_2"}], 0, "连击2：抽牌")
 		4:
 			var existing := unit.get_status("ranger_turn_damage_bonus")
 			if existing != null:
@@ -3511,9 +3528,9 @@ func _queue_ranger_combo_reward(unit: BattleUnitState, threshold: int) -> void:
 			move_status.discount_amount = 1
 			unit.add_status(move_status)
 		8:
-			enqueue_effect(Callable(self, "enter_ranger_stealth"), [unit, "连击潜行"], 0, "连击8：潜行")
+			resolution_runner.enqueue_trigger(Callable(self, "enter_ranger_stealth"), [unit, "连击潜行"], 0, "连击8：潜行")
 		10:
-			enqueue_effect(Callable(self, "_grant_ranger_finisher"), [unit], 0, "连击10：猎杀时刻")
+			resolution_runner.enqueue_trigger(Callable(self, "_grant_ranger_finisher"), [unit], 0, "连击10：猎杀时刻")
 
 
 func _grant_ranger_finisher(unit: BattleUnitState) -> void:
@@ -3531,6 +3548,8 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	if target == null or not target.is_alive():
 		return 0
 	if amount <= 0:
+		if not is_hostile_action_cancelled(source, target):
+			BattleEffectEvent.publish_damage(self, source, target, 0, metadata)
 		return 0
 
 	var source_card := metadata.get("source_card") as CardData
@@ -3544,6 +3563,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 			target = redirected_target
 			amount = maxi(0, amount - int(redirect.get("reduction", 0)))
 			if amount <= 0:
+				BattleEffectEvent.publish_damage(self, source, target, 0, metadata, true)
 				return 0
 	var adjusted_amount := amount
 	var damage_context := DamageContext.create(self, source, target, adjusted_amount, label)
@@ -3556,6 +3576,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	damage_context.metadata["danger_scaled"] = source != null and source.enemy_state != null and source.enemy_state.danger_damage_bonus_percent > 0
 	target.modify_incoming_damage(damage_context)
 	if damage_context.prevented:
+		BattleEffectEvent.publish_damage(self, source, target, 0, metadata, true)
 		return 0
 	if target.has_method("get_damage_reduction"):
 		var reduction := target.get_damage_reduction({
@@ -3572,9 +3593,11 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 		else:
 			damage_context.amount += -reduction
 		if damage_context.prevented:
+			BattleEffectEvent.publish_damage(self, source, target, 0, metadata, true)
 			return 0
 	_process_before_damage(target, damage_context)
 	if damage_context.prevented:
+		BattleEffectEvent.publish_damage(self, source, target, 0, metadata, true)
 		return 0
 	var is_environmental := bool(metadata.get("environmental", false))
 	if bool(damage_context.metadata.get("converted_to_status", false)):
@@ -3593,6 +3616,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	var health_floor := target.get_lethal_health_floor(lethal_context)
 	target.set_current_health(maxi(health_floor, health_before - damage_context.amount))
 	var actual := health_before - target.get_current_health()
+	BattleEffectEvent.publish_damage(self, source, target, actual, metadata)
 	if actual > 0 and target.is_curse_proxy and target.curse_proxy_mirrors_damage and target.curse_proxy_owner != null:
 		lose_life(target, target.curse_proxy_owner, actual, "活根伤害转移", {"curse_source": true})
 	var source_name := "效果"
@@ -3617,7 +3641,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 			var backlash_key := "ranger_blaze_backlash_%d" % get_current_action_id()
 			if not source.battle_action_flags.has(backlash_key):
 				source.battle_action_flags[backlash_key] = true
-				enqueue_effect(Callable(self, "apply_damage"), [null, source, 1, "烈焰反噬", {"environmental": true}], -10, "烈焰反噬")
+				resolution_runner.enqueue_trigger(Callable(self, "apply_damage"), [null, source, 1, "烈焰反噬", {"environmental": true}], -10, "烈焰反噬")
 	if actual > 0:
 		target.notify_life_lost(actual, event_context.merged({"is_damage": true}))
 		target.notify_after_damage_taken(event_context)
@@ -4511,14 +4535,14 @@ func _equipment_slot_label(slot: String) -> String:
 			return "装备栏"
 
 
-func enqueue_effect(callback: Callable, args: Array = [], priority: int = 0, label: String = "", context = null) -> void:
-	resolution_runner.enqueue_effect(callback, args, priority, label, context)
+func enqueue_effect(callback: Callable, args: Array = [], priority: int = 0, label: String = "", context = null, resolution_time: float = -1.0) -> void:
+	resolution_runner.enqueue_effect(callback, args, priority, label, context, resolution_time)
 
 
 func enqueue_trigger(callback: Callable, args: Array = [], priority: int = 0, label: String = "", context = null) -> void:
 	if get_current_action_id() <= 0:
 		if callback.is_valid():
-			callback.callv(args)
+			resolution_runner.invoke_trigger(callback, args)
 		return
 	resolution_runner.enqueue_trigger(callback, args, priority, label, context)
 
@@ -4598,7 +4622,7 @@ func _is_turn_action_execution_valid(unit: BattleUnitState) -> bool:
 
 
 func is_resolving_actions() -> bool:
-	return action_resolution_active or resolution_runner.is_draining_actions
+	return action_resolution_active or resolution_runner.is_draining_actions or resolution_runner.timing.is_waiting()
 
 
 func _begin_action_resolution() -> void:
@@ -4785,7 +4809,7 @@ func _queue_global_effects(callback_name: String, unit: BattleUnitState = null) 
 			"scene_prototype": scene_prototype,
 			"unit": unit,
 		}
-		enqueue_effect(
+		resolution_runner.enqueue_trigger(
 			Callable(effect, callback_name),
 			[context],
 			_get_effect_priority(effect),
@@ -4807,7 +4831,7 @@ func _queue_unit_status_effects(callback_name: String, unit: BattleUnitState) ->
 			"unit": unit,
 			"status": status,
 		}
-		enqueue_effect(
+		resolution_runner.enqueue_trigger(
 			Callable(status, callback_name),
 			[unit, context],
 			_get_effect_priority(status),
@@ -4828,7 +4852,7 @@ func queue_status_event(status: StatusEffect, callback_name: String, unit: Battl
 		event_context["controller"] = self
 		event_context["unit"] = unit
 		event_context["status"] = status
-	enqueue_effect(
+	resolution_runner.enqueue_trigger(
 		Callable(status, callback_name),
 		[unit, event_context],
 		_get_effect_priority(status),
@@ -4871,7 +4895,7 @@ func _process_before_damage(target: BattleUnitState, damage_context: DamageConte
 	for status in statuses:
 		if status == null or not status.has_method("on_before_damage"):
 			continue
-		status.on_before_damage(target, damage_context)
+		resolution_runner.invoke_trigger(Callable(status, "on_before_damage"), [target, damage_context])
 		if damage_context.prevented:
 			break
 

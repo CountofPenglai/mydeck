@@ -7,6 +7,8 @@ var prompt := ""
 var continuation: Callable
 var candidates: Array = []
 var target_filter: Callable
+var resolution_is_trigger := false
+var resolution_time := 0.25
 
 func get_live_targets() -> Array[BattleUnitState]:
 	var result: Array[BattleUnitState] = []

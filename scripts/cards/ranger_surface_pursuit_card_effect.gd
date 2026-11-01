@@ -58,3 +58,7 @@ func _has_melee_component(user: BattleUnitState) -> bool:
 		return false
 	var equipment := user.character_state.get_equipment_for_attack_slot(WEAPON_SLOT, user.get_active_weapon_face_index())
 	return equipment != null and equipment.range_type == EquipmentData.WeaponRangeType.MELEE
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, targets: Array = []) -> bool:
+	return not targets.is_empty() and targets[0] is BattleUnitState

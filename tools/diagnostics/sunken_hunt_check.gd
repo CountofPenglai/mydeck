@@ -4,6 +4,7 @@ var failures := 0
 
 func _ready() -> void:
 	_test_flexible_followups()
+	_test_projected_pull_target()
 	var c := EnemyReworkFixture.create([&"drowned_hunter", &"sunken_anchor"])
 	var hunter := c.enemy_units[0]
 	var anchor := c.enemy_units[1]
@@ -87,3 +88,39 @@ func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("SUNKEN_HUNT: FAIL " + label)
+
+# 从移动后的起点预演牵引，必须保留真正能把目标拉入伙伴预警区的候选。
+func _test_projected_pull_target() -> void:
+	var c := EnemyReworkFixture.create([&"drowned_hunter", &"sunken_anchor"])
+	var hunter := c.enemy_units[0]
+	var anchor := c.enemy_units[1]
+	var a := c.player_units[0]
+	var b := c.player_units[1]
+	hunter.set_hex_cell(Vector2i(1, 4), c.map_data)
+	anchor.set_hex_cell(Vector2i(4, 6), c.map_data)
+	a.set_hex_cell(Vector2i(7, 4), c.map_data)
+	b.is_deployed = true
+	b.set_hex_cell(Vector2i(3, 4), c.map_data)
+	c.player_units.assign([a, b])
+	c.units.assign([hunter, anchor, a, b])
+	var p := EnemyIntentPlan.new()
+	p.configure_scheme([2, 3], [3, 1], 1, 1, &"anchor_slam_followup")
+	p.declarations.clear()
+	for step in ChapterOneIntentSchemeCatalog.find(&"anchor_slam_followup").steps:
+		p.declarations.append(EnemySpecialSchemeProof.declaration(step))
+	p.declarations[0].target_cells = [Vector2i(4, 4)]
+	anchor.enemy_state.intent_plan = p
+	var d := EnemySpecialSchemeProof.declaration(ChapterOneIntentSchemeCatalog.find(&"hunter_pull_followup").steps[0])
+	hunter.hand.assign([CardRegistry.get_card(CardIds.ENEMY_HUNTER_PULL)])
+	var before := [hunter.cell, hunter.current_ap, c.rng.state]
+	var actions := EnemyGenericIntentRules.actions(c, hunter, d, 2, Vector2i(5, 4))
+	var selected := EnemyTargetSelectionService.select_action(c, hunter, actions)
+	_check(selected != null and selected.targets[0] == b, "projected pull chooses target landing inside slam area")
+	_check(before == [hunter.cell, hunter.current_ap, c.rng.state], "projected target selection remains read-only")
+	# 没有协同加值的普通攻击，也必须按预演起点比较目标距离。
+	for action in actions:
+		action.card = null
+		action.kind = EnemyIntentAction.Kind.BASIC_ATTACK
+		action.evaluation_origin = Vector2i(6, 4)
+	selected = EnemyTargetSelectionService.select_action(c, hunter, actions)
+	_check(selected != null and selected.targets[0] == a, "ordinary attack target distance uses projected origin")

@@ -31,3 +31,7 @@ func _resolve_upright_choice(selected: Array[CardData], context: Dictionary, con
 
 func _is_upright(context: Dictionary) -> bool:
 	return int(context.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.UPRIGHT
+
+
+func uses_queued_resolution_steps(context: Dictionary = {}, _targets: Array = []) -> bool:
+	return _is_upright(context)

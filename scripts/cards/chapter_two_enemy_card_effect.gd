@@ -22,6 +22,12 @@ enum Kind {
 @export var kind: int = Kind.FORMATION_ADVANCE
 
 
+func get_strike_motion() -> int:
+	if strike_motion == -1 and kind in [Kind.COORDINATED_THRUST, Kind.FORTRESS_VOLLEY, Kind.AIMED_SHOT]:
+		return BattleStrikeFeedback.Motion.THRUST
+	return strike_motion
+
+
 func can_play(context: Dictionary = {}) -> bool:
 	var user := context.get("user") as BattleUnitState
 	return user != null and user.faction == BattleUnitState.Faction.ENEMY
@@ -109,6 +115,10 @@ func _context(controller: BattleController, user: BattleUnitState, card: CardDat
 func _deal_typed_damage(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, base: int, damage_type: int, label: String) -> int:
 	if target == null:
 		return 0
+	var damage_metadata := {"source_card": card, "resolved_damage_type": damage_type}
+	var motion := get_strike_motion()
+	if motion != BattleStrikeFeedback.Motion.AUTO:
+		damage_metadata["strike_motion"] = motion
 	if user.enemy_state != null and user.enemy_state.enemy_data != null \
 			and user.enemy_state.enemy_data.archetype_id == &"corrupt_heart_veil" \
 			and int(user.enemy_state.runtime_state.get("phase", 1)) == 1:
@@ -123,11 +133,7 @@ func _deal_typed_damage(controller: BattleController, user: BattleUnitState, tar
 				"target": expanded_target,
 				"resolved_damage_type": damage_type,
 			})
-			var dealt := controller.apply_damage(user, expanded_target, base + expanded_bonus, label, {
-				"source_card": card,
-				"resolved_damage_type": damage_type,
-				"veil_outer_expansion": true,
-			})
+			var dealt := controller.apply_damage(user, expanded_target, base + expanded_bonus, label, damage_metadata.merged({"veil_outer_expansion": true}))
 			if dealt > 0:
 				expanded_target.gain_curse_wave(2, {"controller": controller, "reason": "veil_outer_expansion"})
 				total_dealt += dealt
@@ -138,10 +144,7 @@ func _deal_typed_damage(controller: BattleController, user: BattleUnitState, tar
 		"target": target,
 		"resolved_damage_type": damage_type,
 	})
-	return controller.apply_damage(user, target, base + bonus, label, {
-		"source_card": card,
-		"resolved_damage_type": damage_type,
-	})
+	return controller.apply_damage(user, target, base + bonus, label, damage_metadata)
 
 
 func _move_toward(controller: BattleController, user: BattleUnitState, target: BattleUnitState, distance: int) -> void:

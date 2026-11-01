@@ -67,7 +67,8 @@ static func choose_action(controller: BattleController, unit: BattleUnitState, c
 	var d := EnemyIntentDeclaration.new()
 	d.mode = EnemyIntentDeclaration.Mode.NORMAL
 	d.category = category
-	return EnemyTargetSelectionService.select_action(controller, unit, EnemyGenericIntentRules.actions(controller, unit, d, mini(unit.current_ap, ap_budget), unit.cell, {"combo_tags": combo_tags}))
+	return BattlePlanningQueries.evaluate(controller, func() -> EnemyIntentAction:
+		return EnemyTargetSelectionService.select_action(controller, unit, EnemyGenericIntentRules.actions(controller, unit, d, mini(unit.current_ap, ap_budget), unit.cell, {"combo_tags": combo_tags})))
 
 
 static func has_legal_action(

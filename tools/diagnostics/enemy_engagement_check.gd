@@ -10,6 +10,7 @@ func _ready() -> void:
 	_test_existing_attack()
 	_test_move_into_attack()
 	_test_exceptions()
+	_test_detour_cap()
 	print("ENEMY_ENGAGEMENT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(failures)
 
@@ -127,3 +128,20 @@ func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("ENEMY_ENGAGEMENT: FAIL " + label)
+
+# 前两步只能绕障、尚未缩短距离时，不能借旧前压兜底花费全部4 AP。
+func _test_detour_cap() -> void:
+	var c := _fixture(true)
+	var u := c.enemy_units[0]
+	var p := _plan(u)
+	c.config.base_move_cells_per_ap = 1
+	c.config.agility_per_move_cell = 0
+	c.map_data.layout_rows = PackedStringArray(["###########", "#.#######.#", "#.#######.#", "#.........#", "###########"])
+	c.map_data.rebuild_layout_geometry()
+	c.surface_state.setup(c.map_data)
+	u.set_hex_cell(Vector2i(1, 1), c.map_data)
+	c.player_units[0].set_hex_cell(Vector2i(9, 1), c.map_data)
+	var before := u.current_ap
+	var move := EnemyOpeningMovementPlanner.choose(c, u, p)
+	_check(move == null or move.ap_cost <= 2, "detour never bypasses two AP approach cap")
+	_check(u.current_ap == before, "detour evaluation does not change actual AP")

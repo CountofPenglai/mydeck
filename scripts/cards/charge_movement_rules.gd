@@ -3,6 +3,14 @@ class_name ChargeMovementRules
 
 # 共享冲锋几何：目标半径与路径步数分别受限；预览只读，不搬动真实单位。
 static func get_legal_landings(context: Dictionary, target: BattleUnitState, target_radius: int) -> Array[Vector2i]:
+	var controller := context.get("controller") as BattleController
+	if controller != null and controller.planning_queries != null:
+		return controller.planning_queries.landing_cells(&"charge", context, [target], target_radius,
+			func() -> Array[Vector2i]: return _collect_legal_landings(context, target, target_radius))
+	return _collect_legal_landings(context, target, target_radius)
+
+
+static func _collect_legal_landings(context: Dictionary, target: BattleUnitState, target_radius: int) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	var c := context.get("controller") as BattleController
 	var u := context.get("user") as BattleUnitState

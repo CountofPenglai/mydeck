@@ -167,6 +167,9 @@ func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Ar
 func play(context: Dictionary = {}, targets: Array = []) -> void:
 	if effect == null:
 		return
+	var controller := context.get("controller") as BattleController
+	if controller != null:
+		controller.resolution_runner.timing.configure_card(effect, context, targets)
 
 	var unit_targets: Array = []
 	for target in targets:

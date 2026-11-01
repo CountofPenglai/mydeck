@@ -1,6 +1,10 @@
 extends EnemyBasicStrikeEffect
 class_name EnemyHookThrustEffect
 
+
+func get_strike_motion() -> int:
+	return BattleStrikeFeedback.Motion.THRUST if strike_motion == -1 else strike_motion
+
 ## 拉动以正数实际伤害为门槛；完整攻击后重新检查目标存活。
 func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var c := context.get("controller") as BattleController

@@ -9,6 +9,14 @@ func can_pay_play_cost(context: Dictionary = {}) -> bool:
 	return context.get("landing_cell") is Vector2i
 
 func get_landing_target_cells(context: Dictionary = {}, _targets: Array = []) -> Array[Vector2i]:
+	var controller := context.get("controller") as BattleController
+	if controller != null and controller.planning_queries != null:
+		return controller.planning_queries.landing_cells(&"retreat_shot", context, _targets, 2,
+			func() -> Array[Vector2i]: return _collect_landing_target_cells(context))
+	return _collect_landing_target_cells(context)
+
+
+func _collect_landing_target_cells(context: Dictionary) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	var c := context.get("controller") as BattleController
 	var u := context.get("user") as BattleUnitState

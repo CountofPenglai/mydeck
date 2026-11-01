@@ -134,3 +134,7 @@ func _legal_landing_cells(
 		return a.x < b.x if a.x != b.x else a.y < b.y
 	)
 	return result
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

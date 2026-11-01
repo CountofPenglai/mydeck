@@ -77,6 +77,7 @@ func _play_whirlwind(context: Dictionary, controller: BattleController, user: Ba
 		equipment_slot
 	)
 
+	controller.resolution_runner.timing.begin_group()
 	for target in targets:
 		controller.enqueue_effect(
 			Callable(controller, "perform_strike_with_modifier"),
@@ -103,3 +104,8 @@ func _play_whirlwind(context: Dictionary, controller: BattleController, user: Ba
 			"\u56de\u65cb\u65a9\uff1a\u5bf9\u8c61\u6253\u51fb",
 			context
 		)
+	controller.resolution_runner.timing.end_group()
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

@@ -31,3 +31,7 @@ func _stun(controller: BattleController, target: BattleUnitState) -> void:
 	status.stacks = stun_stacks
 	target.add_status(status)
 	controller._emit_log("%s 获得 %d 层眩晕。" % [target.get_display_name(), stun_stacks])
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

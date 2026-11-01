@@ -27,19 +27,25 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	if target == null:
 		return
 
+	var steps: Array[Callable] = []
 	for strike_index in range(strike_count):
-		if not target.is_alive():
-			break
-		controller.perform_strike_with_options(
-			user,
-			target,
-			card,
-			0,
-			1.0,
-			"三相解剖（%d/%d）" % [strike_index + 1, strike_count],
-			DAGGER_SLOT,
-			{"primary_base_damage_override": replacement_base_damage}
-		)
+		steps.append(Callable(self, "_resolve_strike").bind(controller, user, target, card, strike_index))
+	controller.resolution_runner.enqueue_inline_steps(steps, "三相解剖：连续打击", context)
+
+
+func _resolve_strike(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, strike_index: int) -> void:
+	if not user.is_alive() or not target.is_alive():
+		controller.resolution_runner.timing.skip_current_interval()
+		return
+	controller.perform_strike_with_options(
+		user, target, card, 0, 1.0,
+		"三相解剖（%d/%d）" % [strike_index + 1, strike_count],
+		DAGGER_SLOT, {"primary_base_damage_override": replacement_base_damage}
+	)
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true
 
 
 func _has_dagger(user: BattleUnitState) -> bool:

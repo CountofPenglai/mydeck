@@ -104,3 +104,7 @@ func _selected_card(context: Dictionary) -> CardData:
 		return null
 	var value: Variant = (raw as Array)[0]
 	return value as CardData if value is CardData else null
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

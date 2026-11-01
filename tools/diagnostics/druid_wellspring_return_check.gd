@@ -374,6 +374,8 @@ func _test_mounted_unit_choice_successor_and_navigation() -> void:
 	_expect(BattleNavigationGuard.check(controller, false).get("ok", true) == false, "navigation stays blocked while a successor target choice is pending")
 	if popup != null:
 		popup.call("_submit", null)
+	# 选择可在前一效果的展示间隔内提交；结束须等该间隔完成。
+	controller.resolution_runner.advance_presentation(0.25)
 	await get_tree().process_frame
 	_expect(not controller.resolution_runner.has_pending_unit_target_choice() and not controller.is_resolving_actions(), "stopping the successor choice completes its action")
 	_expect(BattleNavigationGuard.check(controller, false).get("ok", false), "navigation unblocks only after all target choices and action finalization finish")

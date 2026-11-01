@@ -3,6 +3,10 @@ class_name EnemyOpeningMovementPlanner
 
 # 执行回合临场规划一次基础移动。按整套独立预算评估行动机会，不预设某张位移牌必出。
 static func choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, diagnostics: Dictionary = {}) -> EnemyIntentAction:
+	return BattlePlanningQueries.evaluate(c, func() -> EnemyIntentAction: return _choose(c, u, p, diagnostics))
+
+
+static func _choose(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, diagnostics: Dictionary) -> EnemyIntentAction:
 	var special := ChapterOneIntentSchemeCatalog.find(p.scheme_id)
 	if special != null:
 		return _choose_special(c, u, p, special, diagnostics)
@@ -189,6 +193,8 @@ static func _choose_simple_fallback(c: BattleController, u: BattleUnitState, _p:
 		var approach := EnemyEngagementRules.choose(c, u, search.known_landings(EnemyEngagementRules.MAX_APPROACH_AP), search.known_cost, search.reference_distance)
 		if not approach.is_empty():
 			return {"found": true, "cell": approach.cell, "move_ap": approach.cost, "path": search.path_to(approach.cell), "strategy": &"approach"}
+		# 无可支付攻击时，接敌分支到此结束；不能再落入旧前压逻辑花完剩余AP。
+		return current
 	var tags := EnemyTendencyRules.tags(u)
 	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
 	var press := ranged and tags.has("ranged_press")

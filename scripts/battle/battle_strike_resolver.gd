@@ -74,6 +74,7 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 		"strike": true,
 		"range_type": profile.primary_range_type,
 		"equipment_slot": equipment_slot,
+		"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.primary_equipment, profile.primary_range_type),
 		"source_card": source,
 		"ignore_ranged_surface_reduction": bool(options.get("ignore_ranged_surface_reduction", false)),
 		"ignore_armor": bool(profile_context.get("ignore_armor", false)),
@@ -91,6 +92,7 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 			"strike": true,
 			"range_type": profile.primary_range_type,
 			"equipment_slot": "off",
+			"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.offhand_equipment, profile.primary_range_type),
 			"source_card": source,
 			"ignore_ranged_surface_reduction": bool(options.get("ignore_ranged_surface_reduction", false)),
 		})
@@ -122,9 +124,9 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	}
 	trigger_context.merge(profile_context)
 	attacker.notify_after_strike(trigger_context)
-	controller.resolve_ranger_after_strike(trigger_context)
-	controller.druid_element_rules.resolve_after_strike(attacker, target, trigger_context)
-	controller.druid_battle_rules.notify_strike_finished(attacker, target, trigger_context)
+	controller.resolution_runner.invoke_trigger(Callable(controller, "resolve_ranger_after_strike"), [trigger_context])
+	controller.resolution_runner.invoke_trigger(Callable(controller.druid_element_rules, "resolve_after_strike"), [attacker, target, trigger_context])
+	controller.resolution_runner.invoke_trigger(Callable(controller.druid_battle_rules, "notify_strike_finished"), [attacker, target, trigger_context])
 	controller.enqueue_trigger(Callable(controller, "_emit_basic_attack_trigger"), [trigger_context], 0, "普通攻击触发", trigger_context)
 	return actual_damage
 
@@ -183,6 +185,7 @@ func perform_object_strike_with_modifier(
 			"strike": true,
 			"range_type": profile.primary_range_type,
 			"equipment_slot": equipment_slot,
+			"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.primary_equipment, profile.primary_range_type),
 			"source_cell": attacker.cell,
 			"source_card": source,
 		}
@@ -210,6 +213,7 @@ func perform_object_strike_with_modifier(
 				"strike": true,
 				"range_type": profile.primary_range_type,
 				"equipment_slot": "off",
+				"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.offhand_equipment, profile.primary_range_type),
 				"source_cell": attacker.cell,
 				"source_card": source,
 			}
@@ -245,7 +249,7 @@ func perform_object_strike_with_modifier(
 	}
 	trigger_context.merge(profile_context)
 	attacker.notify_after_strike(trigger_context)
-	controller.resolve_ranger_after_strike(trigger_context)
+	controller.resolution_runner.invoke_trigger(Callable(controller, "resolve_ranger_after_strike"), [trigger_context])
 	controller.druid_element_rules.resolve_after_strike(attacker, null, trigger_context)
 	controller.enqueue_trigger(
 		Callable(controller, "_emit_basic_attack_trigger"),

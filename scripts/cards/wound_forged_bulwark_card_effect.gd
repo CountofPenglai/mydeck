@@ -44,6 +44,7 @@ func _play_momentum(controller: BattleController, user: BattleUnitState, context
 	})
 	var targets := controller.get_units_in_range(user, effect_range, BattleController.UnitFilter.OPPONENTS)
 	controller._emit_log("%s 摧毁 %d 护甲，释放伤铸冲击。" % [user.get_display_name(), destroyed])
+	controller.resolution_runner.timing.begin_group()
 	for target in targets:
 		controller.enqueue_effect(
 			Callable(controller, "apply_damage"),
@@ -60,3 +61,8 @@ func _play_momentum(controller: BattleController, user: BattleUnitState, context
 			"\u4f24\u94f8\u58c1\u5792\uff1a\u5bf9\u8c61\u4f24\u5bb3",
 			context
 		)
+	controller.resolution_runner.timing.end_group()
+
+
+func uses_queued_resolution_steps(context: Dictionary = {}, _targets: Array = []) -> bool:
+	return int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) == CardEnums.CardPlayMode.MOMENTUM

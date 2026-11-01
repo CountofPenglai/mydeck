@@ -43,15 +43,18 @@ func on_turn_end(_context: Dictionary = {}, enemy_state = null) -> void:
 		EnemyIntentExecutor.complete_pending(unit)
 
 
-func _execute_action(controller: BattleController, unit: BattleUnitState, action: EnemyIntentAction) -> bool:
-	if action == null or not action.is_valid():
+func _execute_action(controller: BattleController, unit: BattleUnitState, action: EnemyIntentAction, budget: int = -1) -> bool:
+	# 开场移动及外部提交也经过真实AP检查，不能只信任意图规划时的报价。
+	if not EnemyActionRules.prepare(controller, unit, action, budget):
 		return false
 	match action.kind:
 		EnemyIntentAction.Kind.CARD:
 			if not unit.hand.has(action.card) or not controller._targets_are_valid(unit, action.card, action.targets, false, "", CardEnums.CardPlayMode.NORMAL, action.play_context):
 				return false
-			unit.enemy_state.remember_seen_card(action.card)
-			return controller.play_card(unit, action.card, action.targets, action.play_context)
+			var started := controller.play_card(unit, action.card, action.targets, action.play_context)
+			if started:
+				unit.enemy_state.remember_seen_card(action.card)
+			return started
 		EnemyIntentAction.Kind.BASIC_ATTACK:
 			var target = action.targets[0]
 			return controller.basic_attack(unit, target) if target is BattleUnitState else controller.basic_attack_object(unit, target as BattleObjectState)
@@ -63,19 +66,22 @@ func _execute_action(controller: BattleController, unit: BattleUnitState, action
 func _execute_step(controller: BattleController, unit: BattleUnitState, step: Dictionary) -> bool:
 	match str(step.get("type", "")):
 		"card":
-			var card := step.get("card") as CardData
-			if card == null or not unit.hand.has(card):
-				return false
-			var targets: Array = step.get("targets", [])
-			if not controller._targets_are_valid(unit, card, targets, false):
-				return false
-			unit.enemy_state.remember_seen_card(card)
-			return controller.play_card(unit, card, targets)
+			var action := EnemyIntentAction.new()
+			action.card = step.get("card") as CardData
+			action.targets = step.get("targets", [])
+			return _execute_action(controller, unit, action)
 		"basic_attack":
 			var target := _find_unit(controller, int(step.get("target_id", -1)))
-			return controller.basic_attack(unit, target) if target != null else false
+			var action := EnemyIntentAction.new()
+			action.kind = EnemyIntentAction.Kind.BASIC_ATTACK
+			action.targets = [target]
+			return _execute_action(controller, unit, action)
 		"move":
-			return controller.move_unit_to_cell(unit, step.get("cell", BattleHexGrid.INVALID_CELL))
+			var action := EnemyIntentAction.new()
+			action.kind = EnemyIntentAction.Kind.MOVE
+			action.cell = step.get("cell", BattleHexGrid.INVALID_CELL)
+			action.path = controller.get_movement_path(unit, action.cell)
+			return _execute_action(controller, unit, action)
 		"switch":
 			return EnemyRuleDispatcher.execute_intent_step(controller, unit, step)
 		"chapter_two_special":

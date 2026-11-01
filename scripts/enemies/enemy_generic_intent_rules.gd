@@ -128,6 +128,7 @@ static func actions(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 				continue
 			var a := EnemyIntentAction.new()
 			a.kind = EnemyIntentAction.Kind.BASIC_ATTACK
+			a.evaluation_origin = origin
 			a.label = "武器打击"
 			a.targets = [target]
 			a.ap_cost = c.config.basic_attack_ap_cost

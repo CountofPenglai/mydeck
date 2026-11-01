@@ -89,6 +89,10 @@ static func base_weight(unit: BattleUnitState, declaration: EnemyIntentDeclarati
 
 
 static func resolve(controller: BattleController, unit: BattleUnitState, declaration: EnemyIntentDeclaration, budget: int) -> Dictionary:
+	return BattlePlanningQueries.evaluate(controller, func() -> Dictionary: return _resolve(controller, unit, declaration, budget))
+
+
+static func _resolve(controller: BattleController, unit: BattleUnitState, declaration: EnemyIntentDeclaration, budget: int) -> Dictionary:
 	if declaration.mode == EnemyIntentDeclaration.Mode.WAIT:
 		return {"action": null, "failure_reason": &"wait"}
 	if declaration.mode == EnemyIntentDeclaration.Mode.CORE:

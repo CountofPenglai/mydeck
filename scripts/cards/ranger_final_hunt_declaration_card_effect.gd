@@ -51,3 +51,7 @@ func _resolve_final_hunt(controller: BattleController, user: BattleUnitState, ta
 	elif copied_blend != BattleSurfaceState.Element.NONE:
 		user.ranger_state.prepared_blend = copied_blend
 		user.ranger_state.prepared_weapon_slot = equipment_slot
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

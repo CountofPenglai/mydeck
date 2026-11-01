@@ -75,3 +75,7 @@ func _is_dagger(profile: StrikeProfile) -> bool:
 
 func _is_crossbow(profile: StrikeProfile) -> bool:
 	return profile != null and profile.primary_equipment != null and profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

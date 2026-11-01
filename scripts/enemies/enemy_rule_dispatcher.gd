@@ -3,45 +3,45 @@ class_name EnemyRuleDispatcher
 
 
 static func on_battle_started(controller: BattleController) -> void:
-	ChapterOneEnemyRules.on_battle_started(controller)
-	ChapterTwoEnemyRules.on_battle_started(controller)
+	controller.resolution_runner.invoke_trigger(Callable(ChapterOneEnemyRules, "on_battle_started"), [controller])
+	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_battle_started"), [controller])
 
 
 static func on_turn_started(controller: BattleController, unit: BattleUnitState) -> void:
-	ChapterOneEnemyRules.on_turn_started(controller, unit)
-	ChapterTwoEnemyRules.on_turn_started(controller, unit)
+	controller.resolution_runner.invoke_trigger(Callable(ChapterOneEnemyRules, "on_turn_started"), [controller, unit])
+	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_turn_started"), [controller, unit])
 
 
 static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -> void:
-	ChapterOneEnemyRules.on_turn_ended(controller, unit)
-	ChapterTwoEnemyRules.on_turn_ended(controller, unit)
+	controller.resolution_runner.invoke_trigger(Callable(ChapterOneEnemyRules, "on_turn_ended"), [controller, unit])
+	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_turn_ended"), [controller, unit])
 
 
 static func on_card_played(controller: BattleController, unit: BattleUnitState, card: CardData) -> void:
-	ChapterOneEnemyRules.on_card_played(controller, unit, card)
-	ChapterTwoEnemyRules.on_card_played(controller, unit, card)
+	controller.resolution_runner.invoke_trigger(Callable(ChapterOneEnemyRules, "on_card_played"), [controller, unit, card])
+	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_card_played"), [controller, unit, card])
 
 
 static func on_movement_completed(controller: BattleController, unit: BattleUnitState, context: Dictionary) -> void:
-	ChapterOneEnemyRules.on_movement_completed(controller, unit, context)
-	ChapterTwoEnemyRules.on_movement_completed(controller, unit, context)
+	controller.resolution_runner.invoke_trigger(Callable(ChapterOneEnemyRules, "on_movement_completed"), [controller, unit, context])
+	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_movement_completed"), [controller, unit, context])
 
 
 static func on_armor_changed(controller: BattleController, unit: BattleUnitState, previous: int, current: int) -> void:
-	ChapterOneEnemyRules.on_armor_changed(controller, unit, previous, current)
-	ChapterTwoEnemyRules.on_armor_changed(controller, unit, previous, current)
+	controller.resolution_runner.invoke_trigger(Callable(ChapterOneEnemyRules, "on_armor_changed"), [controller, unit, previous, current])
+	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_armor_changed"), [controller, unit, previous, current])
 
 
 static func on_after_damage_dealt(controller: BattleController, unit: BattleUnitState, context: Dictionary) -> void:
-	ChapterTwoEnemyRules.on_after_damage_dealt(controller, unit, context)
+	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_after_damage_dealt"), [controller, unit, context])
 
 
 static func on_after_damage_taken(controller: BattleController, unit: BattleUnitState, context: Dictionary) -> void:
-	ChapterTwoEnemyRules.on_after_damage_taken(controller, unit, context)
+	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_after_damage_taken"), [controller, unit, context])
 
 
 static func on_after_strike(controller: BattleController, unit: BattleUnitState, context: Dictionary) -> void:
-	ChapterTwoEnemyRules.on_after_strike(controller, unit, context)
+	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_after_strike"), [controller, unit, context])
 
 
 static func modify_agility(unit: BattleUnitState, current: int) -> int:
@@ -76,7 +76,7 @@ static func modify_move_distance(unit: BattleUnitState, current: int) -> int:
 
 static func on_death(controller: BattleController, target: BattleUnitState, context: Dictionary) -> void:
 	if target.enemy_state != null and target.enemy_state.enemy_data.archetype_id == &"hungry_fish":
-		HungryFishAbility.on_death(controller, target, context)
+		controller.resolution_runner.invoke_trigger(Callable(HungryFishAbility, "on_death"), [controller, target, context])
 	if target.enemy_state != null and target.enemy_state.enemy_data.archetype_id == &"kraken":
 		KrakenAbility.clear_owned(controller, target)
 

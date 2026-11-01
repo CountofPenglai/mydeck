@@ -59,3 +59,7 @@ func _get_banish_count(context: Dictionary) -> int:
 			if condition is BanishDiscardCondition:
 				return (condition as BanishDiscardCondition).banish_count
 	return 1
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

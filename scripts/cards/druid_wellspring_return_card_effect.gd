@@ -76,3 +76,7 @@ func _is_legal_strike_target(target: BattleUnitState, controller: BattleControll
 
 func _is_inverted(context: Dictionary) -> bool:
 	return int(context.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.INVERTED
+
+
+func uses_queued_resolution_steps(context: Dictionary = {}, _targets: Array = []) -> bool:
+	return not _is_inverted(context)

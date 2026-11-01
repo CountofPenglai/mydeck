@@ -12,20 +12,23 @@ static func is_hostile(unit: BattleUnitState, target: Variant) -> bool:
 	return false
 
 
-static func score(controller: BattleController, unit: BattleUnitState, target: Variant) -> float:
-	return 20.0 * target.get_threat_level() - 2.0 * controller.map_data.get_distance(unit.cell, target.cell) \
+static func score(controller: BattleController, unit: BattleUnitState, target: Variant, origin: Vector2i = BattleHexGrid.INVALID_CELL) -> float:
+	var source := unit.cell if origin == BattleHexGrid.INVALID_CELL else origin
+	return 20.0 * target.get_threat_level() - 2.0 * controller.map_data.get_distance(source, target.cell) \
 		+ EnemyTendencyRules.target_modifier(unit, target)
 
 
-static func precedes(controller: BattleController, unit: BattleUnitState, a: Variant, b: Variant) -> bool:
-	var a_score := score(controller, unit, a)
-	var b_score := score(controller, unit, b)
+static func precedes(controller: BattleController, unit: BattleUnitState, a: Variant, b: Variant, a_origin: Vector2i = BattleHexGrid.INVALID_CELL, b_origin: Vector2i = BattleHexGrid.INVALID_CELL) -> bool:
+	var a_source := unit.cell if a_origin == BattleHexGrid.INVALID_CELL else a_origin
+	var b_source := unit.cell if b_origin == BattleHexGrid.INVALID_CELL else b_origin
+	var a_score := score(controller, unit, a, a_source)
+	var b_score := score(controller, unit, b, b_source)
 	if not is_equal_approx(a_score, b_score):
 		return a_score > b_score
 	if a.get_threat_level() != b.get_threat_level():
 		return a.get_threat_level() > b.get_threat_level()
-	var ad := controller.map_data.get_distance(unit.cell, a.cell)
-	var bd := controller.map_data.get_distance(unit.cell, b.cell)
+	var ad := controller.map_data.get_distance(a_source, a.cell)
+	var bd := controller.map_data.get_distance(b_source, b.cell)
 	if ad != bd:
 		return ad < bd
 	# Stable namespaces prevent unit/object IDs colliding.
@@ -53,9 +56,12 @@ static func select_action(controller: BattleController, unit: BattleUnitState, a
 			continue
 		var key := action.card.get_instance_id() if action.card != null else -1
 		var old := per_card.get(key) as EnemyIntentAction
-		var coordination := SunkenHuntCoordination.action_score(controller, unit, action, unit.cell)
-		var old_coordination := SunkenHuntCoordination.action_score(controller, unit, old, unit.cell) if old != null else -INF
-		if old == null or coordination > old_coordination or (coordination == old_coordination and (precedes(controller, unit, action.targets[0], old.targets[0]) or (action.targets[0] == old.targets[0] and action.score > old.score))):
+		# 移动预演必须从行动的假想起点计算牵引终点及距离；执行候选才使用真实位置。
+		var origin := action.evaluation_origin if action.evaluation_origin != BattleHexGrid.INVALID_CELL else unit.cell
+		var old_origin := old.evaluation_origin if old != null and old.evaluation_origin != BattleHexGrid.INVALID_CELL else unit.cell
+		var coordination := SunkenHuntCoordination.action_score(controller, unit, action, origin)
+		var old_coordination := SunkenHuntCoordination.action_score(controller, unit, old, old_origin) if old != null else -INF
+		if old == null or coordination > old_coordination or (coordination == old_coordination and (precedes(controller, unit, action.targets[0], old.targets[0], origin, old_origin) or (action.targets[0] == old.targets[0] and action.score > old.score))):
 			per_card[key] = action
 	for action in per_card.values():
 		candidates.append(action)
