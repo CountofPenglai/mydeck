@@ -7,6 +7,9 @@
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3_effect")
 curse_id = "gospel"
+trigger_priorities = {
+"on_turn_end": 200
+}
 
 [resource]
 script = ExtResource("1_definition")

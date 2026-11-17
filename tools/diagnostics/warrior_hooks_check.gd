@@ -174,13 +174,16 @@ func _test_armed_and_armored(controller: BattleController, warrior: BattleUnitSt
 	warrior.clear_armor({"controller": controller})
 	warrior.add_card_to_enchant_zone(card, {"controller": controller})
 	var first := controller.switch_weapon_from_inventory(warrior)
+	controller.resolve_effect_queue()
 	if not bool(first.get("success", false)) or warrior.get_armor_stacks() != 3:
 		_fail("WARRIOR_HOOK: first weapon switch did not grant 3 armor")
 	controller.switch_weapon_from_inventory(warrior)
+	controller.resolve_effect_queue()
 	if warrior.get_armor_stacks() != 3:
 		_fail("WARRIOR_HOOK: enchant triggered twice in one turn")
 	warrior.turn_serial += 1
 	controller.switch_weapon_from_inventory(warrior)
+	controller.resolve_effect_queue()
 	if warrior.get_armor_stacks() != 6:
 		_fail("WARRIOR_HOOK: enchant did not refresh on next turn")
 
@@ -254,15 +257,11 @@ func _test_prepared_switch_pipeline(controller: BattleController, warrior: Battl
 		CONNECT_ONE_SHOT
 	)
 	var result := controller.switch_weapon_from_inventory(warrior)
+	controller.resolve_effect_queue()
+	# 状态交换原子提交；同批通知按优先级和稳定名称排序，UI刷新不等待派生。
 	var expected_order: Array[String] = [
-		"started",
-		"before_out",
-		"switched_out",
-		"switched_in",
-		"switched_out_signal",
-		"switched_in_signal",
-		"zone_hook",
-		"state_changed",
+		"started", "state_changed", "before_out", "switched_out", "switched_in",
+		"switched_in_signal", "switched_out_signal", "zone_hook",
 	]
 	if not bool(result.get("success", false)) \
 			or result.get("old_equipment") != old_weapon \
@@ -392,6 +391,7 @@ func _test_stand_immovable(controller: BattleController, warrior: BattleUnitStat
 		_fail("WARRIOR_HOOK: reduction was not applied before armor; expected 3 armor")
 
 	warrior.clear_armor({"controller": controller, "reason": "diagnostic"})
+	controller.resolve_effect_queue()
 	if warrior.enchant_zone.find(card) >= 0 or warrior.discard_pile.find(card) < 0:
 		_fail("WARRIOR_HOOK: stand immovable did not leave when armor reached zero")
 
@@ -464,7 +464,7 @@ func _test_nested_action_limit(controller: BattleController) -> void:
 	))
 	if _nested_limit_count != 31:
 		_fail("WARRIOR_HOOK: nested action effect count expected 31, got %d" % _nested_limit_count)
-	if _outer_limit_count != 31:
+	if _outer_limit_count != 32:
 		_fail("WARRIOR_HOOK: outer action limit was not restored after nested action; got %d" % _outer_limit_count)
 
 

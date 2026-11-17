@@ -58,8 +58,8 @@ func _resolve_followup(controller: BattleController, user: BattleUnitState, targ
 	if target != null and target.is_alive():
 		var profile := user.build_strike_profile_object("weapon", {})
 		var execution_threshold := profile.primary_base_damage * execution_base_damage_multiplier
-		if target.get_current_health() <= execution_threshold and BattleDeathService.execute(controller, user, target, {"controller": controller, "reason": "execution", "action_id": controller.get_current_action_id()}):
-			controller._emit_log("%s 的生命值不大于武器基础伤害的 %d 倍，被无情屠杀消灭。" % [
+		if target.get_current_health() <= execution_threshold and BattleDeathService.request_execution(controller, user, target, {"controller": controller, "reason": "execution", "action_id": controller.get_current_action_id()}):
+			controller._emit_log("%s 的生命值不大于武器基础伤害的 %d 倍，进入无情屠杀的死亡检查。" % [
 				target.get_display_name(),
 				execution_base_damage_multiplier,
 			])

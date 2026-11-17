@@ -77,8 +77,9 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var u := context.get("user") as BattleUnitState
 	if not _inverse(context):
 		BattleCardPathMovement.move_to_committed_cell(c, u, targets[0], 2, "逐野")
-		if u.is_alive() and u.is_deployed:
-			c.request_druid_form_change(u, true, context)
+		c.enqueue_effect(func():
+			if u.is_alive() and u.is_deployed:
+				c.request_druid_form_change(u, true, context), [], 0, "逐野变形", context)
 		return
 	if not context.get("landing_cell") is Vector2i:
 		return
@@ -87,11 +88,15 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var max_steps := 6 if empowered else 4
 	var moved := ChargeMovementRules.move_to_landing(context, context["landing_cell"], max_steps, "掠袭")
 	var target := targets[0] as BattleUnitState
-	if not moved.reached or not ChargeMovementRules.can_strike_from(context, target, u.cell):
-		return
-	c.perform_unit_strike_with_options_and_after_effects(u, target, context.get("card"), 3 if empowered else 0,
-		1.0, "掠袭", str(context.get("equipment_slot", "")), {}, Callable())
+	c.enqueue_effect(func():
+		if not moved.reached or not ChargeMovementRules.can_strike_from(context, target, u.cell):
+			return
+		c.perform_unit_strike_with_options_and_after_effects(u, target, context.get("card"), 3 if empowered else 0,
+			1.0, "掠袭", str(context.get("equipment_slot", "")), {}, Callable()), [], 0, "掠袭打击", context)
 
 func _inverse(context: Dictionary) -> bool:
 	var u := context.get("user") as BattleUnitState
 	return int(context.get("druid_orientation", CardEnums.DruidOrientation.INVERTED if u != null and u.druid_transformed else CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.INVERTED
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

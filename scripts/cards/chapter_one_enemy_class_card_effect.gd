@@ -56,23 +56,32 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var target := targets[0] as BattleUnitState if targets.size() == 1 and targets[0] is BattleUnitState else null
 	match kind:
 		Kind.SLAM:
-			controller.perform_strike(user, target, card, "猛击")
-			if target != null and target.is_alive() and user.get_armor_stacks() > 0:
-				_apply_stun(target, 1)
+			controller.resolution_runner.enqueue_inline_steps([
+				func(): controller.perform_strike(user, target, card, "猛击"),
+				func():
+					if target != null and target.is_alive() and user.get_armor_stacks() > 0:
+						_apply_stun(target, 1)], "猛击", context)
 		Kind.CHARGE:
 			push_error("怪物冲锋必须配置共享ChargeCardEffect")
 		Kind.DEFENSIVE_STANCE:
 			user.gain_armor(6, _context(controller, user, card))
 		Kind.PERILOUS_ASSAULT:
-			controller.perform_strike(user, target, card, "险步突袭")
-			if target != null and user.cell_distance_to(target) <= 1:
-				controller.force_move_away(user, target.cell, 1, target)
+			controller.resolution_runner.enqueue_inline_steps([
+				func(): controller.perform_strike(user, target, card, "险步突袭"),
+				func():
+					if user.is_alive() and target != null and user.cell_distance_to(target) <= 1:
+						controller.force_move_away(user, target.cell, 1, target)], "险步突袭", context)
 		Kind.CROSSBOW_TETHER:
-			if controller.perform_strike(user, target, card, "弩索牵引") > 0 and target != null and target.is_alive():
-				controller.force_move_toward(target, user.cell, 1, user)
+			var result := {"damage": 0}
+			controller.resolution_runner.enqueue_inline_steps([
+				func(): result.damage = controller.perform_strike(user, target, card, "弩索牵引"),
+				func():
+					if result.damage > 0 and target != null and target.is_alive():
+						controller.force_move_toward(target, user.cell, 1, user)], "弩索牵引", context)
 		Kind.VERDANT_STRIKE:
-			controller.perform_strike(user, target, card, "苍翠打击")
-			user.gain_armor(mini(5, user.hand.size()), _context(controller, user, card))
+			controller.resolution_runner.enqueue_inline_steps([
+				func(): controller.perform_strike(user, target, card, "苍翠打击"),
+				func(): user.gain_armor(mini(5, user.hand.size()), _context(controller, user, card))], "苍翠打击", context)
 		Kind.MOONLIGHT:
 			if target != null and target.faction == user.faction:
 				controller.heal_unit(user, target, 4, "月光")
@@ -123,3 +132,6 @@ func _apply_stun(target: BattleUnitState, amount: int) -> void:
 
 func _context(controller: BattleController, user: BattleUnitState, card: CardData) -> Dictionary:
 	return {"controller": controller, "source": user, "source_card": card}
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return kind in [Kind.SLAM, Kind.PERILOUS_ASSAULT, Kind.CROSSBOW_TETHER, Kind.VERDANT_STRIKE]

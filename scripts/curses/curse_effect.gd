@@ -2,6 +2,13 @@ extends Resource
 class_name CurseEffect
 
 @export var effect_priority: int = 0
+## 按具体触发配置顺序；同一诅咒的获得资源与失去生命不能共用负面优先级。
+@export var trigger_priorities: Dictionary = {}
+
+
+## 收集触发时只读决定顺序；状态相关的正负分支由具体诅咒补充。
+func get_trigger_priority(method_name: String, _owner: BattleUnitState, _curse: CurseInstance) -> int:
+	return BattleEffectPriority.for_hook(self, method_name)
 
 
 func on_battle_started(_owner: BattleUnitState, _curse: CurseInstance, _context: Dictionary = {}) -> void:

@@ -66,17 +66,23 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		)
 		return
 	for choice in _choice_indices(context):
-		match choice:
-			0:
-				target.draw_cards(2, controller.rng, context)
-			1:
-				var strike := controller.druid_battle_rules.get_automatic_strike(target)
-				if not strike.is_empty():
-					var actual := controller.perform_strike_with_options(target, strike["target"] as BattleUnitState, card, 0, 1.0, "灵契：吸血打击", str(strike["equipment_slot"]), {})
-					if actual > 0:
-						controller.heal_unit(target, target, actual, "灵契吸血")
-			2:
-				target.gain_armor(6, context)
+		controller.enqueue_effect(Callable(self, "_resolve_choice"), [choice, controller, user, target, card, context], 0, "灵契效果", context)
+
+func _resolve_choice(choice: int, controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, context: Dictionary) -> void:
+	if not user.is_alive() or not target.is_alive(): return
+	match choice:
+		0:
+			target.draw_cards(2, controller.rng, context)
+		1:
+			var strike := controller.druid_battle_rules.get_automatic_strike(target)
+			if not strike.is_empty():
+				controller.resolution_runner.begin_attack_scope()
+				var actual := controller.perform_strike_with_options(target, strike["target"] as BattleUnitState, card, 0, 1.0, "灵契：吸血打击", str(strike["equipment_slot"]), {})
+				controller.resolution_runner.enqueue_after_current_effect_queue(func():
+					if actual > 0: controller.heal_unit(target, target, actual, "灵契吸血"), [], "灵契吸血")
+				controller.resolution_runner.end_attack_scope()
+		2:
+			target.gain_armor(6, context)
 
 
 func _grant_assist(controller: BattleController, user: BattleUnitState) -> void:
@@ -105,3 +111,6 @@ func _choice_indices(context: Dictionary) -> Array[int]:
 
 func _is_inverted(context: Dictionary) -> bool:
 	return int(context.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.INVERTED
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

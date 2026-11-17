@@ -40,7 +40,8 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			c.apply_damage(u, target, damage, card.card_name, {"source_card": card, "attack": true})
 		elif target is BattleObjectState:
 			c.apply_object_damage(u, target, damage, card.card_name, {"source_card": card, "attack": true})
+	# 原中心在攻击后代完成后重验，不另选位置补生。
 	c.resolution_runner.end_attack_scope()
-	# 攻击的死亡／位移后代结束后检查原中心；不能另选位置补生。
-	if spawn_arm and u.is_alive():
-		KrakenAbility.spawn_at(c, u, center)
+	c.enqueue_effect(func():
+		if spawn_arm and u.is_alive():
+			KrakenAbility.spawn_at(c, u, center), [], 0, "轰落：攻击后检查中心", context)

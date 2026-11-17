@@ -157,7 +157,8 @@ func on_turn_end(_owner: BattleUnitState, _root: EquipmentData, _component: Equi
 		runtime.set_flag(NEXT_MELEE_BONUS, false)
 
 
-func on_before_strike(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
+## 正式打击提交时锁定参数／弹药；这些数据必须先于伤害计算，预览不得调用。
+func reserve_strike(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
 	if _context_slot(context) != "paired":
 		return
 	if weapon_kind == WeaponKind.BELOVED:
@@ -166,7 +167,7 @@ func on_before_strike(owner: BattleUnitState, _root: EquipmentData, _component: 
 			runtime.set_flag(AMMO_CONFIG_LOCKED, true)
 			var entry: Dictionary = ammo.pop_front()
 			runtime.set_data(AMMO, ammo)
-			runtime.set_counter(LOCKED_PAYLOAD, int(entry.get("blend", BattleSurfaceState.Element.NONE)))
+			context[LOCKED_PAYLOAD] = int(entry.get("blend", BattleSurfaceState.Element.NONE))
 	elif weapon_kind == WeaponKind.WIND:
 		var target := context.get("target") as BattleUnitState
 		var downwind := _is_downwind(owner, runtime, target)
@@ -307,11 +308,12 @@ func on_ranger_payload_completed(owner: BattleUnitState, _root: EquipmentData, _
 			controller.enter_ranger_stealth(owner, "弹尽变形")
 
 
-func consume_preloaded_payload_after_strike(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> int:
+func consume_preloaded_payload_after_strike(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> int:
 	if weapon_kind != WeaponKind.BELOVED:
 		return BattleSurfaceState.Element.NONE
-	var blend := runtime.get_counter(LOCKED_PAYLOAD, BattleSurfaceState.Element.NONE)
-	runtime.set_counter(LOCKED_PAYLOAD, BattleSurfaceState.Element.NONE)
+	# 载荷属于本次打击，不能借武器运行时滞留到另一发或被嵌套射击覆盖。
+	var blend := int(context.get(LOCKED_PAYLOAD, BattleSurfaceState.Element.NONE))
+	context.erase(LOCKED_PAYLOAD)
 	return blend
 
 
@@ -325,15 +327,15 @@ func get_activated_actions(owner: BattleUnitState, _root: EquipmentData, _compon
 	if can_configure_ammo:
 		if _ammo(runtime).size() < 3:
 			for blend in BLENDS:
-				actions.append({"action_id": "ammo_%d" % blend, "label": "装填：%s" % BattleSurfaceState.label(blend), "momentum_cost": 0, "enabled": true})
+				actions.append({"action_id": "ammo_%d" % blend, "label": "装填：%s" % BattleSurfaceState.label(blend), "enabled": true})
 		if not _ammo(runtime).is_empty():
-			actions.append({"action_id": "ammo_reset", "label": "清空预装弹", "momentum_cost": 0, "enabled": true})
+			actions.append({"action_id": "ammo_reset", "label": "清空预装弹", "enabled": true})
 	elif weapon_kind == WeaponKind.WIND and phase_name == "battle":
 		if runtime.get_flag(WIND_PERMISSION) and _is_current_turn(owner, runtime):
 			for index in range(BattleHexGrid.AXIAL_DIRECTIONS.size()):
-				actions.append({"action_id": "wind_%d" % index, "label": "定风：%s" % DIRECTION_LABELS[index], "momentum_cost": 0, "enabled": true})
+				actions.append({"action_id": "wind_%d" % index, "label": "定风：%s" % DIRECTION_LABELS[index], "enabled": true})
 		if runtime.get_flag(WIND_PIN_AVAILABLE, true) and not runtime.get_flag(WIND_PIN_PREPARED):
-			actions.append({"action_id": "wind_pin", "label": "预备风钉弹", "momentum_cost": 0, "enabled": true})
+			actions.append({"action_id": "wind_pin", "label": "预备风钉弹", "enabled": true})
 	return actions
 
 

@@ -61,6 +61,8 @@ static func format_equipment(equipment: EquipmentData) -> String:
 	var display_tags := equipment.get_display_tags()
 	if not display_tags.is_empty():
 		lines.append("标签：%s" % "、".join(display_tags))
+	if "固定伤害" in equipment.description:
+		lines.append("固定伤害：不受来源属性和增伤影响，仍受目标减伤、抵挡与护甲影响。")
 	return "\n".join(lines)
 
 

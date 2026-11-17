@@ -38,8 +38,7 @@ static func on_turn_started(controller: BattleController, unit: BattleUnitState)
 		&"fish_priest", &"high_priest":
 			controller.apply_base_surface_element(unit.cell, BattleSurfaceState.Element.WATER)
 		&"fish_champion":
-			if unit.enemy_state.active_weapon_index == 0:
-				unit.enemy_state.runtime_state["momentum"] = mini(5, int(unit.enemy_state.runtime_state.get("momentum", 0)) + 1)
+			FishChampionRules.on_turn_started(controller, unit)
 		&"kraken":
 			KrakenAbility.recycle_excess(controller, unit)
 
@@ -108,11 +107,11 @@ static func break_abyss_shared_armor(controller: BattleController, unit: BattleU
 	controller.state_changed.emit()
 
 
-static func try_handle_lethal(controller: BattleController, source: BattleUnitState, target: BattleUnitState, context: Dictionary) -> bool:
+## 死亡反噬只响应已确认死亡；坚韧／复活等保护必须先为整批候选结算完毕。
+static func on_death(controller: BattleController, target: BattleUnitState, context: Dictionary) -> void:
 	if controller == null or target == null or target.enemy_state == null:
-		return false
-	_notify_high_priests_of_death(controller, source, target, context)
-	return false
+		return
+	_notify_high_priests_of_death(controller, context.get("source"), target, context)
 
 
 static func modify_agility(unit: BattleUnitState, current: int) -> int:
@@ -138,25 +137,7 @@ static func modify_max_ap(unit: BattleUnitState, current: int) -> int:
 
 
 static func switch_champion_weapon(controller: BattleController, unit: BattleUnitState, target: BattleUnitState) -> bool:
-	if controller == null or unit == null or _id(unit) != &"fish_champion" or not unit.enemy_state.switch_weapon():
-		return false
-	var momentum := int(unit.enemy_state.runtime_state.get("momentum", 0))
-	unit.enemy_state.runtime_state["momentum"] = 0
-	if target != null and momentum > 0:
-		var best := unit.cell
-		var best_distance := unit.cell_distance_to(target)
-		for cell in controller.map_data.get_cells_in_range(unit.cell, momentum):
-			if not controller.targeting.is_unit_cell_clear(unit, cell, false):
-				continue
-			var distance := controller.map_data.get_distance(cell, target.cell)
-			if distance < best_distance:
-				best = cell
-				best_distance = distance
-		if best != unit.cell:
-			controller.apply_card_path_movement_to_cell(unit, best, -1, true, "冠军长枪突进")
-		unit.gain_next_attack_damage_bonus(momentum * 2)
-	controller._emit_log("%s 切换武器并消耗%d势。" % [unit.get_display_name(), momentum])
-	return true
+	return FishChampionRules.switch_weapon(controller, unit, target)
 
 
 static func _notify_high_priests_of_death(controller: BattleController, source: BattleUnitState, target: BattleUnitState, context: Dictionary) -> void:
@@ -190,3 +171,20 @@ static func _id(unit: BattleUnitState) -> StringName:
 	if unit == null or unit.enemy_state == null or unit.enemy_state.enemy_data == null:
 		return &""
 	return unit.enemy_state.enemy_data.archetype_id
+
+
+## 回合开始分项收集，正面收益与施加地表不能被一个整章回调压进同一优先级。
+static func collect_turn_started(c: BattleController, unit: BattleUnitState) -> void:
+	if unit == null:
+		return
+	if unit.faction == BattleUnitState.Faction.ENEMY and _has_living_priest(c) and _is_on_water(c, unit):
+		c.enqueue_trigger(Callable(c, "heal_unit"), [unit, unit, 2, "引潮光环"], BattleEffectPriority.BENEFIT, "引潮光环")
+	match _id(unit):
+		&"harpoon_fish":
+			c.enqueue_trigger(Callable(HarpoonFishAbility, "on_turn_started"), [c, unit], BattleEffectPriority.BENEFIT, "踏浪")
+		&"fish_priest", &"high_priest":
+			c.enqueue_trigger(Callable(c, "apply_base_surface_element"), [unit.cell, BattleSurfaceState.Element.WATER], BattleEffectPriority.SURFACE, "引潮地表")
+		&"fish_champion":
+			c.enqueue_trigger(Callable(FishChampionRules, "on_turn_started"), [c, unit], BattleEffectPriority.BENEFIT, "潮痕大剑")
+		&"kraken":
+			c.enqueue_trigger(Callable(KrakenAbility, "recycle_excess"), [c, unit], BattleEffectPriority.BENEFIT, "腕足回收")

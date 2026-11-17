@@ -84,11 +84,16 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var bonus := user.get_damage_bonus({"controller": controller, "source": card, "card": card, "resolved_damage_type": CardEnums.DamageType.AGILITY})
 	var multiplier := controller.consume_ranger_stealth_for_attack(user)
 	controller.resolution_runner.begin_attack_scope()
+	controller.resolution_runner.begin_descendant_scope()
 	_apply_damage(controller, user, target_cell, center_base_damage, bonus, multiplier, "异域爆瓶中心", card)
 	for cell in BattleHexGrid.neighbors(target_cell):
 		if controller.map_data.is_valid_cell(cell):
 			_apply_damage(controller, user, cell, adjacent_base_damage, bonus, multiplier, "异域爆瓶波及", card)
-	controller.resolution_runner.drain_active_attack_effects()
+	controller.resolution_runner.end_descendant_scope()
+	controller.resolution_runner.end_attack_scope()
+	controller.enqueue_effect(Callable(self, "_place_payload"), [controller, user, card, target_cell, payload], 0, "异域爆瓶：投放地表", context)
+
+func _place_payload(controller: BattleController, user: BattleUnitState, card: CardData, target_cell: Vector2i, payload: Array) -> void:
 	for element in payload:
 		controller.apply_surface_element(target_cell, element, {
 			"source": user,
@@ -106,7 +111,6 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 					"source_card": card,
 					"bottle_spread": true,
 				})
-	controller.resolution_runner.end_attack_scope()
 	user.remove_expired_statuses()
 
 func _apply_damage(controller: BattleController, user: BattleUnitState, cell: Vector2i, base: int, bonus: int, multiplier: float, label: String, card: CardData) -> void:

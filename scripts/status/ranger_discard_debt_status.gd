@@ -3,6 +3,7 @@ class_name RangerDiscardDebtStatus
 
 
 func _init() -> void:
+	trigger_priorities = {"on_turn_start": BattleEffectPriority.PENALTY, "on_turn_end": BattleEffectPriority.PENALTY}
 	status_id = "ranger_discard_debt"
 	display_name = "弃牌债务"
 

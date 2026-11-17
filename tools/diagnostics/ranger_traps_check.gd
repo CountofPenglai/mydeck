@@ -138,7 +138,8 @@ func _test_lethal_object_strike_waits_for_after_strike_descendants() -> void:
 	status.controller = controller
 	status.trap = trap
 	owner.add_status(status)
-	controller.perform_object_strike_with_modifier(owner, trap, null, 999, "致死钩子时序")
+	controller.push_action_frame(BattleActionFrame.create(
+		Callable(controller, "perform_object_strike_with_modifier"), [owner, trap, null, 999, "致死钩子时序"]))
 	if status.observations != [
 		"after_hook_trap_queued=true",
 		"queued_descendant_trap_queued=true",

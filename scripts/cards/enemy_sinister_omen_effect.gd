@@ -33,6 +33,9 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	elif targets[0] is BattleObjectState:
 		c.perform_object_strike_with_modifier(u, targets[0], card, damage_bonus, card.card_name, card.resolve_equipment_slot(context))
 	c.resolution_runner.end_attack_scope()
+	c.enqueue_effect(Callable(self, "_draw_unique"), [c, u, context], 0, "险恶预兆：攻击后抽牌", context)
+
+func _draw_unique(c: BattleController, u: BattleUnitState, context: Dictionary) -> void:
 	if not u.is_alive():
 		return
 	var ids := candidate_ids(u)

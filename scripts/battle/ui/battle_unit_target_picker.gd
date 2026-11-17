@@ -1,7 +1,7 @@
 extends PopupPanel
 class_name BattleUnitTargetPicker
 
-signal target_submitted(target: BattleUnitState)
+signal target_submitted(target: Variant)
 signal selection_cancelled
 
 var _list := VBoxContainer.new()
@@ -60,7 +60,7 @@ func _resize_and_center() -> void:
 		return
 	BattleChoicePopupLayout.resize_and_center(self, BattleChoicePopupLayout.size_for(self, _scroll, _list))
 
-func _submit(target: BattleUnitState = null) -> void:
+func _submit(target: Variant = null) -> void:
 	# The submission signal can synchronously resume the action and request its
 	# next target. Keep the active choice intact until BattleScene refreshes us,
 	# otherwise this callback can erase or hide the successor popup.

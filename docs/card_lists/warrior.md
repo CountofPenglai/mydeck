@@ -6,6 +6,19 @@
 - “武器射程”表示实际射程还会受角色、装备、状态和地表效果影响。
 - 卡面正文优先对应资源中的 `card_text`，旧卡回退 `description`；程序裁定见 `resolution_rules`。
 
+## 2026-11-14 已实施的重做
+
+完整机制及7套武器见[战士架势与终势重做](warrior_stance_rework.md)。下表及分品质牌表已与当前资源对齐。卡牌数量与ID保持不变。
+
+| 卡牌 | 品质／新费用 | 已确认的新效果 |
+| --- | --- | --- |
+| 防御架势 | 基础／1 AP | 切换武器，进入架势并获得1层抵挡；无法切换仍执行后两项，删除余势。 |
+| 冲锋 | 基础／2 AP | 普通冲锋保持；新增余势：支付1 AP，改为对武器范围内1名敌人进行1次纯武器打击。 |
+| 进退有势 | 普通／2 AP | 普通：打击，获得2护甲并进入架势；终势：改为进行+5伤害加值的打击，删除手动二选一与势支付。 |
+| 蓄势／回旋斩 | 稀有／1 AP | 普通：进入架势并获得4护甲；余势支付2 AP，对所选武器范围+1内所有敌人与战场对象各打击一次；仅余势具有终势，每次打击+3伤害。 |
+
+势点数改为不可叠加、可跨回合保留的架势；终势强制触发，整次行动及所有trigger完全结算后才结束架势。余势保留为独立机制。结算结构、延后死亡与7组实施裁定已补齐，鱼人冠军同步迁移；分批任务见[实施计划](../superpowers/plans/2026-11-14-warrior-stance-rework.md)。
+
 ## 关键词
 
 - **切换武器**：交换当前武器与备战武器；备战武器为空时无法切换。
@@ -14,9 +27,9 @@
 
 | 名称 | 类型 | AP | 目标/射程 | 特殊 | 说明 | 资源 |
 | --- | --- | ---: | --- | --- | --- | --- |
-| 冲锋 | 攻击 | 2 | 敌方；相当于2 AP移动距离+3 | — | 选择相当于2 AP移动距离+3范围内的1名敌人，再选择其相邻的1个合法落点。移动至该格，然后进行1次武器打击。实际移动超过5格时，本次打击获得+3伤害加值。 | [battle_charge.tres](../../resources/cards/battle_charge.tres) |
+| 冲锋 | 攻击 | 2 | 敌方；相当于2 AP移动距离+3 | 余势 | 选择相当于2 AP移动距离+3范围内的1名敌人，再选择其相邻的1个合法落点。移动至该格，然后进行1次武器打击。实际移动超过5格时，本次打击获得+3伤害加值。<br><br>余势：支付1 AP。改为进行1次武器打击。 | [battle_charge.tres](../../resources/cards/battle_charge.tres) |
 | 猛击 | 攻击 | 2 | 单体；武器射程 | — | 你对 1 名敌人进行 1 次武器打击。若本次使用的武器具有“双手”类别，本次打击获得 +2 伤害加值。若你装备了带“盾牌”子类别的装备且目标在打击后仍存活，给予其 2 层眩晕。 | [battle_slam.tres](../../resources/cards/battle_slam.tres) |
-| 防御架势 | 技能 | 1 | 自身 | 余势 | 切换武器，然后获得 1 层抵挡。无法切换武器时不能打出本牌。<br><br>余势：支付 2 AP；若上一轮失去过抵挡则改为无消耗。切换武器，然后对新当前武器范围内距离最近的 1 名敌人进行 1 次武器打击。 | [defensive_stance.tres](../../resources/cards/defensive_stance.tres) |
+| 防御架势 | 技能 | 1 | 自身 | — | 切换武器，然后进入架势并获得1层抵挡。 | [defensive_stance.tres](../../resources/cards/defensive_stance.tres) |
 
 ## 普通
 
@@ -28,7 +41,7 @@
 | 守势未尽 | 技能 | 1 | 自身 | 余势 | 你获得 4 护甲。<br><br>余势：具有至少 4 点护甲。改为获得 1 层抵挡。 | [warrior_unfinished_guard.tres](../../resources/cards/warrior_unfinished_guard.tres) |
 | 转锋斩 | 攻击 | 2 | 单体；武器射程 | — | 对 1 名敌人进行 1 次武器打击，然后切换武器。若切换成功，对切换后武器射程内所有敌人造成 1 点固定伤害。 | [warrior_turning_slash.tres](../../resources/cards/warrior_turning_slash.tres) |
 | 临阵换装 | 技能 | 1 | 自身 | — | 切换武器，然后抽 1 张牌。无法切换武器时不能打出本牌。 | [warrior_field_refit.tres](../../resources/cards/warrior_field_refit.tres) |
-| 进退有势 | 攻击 | 2 | 单体；武器射程 | 二选一 | 打出时选择 1 项：<br>**稳进：**获得 1 点势，对目标进行 1 次武器打击，然后获得 2 护甲。<br>**强攻：**消耗 2 点势，对目标进行 1 次获得 +5 伤害加值的武器打击；势不足时不能选择此项。 | [warrior_advance_retreat.tres](../../resources/cards/warrior_advance_retreat.tres) |
+| 进退有势 | 攻击 | 2 | 单体；武器射程 | 终势 | 进行1次武器打击，然后获得2护甲并进入架势。<br>终势：改为进行1次获得+5伤害加值的武器打击。 | [warrior_advance_retreat.tres](../../resources/cards/warrior_advance_retreat.tres) |
 
 ## 稀有
 
@@ -39,7 +52,7 @@
 | 哨卫打击   | 攻击  |   2 | 单体；武器射程 +1 | —              | 对攻击范围 +1 内的一个敌人进行一次打击。若目标在武器范围 -1 内，伤害 x1.5；若目标在武器范围内，给予致残 2；否则你的下次移动 AP 消耗 -1。                                                                 | [sentinel_strike.tres](../../resources/cards/sentinel_strike.tres)                     |
 | 坚守     | 技能  |   2 | 无需目标       | 余势             | 你磨 3 张牌，然后从弃牌堆选择至多 3 张牌，按所选顺序置于牌库顶。<br><br>余势：无条件。改为放逐弃牌堆中的所有剩余牌，并获得等同于实际放逐牌数 x2 的护甲。                                                           | [stand_firm.tres](../../resources/cards/stand_firm.tres)                               |
 | 披坚执锐   | 附魔  |   1 | 自身         | —              | 附魔：每回合第一次切换武器后获得 3 护甲。自身行动阶段可将本牌作为 0 AP 独立行动主动使用：先移入弃牌堆，再切换一次武器。                                                                                | [armed_and_armored.tres](../../resources/cards/armed_and_armored.tres)                 |
-| 蓄势/回旋斩 | 攻击  |   3 | 自身         | 余势             | 你获得 3 点势。<br><br>余势：支付 2 AP。改为选择 1 种武器，并以该武器对其攻击范围 +1 内每名敌人与每个战场对象各进行 1 次武器打击；每次打击获得等同于你当前势点数 x2 的伤害加值。                                         | [gather_momentum_whirlwind.tres](../../resources/cards/gather_momentum_whirlwind.tres) |
+| 蓄势/回旋斩 | 攻击 | 1 | 自身；余势：武器范围+1内敌人及物件 | 余势、终势 | 进入架势并获得4护甲。<br><br>余势：支付2 AP。改为选择1种武器，对其攻击范围+1内的每名敌人与每个战场对象各进行1次武器打击。终势：这些打击获得+3伤害加值。 | [gather_momentum_whirlwind.tres](../../resources/cards/gather_momentum_whirlwind.tres) |
 | 藏锋再起   | 攻击  |   2 | 单体；武器射程    | 余势、连击、共享：战士/游侠 | 连击：弃置 1 张手牌。进行 1 次武器打击。余势：从弃牌堆放逐 1 张牌。该次武器打击获得 +2 伤害加值。                                        | [hidden_blade_again.tres](../../resources/cards/hidden_blade_again.tres)               |
 | 野蛮斗殴   | 攻击  |   2 | 全体         | 余势             | 你对武器范围内所有敌人各进行 1 次武器打击。<br><br>余势：支付 2 AP。将目标范围改为武器范围 +2，然后对范围内所有敌人各进行 1 次武器打击。<br><br>放逐区：每场战斗限 1 次。你可以弃置所有手牌，将本牌移回你的弃牌堆，并使你打出的下一张牌获得 +2 伤害加值。 | [barbaric_brawl.tres](../../resources/cards/barbaric_brawl.tres)                       |
 

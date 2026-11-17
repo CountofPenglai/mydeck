@@ -6,6 +6,7 @@ var expires_turn_serial: int = -1
 
 
 func _init() -> void:
+	trigger_priorities = {"on_turn_start": BattleEffectPriority.PENALTY, "on_turn_end": BattleEffectPriority.PENALTY}
 	status_id = "curse_disease_pending:%d" % get_instance_id()
 	display_name = "病症待发"
 

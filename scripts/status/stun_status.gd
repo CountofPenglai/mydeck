@@ -6,6 +6,7 @@ const OUTGOING_DAMAGE_PENALTY := 2
 
 
 func _init() -> void:
+	trigger_priorities = {"on_turn_end": BattleEffectPriority.PENALTY, "on_ap_action_completed": BattleEffectPriority.PENALTY}
 	status_id = "stun"
 	is_corruptible_counter = true
 	display_name = "眩晕"

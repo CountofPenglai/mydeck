@@ -8,13 +8,14 @@ static func on_battle_started(controller: BattleController) -> void:
 
 
 static func on_turn_started(controller: BattleController, unit: BattleUnitState) -> void:
-	controller.resolution_runner.invoke_trigger(Callable(ChapterOneEnemyRules, "on_turn_started"), [controller, unit])
-	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_turn_started"), [controller, unit])
-
+	ChapterOneEnemyRules.collect_turn_started(controller, unit)
+	var priority := BattleEffectPriority.PENALTY if unit.enemy_state != null and unit.enemy_state.enemy_data.archetype_id == &"corrupt_heart_veil" else BattleEffectPriority.BENEFIT
+	controller.enqueue_trigger(Callable(ChapterTwoEnemyRules, "on_turn_started"), [controller, unit], priority, "第二章回合开始")
 
 static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -> void:
-	controller.resolution_runner.invoke_trigger(Callable(ChapterOneEnemyRules, "on_turn_ended"), [controller, unit])
-	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_turn_ended"), [controller, unit])
+	var id := unit.enemy_state.enemy_data.archetype_id if unit != null and unit.enemy_state != null else &""
+	controller.enqueue_trigger(Callable(ChapterOneEnemyRules, "on_turn_ended"), [controller, unit], BattleEffectPriority.PENALTY if id == &"abyss_scale" else BattleEffectPriority.BENEFIT, "第一章回合结束")
+	controller.enqueue_trigger(Callable(ChapterTwoEnemyRules, "on_turn_ended"), [controller, unit], BattleEffectPriority.BENEFIT if id == &"gray_bastion_paladin" else BattleEffectPriority.PENALTY, "第二章回合结束")
 
 
 static func on_card_played(controller: BattleController, unit: BattleUnitState, card: CardData) -> void:
@@ -75,14 +76,15 @@ static func modify_move_distance(unit: BattleUnitState, current: int) -> int:
 
 
 static func on_death(controller: BattleController, target: BattleUnitState, context: Dictionary) -> void:
+	# 与其他死亡派生共同入树，不能在逐个尝试防止死亡时提前触发反噬。
+	if target.enemy_state != null:
+		controller.enqueue_trigger(Callable(ChapterOneEnemyRules, "on_death"), [controller, target, context], BattleEffectPriority.PENALTY, "护卫死亡反噬", context)
 	if target.enemy_state != null and target.enemy_state.enemy_data.archetype_id == &"hungry_fish":
 		controller.resolution_runner.invoke_trigger(Callable(HungryFishAbility, "on_death"), [controller, target, context])
 	if target.enemy_state != null and target.enemy_state.enemy_data.archetype_id == &"kraken":
 		KrakenAbility.clear_owned(controller, target)
 
 static func try_handle_lethal(controller: BattleController, source: BattleUnitState, target: BattleUnitState, context: Dictionary) -> bool:
-	if ChapterOneEnemyRules.try_handle_lethal(controller, source, target, context):
-		return true
 	return ChapterTwoEnemyRules.try_handle_lethal(controller, source, target, context)
 
 

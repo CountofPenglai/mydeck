@@ -72,9 +72,10 @@ func _after_second_strike(controller: BattleController, user: BattleUnitState, t
 	root_target.remove_status("druid_root")
 	controller.resolution_runner.begin_attack_scope()
 	var actual := controller.perform_strike(user, target, card, "血潮连击：吸血第三击", equipment_slot)
+	controller.resolution_runner.enqueue_after_current_effect_queue(func():
+		if actual > 0:
+			controller.heal_unit(user, user, actual, "血潮连击吸血"), [], "血潮连击：吸血")
 	controller.resolution_runner.end_attack_scope()
-	if actual > 0:
-		controller.heal_unit(user, user, actual, "血潮连击吸血")
 
 
 func _can_follow_up(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, equipment_slot: String) -> bool:

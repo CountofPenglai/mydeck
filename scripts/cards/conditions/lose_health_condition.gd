@@ -29,6 +29,8 @@ func pay(context: Dictionary = {}) -> bool:
 
 	var controller := _get_controller(context)
 	if controller != null:
+		if user.get_current_health() <= 0:
+			BattleDeathService.mark_pending(controller, user, user, {"controller": controller, "reason": "health_cost"})
 		controller._emit_log("%s 失去 %d 点生命。" % [user.get_display_name(), old_health - user.get_current_health()])
 	return true
 

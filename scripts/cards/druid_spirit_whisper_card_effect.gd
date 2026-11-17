@@ -38,7 +38,10 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 			"reason": "druid_spirit_whisper_discard",
 		}):
 			discarded_count += 1
+	controller.resolution_runner.enqueue_after_current_effect_queue(Callable(self, "_after_discard"), [controller, user, card, discarded_count], "万灵低语：弃牌后展示")
 	controller.resolution_runner.end_descendant_scope()
+
+func _after_discard(controller: BattleController, user: BattleUnitState, card: CardData, discarded_count: int) -> void:
 	if not user.is_alive() or not user.has_card_in_hand(card):
 		return
 	var revealed_cards := user.reveal_top_cards(discarded_count, controller.rng, {
@@ -110,7 +113,7 @@ func _get_lowest_wounded_ally(controller: BattleController, user: BattleUnitStat
 	var result: BattleUnitState
 	for candidate_value in controller.units:
 		var candidate := candidate_value as BattleUnitState
-		if candidate == null or not candidate.is_alive() or not candidate.is_deployed or candidate.faction != user.faction \
+		if candidate == null or not candidate.can_receive_healing() or not candidate.is_deployed or candidate.faction != user.faction \
 				or candidate.get_current_health() >= candidate.get_max_health():
 			continue
 		if result == null or candidate.get_current_health() < result.get_current_health() \

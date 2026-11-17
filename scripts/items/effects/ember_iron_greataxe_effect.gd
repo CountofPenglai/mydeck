@@ -1,45 +1,25 @@
 extends EquipmentEffect
 class_name EmberIronGreataxeEffect
 
-@export var maximum_embers: int = 6
-
+@export var maximum_embers := 6
 const EMBERS := "embers"
-
 
 func get_runtime_summary(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> String:
 	return "余烬 %d/%d" % [runtime.get_counter(EMBERS), maximum_embers]
 
-
 func on_card_discarded(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _card: CardData, _context: Dictionary = {}) -> void:
 	runtime.add_counter(EMBERS, 1, maximum_embers)
 
-
-func on_switched_out(owner: BattleUnitState, root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
-	var embers := runtime.get_counter(EMBERS)
-	if embers <= 0:
-		return
+func reserve_finisher(owner: BattleUnitState, root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, scope: WarriorFinisherScope, context: Dictionary = {}) -> void:
+	var spent := runtime.get_counter(EMBERS)
 	runtime.set_counter(EMBERS, 0)
-	var controller := context.get("controller") as BattleController
-	if controller == null:
-		return
-	controller.enqueue_effect(
-		Callable(self, "_resolve_burst"),
-		[controller, owner, root, embers],
-		effect_priority,
-		"烬铁巨斧余烬爆发",
-		context
-	)
+	if spent > 0:
+		# 发动时保存来源武器的范围，不因后续切换而借用新武器范围。
+		var radius := owner.get_attack_range()
+		scope.additions.append(Callable(self, "_burst").bind(context.get("controller"), owner, root, radius, spent))
 
-
-func _resolve_burst(controller: BattleController, owner: BattleUnitState, root: EquipmentData, embers: int) -> void:
-	if controller == null or owner == null or embers <= 0:
-		return
-	var damage := embers + owner.get_damage_bonus({
-		"controller": controller,
-		"source": root,
-		"equipment": root,
-		"resolved_damage_type": CardEnums.DamageType.STRENGTH,
-	})
-	for target in controller.get_units_in_range(owner, root.attack_range, BattleController.UnitFilter.OPPONENTS):
-		controller.apply_damage(owner, target, damage, "烬铁巨斧余烬")
-	owner.gain_armor(embers, {"controller": controller, "reason": "ember_iron_greataxe"})
+func _burst(c: BattleController, owner: BattleUnitState, root: EquipmentData, radius: int, spent: int) -> void:
+	for target in c.get_units_by_filter(owner, BattleController.UnitFilter.OPPONENTS):
+		if owner.get_range_distance_to(target, {"controller": c, "source_weapon": root}) > radius:
+			continue
+		c.apply_damage(owner, target, spent * 2, "余烬爆发", DamageContext.fixed_metadata({"source_equipment": root}))

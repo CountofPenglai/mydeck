@@ -99,7 +99,7 @@ func _test_4_paired_range_cooldown_and_payload_rejections() -> void:
 	var heavy := _fixture(Vector2i(1, 3), Vector2i(4, 3))
 	_set_weapon(heavy.r, "ranger_sea_dragon_pair")
 	_seed_residue(heavy.c, heavy.r.cell, BattleSurfaceState.Element.FIRE)
-	heavy.c.perform_strike(heavy.r, heavy.e, null, "爆瓶合同：重弩冷却", "paired")
+	heavy.c.push_action_frame(BattleActionFrame.create(func(): heavy.c.perform_strike(heavy.r, heavy.e, null, "爆瓶合同：重弩冷却", "paired")))
 	if heavy.r.can_use_attack_mode("paired"):
 		_fail("4 cooldown: heavy ranged weapon did not enter cooldown")
 	var heavy_card := _hand_card(heavy.r)

@@ -537,7 +537,7 @@ func get_effective_range(user = null, equipment_slot: String = "", context: Dict
 			base_range = user.get_attack_range(equipment_slot)
 		result = maxi(0, base_range + range_modifier)
 
-	return effect.modify_effective_range(user, equipment_slot, result) if effect != null else result
+	return effect.effective_range_for_context(user, equipment_slot, result, range_context) if effect != null else result
 
 
 func get_ap_cost_for_context(context: Dictionary = {}) -> int:

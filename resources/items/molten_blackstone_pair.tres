@@ -6,13 +6,11 @@
 
 [sub_resource type="Resource" id="Effect_molten"]
 script = ExtResource("2_effect")
-switch_damage_bonus = 5
-switch_armor = 4
 
 [sub_resource type="Resource" id="BlackstoneShield"]
 script = ExtResource("1_equipment")
-item_name = "黑石大盾"
-description = "装备者获得 1 点伤害减免。装备者回合开始时不会移除其抵挡。"
+item_name = "沉船甲板"
+description = "伤害减免1。架势：仇恨等级+1、额外伤害减免1，回合开始保留抵挡。每次受到攻击获得1潮汐，至多3；同次攻击只触发一次。切出时消耗X潮汐，使接下来的武器获得+X伤害加值，持续X个自身回合结束；受益武器切出时失效。"
 icon = ExtResource("3_icon")
 max_stack = 1
 base_damage = 0
@@ -25,11 +23,11 @@ subcategories = PackedStringArray("盾牌")
 
 [resource]
 script = ExtResource("1_equipment")
-item_name = "熔石锻剑 / 黑石大盾"
-description = "每次切入该套装备时，本装备获得 +5 伤害加值，并使装备者获得 4 护甲；装备者每次完成武器打击后，本装备的该伤害加值减少 1。备战 2：支付 2 点势，获得 1 层抵挡。"
+item_name = "猎潮叉 / 沉船甲板"
+description = "伤害减免1。架势：仇恨等级+1、额外伤害减免1，回合开始保留抵挡。每次受到攻击获得1潮汐，至多3；同次攻击只触发一次。切出时消耗X潮汐，使接下来的武器获得+X伤害加值，持续X个自身回合结束；受益武器切出时失效。"
 icon = ExtResource("3_icon")
 max_stack = 1
-base_damage = 2
+base_damage = 4
 attack_range = 2
 damage_type = 0
 equip_slot = 0
@@ -40,4 +38,3 @@ subcategories = PackedStringArray("盾牌")
 paired_component = SubResource("BlackstoneShield")
 trigger_effects = [SubResource("Effect_molten")]
 passive_effects = [SubResource("Effect_molten")]
-activated_effects = [SubResource("Effect_molten")]

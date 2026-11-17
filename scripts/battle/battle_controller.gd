@@ -35,7 +35,6 @@ signal battle_finished(result: BattleResult)
 
 const DRUID_PREPARE_TRANSFORM_ACTION := "druid_prepare_transform"
 const DRUID_PREPARE_UNTRANSFORM_ACTION := "druid_prepare_untransform"
-const WARRIOR_MOMENTUM_RESOURCE := "势"
 const MAX_ENEMY_DECISIONS_PER_TURN := 64
 const CARD_EFFECT_CONTINUATION_PRIORITY := -100000
 
@@ -54,6 +53,7 @@ enum UnitFilter {
 enum TurnFlowState {
 	IDLE,
 	START_PENDING,
+	DRAW_PENDING,
 	WARLOCK_PREP_PENDING,
 	MANIFEST_PENDING,
 	ACTIVE,
@@ -80,6 +80,7 @@ var cards_in_flight := {}
 var action_resolution_active: bool = false
 var internal_action_submission_depth: int = 0
 var resolution_state_notification_active: bool = false
+var death_service := BattleDeathService.new()
 var resolution_runner := BattleResolutionRunner.new()
 var planning_queries: BattlePlanningQueries # 仅 AI 同步查询作用域持有，不能跨行动保存。
 var druid_twin_spell_service := DruidTwinSpellService.new()
@@ -241,6 +242,7 @@ func _load_authored_battle_objects() -> void:
 
 
 func _reset_runtime_state() -> void:
+	death_service.reset()
 	phase = Phase.DEPLOYMENT
 	units.clear()
 	player_units.clear()
@@ -377,6 +379,7 @@ func start_battle() -> bool:
 # 开战触发可能继续生成行动；先完整结算，再由屏障后的回调制定首轮意图。
 func _resolve_battle_start_action() -> void:
 	for unit in units:
+		BattleTurnPhaseService.initialize_current_weapon(self, unit)
 		unit.notify_equipment_battle_started({"controller": self, "phase": "battle_start"})
 		unit.notify_curse_battle_started({"controller": self, "phase": "battle_start"})
 	EnemyRuleDispatcher.on_battle_started(self)
@@ -415,15 +418,7 @@ func advance_turn() -> void:
 		current_unit = turn_order[current_turn_index]
 		if current_unit.is_alive():
 			turn_flow_state = TurnFlowState.START_PENDING
-			if not push_action_frame(BattleActionFrame.create(
-				Callable(self, "_resolve_turn_start_action"),
-				[current_unit],
-				0,
-				"%s 回合开始" % current_unit.get_display_name(),
-				{"unit": current_unit, "phase": "turn_start"},
-				Callable(self, "_finish_turn_start_action"),
-				[current_unit]
-			)):
+			if not BattleTurnPhaseService.begin_turn(self, current_unit):
 				turn_flow_state = TurnFlowState.IDLE
 			return
 		current_turn_index = (current_turn_index + 1) % turn_order.size()
@@ -461,61 +456,12 @@ func _request_turn_end(unit: BattleUnitState) -> void:
 		{"unit": unit, "phase": "turn_end"},
 		Callable(self, "_finish_turn_end_action"),
 		[unit]
-	)):
+	).after_settlement()):
 		turn_flow_state = TurnFlowState.ACTIVE
 
 
 func _resolve_turn_start_action(unit: BattleUnitState) -> void:
-	if phase != Phase.BATTLE or unit == null or not unit.is_alive():
-		return
-
-	active_turn_serial += 1
-	unit.start_turn(config)
-	druid_battle_rules.expire_source_statuses(unit)
-	DruidTurnRules.resolve_turn_start(unit, {"controller": self, "phase": "turn_start"})
-	unit.notify_zone_turn_start({"controller": self, "phase": "turn_start"})
-	EnemyRuleDispatcher.on_turn_started(self, unit)
-	for battle_unit in units:
-		if battle_unit != null:
-			battle_unit.remove_expired_statuses()
-			battle_unit.notify_observed_unit_turn_start(unit, {"controller": self, "phase": "turn_start"})
-	_queue_unit_status_effects("on_turn_start", unit)
-	_queue_global_effects("on_turn_start", unit)
-	unit.notify_equipment_turn_start({"controller": self, "phase": "turn_start"})
-	_apply_surface_turn_start(unit)
-	resolution_runner.enqueue_trigger(
-		Callable(unit, "resolve_distortion_turn_start"),
-		[],
-		-70,
-		"%s 畸变回合开始" % unit.get_display_name(),
-		{"unit": unit, "phase": "distortion_turn_start"}
-	)
-	if not (unbound_skip_enemy_pending and unit.faction == BattleUnitState.Faction.ENEMY):
-		resolution_runner.enqueue_trigger(
-			Callable(unit, "notify_draw_phase_before"),
-			[{"controller": self, "phase": "draw_phase_before", "draw_source": "draw_phase"}],
-			-80,
-			"%s 抽牌阶段前" % unit.get_display_name()
-		)
-		resolution_runner.enqueue_trigger(
-			Callable(self, "_resolve_draw_phase"),
-			[unit],
-			-90,
-			"%s 抽牌阶段" % unit.get_display_name()
-		)
-		resolution_runner.enqueue_trigger(
-			Callable(self, "_resolve_warlock_corruption"),
-			[unit],
-			-95,
-			"%s 腐化" % unit.get_display_name()
-		)
-		resolution_runner.enqueue_trigger(
-			Callable(self, "_resolve_distortion_post_draw"),
-			[unit],
-			-100,
-			"%s 畸变衰退" % unit.get_display_name()
-		)
-
+	BattleTurnPhaseService.resolve_start(self, unit)
 
 func _resolve_draw_phase(unit: BattleUnitState) -> void:
 	if phase != Phase.BATTLE or unit == null or current_unit != unit or not unit.is_alive():
@@ -693,30 +639,13 @@ func _resolve_turn_end_action(unit: BattleUnitState) -> void:
 		_emit_log("%s 保留 %d AP，抽取 %d 张牌。" % [unit.get_display_name(), unit.current_ap, drawn])
 
 	unit.current_ap = 0
-	_queue_unit_status_effects("on_turn_end", unit)
-	_queue_global_effects("on_turn_end", unit)
-	resolution_runner.enqueue_trigger(
-		Callable(unit, "notify_zone_turn_end"),
-		[{"controller": self, "unit": unit, "phase": "turn_end"}],
-		-90,
-		"回合结束附魔区触发"
-	)
-	unit.notify_equipment_turn_end({"controller": self, "phase": "turn_end"})
-	_resolve_ranger_turn_end(unit)
-	resolution_runner.enqueue_trigger(
-		Callable(unit, "exile_expiring_temporary_cards"),
-		[self],
-		-100,
-		"回合结束临时牌放逐",
-		{"controller": self, "unit": unit, "phase": "turn_end"}
-	)
+	BattleTurnPhaseService.collect_end(self, unit)
 
 
 func _finish_turn_end_action(unit: BattleUnitState) -> void:
 	if unit != null:
 		DruidTurnRules.resolve_turn_end(self, unit, {"controller": self, "phase": "turn_end"})
 		unit.remove_expired_statuses()
-	EnemyRuleDispatcher.on_turn_ended(self, unit)
 	# 回合末钩子可能追加伤害、治疗或抽牌；连同 AP 收尾全部完成后再制定下一轮意图。
 	push_action_frame(BattleActionFrame.create(
 		Callable(self, "_advance_after_turn_end_action"), [unit], 0, "回合结束后指定意图"
@@ -807,6 +736,10 @@ func _resolve_path_move_action(unit: BattleUnitState, path: Array[Vector2i]) -> 
 	var movement := BattleCardPathMovement.advance_path(self, unit, path)
 	if not movement.started:
 		return
+	enqueue_effect(Callable(self, "_complete_paid_movement"), [unit, start_cell, ap_cost], 0, "移动完成", null, 0.0)
+
+
+func _complete_paid_movement(unit: BattleUnitState, start_cell: Vector2i, ap_cost: int) -> void:
 	_notify_opponents_movement_completed(unit)
 	unit.notify_movement_completed({
 		"controller": self,
@@ -1011,7 +944,7 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 	condition_context["ranger_universal_combo"] = ranger_universal_combo
 
 	var payment_snapshot := _snapshot_card_payment_state(frame.user)
-	var payment_queue_size := resolution_runner.get_current_effect_queue_size()
+	var payment_queue_size := resolution_runner.create_effect_checkpoint()
 	frame.user.current_ap -= effective_ap_cost
 	if not frame.card.pay_play_cost(condition_context):
 		_rollback_card_payment(frame.user, payment_snapshot, payment_queue_size)
@@ -1051,6 +984,8 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 			return
 		frame.user.hand.append(frame.card)
 
+	WarriorStanceService.lock_card_mode(refreshed_context)
+	context_dict = refreshed_context.to_dict()
 	_record_action_ap_spent(
 		frame.user,
 		int(payment_snapshot.get("current_ap", frame.user.current_ap)) - frame.user.current_ap
@@ -1118,7 +1053,9 @@ func _resolve_paid_card_effect(frame: BattleCardFrame, context_dict: Dictionary)
 					"target": target,
 					"action_id": get_current_action_id(),
 				})
+			resolution_runner.enqueue_after_current_effect_queue(Callable(self, "_execute_paid_card_effect"), [frame, context_dict], "目标响应后出牌")
 			resolution_runner.end_descendant_scope()
+			return
 	_execute_paid_card_effect(frame, context_dict)
 
 
@@ -1387,7 +1324,7 @@ func _restore_card_payment_state(user: BattleUnitState, snapshot: Dictionary) ->
 
 func _rollback_card_payment(user: BattleUnitState, snapshot: Dictionary, effect_queue_size: int) -> void:
 	_restore_card_payment_state(user, snapshot)
-	resolution_runner.truncate_current_effect_queue(effect_queue_size)
+	resolution_runner.cancel_effects_after_checkpoint(effect_queue_size)
 
 
 func _duplicate_resources(source: Array) -> Array:
@@ -1557,7 +1494,7 @@ func perform_unit_strike_with_after_effects(attacker: BattleUnitState, target: B
 	var result := strike_resolver.perform_strike(attacker, target, source, label, equipment_slot)
 	resolution_runner.end_attack_scope()
 	if after_effect.is_valid():
-		after_effect.call()
+		resolution_runner.enqueue_effect(after_effect, [], 0, "打击后续", null, 0.0)
 	return result
 
 
@@ -1566,7 +1503,7 @@ func perform_unit_strike_with_options_and_after_effects(attacker: BattleUnitStat
 	var result := perform_strike_with_options(attacker, target, source, damage_modifier, damage_multiplier, label, equipment_slot, options)
 	resolution_runner.end_attack_scope()
 	if after_effect.is_valid():
-		after_effect.call()
+		resolution_runner.enqueue_effect(after_effect, [], 0, "打击后续", null, 0.0)
 	return result
 
 
@@ -2088,8 +2025,9 @@ func apply_movement_effect(unit: BattleUnitState, target_cell: Vector2i, agility
 	if path.size() <= 1:
 		return result
 	var movement := BattleCardPathMovement.execute(self, unit, path, "卡牌移动")
-	result["success"] = movement.steps > 0
-	result["end_cell"] = unit.cell
+	enqueue_effect(func():
+		result["success"] = movement.steps > 0
+		result["end_cell"] = unit.cell, [], 0, "卡牌移动结果", null, 0.0)
 	return result
 
 
@@ -2260,75 +2198,14 @@ func _find_inventory_weapon(unit: BattleUnitState) -> EquipmentData:
 
 
 func can_activate_equipment_action(unit: BattleUnitState, effect: EquipmentEffect, action_id: String = "default") -> bool:
-	var deployment_action := phase == Phase.DEPLOYMENT
-	if deployment_action and (unit == null or not player_units.has(unit)):
-		return false
-	if not deployment_action and (phase != Phase.BATTLE or turn_flow_state != TurnFlowState.ACTIVE or unit == null or current_unit != unit):
-		return false
-	if unit == null or is_resolving_actions() or resolution_state_notification_active or not unit.is_equipment_action_active(effect):
-		return false
-	var context := {"controller": self, "unit": unit, "phase": "deployment" if deployment_action else "battle"}
-	for action in unit.get_equipment_actions(context):
-		if action.get("effect") != effect or str(action.get("action_id", "default")) != action_id:
-			continue
-		var cost := maxi(0, int(action.get("momentum_cost", 0)))
-		var ap_cost := maxi(0, int(action.get("ap_cost", 0)))
-		return bool(action.get("enabled", false)) \
-			and unit.get_class_resource_value(WARRIOR_MOMENTUM_RESOURCE) >= cost \
-			and unit.current_ap >= ap_cost
-	return false
-
+	return EquipmentActionService.can_begin(self, unit, effect, action_id)
 
 func activate_equipment_action(unit: BattleUnitState, effect: EquipmentEffect, action_id: String = "default") -> bool:
-	if not can_activate_equipment_action(unit, effect, action_id):
-		return false
-	if phase == Phase.DEPLOYMENT:
-		_resolve_equipment_action(unit, effect, action_id, true)
-		return true
-	return push_action_frame(BattleActionFrame.create(
-		Callable(self, "_resolve_equipment_action"),
-		[unit, effect, action_id, false],
-		0,
-		"%s 使用武器行动" % unit.get_display_name(),
-		{"unit": unit, "equipment_effect": effect}
-	))
+	return EquipmentActionService.begin(self, unit, effect, action_id)
 
+func _resolve_equipment_action(unit: BattleUnitState, effect: EquipmentEffect, action_id: String = "default", _deployment_action: bool = false) -> void:
+	EquipmentActionService.resolve(self, unit, effect, action_id)
 
-func _resolve_equipment_action(unit: BattleUnitState, effect: EquipmentEffect, action_id: String = "default", deployment_action: bool = false) -> void:
-	if unit == null or effect == null or not unit.is_equipment_action_active(effect):
-		return
-	var context := {
-		"controller": self,
-		"unit": unit,
-		"action_id": get_current_action_id(),
-		"equipment_action_id": action_id,
-		"phase": "deployment" if deployment_action else "battle",
-	}
-	for action in unit.get_equipment_actions(context):
-		if action.get("effect") != effect or str(action.get("action_id", "default")) != action_id:
-			continue
-		var cost := maxi(0, int(action.get("momentum_cost", 0)))
-		var ap_cost := maxi(0, int(action.get("ap_cost", 0)))
-		if not bool(action.get("enabled", false)):
-			return
-		var payment := EquipmentActionPayment.new()
-		if not payment.reserve(
-			unit,
-			ap_cost,
-			WARRIOR_MOMENTUM_RESOURCE,
-			cost
-		):
-			return
-		if effect.activate(unit, action.get("root") as EquipmentData, action.get("component") as EquipmentData, action.get("runtime") as EquipmentRuntimeState, context):
-			payment.commit()
-			_record_action_ap_spent(unit, ap_cost)
-			if not deployment_action:
-				_close_ranger_combo_window(unit)
-			_emit_log("%s 使用 %s。" % [unit.get_display_name(), str(action.get("label", "武器行动"))])
-			state_changed.emit()
-		else:
-			payment.rollback()
-		return
 
 func can_use_druid_prepare_transform(unit: BattleUnitState) -> bool:
 	if phase != Phase.BATTLE or turn_flow_state != TurnFlowState.ACTIVE or unit == null or current_unit != unit:
@@ -2783,12 +2660,13 @@ func prepare_ranger_blend(unit: BattleUnitState, blend: int, equipment_slot: Str
 func resolve_ranger_after_strike(context: Dictionary) -> void:
 	var attacker: BattleUnitState = context.get("attacker") as BattleUnitState
 	var target: BattleUnitState = context.get("target") as BattleUnitState
+	var target_object := context.get("target_object") as BattleObjectState
 	var profile: StrikeProfile = context.get("strike_profile_object") as StrikeProfile
-	if attacker == null or target == null or profile == null or not attacker.is_ranger():
+	if attacker == null or (target == null and target_object == null) or profile == null or not attacker.is_ranger():
 		return
 	var actual_damage := int(context.get("actual_damage", 0))
 	var is_melee := profile.primary_range_type == EquipmentData.WeaponRangeType.MELEE
-	if is_melee and actual_damage > 0:
+	if is_melee and actual_damage > 0 and target != null:
 		collect_surface_elements(attacker, target.cell, "目标", {"from_melee_strike": true, "strike_context": context})
 	var state: RangerCombatState = attacker.ranger_state
 	var payloads: Array[Dictionary] = []
@@ -2802,6 +2680,7 @@ func resolve_ranger_after_strike(context: Dictionary) -> void:
 	for index in range(payloads.size()):
 		var payload: Dictionary = payloads[index]
 		var blend := int(payload.get("blend", BattleSurfaceState.Element.NONE))
+		# 物件不接收单位状态；仍完成本发载荷及弹尽通知，不把载荷带到下一次打击。
 		_apply_ranger_blend_payload(attacker, target, blend, is_melee)
 		attacker.notify_ranger_payload_completed({
 			"controller": self,
@@ -2811,6 +2690,7 @@ func resolve_ranger_after_strike(context: Dictionary) -> void:
 			"equipment_slot": profile.primary_slot,
 			"is_melee": is_melee,
 			"payload_source": payload.get("source", ""),
+			"target_object": target_object,
 			"final_for_strike": index == payloads.size() - 1,
 		})
 
@@ -3226,7 +3106,7 @@ func process_surface_entry(unit: BattleUnitState, cell: Vector2i) -> bool:
 
 
 func _apply_surface_turn_start(unit: BattleUnitState) -> void:
-	if unit == null or not unit.is_alive():
+	if unit == null or not unit.can_receive_pending_effects():
 		return
 	if unit.is_flying():
 		return
@@ -3497,7 +3377,10 @@ func notify_object_attacked(attacker: BattleUnitState, target: BattleObjectState
 
 
 func enqueue_after_current_attack(callback: Callable, args: Array = [], label: String = "") -> void:
-	resolution_runner.enqueue_after_current_effect_queue(callback, args, label)
+	if resolution_runner.is_attack_scope_active():
+		resolution_runner.after_trigger_subtree(int(resolution_runner.attack_after_scopes.back()), callback, args, label)
+	else:
+		resolution_runner.enqueue_after_current_effect_queue(callback, args, label)
 
 
 func _resolve_ranger_turn_end(unit: BattleUnitState) -> void:
@@ -3545,8 +3428,12 @@ func _grant_ranger_finisher(unit: BattleUnitState) -> void:
 
 
 func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int, label: String = "伤害", metadata: Dictionary = {}) -> int:
-	if target == null or not target.is_alive():
+	if target == null or not target.can_receive_pending_effects():
 		return 0
+	if is_hostile_action_cancelled(source, target):
+		return 0
+	if not bool(metadata.get("environmental", false)) and (bool(metadata.get("strike", false)) or bool(metadata.get("attack", false))):
+		target.notify_attacked(metadata.merged({"controller": self, "source": source, "target": target, "attack_action_id": metadata.get("attack_action_id", get_current_action_id())}))
 	if amount <= 0:
 		if not is_hostile_action_cancelled(source, target):
 			BattleEffectEvent.publish_damage(self, source, target, 0, metadata)
@@ -3670,7 +3557,7 @@ func _find_curse_damage_redirect(original_target: BattleUnitState, source: Battl
 
 
 func lose_life(source: BattleUnitState, target: BattleUnitState, amount: int, label: String = "生命损失", metadata: Dictionary = {}) -> int:
-	if target == null or not target.is_alive() or amount <= 0:
+	if target == null or not target.can_receive_pending_effects() or amount <= 0:
 		return 0
 	var before := target.get_current_health()
 	var event_context := {
@@ -3698,23 +3585,10 @@ func lose_life(source: BattleUnitState, target: BattleUnitState, amount: int, la
 
 
 func _notify_unit_death(source: BattleUnitState, target: BattleUnitState, context: Dictionary = {}) -> void:
-	if target == null or target.is_alive() or bool(target.battle_action_flags.get("death_notified", false)):
-		return
-	if BattleDeathService.try_prevent_death(target, context):
-		return
-	if EnemyRuleDispatcher.try_handle_lethal(self, source, target, context):
-		return
-	target.battle_action_flags["death_notified"] = true
-	EnemyRuleDispatcher.on_death(self, target, context)
-	druid_battle_rules.clear_source_statuses(target)
-	target.notify_death(context)
-	if source != null and source != target:
-		source.notify_kill(target, context)
-	_emit_log("%s 已死亡。" % target.get_display_name())
-
+	BattleDeathService.mark_pending(self, source, target, context)
 
 func heal_unit(source: BattleUnitState, target: BattleUnitState, amount: int, label: String = "治疗") -> int:
-	if target == null or not target.is_alive() or amount <= 0:
+	if target == null or not target.can_receive_healing() or amount <= 0:
 		return 0
 
 	var adjusted_amount := amount
@@ -4253,7 +4127,7 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 						target_object.get_display_name(),
 					])
 				return false
-			var object_range := card.get_effective_range(user, equipment_slot)
+			var object_range := card.get_effective_range(user, equipment_slot, object_context)
 			if card.effect != null and card.effect.uses_strike:
 				var object_profile := user.build_strike_profile_object(
 					equipment_slot,
@@ -4303,7 +4177,7 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 		if card.effect != null and card.effect.validates_target_geometry(target_context):
 			continue
 		var distance := BattleTargetProjection.distance(self, user, target, origin, target_context)
-		var card_range := card.get_effective_range(user, equipment_slot)
+		var card_range := card.get_effective_range(user, equipment_slot, target_context)
 		if card.effect != null and card.effect.uses_weapon_target_geometry(target_context):
 			var profile := user.build_strike_profile_object(equipment_slot, {"controller": self, "target": target})
 			var projected_cell: Vector2i = target_context.get("projected_target_cells", {}).get(target.unit_id, target.cell)
@@ -4430,6 +4304,10 @@ func _compare_turn_order(a: BattleUnitState, b: BattleUnitState) -> bool:
 
 
 func _check_battle_end() -> bool:
+	if phase != Phase.BATTLE:
+		return phase == Phase.ENDED
+	if resolution_runner.action_active or not resolution_runner.action_roots.is_empty() or resolution_runner.trigger_dispatcher.tree.has_pending() or not death_service.pending.is_empty():
+		return false
 	var players_alive := false
 	for unit in player_units:
 		if unit.is_alive():
@@ -4455,43 +4333,22 @@ func _check_battle_end() -> bool:
 	cards_in_flight.clear()
 	resolution_runner.clear_pending_actions()
 	_commit_battle_result(players_alive)
-	var result := BattleResult.from_controller(self, players_alive)
-	if players_alive:
-		_emit_log("战斗胜利。")
-	else:
-		_emit_log("战斗失败。")
+	push_action_frame(BattleActionFrame.create(Callable(self, "_publish_battle_result"), [players_alive], 0, "发布战斗结果").after_settlement())
+	return true
+
+
+func _publish_battle_result(victory: bool) -> void:
+	var result := BattleResult.from_controller(self, victory)
+	_emit_log("战斗胜利。" if victory else "战斗失败。")
 	state_changed.emit()
 	battle_finished.emit(result)
-	return true
 
 
 func _commit_battle_result(victory: bool) -> void:
 	if battle_result_committed:
 		return
 	battle_result_committed = true
-	BattleDeathService.clear_battle_statuses(units)
-	for unit in player_units:
-		if unit == null or unit.character_state == null:
-			continue
-		unit.notify_curse_battle_finished(victory, {
-			"controller": self,
-			"phase": "battle_finished",
-			"victory": victory,
-			"immediate": true,
-		})
-		var transformed := unit.character_state.process_curse_battle_result(victory and unit.is_alive())
-		for curse in transformed:
-			_emit_log("%s 的诅咒“%s”由报转化为果。" % [unit.get_display_name(), curse.get_display_name()])
-	_resolve_unrest_transfers()
-	for unit in player_units:
-		if unit == null or unit.character_state == null:
-			continue
-		var source := runtime_character_sources.get(unit.character_state) as CharacterState
-		if source != null and battle_id.is_empty():
-			# 独立战斗保留原写回；冒险由结果事务统一提交，不能提前改真实队伍。
-			unit.character_state.commit_curse_state_to(source)
-			source.current_health = maxi(1, unit.get_current_health()) if victory else unit.get_current_health()
-			source.ranger_element_inventory = unit.character_state.ranger_element_inventory.duplicate(true)
+	BattleResultResolutionService.begin(self, victory)
 
 
 func _resolve_unrest_transfers() -> void:
@@ -4540,12 +4397,7 @@ func enqueue_effect(callback: Callable, args: Array = [], priority: int = 0, lab
 
 
 func enqueue_trigger(callback: Callable, args: Array = [], priority: int = 0, label: String = "", context = null) -> void:
-	if get_current_action_id() <= 0:
-		if callback.is_valid():
-			resolution_runner.invoke_trigger(callback, args)
-		return
 	resolution_runner.enqueue_trigger(callback, args, priority, label, context)
-
 
 func push_action_frame(frame: BattleActionFrame) -> bool:
 	return resolution_runner.push_action_frame(frame)
@@ -4639,6 +4491,7 @@ func _end_action_resolution() -> void:
 
 
 func _notify_action_resolution_finished() -> void:
+	_check_battle_end()
 	resolution_state_notification_active = true
 	state_changed.emit()
 	resolution_state_notification_active = false
@@ -4812,7 +4665,7 @@ func _queue_global_effects(callback_name: String, unit: BattleUnitState = null) 
 		resolution_runner.enqueue_trigger(
 			Callable(effect, callback_name),
 			[context],
-			_get_effect_priority(effect),
+			BattleEffectPriority.for_hook(effect, callback_name),
 			"%s.%s" % [effect.get_display_name(), callback_name],
 			context
 		)
@@ -4834,7 +4687,7 @@ func _queue_unit_status_effects(callback_name: String, unit: BattleUnitState) ->
 		resolution_runner.enqueue_trigger(
 			Callable(status, callback_name),
 			[unit, context],
-			_get_effect_priority(status),
+			BattleEffectPriority.for_hook(status, callback_name),
 			"%s.%s" % [status.display_name, callback_name],
 			context
 		)
@@ -4855,7 +4708,7 @@ func queue_status_event(status: StatusEffect, callback_name: String, unit: Battl
 	resolution_runner.enqueue_trigger(
 		Callable(status, callback_name),
 		[unit, event_context],
-		_get_effect_priority(status),
+		BattleEffectPriority.for_hook(status, callback_name),
 		"%s.%s" % [status.display_name, callback_name],
 		event_context
 	)
@@ -4891,11 +4744,15 @@ func _resource_script_defines_method(resource: Resource, method_name: String) ->
 
 func _process_before_damage(target: BattleUnitState, damage_context: DamageContext) -> void:
 	var statuses := target.statuses.duplicate()
-	statuses.sort_custom(func(left, right): return _get_effect_priority(left) > _get_effect_priority(right))
+	statuses.sort_custom(func(left, right):
+		if _get_effect_priority(left) != _get_effect_priority(right):
+			return _get_effect_priority(left) > _get_effect_priority(right)
+		return left.display_name < right.display_name)
 	for status in statuses:
 		if status == null or not status.has_method("on_before_damage"):
 			continue
-		resolution_runner.invoke_trigger(Callable(status, "on_before_damage"), [target, damage_context])
+		# 防御替代属于扣血事务的前置阶段；其派生通知仍入树，不在这里排空。
+		status.on_before_damage(target, damage_context)
 		if damage_context.prevented:
 			break
 

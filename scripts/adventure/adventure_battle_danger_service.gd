@@ -91,7 +91,7 @@ static func apply_enemy(state: EnemyState, snapshot: Dictionary, slot: int, rein
 static func scale_damage(amount: int, source: BattleUnitState, metadata: Dictionary = {}) -> int:
 	if amount <= 0 or source == null or source.enemy_state == null or source == metadata.get("target"):
 		return amount
-	if bool(metadata.get("environmental", false)) or bool(metadata.get("life_loss", false)) or bool(metadata.get("danger_scaled", false)):
+	if bool(metadata.get("fixed_damage", false)) or bool(metadata.get("environmental", false)) or bool(metadata.get("life_loss", false)) or bool(metadata.get("danger_scaled", false)):
 		return amount
 	var bonus := source.enemy_state.danger_damage_bonus_percent
 	if bonus <= 0:

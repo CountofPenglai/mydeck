@@ -7,7 +7,7 @@ static func check(controller: BattleController, ui_choice_pending: bool) -> Dict
 		return _blocked("战斗尚未准备好。")
 	var runner := controller.resolution_runner
 	if controller.is_resolving_actions() or runner.action_active or not runner.action_queue.is_empty() \
-			or runner.queue_depth > 0 or runner.is_attack_scope_active() or runner.get_current_effect_queue_size() > 0 \
+			or runner.queue_depth > 0 or runner.is_attack_scope_active() or runner.has_pending_effects() \
 			or not runner.after_current_effect_queue.is_empty():
 		return _blocked("当前行动尚未完全结算，请稍候。")
 	if ui_choice_pending or runner.has_pending_hand_card_choice() or runner.has_pending_unit_target_choice():

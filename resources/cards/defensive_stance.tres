@@ -1,15 +1,16 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card_data"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/tactical/defensive_stance.png" id="2_scroll"]
 [ext_resource type="Resource" path="res://resources/cards/defensive_stance_effect.tres" id="3_effect"]
-[ext_resource type="Resource" path="res://resources/cards/defensive_stance_momentum_condition.tres" id="4_momentum"]
 
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"warrior_009"
 card_name = "防御架势"
-description = "切换武器，然后获得 1 层抵挡。无法切换武器时不能打出本牌。\n\n余势：支付 2 AP；若上一轮失去过抵挡则改为无消耗。切换武器，然后对新当前武器范围内距离最近的 1 名敌人进行 1 次武器打击。"
+description = "切换武器，然后进入架势并获得1层抵挡。"
+card_text = "切换武器，然后进入架势并获得1层抵挡。"
+resolution_rules = "1 AP。依次完成切换及其派生、进入架势与抵挡；无法切换仍执行后两项。重复进入架势无效果。"
 artwork = ExtResource("2_scroll")
 rarity = 4
 card_class = 1
@@ -21,5 +22,3 @@ range_modifier = 0
 override_range = false
 card_range = 2
 effect = ExtResource("3_effect")
-has_momentum = true
-momentum_conditions = [ExtResource("4_momentum")]

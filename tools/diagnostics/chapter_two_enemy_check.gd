@@ -321,7 +321,7 @@ func _test_paladin_merge() -> void:
 	ChapterTwoEnemyRules.on_battle_started(controller)
 	var paladin: BattleUnitState = controller.enemy_units[0]
 	var statue: BattleUnitState = controller.enemy_units[1]
-	controller.apply_damage(null, statue, 13, "diagnostic", {"fixed_damage": true})
+	controller.push_action_frame(BattleActionFrame.create(func(): controller.apply_damage(null, statue, 13, "diagnostic", {"fixed_damage": true})))
 	var badges: PackedStringArray = paladin.enemy_state.runtime_state.get("badges", PackedStringArray())
 	if badges.has("cup"):
 		_fail("statue threshold did not extinguish cup badge")
@@ -425,7 +425,7 @@ func _test_gospel_reward_and_load() -> void:
 			_fail("gospel report did not generate action-phase curse wave")
 		owner.gain_curse_wave(2, {"controller": controller})
 		var hand_before := owner.hand.size()
-		owner.consume_curse_wave(3, {"controller": controller})
+		controller.push_action_frame(BattleActionFrame.create(func(): owner.consume_curse_wave(3, {"controller": controller})))
 		if owner.hand.size() != hand_before + 1:
 			_fail("gospel report spending threshold did not draw")
 		owner.gain_curse_wave(5, {"controller": controller})

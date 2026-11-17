@@ -4,6 +4,7 @@ var failures := 0
 
 func _ready() -> void:
 	_test_damage_and_recycling()
+	_test_area_death_barrier()
 	var c := EnemyReworkFixture.create([&"kraken", &"kraken"])
 	var u := c.enemy_units[0]
 	var other := c.enemy_units[1]
@@ -36,7 +37,7 @@ func _ready() -> void:
 	d.category = EnemyIntentCategory.Type.ATTACK
 	for action in EnemyGenericIntentRules.actions(c, u, d, 2, u.cell):
 		_check(action.card == null or action.card.card_id != CardIds.ENEMY_KRAKEN_AREA, "generic attack cannot bypass warning")
-	c.apply_damage(null, u, 999, "test", {"fixed_damage": true})
+	c.push_action_frame(BattleActionFrame.create(func(): c.apply_damage(null, u, 999, "test", {"fixed_damage": true})))
 	_check(c.get_battle_object_at_cell(Vector2i(4, 4)) == null and BattleAttackCoverage.arms(c, other).size() == 1, "owner death removes only owned arms")
 	print("KRAKEN_REWORK: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(failures)
@@ -82,3 +83,16 @@ func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("KRAKEN_REWORK: FAIL " + label)
+
+func _test_area_death_barrier() -> void:
+	for protected in [false, true]:
+		var c := EnemyReworkFixture.create([&"kraken"])
+		var u := c.enemy_units[0]
+		var target := c.player_units[0]
+		target.set_current_health(1)
+		if protected: target.add_status(TenacityStatus.new())
+		var center := target.cell
+		var area := CardRegistry.get_card(CardIds.ENEMY_KRAKEN_AREA)
+		u.hand.assign([area])
+		_check(c.play_card(u, area, [center]), "area lethal case accepted")
+		_check((c.get_battle_object_at_cell(center) != null) == (not protected), "center spawn waits for death or tenacity outcome")

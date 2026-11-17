@@ -14,6 +14,21 @@ const ALL_ACTION_CATEGORIES: Array[int] = [
 @export var curse_id: String = ""
 
 
+func get_trigger_priority(method_name: String, owner: BattleUnitState, curse: CurseInstance) -> int:
+	# 显式配置优先；同一hook的报／果或战后分支可能正负相反，不能按诅咒统一归类。
+	if trigger_priorities.has(method_name) or effect_priority != 0:
+		return super.get_trigger_priority(method_name, owner, curse)
+	if curse_id == "offspring" and method_name == "on_battle_started" and curse.state == CurseInstance.State.REPORT:
+		return BattleEffectPriority.PENALTY
+	if curse_id == "unbound" and method_name == "on_action_category_used" and curse.state == CurseInstance.State.REPORT:
+		return BattleEffectPriority.PENALTY
+	if curse_id == "unrest" and method_name == "on_battle_finished" and curse.state == CurseInstance.State.FRUIT:
+		var runtime := owner.get_curse_runtime_state(curse, false)
+		if bool(runtime.get("unrest_triggered_this_battle", false)) and not bool(curse.persistent_data.get("max_health_penalty_pending", false)):
+			return BattleEffectPriority.PENALTY
+	return super.get_trigger_priority(method_name, owner, curse)
+
+
 func on_battle_started(owner: BattleUnitState, curse: CurseInstance, context: Dictionary = {}) -> void:
 	match curse_id:
 		"disease":

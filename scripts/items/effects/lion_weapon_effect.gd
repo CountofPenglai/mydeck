@@ -1,50 +1,22 @@
 extends EquipmentEffect
 class_name LionWeaponEffect
 
-@export var inverted_face: bool = false
-@export var next_card_damage_bonus: int = 3
+## 铁誓以当前架势决定攻守；攻击完成护甲在实际打击时取得资格，切出后仍兑现。
+func get_damage_bonus(owner: BattleUnitState, _root: EquipmentData, component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> int:
+	return 2 if context.get("equipment") == component and not WarriorStanceService.has_stance(owner) else 0
 
-const FLIP_AVAILABLE := "lion_flip_available"
+func get_damage_reduction(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> int:
+	return 2 if WarriorStanceService.has_stance(owner) else 0
 
-
-func on_switched_in(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
-	if not inverted_face:
-		runtime.set_flag(FLIP_AVAILABLE, true)
-
-
-func on_after_strike(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
-	runtime.set_flag(FLIP_AVAILABLE, false)
-	if not inverted_face:
-		owner.gain_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE, 1)
+func reserve_strike(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary) -> void:
+	var c := context.get("controller") as BattleController
+	if c == null or not WarriorStanceService.has_stance(owner):
 		return
-	owner.gain_armor(int(context.get("actual_damage", 0)), context)
-	if owner.character_state != null:
-		owner.character_state.weapon_face = 0
+	var action := c.resolution_runner.get_action_root()
+	if action != null:
+		action.collect_completion("iron_oath:%d:%d" % [owner.get_instance_id(), int(context.attack_action_id)], Callable(owner, "gain_armor").bind(3, context))
 
-
-func has_activated_action(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> bool:
-	if owner == null or owner.character_state == null:
-		return false
-	if inverted_face:
-		return owner.character_state.weapon_face == 1
-	return owner.character_state.weapon_face == 0 and runtime.get_flag(FLIP_AVAILABLE)
-
-
-func get_action_label(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> String:
-	if inverted_face:
-		return "备战 1：下一张牌伤害加值 +%d" % next_card_damage_bonus
-	return "倒转为翼狮咆哮"
-
-
-func get_action_momentum_cost(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> int:
-	return 1 if inverted_face else 0
-
-
-func activate(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> bool:
-	if inverted_face:
-		owner.gain_next_card_damage_bonus(next_card_damage_bonus)
-		return true
-	if owner.character_state == null or not owner.character_state.switch_equipment_face("weapon"):
-		return false
-	runtime.set_flag(FLIP_AVAILABLE, false)
-	return true
+func on_turn_start(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
+	var c := context.get("controller") as BattleController
+	if WarriorStanceService.begin_finisher(c, owner, context) != null:
+		owner.mill_cards(2, context)

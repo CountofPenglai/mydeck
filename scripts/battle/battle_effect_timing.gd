@@ -49,7 +49,7 @@ func leave(entry: BattleResolutionEntry, atomic_scope_active: bool) -> float:
 		group["duration"] = maxf(float(group["duration"]), duration)
 		group["pending"] -= 1
 		duration = float(group["duration"]) if int(group["pending"]) == 0 else 0.0
-	# 攻击／后代围栏有同步返回值契约，其内部工作属于当前原子效果；在围栏外统一停顿。
+	# 收集边界内的主效果共享一次表现停顿；触发顺序与完成状态由触发树决定。
 	_atomic_wait = maxf(_atomic_wait, duration)
 	return take_atomic_wait(atomic_scope_active)
 

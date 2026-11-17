@@ -28,7 +28,13 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	if target == null:
 		return
 
-	controller.perform_strike(user, target, card, "绝处续弦", str(context.get("equipment_slot", "")))
+	controller.enqueue_effect(Callable(controller, "perform_strike"), [user, target, card, "绝处续弦", str(context.get("equipment_slot", ""))], 0, "绝处续弦打击", context)
+	controller.enqueue_effect(Callable(self, "_draw_after_strike"), [controller, user, context], 0, "绝处续弦抽牌", context)
+
+
+func _draw_after_strike(controller: BattleController, user: BattleUnitState, context: Dictionary) -> void:
+	if not user.is_alive():
+		return
 	var drawn := user.draw_cards(draw_count, controller.rng, context)
 	if user.hand.size() > 1:
 		user.ranger_state.pending_hand_discard_count += 1
@@ -41,3 +47,7 @@ func _uses_ranger_weapon(user: BattleUnitState, equipment_slot: String, context:
 		EquipmentData.WeaponRangeType.MELEE,
 		EquipmentData.WeaponRangeType.RANGED,
 	]
+
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

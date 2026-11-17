@@ -116,7 +116,7 @@ func _test_source_turn_and_death_clear_snapshot_charge() -> void:
 	charge.expires_on_source_turn = source.turn_serial + 9
 	ally.add_status(charge)
 	source.set_current_health(1)
-	controller.apply_damage(null, source, 99, "diagnostic lethal", {"fixed_damage": true})
+	controller.push_action_frame(BattleActionFrame.create(func(): controller.apply_damage(null, source, 99, "diagnostic lethal", {"fixed_damage": true})))
 	_expect(not ally.has_status("druid_element_charge"), "source death clears unexpired snapshot charge")
 
 
@@ -295,7 +295,7 @@ func _test_dual_wield_consumes_one_charge_once() -> void:
 	charge.element = BattleSurfaceState.Element.EARTH
 	unit.add_status(charge)
 	var before := unit.get_armor_stacks()
-	controller.perform_strike(unit, f.enemy as BattleUnitState, null, "dual charge")
+	controller.push_action_frame(BattleActionFrame.create(func(): controller.perform_strike(unit, f.enemy as BattleUnitState, null, "dual charge")))
 	_expect(unit.get_armor_stacks() == before + 3 and not unit.has_status("druid_element_charge"), "dual wield consumes one earth charge and resolves its element once")
 
 

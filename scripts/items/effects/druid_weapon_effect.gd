@@ -270,7 +270,8 @@ func on_after_card_played(owner: BattleUnitState, _root: EquipmentData, _compone
 				owner.current_ap += 2
 
 
-func on_before_strike(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
+## 正式打击提交时锁定参数／弹药；这些数据必须先于伤害计算，预览不得调用。
+func reserve_strike(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
 	if weapon_kind == WeaponKind.RISE_EAGLE and owner.druid_transformed:
 		context["ignore_armor"] = true
 	if weapon_kind == WeaponKind.LANTERN_FIRE and owner.druid_transformed:
@@ -545,7 +546,7 @@ func get_runtime_summary(owner: BattleUnitState, _root: EquipmentData, _componen
 
 
 func _action(id: String, label: String, enabled: bool) -> Dictionary:
-	return {"action_id": id, "label": label, "momentum_cost": 0, "enabled": enabled}
+	return {"action_id": id, "label": label, "enabled": enabled}
 
 
 func _ensure_phenomena(runtime: EquipmentRuntimeState, owner: BattleUnitState, context: Dictionary) -> void:

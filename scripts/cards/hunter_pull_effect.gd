@@ -15,5 +15,6 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	c.resolution_runner.begin_attack_scope()
 	c.perform_strike_with_modifier(u, target, card, -2, card.card_name, card.resolve_equipment_slot(context))
 	c.resolution_runner.end_attack_scope()
-	if target.is_alive() and u.is_alive():
-		c.force_move_toward(target, u.cell, 2, u)
+	c.enqueue_effect(func():
+		if target.is_alive() and u.is_alive():
+			c.force_move_toward(target, u.cell, 2, u), [], 0, "牵引：打击后拉动")

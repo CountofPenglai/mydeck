@@ -2,6 +2,7 @@ extends StatusEffect
 class_name BlockStatus
 
 func _init() -> void:
+	trigger_priorities = {"on_turn_start": BattleEffectPriority.PENALTY, "on_turn_end": BattleEffectPriority.PENALTY}
 	status_id = "block"
 	display_name = "抵挡"
 	effect_priority = 100
@@ -14,6 +15,7 @@ func on_before_damage(unit: BattleUnitState, damage_context: DamageContext) -> v
 	damage_context.prevent(self)
 	stacks = maxi(0, stacks - 1)
 	unit.record_block_lost()
+	unit.notify_equipment_block_spent({"controller": damage_context.controller, "damage_context": damage_context})
 
 	var controller = damage_context.controller
 	if controller != null and controller.has_method("_emit_log"):

@@ -7,6 +7,8 @@ var card: CardData
 var equipment_slot: String = ""
 var play_mode: int = CardEnums.CardPlayMode.NORMAL
 var extra: Dictionary = {}
+var finisher_active := false
+var finisher_scope: WarriorFinisherScope
 
 
 static func create(new_controller: BattleController, new_user: BattleUnitState, new_card: CardData, new_equipment_slot: String = "", new_extra: Dictionary = {}, new_play_mode: int = CardEnums.CardPlayMode.NORMAL) -> CardPlayContext:
@@ -29,4 +31,6 @@ func to_dict() -> Dictionary:
 	result["play_mode"] = play_mode
 	result["play_mode_label"] = CardEnums.play_mode_label(play_mode)
 	result["card_context"] = self
+	result["finisher_active"] = finisher_active
+	result["finisher_scope"] = finisher_scope
 	return result

@@ -4,7 +4,5 @@
 
 [resource]
 script = ExtResource("1")
-steady_momentum = 1
 steady_armor = 2
-assault_momentum_cost = 2
 assault_damage_bonus = 5

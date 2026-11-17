@@ -4,7 +4,7 @@ class_name CharacterClassDefaults
 static func get_resource_pools(character_class: int) -> Array[ResourcePoolData]:
 	match character_class:
 		CardEnums.CardClass.WARRIOR:
-			return [_pool("势", 5, 1)]
+			return []
 		CardEnums.CardClass.MAGE:
 			return []
 		CardEnums.CardClass.RANGER:

@@ -427,6 +427,7 @@ func _handle_card_target(
 	var target_type := _get_pending_card_target_type()
 	var play_context := pending_extra_context.duplicate()
 	play_context["equipment_slot"] = pending_equipment_slot
+	play_context["play_mode"] = pending_play_mode
 	if bool(play_context.get("preplay_cell_pending", false)):
 		play_context.erase("preplay_cell_pending")
 		play_context["selected_cell"] = cell
@@ -441,7 +442,7 @@ func _handle_card_target(
 		played = controller.play_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode)
 	elif clicked_unit != null:
 		# 两阶段选点按效果能力接入，不逐一枚举卡牌类型。
-		if pending_card.effect != null and pending_card.effect.provides_landing_target_cells() and not play_context.has("landing_cell"):
+		if pending_card.effect != null and pending_card.effect.requires_landing_choice(play_context) and not play_context.has("landing_cell"):
 			if not controller.can_preview_card_targets(controller.current_unit, pending_card, [clicked_unit], pending_equipment_slot, pending_play_mode, play_context):
 				return
 			pending_unit_target = clicked_unit
@@ -480,6 +481,7 @@ func _handle_card_landing(cell: Vector2i) -> void:
 		return
 	var play_context := pending_extra_context.duplicate()
 	play_context["equipment_slot"] = pending_equipment_slot
+	play_context["play_mode"] = pending_play_mode
 	play_context["landing_cell"] = cell
 	if controller.play_card(controller.current_unit, pending_card, [pending_unit_target], play_context, pending_play_mode):
 		_clear_input()
@@ -1075,6 +1077,7 @@ func _play_direct_card(card: CardData, play_mode: int, extra_context: Dictionary
 
 	var play_context := extra_context.duplicate()
 	play_context["equipment_slot"] = pending_equipment_slot
+	play_context["play_mode"] = pending_play_mode
 	var played := controller.play_card(controller.current_unit, card, targets, play_context, play_mode)
 	if played:
 		_clear_input()
@@ -1520,6 +1523,7 @@ func _on_ranger_enemy_hand_selected(enemy_card: CardData) -> void:
 		return
 	var play_context := pending_extra_context.duplicate()
 	play_context["equipment_slot"] = pending_equipment_slot
+	play_context["play_mode"] = pending_play_mode
 	play_context["selected_enemy_card"] = enemy_card
 	if controller.play_card(controller.current_unit, pending_card, [target], play_context, pending_play_mode):
 		_clear_input()
@@ -2460,7 +2464,7 @@ func _refresh_unit_target_choice_popup() -> void:
 	_unit_target_picker.show_choice(runner.get_pending_unit_target_choice() if runner != null else null)
 
 
-func _submit_unit_target_choice(target: BattleUnitState = null) -> void:
+func _submit_unit_target_choice(target: Variant = null) -> void:
 	if controller == null:
 		return
 	controller.resolution_runner.submit_unit_target_choice(target)

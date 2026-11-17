@@ -11,14 +11,20 @@ signal hand_card_choice_cleared
 signal unit_target_choice_requested(choice)
 signal unit_target_choice_cleared
 signal effect_settled
+signal resolution_error(message: String)
 
-const MAX_EFFECTS_PER_ACTION := 32
+const MAX_EFFECTS_PER_ACTION := 512
 const MAX_EFFECTS_PER_CARD := MAX_EFFECTS_PER_ACTION
 const MAX_PENDING_ACTIONS := 64
 const MAX_ACTIONS_PER_PUMP := 512
 
 var controller: BattleController
-var queue_scopes: Array = []
+var queue_scopes: Array = [] # 外层行动标记；效果内容由trigger_dispatcher.tree持有。
+var trigger_dispatcher := BattleTriggerDispatcher.new()
+var resolution_failed := false
+var _choice_parent_entry_id := 0
+var _choice_batch_id := 0
+var _last_closed_scope := 0
 var queue_sequence: int = 0
 var queue_depth: int = 0
 var action_queue: Array[BattleActionFrame] = []
@@ -40,6 +46,7 @@ var current_frame_after_callback_started: bool = false
 var current_frame_ap_finalization_started: bool = false
 var current_frame_completion_notified: bool = false
 var timing := BattleEffectTiming.new()
+var action_roots: Dictionary = {}
 var _closing_scene := false
 var _resume_after_queue_first := false
 
@@ -50,7 +57,14 @@ func setup(new_controller: BattleController) -> void:
 
 
 func reset() -> void:
+	if controller != null:
+		controller._end_action_resolution()
 	timing.reset()
+	trigger_dispatcher.reset()
+	action_roots.clear()
+	resolution_failed = false
+	_choice_parent_entry_id = 0
+	_choice_batch_id = 0
 	_resume_after_queue_first = false
 	queue_scopes = [[]]
 	queue_sequence = 0
@@ -141,7 +155,7 @@ func request_zone_card_choice(
 	# A suspended selection can only safely resume a normal action's open effect
 	# scope. Attack scopes have their own deferred callback contract.
 	if not action_active or current_action_frame == null or _has_pending_choice() \
-			or is_attack_scope_active() or queue_scopes.size() != 2:
+			or queue_scopes.size() != 2:
 		if controller != null:
 			controller._emit_log("当前结算阶段不支持手牌选择。")
 		return false
@@ -157,6 +171,7 @@ func request_zone_card_choice(
 		var empty_selection: Array[CardData] = []
 		enqueue_effect(continuation, [empty_selection], 0, "手牌选择：无可选牌")
 		return true
+	_hold_choice_scope()
 	pending_hand_card_choice = choice
 	hand_card_choice_requested.emit(choice)
 	return true
@@ -174,7 +189,7 @@ func submit_hand_card_choice(selected: Array[CardData]) -> bool:
 	var continuation: Callable = choice.continuation
 	pending_hand_card_choice = null
 	hand_card_choice_cleared.emit()
-	var entry := _enqueue(continuation, [selected.duplicate()], 0, "手牌选择：已确认", null, choice.resolution_time, choice.resolution_is_trigger)
+	var entry := _enqueue_choice_continuation(continuation, [selected.duplicate()], 0, "手牌选择：已确认", null, choice.resolution_time, choice.resolution_is_trigger)
 	if entry != null:
 		entry.default_effect_time = choice.resolution_time
 	_resume_suspended_action()
@@ -201,12 +216,13 @@ func cancel_pending_hand_card_choice() -> void:
 		return
 	pending_hand_card_choice = null
 	hand_card_choice_cleared.emit()
+	_release_choice_scope()
 	_resume_suspended_action()
 
 
 func request_unit_target_choice(owner: BattleUnitState, source_card: CardData, prompt: String, continuation: Callable, candidates: Array, target_filter: Callable = Callable()) -> bool:
 	if owner == null or source_card == null or not continuation.is_valid() or not action_active \
-			or current_action_frame == null or _has_pending_choice() or is_attack_scope_active() or queue_scopes.size() != 2:
+			or current_action_frame == null or _has_pending_choice() or queue_scopes.size() != 2:
 		return false
 	var choice = UNIT_TARGET_CHOICE_STATE.new()
 	choice.owner = owner
@@ -220,19 +236,20 @@ func request_unit_target_choice(owner: BattleUnitState, source_card: CardData, p
 	if choice.get_live_targets().is_empty():
 		enqueue_effect(continuation, [null], 0, "单位选择：无合法目标", null, 0.0)
 		return true
+	_hold_choice_scope()
 	pending_unit_target_choice = choice
 	unit_target_choice_requested.emit(choice)
 	return true
 
 
-func submit_unit_target_choice(target: BattleUnitState = null) -> bool:
+func submit_unit_target_choice(target: Variant = null) -> bool:
 	var choice = pending_unit_target_choice
 	if choice == null or (target != null and not choice.get_live_targets().has(target)):
 		return false
 	var continuation: Callable = choice.continuation
 	pending_unit_target_choice = null
 	unit_target_choice_cleared.emit()
-	var entry := _enqueue(continuation, [target], 0, "单位选择：已确认" if target != null else "单位选择：跳过", null, choice.resolution_time if target != null else 0.0, choice.resolution_is_trigger)
+	var entry := _enqueue_choice_continuation(continuation, [target], 0, "单位选择：已确认" if target != null else "单位选择：跳过", null, choice.resolution_time if target != null else 0.0, choice.resolution_is_trigger)
 	if entry != null:
 		entry.default_effect_time = choice.resolution_time
 	_resume_suspended_action()
@@ -265,29 +282,16 @@ func enqueue_trigger(callback: Callable, args: Array = [], priority: int = 0, la
 
 
 func enqueue_inline_steps(steps: Array[Callable], label: String, context: Dictionary = {}) -> void:
-	# 将原有同步循环拆成可停顿步骤。循环产生的触发仍在全部步骤后执行，不能借动画改变规则顺序。
-	if not action_active and queue_depth == 0:
-		for step in steps:
-			step.call()
-		return
 	for step in steps:
-		if not step.is_valid():
-			continue
-		var entry := timing.make_entry(step, [], 0, queue_sequence, label, context)
-		entry.inline_step = true
-		_get_current_effect_queue().append(entry)
-		queue_sequence += 1
-
+		if step.is_valid():
+			var entry := _enqueue(step, [], 0, label, context)
+			if entry != null:
+				entry.inline_step = true
 
 func invoke_trigger(callback: Callable, args: Array = []) -> Variant:
-	if not callback.is_valid():
-		return null
-	var entry := timing.make_entry(callback, args, 0, queue_sequence, "同步触发", null, 0.0, true)
-	timing.enter(entry)
-	var result: Variant = callback.callv(args)
-	timing.wait_after_effect(timing.leave(entry, _atomic_scope_active()))
-	return result
-
+	# 通知只登记，不能在收集同一时点的其他监听之前同步执行。
+	enqueue_trigger(callback, args, BattleEffectPriority.BENEFIT, str(callback.get_method()))
+	return null
 
 func advance_presentation(delta: float) -> void:
 	if not timing.advance(delta):
@@ -299,8 +303,7 @@ func advance_presentation(delta: float) -> void:
 
 
 func _is_suspended() -> bool:
-	return _has_pending_choice() or timing.is_waiting()
-
+	return resolution_failed or _has_pending_choice() or timing.is_waiting()
 
 func _atomic_scope_active() -> bool:
 	return is_attack_scope_active() or not descendant_after_scopes.is_empty()
@@ -309,26 +312,28 @@ func _atomic_scope_active() -> bool:
 func enqueue_after_current_effect_queue(callback: Callable, args: Array = [], label: String = "") -> void:
 	if not callback.is_valid():
 		return
-	if not attack_after_scopes.is_empty():
-		(attack_after_scopes.back() as Array).append(timing.make_entry(callback, args, 0, queue_sequence, label, null, 0.0))
-		queue_sequence += 1
-		return
-	if not descendant_after_scopes.is_empty():
-		(descendant_after_scopes.back() as Array).append(timing.make_entry(callback, args, 0, queue_sequence, label, null, 0.0))
-		queue_sequence += 1
-		return
-	if not action_active:
+	var parent := trigger_dispatcher.parent_entry_id()
+	var batch_id := 0
+	if not trigger_dispatcher.scopes.is_empty():
+		batch_id = int(trigger_dispatcher.scopes.back().batch_id)
+	elif trigger_dispatcher.tree.entries.has(parent):
+		batch_id = int(trigger_dispatcher.tree.entries[parent].batch_id)
+	if batch_id > 0:
+		after_trigger_subtree(batch_id, callback, args, label)
+	else:
 		after_current_effect_queue.append(timing.make_entry(callback, args, 0, queue_sequence, label, null, 0.0))
 		queue_sequence += 1
-		return
-	after_current_effect_queue.append(timing.make_entry(callback, args, 0, queue_sequence, label, null, 0.0))
-	queue_sequence += 1
 
+func after_trigger_subtree(batch_id: int, callback: Callable, args: Array = [], label: String = "") -> void:
+	if not callback.is_valid():
+		return
+	var entry := timing.make_entry(callback, args, 0, queue_sequence, label, null, 0.0, timing.is_trigger())
+	queue_sequence += 1
+	entry.execution_frame = current_action_frame
+	trigger_dispatcher.after_subtree(batch_id, entry)
 
 func begin_attack_scope() -> void:
-	_push_effect_queue_scope()
-	attack_after_scopes.append([])
-
+	attack_after_scopes.append(trigger_dispatcher.begin_scope(&"attack"))
 
 func is_attack_scope_active() -> bool:
 	return not attack_after_scopes.is_empty()
@@ -337,51 +342,20 @@ func is_attack_scope_active() -> bool:
 func end_attack_scope() -> void:
 	if attack_after_scopes.is_empty():
 		return
-	var callbacks: Array = attack_after_scopes.back() as Array
-	_drain_current_effect_queue()
-	while not callbacks.is_empty():
-		var pending := callbacks.duplicate()
-		callbacks.clear()
-		for entry in pending:
-			_execute_effect_queue_entry(entry as BattleResolutionEntry)
-		_drain_current_effect_queue()
+	_last_closed_scope = trigger_dispatcher.end_scope()
 	attack_after_scopes.pop_back()
-	_pop_effect_queue_scope()
-	timing.wait_after_effect(timing.take_atomic_wait(_atomic_scope_active()))
-	if attack_after_scopes.is_empty() and not is_draining_actions and not action_queue.is_empty():
-		_drain_action_queue()
 
-
-# A generic resolution fence for effects which must wait for every trigger and
-# descendant they emit, without relying on an incidental queue priority.
 func begin_descendant_scope() -> void:
-	_push_effect_queue_scope()
-	descendant_after_scopes.append([])
-
+	descendant_after_scopes.append(trigger_dispatcher.begin_scope(&"descendants"))
 
 func end_descendant_scope() -> void:
 	if descendant_after_scopes.is_empty():
 		return
-	var callbacks: Array = descendant_after_scopes.back() as Array
-	_drain_current_effect_queue()
-	while not callbacks.is_empty():
-		var pending := callbacks.duplicate()
-		callbacks.clear()
-		for entry in pending:
-			_execute_effect_queue_entry(entry as BattleResolutionEntry)
-		_drain_current_effect_queue()
+	_last_closed_scope = trigger_dispatcher.end_scope()
 	descendant_after_scopes.pop_back()
-	_pop_effect_queue_scope()
-	timing.wait_after_effect(timing.take_atomic_wait(_atomic_scope_active()))
 
-
-# Bottle damage must settle descendants before payload placement, while trap
-# after-attack callbacks remain deferred until the enclosing scope is closed.
 func drain_active_attack_effects() -> void:
-	if attack_after_scopes.is_empty():
-		return
-	_drain_current_effect_queue()
-
+	push_error("同步排空已移除：请用after_trigger_subtree继续后续步骤")
 
 func push_action_frame(frame: BattleActionFrame) -> bool:
 	if _closing_scene or frame == null or not frame.callback.is_valid():
@@ -399,6 +373,8 @@ func push_action_frame(frame: BattleActionFrame) -> bool:
 		return false
 
 	frame.is_trigger = frame.is_trigger or timing.is_trigger()
+	if action_active and current_action_frame != null and not frame.wait_for_settlement:
+		return _enqueue_nested_frame(frame)
 	action_queue.append(frame)
 	if not is_draining_actions and queue_depth <= 0 and not is_attack_scope_active():
 		_drain_action_queue()
@@ -429,16 +405,15 @@ func clear_pending_actions() -> void:
 	action_queue.clear()
 
 
-func get_current_effect_queue_size() -> int:
-	return _get_current_effect_queue().size()
+func has_pending_effects() -> bool:
+	return trigger_dispatcher.tree.has_pending()
 
+func create_effect_checkpoint() -> int:
+	return trigger_dispatcher.tree.checkpoint()
 
-func truncate_current_effect_queue(size: int) -> void:
-	var queue := _get_current_effect_queue()
-	var target_size := clampi(size, 0, queue.size())
-	while queue.size() > target_size:
-		queue.pop_back()
-
+func cancel_effects_after_checkpoint(checkpoint: int) -> void:
+	trigger_dispatcher.cancel_after(checkpoint)
+	controller.death_service.discard_cancelled_checkpoints(trigger_dispatcher.tree)
 
 func _drain_action_queue() -> void:
 	if is_draining_actions or action_queue.is_empty() or _is_suspended():
@@ -456,12 +431,12 @@ func _continue_action_drain() -> void:
 		return
 	while not action_queue.is_empty():
 		if resolved_actions_in_pump >= MAX_ACTIONS_PER_PUMP:
-			var cancelled_actions := action_queue.duplicate()
-			action_queue.clear()
+			resolution_failed = true
+			var message := "行动批次超过%d项，结算暂停，剩余行动保留。" % MAX_ACTIONS_PER_PUMP
 			if controller != null:
-				controller._emit_log("单次结算达到 %d 个行动，剩余行动已取消。" % MAX_ACTIONS_PER_PUMP)
-				controller._on_action_frames_cancelled(cancelled_actions)
-			break
+				controller._emit_log(message)
+			resolution_error.emit(message)
+			return
 		resolved_actions_in_pump += 1
 		var next_index := 0
 		# 屏障前先处理队列中最早的普通帧；普通帧追加的后代也须先于流程续接结算。
@@ -471,9 +446,22 @@ func _continue_action_drain() -> void:
 				if not action_queue[index].wait_for_settlement:
 					next_index = index
 					break
+		# 已打开的根行动优先接续自己的派生帧，不能夹入其他自由行动。
+		for index in action_queue.size():
+			if action_queue[index].root_action_id > 0 and action_roots.has(action_queue[index].root_action_id):
+				next_index = index
+				break
 		var frame: BattleActionFrame = action_queue[next_index]
 		action_queue.remove_at(next_index)
 		current_action_id = next_action_id
+		frame.action_id = current_action_id
+		if frame.root_action_id == 0:
+			frame.root_action_id = current_action_id
+		if not action_roots.has(frame.root_action_id):
+			var root := BattleActionRootState.new()
+			root.action_id = frame.root_action_id
+			action_roots[frame.root_action_id] = root
+		action_roots[frame.root_action_id].frames.append(frame)
 		next_action_id += 1
 		action_active = true
 		current_action_effect_count = 0
@@ -484,6 +472,8 @@ func _continue_action_drain() -> void:
 		current_action_effect_count = 0
 		effect_limit_reached = false
 		current_action_id = 0
+		if controller != null:
+			controller._check_battle_end()
 	if _is_suspended():
 		return
 	if controller != null:
@@ -495,26 +485,14 @@ func _continue_action_drain() -> void:
 
 
 func _enqueue(callback: Callable, args: Array, priority: int, label: String, context, duration: float = -1.0, trigger: bool = false) -> BattleResolutionEntry:
-	if not callback.is_valid():
+	if not callback.is_valid() or not _can_enqueue_resolution_item():
 		return null
-	if not _can_enqueue_resolution_item():
-		return null
-
-	var queue := _get_current_effect_queue()
-	var entry := timing.make_entry(
-		callback,
-		args,
-		priority,
-		queue_sequence,
-		label,
-		context,
-		duration,
-		trigger
-	)
-	queue.append(entry)
+	var entry := timing.make_entry(callback, args, priority, queue_sequence, label, context, duration, trigger)
+	entry.execution_frame = current_action_frame
+	entry.sort_name = StringName(context.get("effect_name", label)) if context is Dictionary else StringName(label)
+	trigger_dispatcher.enqueue(entry, trigger, context)
 	queue_sequence += 1
 	return entry
-
 
 func _resolve_action_frame(frame: BattleActionFrame) -> bool:
 	current_action_frame = null
@@ -558,6 +536,8 @@ func _resume_suspended_action() -> void:
 	current_action_effect_count = 0
 	effect_limit_reached = false
 	current_action_id = 0
+	if controller != null:
+		controller._check_battle_end()
 	_continue_action_drain()
 
 
@@ -567,28 +547,39 @@ func _finish_current_action_frame(frame: BattleActionFrame) -> bool:
 		return false
 	if not current_frame_after_callback_started and frame.after_callback.is_valid():
 		current_frame_after_callback_started = true
-		var after_entry := timing.make_entry(frame.after_callback, frame.after_args, 0, queue_sequence, frame.label, frame.context, 0.0, frame.is_trigger)
-		timing.enter(after_entry)
-		frame.after_callback.callv(frame.after_args)
-		timing.wait_after_effect(timing.leave(after_entry, _atomic_scope_active()))
+		_enqueue(frame.after_callback, frame.after_args, 0, frame.label, frame.context, 0.0, frame.is_trigger)
 		_drain_current_effect_queue()
 		if _is_suspended():
 			return false
 		_drain_after_current_effect_queue()
 		if _is_suspended():
 			return false
-	if controller != null and not current_frame_ap_finalization_started:
-		current_frame_ap_finalization_started = true
-		controller._finalize_ap_action(frame, current_action_id)
-		_drain_current_effect_queue()
-		if _is_suspended():
-			return false
-		_drain_after_current_effect_queue()
-		if _is_suspended():
-			return false
-	if controller != null and not current_frame_completion_notified:
-		current_frame_completion_notified = true
-		controller._on_action_resolution_completed(current_action_id)
+	var root := get_action_root()
+	if not _has_root_descendants(root.action_id):
+		while true:
+			var queued := root.enqueue_completions(controller)
+			if not queued:
+				queued = WarriorStanceService.finish_action(controller, root)
+			if not queued:
+				break
+			_drain_current_effect_queue()
+			if _is_suspended():
+				return false
+			if _has_root_descendants(root.action_id):
+				break
+		if not _has_root_descendants(root.action_id):
+			for completed_frame in root.frames:
+				if root.finalized_frames.has(completed_frame.action_id):
+					continue
+				root.finalized_frames[completed_frame.action_id] = true
+				controller._finalize_ap_action(completed_frame, completed_frame.action_id)
+				_drain_current_effect_queue()
+				if _is_suspended():
+					return false
+			if not _has_root_descendants(root.action_id):
+				for completed_frame in root.frames:
+					controller._on_action_resolution_completed(completed_frame.action_id)
+				action_roots.erase(root.action_id)
 	_pop_effect_queue_scope()
 	current_action_frame = null
 	current_frame_after_callback_started = false
@@ -602,7 +593,8 @@ func _drain_after_current_effect_queue() -> void:
 		return
 	while not after_current_effect_queue.is_empty():
 		var entry: BattleResolutionEntry = after_current_effect_queue.pop_front() as BattleResolutionEntry
-		_execute_effect_queue_entry(entry)
+		trigger_dispatcher.enqueue(entry, false)
+		_drain_current_effect_queue()
 		if timing.is_waiting() and not _has_pending_choice():
 			_resume_after_queue_first = true
 		if _is_suspended():
@@ -613,43 +605,40 @@ func _drain_after_current_effect_queue() -> void:
 
 
 func _drain_current_effect_queue() -> void:
-	var queue := _get_current_effect_queue()
+	trigger_dispatcher.seal_parent(0)
 	queue_depth += 1
-	while not queue.is_empty():
-		if _is_suspended():
+	while not _is_suspended():
+		var entry := trigger_dispatcher.tree.take_next_entry()
+		if entry == null:
 			break
-		if effect_limit_reached:
-			# 已开始的同步回调即使触发队列封顶也会完成其循环；拆分后的剩余步骤保留同一契约。
-			for index in range(queue.size() - 1, -1, -1):
-				if not (queue[index] as BattleResolutionEntry).inline_step:
-					queue.remove_at(index)
-			if queue.is_empty():
-				break
-		queue.sort_custom(Callable(self, "_compare_effect_queue_entries"))
-		var entry: BattleResolutionEntry = queue.pop_front() as BattleResolutionEntry
 		_execute_effect_queue_entry(entry)
 	queue_depth -= 1
-
+	if queue_depth == 0:
+		trigger_dispatcher.tree.prune_completed_roots()
 
 func _execute_effect_queue_entry(entry: BattleResolutionEntry) -> void:
-	# inline_step 只是已计数回调的拆分，不额外消耗规则的防循环额度。
-	if entry == null or (not entry.inline_step and not _record_effect_resolution()):
+	if entry == null or not _record_effect_resolution(entry):
 		return
-	if not entry.callback.is_valid():
-		return
-	timing.enter(entry)
-	entry.callback.callv(entry.args)
-	timing.wait_after_effect(timing.leave(entry, _atomic_scope_active()))
+	var previous := trigger_dispatcher.current_entry_id
+	var previous_frame := current_action_frame
+	var previous_action_id := current_action_id
+	if entry.execution_frame != null:
+		current_action_frame = entry.execution_frame
+		current_action_id = entry.execution_frame.action_id
+	trigger_dispatcher.current_entry_id = entry.entry_id
+	if entry.callback.is_valid():
+		timing.enter(entry)
+		entry.callback.callv(entry.args)
+		timing.wait_after_effect(timing.leave(entry, _atomic_scope_active()))
+	trigger_dispatcher.seal_parent(entry.entry_id)
+	trigger_dispatcher.tree.complete_entry(entry)
+	trigger_dispatcher.current_entry_id = previous
+	current_action_frame = previous_frame
+	current_action_id = previous_action_id
 	effect_settled.emit()
 
-
 func _compare_effect_queue_entries(a: BattleResolutionEntry, b: BattleResolutionEntry) -> bool:
-	if a.inline_step != b.inline_step:
-		return a.inline_step
-	if a.priority == b.priority:
-		return a.order < b.order
-	return a.priority > b.priority
-
+	return BattleEffectPriority.before(a, b)
 
 func _get_current_effect_queue() -> Array:
 	if queue_scopes.is_empty():
@@ -669,28 +658,76 @@ func _pop_effect_queue_scope() -> void:
 
 
 func _can_enqueue_resolution_item() -> bool:
+	return not resolution_failed
+
+func _record_effect_resolution(entry: BattleResolutionEntry) -> bool:
 	if not action_active:
 		return true
-	if effect_limit_reached:
-		return false
-	if current_action_effect_count >= MAX_EFFECTS_PER_ACTION:
-		effect_limit_reached = true
-		if controller != null:
-			controller._emit_log("单个主要行动效果结算达到 %d 个，后续效果不再加入结算。" % MAX_EFFECTS_PER_ACTION)
-		return false
-	return true
-
-
-func _record_effect_resolution() -> bool:
-	if not action_active:
-		return true
-	if effect_limit_reached:
-		return false
-
 	current_action_effect_count += 1
-	if current_action_effect_count > MAX_EFFECTS_PER_ACTION:
-		effect_limit_reached = true
-		if controller != null:
-			controller._emit_log("单个主要行动效果结算达到 %d 个，停止结算后续效果。" % MAX_EFFECTS_PER_ACTION)
+	if current_action_effect_count <= MAX_EFFECTS_PER_ACTION:
+		return true
+	resolution_failed = true
+	effect_limit_reached = true
+	var message := "行动%d／批次%d／条目%d（%s）触发超过%d项；结算已暂停，未丢弃待处理效果。" % [current_action_id, entry.batch_id, entry.entry_id, entry.label, MAX_EFFECTS_PER_ACTION]
+	if controller != null:
+		controller._emit_log(message)
+	resolution_error.emit(message)
+	return false
+
+
+func _hold_choice_scope() -> void:
+	_choice_parent_entry_id = trigger_dispatcher.current_entry_id
+	if trigger_dispatcher.tree.entries.has(_choice_parent_entry_id):
+		_choice_batch_id = int(trigger_dispatcher.tree.entries[_choice_parent_entry_id].batch_id)
+		trigger_dispatcher.tree.hold(_choice_batch_id)
+
+func _release_choice_scope() -> void:
+	trigger_dispatcher.tree.release(_choice_batch_id)
+	_choice_batch_id = 0
+	_choice_parent_entry_id = 0
+
+func _enqueue_choice_continuation(callback: Callable, args: Array, priority: int, label: String, context, duration: float, trigger: bool) -> BattleResolutionEntry:
+	var previous := trigger_dispatcher.current_entry_id
+	trigger_dispatcher.current_entry_id = _choice_parent_entry_id
+	var entry := _enqueue(callback, args, priority, label, context, duration, trigger)
+	if entry != null and trigger_dispatcher.tree.entries.has(_choice_parent_entry_id):
+		entry.execution_frame = trigger_dispatcher.tree.entries[_choice_parent_entry_id].execution_frame
+	trigger_dispatcher.seal_parent(_choice_parent_entry_id)
+	trigger_dispatcher.current_entry_id = previous
+	_release_choice_scope()
+	return entry
+
+func begin_trigger_event(event_name: StringName) -> int:
+	return trigger_dispatcher.begin_scope(event_name, true)
+
+func end_trigger_event() -> int:
+	return trigger_dispatcher.end_scope()
+
+
+func get_action_root() -> BattleActionRootState:
+	return action_roots.get(current_action_frame.root_action_id) if current_action_frame != null else null
+
+func _has_root_descendants(root_id: int) -> bool:
+	for frame in action_queue:
+		if frame.root_action_id == root_id:
+			return true
+	return false
+
+
+## 派生行动保留独立行动ID/AP账目，但作为当前树的后代执行，不能越过死亡屏障。
+func _enqueue_nested_frame(frame: BattleActionFrame) -> bool:
+	var root := get_action_root()
+	frame.root_action_id = root.action_id
+	frame.action_id = next_action_id
+	next_action_id += 1
+	frame.is_trigger = true
+	root.frames.append(frame)
+	var entry := _enqueue(frame.callback, frame.args, frame.priority, frame.label, frame.context, 0.0, true)
+	if entry == null:
 		return false
+	entry.execution_frame = frame
+	if frame.after_callback.is_valid():
+		var after := timing.make_entry(frame.after_callback, frame.after_args, 0, queue_sequence, frame.label, frame.context, 0.0, true)
+		after.execution_frame = frame
+		trigger_dispatcher.after_subtree(entry.batch_id, after)
 	return true

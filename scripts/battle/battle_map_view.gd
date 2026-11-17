@@ -613,7 +613,7 @@ func _draw_card_target_preview(preview: Dictionary) -> void:
 	var extra_context: Dictionary = raw_extra_context if raw_extra_context is Dictionary else {}
 
 	if target_type == CardEnums.TargetType.SINGLE:
-		var card_range := card.get_effective_range(unit, equipment_slot)
+		var card_range := card.get_effective_range(unit, equipment_slot, extra_context.merged({"play_mode": play_mode}))
 		var effect_context := _build_effect_preview_context(unit, card, equipment_slot, play_mode, extra_context)
 		# 范围底色与目标校验使用同一几何约定，法术面和冲锋半径不受出发点武器修正。
 		if card.effect != null and card.effect.uses_weapon_target_geometry(effect_context) \
@@ -677,7 +677,7 @@ func _draw_card_landing_preview(preview: Dictionary) -> void:
 	var extra_context: Dictionary = (raw_context as Dictionary).duplicate() if raw_context is Dictionary else {}
 	if not _card_landing_preview_valid:
 		var context := _build_effect_preview_context(unit, card, equipment_slot, play_mode, extra_context)
-		if card.effect != null and card.effect.provides_landing_target_cells():
+		if card.effect != null and card.effect.requires_landing_choice(context):
 			_card_landing_preview_cells = card.effect.get_landing_target_cells(context, [target])
 		else:
 			for cell in controller.map_data.get_all_cells():

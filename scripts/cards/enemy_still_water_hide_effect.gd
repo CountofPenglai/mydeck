@@ -26,5 +26,5 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	if c == null or u == null or targets.size() != 1 or not targets[0] is Vector2i:
 		return
 	BattleCardPathMovement.move_to_committed_cell(c, u, targets[0], 4, "静水潜伏")
-	if u.is_alive():
-		u.gain_armor(3, context)
+	c.enqueue_effect(func():
+		if u.is_alive(): u.gain_armor(3, context), [], 0, "静水潜伏防御", context)

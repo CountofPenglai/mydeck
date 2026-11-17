@@ -478,9 +478,11 @@ static func _resolve_next_badge_miracle(controller: BattleController, unit: Batt
 		"wing":
 			unit.enemy_state.runtime_state["wing_miracle_pending"] = true
 			_move_toward_nearest(controller, unit, 3)
-			for target in controller.player_units:
-				if target != null and target.is_alive() and unit.cell_distance_to(target) <= 1:
-					controller.force_move_away(target, unit.cell, 1, unit)
+			controller.enqueue_effect(func():
+				if not unit.is_alive(): return
+				for target in controller.player_units:
+					if target != null and target.is_alive() and unit.cell_distance_to(target) <= 1:
+						controller.force_move_away(target, unit.cell, 1, unit), [], 0, "圣翼奇迹击退", null, 0.0)
 		"sword":
 			for target in controller.player_units:
 				if target != null and target.is_alive() and unit.cell_distance_to(target) <= unit.get_attack_range():

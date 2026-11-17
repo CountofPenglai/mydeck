@@ -28,10 +28,11 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		return
 	controller.resolution_runner.begin_attack_scope()
 	var actual := controller.perform_strike(user, targets[0] as BattleUnitState, card, "汲生爪击", str(context.get("equipment_slot", "")))
+	controller.resolution_runner.enqueue_after_current_effect_queue(func():
+		if actual > 0:
+			controller.heal_unit(user, user, actual, "汲生爪击吸血")
+		_finish_inverted_strike(context, controller, user), [], "汲生爪击：打击后收益")
 	controller.resolution_runner.end_attack_scope()
-	if actual > 0:
-		controller.heal_unit(user, user, actual, "汲生爪击吸血")
-	_finish_inverted_strike(context, controller, user)
 
 
 func _request_upright_choice(context: Dictionary, controller: BattleController, user: BattleUnitState, card: CardData) -> void:

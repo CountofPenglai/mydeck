@@ -1,32 +1,52 @@
 extends Node
-
 var _exit_code := 0
 
-
 func _ready() -> void:
-	var controller := _build_controller()
-	var warrior := _find_warrior(controller)
-	var enemy := controller.enemy_units[0] if controller != null and not controller.enemy_units.is_empty() else null
-	if controller == null or warrior == null or enemy == null:
-		_fail("WARRIOR_WEAPONS: missing controller or units")
-		get_tree().quit(_exit_code)
-		return
-
-	_prepare(controller, warrior, enemy)
 	_test_unarmed_fallback()
-	_test_resources_and_pair_profile(warrior)
-	_test_next_card_damage_bonus(warrior)
-	_test_mountain_cleaver(controller, warrior)
-	_test_ceremonial_pair(controller, warrior)
-	_test_lion_weapon(controller, warrior, enemy)
-	_test_iron_rock_pair(controller, warrior, enemy)
-	_test_molten_blackstone(controller, warrior, enemy)
-	_test_ember_iron_greataxe(controller, warrior, enemy)
-	_test_clockwork_pair(controller, warrior, enemy)
-
+	_test_next_card_damage_bonus(WarriorWeaponTestFixture.create("heavy_greatsword").u)
+	_test_core_weapons()
+	_test_burst_weapons()
+	_test_tide_and_clockwork()
+	_test_ember_alternate_origin()
 	print("WARRIOR_WEAPONS: completed")
 	get_tree().quit(_exit_code)
 
+func _test_core_weapons() -> void:
+	var f := WarriorWeaponTestFixture.create("ceremonial_sword_shield")
+	var c: BattleController = f.c
+	var u: BattleUnitState = f.u
+	var e: BattleUnitState = f.e
+	_expect(u.get_status("block") != null and u.get_status("block").stacks == 1, "ceremonial initial entry")
+	c.push_action_frame(BattleActionFrame.create(func(): c.apply_damage(e, u, 10, "test", {"strike": true})))
+	_expect(WarriorStanceService.has_stance(u) and u.get_status("block") == null, "block actually spent enters stance")
+	_expect(u.get_equipment_actions().is_empty(), "sword shield has no old prepare")
+	f = WarriorWeaponTestFixture.create("mountain_cleaver")
+	c = f.c; u = f.u; e = f.e
+	WarriorStanceService.enter_stance(c, u)
+	var health := u.get_current_health()
+	c.push_action_frame(BattleActionFrame.create(func(): c.apply_damage(e, u, 1)))
+	_expect(health - u.get_current_health() == 3, "cleaver incoming +2 before defense")
+	u.add_status(BlockStatus.new())
+	health = u.get_current_health()
+	c.push_action_frame(BattleActionFrame.create(func(): c.apply_damage(e, u, 3)))
+	_expect(u.get_current_health() == health, "cleaver vulnerability remains blockable")
+	f = WarriorWeaponTestFixture.create("lion_greatsword")
+	c = f.c; u = f.u; e = f.e
+	_expect(f.weapon.back_face == null, "iron oath has no inverted face")
+	var without_stance := u.build_strike_profile_object().primary_damage_bonus
+	WarriorStanceService.enter_stance(c, u)
+	_expect(without_stance - u.build_strike_profile_object().primary_damage_bonus == 2, "iron oath ordinary damage +2")
+	c.push_action_frame(BattleActionFrame.create(func():
+		for index in 3:
+			c.perform_strike(u, e)
+		c.switch_prepared_weapon(u)))
+	_expect(u.get_armor_stacks() == 3, "three strikes award armor once even after switch")
+	c.push_action_frame(BattleActionFrame.create(func(): c.switch_prepared_weapon(u)))
+	u.draw_pile.assign([CardRegistry.get_card(CardIds.BATTLE_SLAM), CardRegistry.get_card(CardIds.BATTLE_SLAM)])
+	var before := u.discard_pile.size()
+	c.push_action_frame(BattleActionFrame.create(func(): u.notify_equipment_turn_start({"controller": c})))
+	_expect(u.discard_pile.size() == before + 2 and not WarriorStanceService.has_stance(u), "iron oath start mills two then ends stance")
+	_expect(u.get_armor_stacks() == 3, "milling grants no attack armor")
 
 func _test_unarmed_fallback() -> void:
 	var state := CharacterState.new()
@@ -42,26 +62,6 @@ func _test_unarmed_fallback() -> void:
 			or int(options[0].get("base_damage", 0)) != 1 \
 			or int(options[0].get("range", 0)) != 1:
 		_fail("WARRIOR_WEAPONS: unarmed weapon option is not 1 damage / 1 range")
-
-
-func _test_resources_and_pair_profile(warrior: BattleUnitState) -> void:
-	var paths := [
-		"mountain_cleaver", "ceremonial_sword_shield", "lion_greatsword",
-		"iron_rock_pair", "molten_blackstone_pair", "ember_iron_greataxe",
-		"clockwork_gear_pair",
-	]
-	for item_name in paths:
-		if load("res://resources/items/%s.tres" % item_name) as EquipmentData == null:
-			_fail("WARRIOR_WEAPONS: failed to load %s" % item_name)
-
-	var iron := load("res://resources/items/iron_rock_pair.tres") as EquipmentData
-	_set_weapon(warrior, iron)
-	var profile := warrior.build_strike_profile_object("weapon", {"controller": null})
-	if not profile.add_offhand or profile.primary_base_damage != 3 or profile.offhand_base_damage != 3:
-		_fail("WARRIOR_WEAPONS: paired strike profile is not 3 + 3")
-	var pool := warrior.get_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	if pool == null or pool.get_max_value() != 5:
-		_fail("WARRIOR_WEAPONS: momentum maximum is not 5")
 
 
 func _test_next_card_damage_bonus(warrior: BattleUnitState) -> void:
@@ -83,243 +83,142 @@ func _test_next_card_damage_bonus(warrior: BattleUnitState) -> void:
 	warrior.finish_next_card_damage_bonus(card_b)
 
 
-func _test_mountain_cleaver(controller: BattleController, warrior: BattleUnitState) -> void:
-	var mountain := load("res://resources/items/mountain_cleaver.tres") as EquipmentData
-	var ceremonial := load("res://resources/items/ceremonial_sword_shield.tres") as EquipmentData
-	_set_weapon(warrior, mountain)
-	_set_reserve_weapon(warrior, ceremonial)
-	warrior.turn_serial = 1
-	if mountain.attack_range != 2:
-		_fail("WARRIOR_WEAPONS: mountain cleaver base range is not 2")
-	var base_profile := warrior.build_strike_profile_object("weapon", {"controller": controller})
-	var base_range := warrior.get_attack_range("weapon", {"controller": controller})
-	var action := _first_action(warrior, controller)
-	if action.is_empty() or not _activate_action_direct(warrior, action, controller):
-		_fail("WARRIOR_WEAPONS: mountain cleaver startup failed")
-		return
-	var boosted_profile := warrior.build_strike_profile_object("weapon", {"controller": controller})
-	if boosted_profile.primary_damage_bonus != base_profile.primary_damage_bonus + 2 \
-			or warrior.get_attack_range("weapon", {"controller": controller}) != base_range + 1:
-		_fail("WARRIOR_WEAPONS: mountain cleaver startup bonus is incorrect")
-	if _activate_action_direct(warrior, _first_action(warrior, controller), controller):
-		_fail("WARRIOR_WEAPONS: mountain cleaver startup was used twice before switching")
 
-	controller.switch_weapon_from_inventory(warrior)
-	controller.switch_weapon_from_inventory(warrior)
-	var returned_profile := warrior.build_strike_profile_object("weapon", {"controller": controller})
-	if returned_profile.primary_damage_bonus != base_profile.primary_damage_bonus \
-			or warrior.get_attack_range("weapon", {"controller": controller}) != base_range:
-		_fail("WARRIOR_WEAPONS: mountain cleaver kept temporary bonuses in the backpack")
-	if not _activate_action_direct(warrior, _first_action(warrior, controller), controller):
-		_fail("WARRIOR_WEAPONS: mountain cleaver startup did not refresh after switching in")
-
-	warrior.turn_serial += 1
-	var next_turn_profile := warrior.build_strike_profile_object("weapon", {"controller": controller})
-	if next_turn_profile.primary_damage_bonus != base_profile.primary_damage_bonus \
-			or warrior.get_attack_range("weapon", {"controller": controller}) != base_range:
-		_fail("WARRIOR_WEAPONS: mountain cleaver startup bonus did not expire with the turn")
-
-
-func _test_ceremonial_pair(controller: BattleController, warrior: BattleUnitState) -> void:
-	var ceremonial := load("res://resources/items/ceremonial_sword_shield.tres") as EquipmentData
-	_set_weapon(warrior, ceremonial)
-	warrior.statuses.clear()
-	warrior.notify_equipment_switched_in(ceremonial, 0, {"controller": controller})
-	if not warrior.has_status("block"):
-		_fail("WARRIOR_WEAPONS: ceremonial shield did not grant block")
-	var pool := warrior.get_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	pool.current_value = 0
-	warrior.draw_pile.assign([CardData.new()])
-	warrior.draw_cards(1, controller.rng, {"controller": controller})
-	if pool.current_value != 1:
-		_fail("WARRIOR_WEAPONS: ceremonial sword did not gain momentum on draw")
-	var action := _first_action(warrior, controller)
-	if action.is_empty() or not _activate_action_direct(warrior, action, controller):
-		_fail("WARRIOR_WEAPONS: ceremonial prepare failed")
-	elif warrior.pending_next_card_damage_bonus != 1:
-		_fail("WARRIOR_WEAPONS: ceremonial prepare bonus incorrect")
-	var block := warrior.get_status("block")
-	block.on_turn_start(warrior, {"controller": controller})
-	if block.stacks <= 0:
-		_fail("WARRIOR_WEAPONS: ceremonial shield did not preserve block")
-
-
-func _test_lion_weapon(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
-	var lion := load("res://resources/items/lion_greatsword.tres") as EquipmentData
-	_set_weapon(warrior, lion)
-	warrior.statuses.clear()
-	warrior.notify_equipment_switched_in(lion, 0, {"controller": controller})
-	var flip := _first_action(warrior, controller)
-	if flip.is_empty() or not _activate_action_direct(warrior, flip, controller) or warrior.character_state.weapon_face != 1:
-		_fail("WARRIOR_WEAPONS: lion weapon did not invert")
-		return
-	var pool := warrior.get_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	pool.current_value = 1
-	var prepare := _first_action(warrior, controller)
-	if prepare.is_empty() or not _activate_action_direct(warrior, prepare, controller):
-		_fail("WARRIOR_WEAPONS: lion roar prepare failed")
-	_reset_enemy(enemy)
-	warrior.clear_armor({"controller": controller})
-	controller.perform_strike(warrior, enemy, CardData.new(), "lion diagnostic", "weapon")
-	if warrior.get_armor_stacks() <= 0 or warrior.character_state.weapon_face != 0:
-		_fail("WARRIOR_WEAPONS: lion roar strike did not grant armor and return upright")
-
-
-func _test_iron_rock_pair(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
-	var iron := load("res://resources/items/iron_rock_pair.tres") as EquipmentData
-	_set_weapon(warrior, iron)
-	_reset_enemy(enemy)
-	var before := enemy.get_current_health()
-	warrior.notify_equipment_switched_in(iron, 0, {"controller": controller})
-	if enemy.get_current_health() >= before:
-		_fail("WARRIOR_WEAPONS: iron cutter switch damage missing")
-	var pool := warrior.get_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	pool.current_value = 0
-	warrior.turn_serial += 1
-	warrior.notify_equipment_turn_end({"controller": controller})
-	if pool.current_value != 1:
-		_fail("WARRIOR_WEAPONS: rock breaker no-strike momentum missing")
-
-
-func _test_molten_blackstone(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
-	var molten := load("res://resources/items/molten_blackstone_pair.tres") as EquipmentData
-	_set_weapon(warrior, molten)
-	warrior.statuses.clear()
-	warrior.notify_equipment_switched_in(molten, 0, {"controller": controller})
-	var runtime := warrior.get_equipment_runtime_state(molten)
-	if runtime.get_counter("molten_permanent_damage_bonus") != 5 or warrior.get_armor_stacks() != 4:
-		_fail("WARRIOR_WEAPONS: molten switch benefits incorrect")
-	if warrior.get_damage_reduction({"controller": controller}) < 1:
-		_fail("WARRIOR_WEAPONS: blackstone reduction missing")
-	_reset_enemy(enemy)
-	controller.perform_strike(warrior, enemy, CardData.new(), "molten diagnostic", "weapon")
-	if runtime.get_counter("molten_permanent_damage_bonus") != 4:
-		_fail("WARRIOR_WEAPONS: molten permanent bonus did not decay")
-	var pool := warrior.get_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	pool.current_value = 2
-	var action := _first_action(warrior, controller)
-	if action.is_empty() or not _activate_action_direct(warrior, action, controller) or not warrior.has_status("block"):
-		_fail("WARRIOR_WEAPONS: blackstone prepare did not grant block")
-
-
-func _test_ember_iron_greataxe(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
-	var ember := load("res://resources/items/ember_iron_greataxe.tres") as EquipmentData
-	var training := load("res://resources/items/training_sword.tres") as EquipmentData
-	_set_weapon(warrior, ember)
-	warrior.hand.assign([CardData.new()])
-	warrior.discard_pile.clear()
-	warrior.draw_pile.assign([CardData.new()])
-	warrior.exiled_pile.assign([CardData.new()])
-	warrior.discard_card(warrior.hand[0], {"controller": controller})
-	warrior.move_draw_card_to_discard(warrior.draw_pile[0], {"controller": controller})
-	warrior.move_exiled_card_to_discard(warrior.exiled_pile[0], {"controller": controller})
-	var runtime := warrior.get_equipment_runtime_state(ember)
-	if runtime.get_counter("embers") != 3:
-		_fail("WARRIOR_WEAPONS: ember count did not include every discard source")
-	_set_reserve_weapon(warrior, training)
-	_reset_enemy(enemy)
-	warrior.clear_armor({"controller": controller})
-	var before := enemy.get_current_health()
-	controller.switch_weapon_from_inventory(warrior)
-	controller.resolve_effect_queue()
-	if runtime.get_counter("embers") != 0 or enemy.get_current_health() >= before or warrior.get_armor_stacks() != 3:
-		_fail("WARRIOR_WEAPONS: ember burst result incorrect")
-
-
-func _test_clockwork_pair(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
-	var clockwork := load("res://resources/items/clockwork_gear_pair.tres") as EquipmentData
-	var training := load("res://resources/items/training_sword.tres") as EquipmentData
-	_set_weapon(warrior, clockwork)
-	warrior.statuses.clear()
-	warrior.notify_equipment_switched_in(clockwork, 0, {"controller": controller})
-	var profile := warrior.build_strike_profile_object("weapon", {"controller": controller})
-	if not profile.add_offhand or profile.primary_base_damage != 3 or profile.offhand_base_damage != 1:
-		_fail("WARRIOR_WEAPONS: clockwork pair profile incorrect")
-	var pool := warrior.get_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	pool.current_value = 0
-	warrior.turn_serial += 1
-	_reset_enemy(enemy)
-	controller.perform_strike(warrior, enemy, CardData.new(), "clockwork diagnostic", "weapon")
-	controller.perform_strike(warrior, enemy, CardData.new(), "clockwork diagnostic 2", "weapon")
-	if pool.current_value != 1:
-		_fail("WARRIOR_WEAPONS: clockwork strike momentum triggered more than once")
-	pool.current_value = 2
-	var base_bonus := CharacterAttributeRules.get_damage_bonus(warrior.get_strength())
-	if warrior.get_damage_bonus({"controller": controller, "equipment": clockwork}) < base_bonus + 2:
-		_fail("WARRIOR_WEAPONS: gear disc turn damage bonus missing")
-	var action := _first_action(warrior, controller)
-	if action.is_empty() or not _activate_action_direct(warrior, action, controller):
-		_fail("WARRIOR_WEAPONS: clockwork prepare failed")
-	else:
-		var card := CardData.new()
-		card.ap_cost = 2
-		if warrior.get_card_ap_cost(card) != 1:
-			_fail("WARRIOR_WEAPONS: clockwork AP discount incorrect")
-	_set_reserve_weapon(warrior, training)
-	var before_switch := pool.current_value
-	controller.switch_weapon_from_inventory(warrior)
-	if pool.current_value != mini(5, before_switch + 1):
-		_fail("WARRIOR_WEAPONS: clockwork switch-out momentum missing")
-
-
-func _activate_action_direct(owner: BattleUnitState, action: Dictionary, controller: BattleController) -> bool:
-	var effect := action.get("effect") as EquipmentEffect
-	var cost := int(action.get("momentum_cost", 0))
-	if cost > 0 and not owner.consume_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE, cost):
-		return false
-	return effect != null and effect.activate(owner, action.get("root") as EquipmentData, action.get("component") as EquipmentData, action.get("runtime") as EquipmentRuntimeState, {"controller": controller})
-
-
-func _first_action(owner: BattleUnitState, controller: BattleController) -> Dictionary:
-	var actions := owner.get_equipment_actions({"controller": controller, "unit": owner})
-	return actions[0] as Dictionary if not actions.is_empty() else {}
-
-
-func _set_weapon(owner: BattleUnitState, equipment: EquipmentData) -> void:
-	owner.character_state.weapon_equipment = equipment
-	owner.character_state.weapon_face = 0
-	owner.equipment_runtime_states.clear()
-
-
-func _set_reserve_weapon(owner: BattleUnitState, equipment: EquipmentData) -> void:
-	owner.character_state.inventory.clear()
-	owner.character_state.reserve_weapon_equipment = equipment
-	owner.character_state.reserve_weapon_face = 0
-
-
-func _build_controller() -> BattleController:
-	var scenario := load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario
-	if scenario == null:
-		return null
-	var controller := BattleController.new()
-	controller.setup(scenario)
-	return controller
-
-
-func _find_warrior(controller: BattleController) -> BattleUnitState:
-	if controller == null:
-		return null
-	for unit in controller.player_units:
-		if unit != null and unit.get_character_class() == CardEnums.CardClass.WARRIOR:
-			return unit
-	return null
-
-
-func _prepare(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
-	controller.phase = BattleController.Phase.BATTLE
-	controller.current_unit = warrior
-	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
-	warrior.turn_serial = 1
-	warrior.set_hex_cell(Vector2i(2, 4), controller.map_data)
-	enemy.set_hex_cell(Vector2i(3, 4), controller.map_data)
-
-
-func _reset_enemy(enemy: BattleUnitState) -> void:
-	enemy.set_current_health(enemy.get_max_health())
-	enemy.statuses.clear()
-
+func _expect(ok: bool, message: String) -> void:
+	if not ok:
+		_fail("WARRIOR_WEAPONS: " + message)
 
 func _fail(message: String) -> void:
 	_exit_code = 1
 	push_error(message)
-	print("ERROR: " + message)
+
+func _test_burst_weapons() -> void:
+	var f := WarriorWeaponTestFixture.create("iron_rock_pair")
+	var c: BattleController = f.c
+	var u: BattleUnitState = f.u
+	var e: BattleUnitState = f.e
+	var amounts: Array[int] = []
+	var strike_ids: Array[int] = []
+	c.basic_attack_triggered.connect(func(ctx: Dictionary): strike_ids.append(int(ctx.strike_id)))
+	c.push_action_frame(BattleActionFrame.create(func():
+		for index in 3:
+			amounts.append(c.perform_strike(u, e))
+		_expect(not c.can_activate_equipment_action(u, u.get_equipment_actions({"controller": c})[0].effect), "cannot switch midway through card")))
+	_expect(amounts.size() == 3 and amounts[0] == amounts[1] and amounts[1] - amounts[2] == 6, "dual strikes receive +3,+3,0 on both hands")
+	_expect(strike_ids.size() == 3 and strike_ids[0] != strike_ids[1] and strike_ids[1] != strike_ids[2], "each independent strike has unique identity")
+	var action: Dictionary = u.get_equipment_actions({"controller": c})[0]
+	_expect(c.can_activate_equipment_action(u, action.effect), "two completed strikes unlock free switch")
+	c.activate_equipment_action(u, action.effect)
+	c.push_action_frame(BattleActionFrame.create(func(): c.switch_prepared_weapon(u)))
+	_expect(u.get_equipment_runtime_state(f.weapon).get_counter(IronRockPairEffect.REMAINING) == 2, "recut restores two bursts")
+	f = WarriorWeaponTestFixture.create("ember_iron_greataxe")
+	c = f.c; u = f.u; e = f.e
+	var runtime := u.get_equipment_runtime_state(f.weapon)
+	runtime.set_counter(EmberIronGreataxeEffect.EMBERS, 6)
+	e.enemy_state.damage_reduction = 2
+	e.gain_armor(3)
+	WarriorStanceService.enter_stance(c, u)
+	c.push_action_frame(BattleActionFrame.create(func():
+		var context := {"controller": c}
+		var scope := WarriorStanceService.begin_finisher(c, u, context)
+		_expect(scope == WarriorStanceService.begin_finisher(c, u, context), "nested ember finisher shares snapshot")
+		# 新弃牌产生的余烬不属于已消费快照；切出不取消已取得的爆发。
+		u.draw_pile.assign([CardRegistry.get_card(CardIds.BATTLE_SLAM)])
+		u.mill_cards(1, context)
+		c.enqueue_effect(Callable(c, "switch_prepared_weapon"), [u], 0, "切出")))
+	_expect(1000 - e.get_current_health() == 7, "six embers fixed 12 minus reduction2 armor3")
+	_expect(runtime.get_counter(EmberIronGreataxeEffect.EMBERS) == 1, "new embers retained after snapshot and switch")
+	_expect(u.get_armor_stacks() == 0 and not WarriorStanceService.has_stance(u), "no old cutout armor and finisher ends")
+
+func _test_tide_and_clockwork() -> void:
+	for count in [1, 2, 3]:
+		var f := WarriorWeaponTestFixture.create("molten_blackstone_pair")
+		var c: BattleController = f.c
+		var u: BattleUnitState = f.u
+		var e: BattleUnitState = f.e
+		var runtime := u.get_equipment_runtime_state(f.weapon)
+		_expect(u.get_damage_reduction() == 1 and u.get_threat_level() == 1, "tide baseline defense")
+		WarriorStanceService.enter_stance(c, u)
+		_expect(u.get_damage_reduction() == 2 and u.get_threat_level() == 2, "stance boosts tide defense and threat")
+		for index in count:
+			u.add_status(BlockStatus.new())
+			c.push_action_frame(BattleActionFrame.create(func():
+				c.apply_damage(e, u, 10, "attack", {"attack": true})
+				c.apply_damage(e, u, 0, "second part", {"attack": true})
+				c.apply_damage(e, u, 0, "surface", {"environmental": true})))
+		_expect(runtime.get_counter(MoltenBlackstoneEffect.TIDES) == count, "attack group grants one tide even when blocked")
+		c.push_action_frame(BattleActionFrame.create(func(): c.switch_prepared_weapon(u)))
+		var receiver := u.character_state.weapon_equipment
+		var buff: EquipmentTideBuff = u.get_equipment_runtime_state(receiver).get_data("tide_buff")
+		_expect(buff != null and buff.amount == count and buff.remaining_turns == count, "tide amount equals duration")
+		var before := u.build_strike_profile_object().primary_damage_bonus
+		c.current_unit = e
+		c.push_action_frame(BattleActionFrame.create(func(): e.notify_equipment_turn_end({"controller": c})))
+		_expect(buff.remaining_turns == count, "other turn does not tick tide")
+		c.current_unit = u
+		for index in count:
+			c.push_action_frame(BattleActionFrame.create(func(): u.notify_equipment_turn_end({"controller": c})))
+		_expect(before - u.build_strike_profile_object().primary_damage_bonus == count and buff.amount == 0, "own ends expire exact tide bonus")
+		buff.apply(receiver, 3)
+		c.push_action_frame(BattleActionFrame.create(func(): c.switch_prepared_weapon(u)))
+		_expect(buff.amount == 0, "receiver switching out clears tide immediately")
+	var f := WarriorWeaponTestFixture.create("clockwork_gear_pair")
+	var c: BattleController = f.c
+	var u: BattleUnitState = f.u
+	var e: BattleUnitState = f.e
+	var runtime := u.get_equipment_runtime_state(f.weapon)
+	var profile := u.build_strike_profile_object()
+	_expect(profile.primary_base_damage == 6 and not profile.add_offhand and u.get_damage_reduction() == 1, "clockwork axe6 shield1 no offhand attack")
+	c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(u, e)))
+	_expect(WarriorStanceService.has_stance(u), "clockwork strike enters stance")
+	u.draw_pile.assign([CardRegistry.get_card(CardIds.BATTLE_SLAM)])
+	var before := u.hand.size()
+	var ap := u.current_ap
+	var action: Dictionary = u.get_equipment_actions({"controller": c})[0]
+	_expect(c.activate_equipment_action(u, action.effect), "clockwork startup")
+	_expect(u.hand.size() == before + 1 and u.current_ap == ap + 1 and not WarriorStanceService.has_stance(u), "startup draws and refunds after end")
+	c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(u, e)))
+	_expect(not WarriorStanceService.has_stance(u), "entry quota spent even after startup")
+	WarriorStanceService.enter_stance(c, u)
+	c.push_action_frame(BattleActionFrame.create(func():
+		WarriorStanceService.begin_finisher(c, u, {"controller": c})))
+	_expect(u.current_ap == ap + 1, "refund quota shared between cards and startup")
+	c.push_action_frame(BattleActionFrame.create(func(): c.switch_prepared_weapon(u)))
+	u.start_turn(c.config)
+	c.push_action_frame(BattleActionFrame.create(func(): c.switch_prepared_weapon(u)))
+	c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(u, e)))
+	_expect(WarriorStanceService.has_stance(u) and runtime.get_counter(ClockworkGearEffect.ENTRY_TURN) == u.turn_serial, "reserve crossing own turn refreshes quota")
+	ap = u.current_ap
+	c.push_action_frame(BattleActionFrame.create(func():
+		WarriorStanceService.begin_finisher(c, u, {"controller": c})
+		c.switch_prepared_weapon(u)))
+	_expect(u.current_ap == ap + 1, "qualified refund retained after switching out")
+	c.push_action_frame(BattleActionFrame.create(func(): c.switch_prepared_weapon(u)))
+	u.start_turn(c.config)
+	c.current_unit = e
+	c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(u, e)))
+	_expect(not WarriorStanceService.has_stance(u), "off-turn strike cannot enter stance")
+	WarriorStanceService.enter_stance(c, u)
+	ap = u.current_ap
+	c.push_action_frame(BattleActionFrame.create(func(): WarriorStanceService.begin_finisher(c, u, {"controller": c})))
+	_expect(u.current_ap == ap, "off-turn finisher cannot refund")
+
+func _test_ember_alternate_origin() -> void:
+	var f := WarriorWeaponTestFixture.create("ember_iron_greataxe")
+	var ally: BattleUnitState = f.c.player_units[1]
+	ally.is_deployed = true
+	ally.set_hex_cell(Vector2i(6, 4), f.c.map_data)
+	f.e.set_hex_cell(Vector2i(7, 4), f.c.map_data)
+	# 活根等敌方召唤物仅属于units，不在遭遇enemy_units表。
+	f.c.enemy_units.erase(f.e)
+	var origin := DruidBorrowedOriginStatus.new()
+	origin.status_id = "diagnostic_origin"
+	origin.source_unit = ally
+	origin.source_turn_serial = ally.turn_serial
+	f.u.add_status(origin)
+	f.u.get_equipment_runtime_state(f.weapon).set_counter(EmberIronGreataxeEffect.EMBERS, 2)
+	WarriorStanceService.enter_stance(f.c, f.u)
+	f.c.push_action_frame(BattleActionFrame.create(func():
+		WarriorStanceService.begin_finisher(f.c, f.u, {"controller": f.c})
+		f.c.switch_prepared_weapon(f.u)))
+	_expect(f.e.get_current_health() == 996, "ember burst includes alternate weapon origin after switching out")

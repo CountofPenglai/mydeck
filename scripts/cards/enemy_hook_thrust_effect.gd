@@ -18,5 +18,6 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	c.resolution_runner.begin_attack_scope()
 	var damage := c.perform_strike(u, targets[0], card, card.card_name, card.resolve_equipment_slot(context))
 	c.resolution_runner.end_attack_scope()
-	if damage > 0 and targets[0].is_alive():
-		c.force_move_toward(targets[0], u.cell, 1, u)
+	c.enqueue_effect(func():
+		if damage > 0 and targets[0].is_alive():
+			c.force_move_toward(targets[0], u.cell, 1, u), [], 0, "钩刺：打击后拉动")

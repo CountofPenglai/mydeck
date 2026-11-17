@@ -13,13 +13,13 @@ static func build_plan(controller: BattleController, unit: BattleUnitState, roun
 	plan = EnemyDeclarationPlanner.build(controller, unit, round_number)
 	if unit.enemy_state.enemy_data.archetype_id == &"fish_champion" and unit.enemy_state.active_weapon_index == 0:
 		var switch_target := controller.get_nearest_opponent(unit)
-		var projected_momentum := mini(5, int(unit.enemy_state.runtime_state.get("momentum", 0)) + 1)
+		var switch_preview := FishChampionRules.preview_switch(controller, unit, switch_target, true)
 		plan.forced_steps.push_front({
 			"type": "switch",
 			"label": "切换长枪",
 			"target_id": switch_target.unit_id if switch_target != null else -1,
 			"ap": 0,
-			"projected_bonus": projected_momentum * 2,
+			"projected_bonus": switch_preview.damage_bonus,
 		})
 	ChapterTwoEnemyRules.decorate_intent_plan(controller, unit, plan)
 	_plan_manifestations(unit, plan)
@@ -87,7 +87,7 @@ static func get_target_configurations(controller: BattleController, unit: Battle
 	var context := extra_context.merged({"controller": controller, "user": unit, "card": card}, true)
 	for targets in _get_target_options(controller, unit, card, extra_context):
 		var choices: Array[Dictionary] = [{}]
-		if card.effect != null and card.effect.provides_landing_target_cells():
+		if card.effect != null and card.effect.requires_landing_choice(context):
 			choices.clear()
 			for cell in card.effect.get_landing_target_cells(context, targets):
 				choices.append({"landing_cell": cell})

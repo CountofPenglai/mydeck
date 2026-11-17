@@ -6,6 +6,7 @@ class_name RangerBurnStatus
 
 
 func _init() -> void:
+	trigger_priorities = {"on_turn_start": BattleEffectPriority.PENALTY, "on_turn_end": BattleEffectPriority.PENALTY}
 	status_id = "ranger_burn"
 	is_corruptible_counter = true
 	display_name = "灼烧"

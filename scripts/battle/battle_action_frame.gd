@@ -12,6 +12,8 @@ var after_args: Array = []
 var ap_spend_entries: Dictionary = {}
 var wait_for_settlement: bool = false
 var is_trigger := false
+var action_id := 0
+var root_action_id := 0
 
 
 # 将流程续接标成结算屏障，等待普通行动帧及其追加帧结束；仍受队列上限和选择暂停约束。

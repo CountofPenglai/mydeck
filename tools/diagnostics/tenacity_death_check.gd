@@ -30,14 +30,14 @@ func _ready() -> void:
 	status.add_stacks(10)
 	_check(status.stacks == 9, "stacking cap")
 	status.stacks = 2
-	c.apply_damage(source, target, 100, "诊断", {"fixed_damage": true})
+	_act(c, Callable(c, "apply_damage"), [source, target, 100, "诊断", {"fixed_damage": true}])
 	_check(target.get_current_health() == 1 and status.stacks == 1, "damage intercepted before death")
 	_check(target.deaths == 0 and source.kills == 0 and not target.battle_action_flags.has("death_notified"), "no death/kill notifications")
 	c._notify_unit_death(source, target)
 	_check(status.stacks == 1, "duplicate notification on rescued unit consumes nothing")
-	c.lose_life(source, target, 100, "诊断")
+	_act(c, Callable(c, "lose_life"), [source, target, 100, "诊断"])
 	_check(target.get_current_health() == 1 and not target.has_status("tenacity"), "life loss consumes last stack")
-	c.lose_life(source, target, 100, "诊断")
+	_act(c, Callable(c, "lose_life"), [source, target, 100, "诊断"])
 	_check(not target.is_alive() and target.deaths == 1 and source.kills == 1, "final death occurs exactly once")
 	c._notify_unit_death(source, target)
 	_check(target.deaths == 1 and source.kills == 1, "duplicate final death suppressed")
@@ -46,8 +46,10 @@ func _ready() -> void:
 	target.set_current_health(2)
 	status = TenacityStatus.new()
 	target.add_status(status)
-	_check(not BattleDeathService.execute(c, source, target) and target.get_current_health() == 1, "execution prevented")
-	_check(BattleDeathService.execute(c, source, target) and target.deaths == 2, "execution without protection notifies death")
+	_act(c, Callable(BattleDeathService, "request_execution"), [c, source, target])
+	_check(target.get_current_health() == 1 and not target.is_death_confirmed(), "execution prevented")
+	_act(c, Callable(BattleDeathService, "request_execution"), [c, source, target])
+	_check(target.is_death_confirmed() and target.deaths == 2, "execution without protection notifies death")
 	target.battle_action_flags.clear()
 	target.set_current_health(2)
 	status = TenacityStatus.new()
@@ -65,3 +67,6 @@ func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("TENACITY_DEATH: FAIL " + label)
+
+func _act(controller: BattleController, callback: Callable, args: Array) -> void:
+	controller.push_action_frame(BattleActionFrame.create(callback, args))

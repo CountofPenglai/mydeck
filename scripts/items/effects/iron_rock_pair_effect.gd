@@ -1,31 +1,52 @@
 extends EquipmentEffect
 class_name IronRockPairEffect
 
-@export var switch_damage: int = 3
+const REMAINING := "iron_burst_remaining"
+const COMPLETED := "iron_burst_completed"
+const SWITCH_USED := "iron_switch_used"
 
-const LAST_STRIKE_TURN := "iron_rock_last_strike_turn"
+func on_switched_in(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
+	runtime.set_counter(REMAINING, 2)
+	runtime.set_counter(COMPLETED, 0)
+	runtime.set_flag(SWITCH_USED, false)
 
+func on_switched_out(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
+	runtime.set_counter(REMAINING, 0)
+	runtime.set_counter(COMPLETED, 0)
+	runtime.set_flag(SWITCH_USED, true)
 
-func on_switched_in(owner: BattleUnitState, _root: EquipmentData, component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
-	if component == null or component != owner.character_state.get_active_main_hand_equipment():
-		return
-	var controller := context.get("controller") as BattleController
-	if controller == null:
-		return
-	var damage := switch_damage + owner.get_damage_bonus({
-		"controller": controller,
-		"source": component,
-		"equipment": component,
-		"resolved_damage_type": CardEnums.DamageType.STRENGTH,
-	})
-	for target in controller.get_units_in_range(owner, component.attack_range, BattleController.UnitFilter.OPPONENTS):
-		controller.apply_damage(owner, target, damage, "斩铁切入")
+func reserve_strike(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary) -> void:
+	# 双持只预留一次，主副手读取同一个快照；三连击不能等全部完成才扣次数。
+	var boosted := runtime.get_counter(REMAINING) > 0
+	context["iron_burst_bonus"] = 3 if boosted else 0
+	if boosted:
+		runtime.add_counter(REMAINING, -1)
 
+func get_damage_bonus(owner: BattleUnitState, root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> int:
+	if context.get("equipment") != root and context.get("equipment") != root.paired_component:
+		return 0
+	var bonus := int(context.get("iron_burst_bonus", 3 if runtime.get_counter(REMAINING) > 0 else 0))
+	return bonus + (1 if WarriorStanceService.has_stance(owner) else 0)
 
-func on_after_strike(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
-	runtime.set_counter(LAST_STRIKE_TURN, owner.turn_serial)
+func modify_attribute(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, attribute: String, current_value: int, _context: Dictionary = {}) -> int:
+	return current_value + (2 if attribute == "agility" and WarriorStanceService.has_stance(owner) else 0)
 
+func on_after_strike(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
+	if int(context.get("iron_burst_bonus", 0)) > 0:
+		runtime.add_counter(COMPLETED, 1, 2)
 
-func on_turn_end(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
-	if runtime.get_counter(LAST_STRIKE_TURN, -1) != owner.turn_serial:
-		owner.gain_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE, 1)
+func get_activated_actions(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> Array[Dictionary]:
+	if str(context.get("phase", "battle")) == "deployment":
+		return []
+	var c := context.get("controller") as BattleController
+	return [{"action_id": "default", "label": "启动：免费切换武器", "ap_cost": 0, "enabled": runtime.get_counter(COMPLETED) >= 2 and not runtime.get_flag(SWITCH_USED) and c != null and c.can_switch_prepared_weapon(owner)}]
+
+func activate(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> bool:
+	var c := context.get("controller") as BattleController
+	if c == null or runtime.get_counter(COMPLETED) < 2 or runtime.get_flag(SWITCH_USED) or not c.can_switch_prepared_weapon(owner):
+		return false
+	runtime.set_flag(SWITCH_USED, true)
+	return bool(c.switch_prepared_weapon(owner).success)
+
+func get_runtime_summary(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> String:
+	return "爆发剩余%d次；%s" % [runtime.get_counter(REMAINING), "免费切换已解锁" if runtime.get_counter(COMPLETED) >= 2 and not runtime.get_flag(SWITCH_USED) else "完成两次爆发后可免费切换"]

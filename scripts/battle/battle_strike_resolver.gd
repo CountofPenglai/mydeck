@@ -2,10 +2,12 @@ extends RefCounted
 class_name BattleStrikeResolver
 
 var controller: BattleController
+var _next_strike_id := 1
 
 
 func setup(new_controller: BattleController) -> void:
 	controller = new_controller
+	_next_strike_id = 1
 
 
 func perform_strike(attacker: BattleUnitState, target: BattleUnitState, source = null, label: String = "打击", equipment_slot: String = "") -> int:
@@ -37,6 +39,8 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	profile_context["label"] = label
 	profile_context["equipment_slot"] = equipment_slot
 	profile_context["strike"] = true
+	profile_context.merge(_strike_identity(attacker, equipment_slot))
+	attacker.reserve_weapon_strike(profile_context)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
 	profile_context = attacker.notify_before_strike(profile_context)
 	var spirit_whisper_bonus := int(profile_context.get("druid_spirit_whisper_next_strike_bonus", 0))
@@ -71,6 +75,8 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	var primary_base_damage := maxi(0, primary_weapon_damage + profile.primary_damage_bonus + damage_modifier + spirit_whisper_bonus)
 	var primary_damage := _apply_damage_multiplier(primary_base_damage, resolved_multiplier)
 	var damage_metadata := {
+		"strike_id": profile_context.strike_id,
+		"attack_action_id": profile_context.attack_action_id,
 		"strike": true,
 		"range_type": profile.primary_range_type,
 		"equipment_slot": equipment_slot,
@@ -85,10 +91,12 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 		StrikeHitResult.create(profile.primary_slot, profile.primary_equipment, primary_damage, actual_damage)
 	]
 
-	if profile.add_offhand and target.is_alive():
+	if profile.add_offhand and target.can_receive_pending_effects():
 		var offhand_base_damage := maxi(0, profile.offhand_base_damage + profile.offhand_damage_bonus + damage_modifier + spirit_whisper_bonus)
 		var offhand_damage := _apply_damage_multiplier(offhand_base_damage, resolved_multiplier)
 		var offhand_actual := controller.apply_damage(attacker, target, offhand_damage, "%s（副手）" % label, {
+			"strike_id": profile_context.strike_id,
+			"attack_action_id": profile_context.attack_action_id,
 			"strike": true,
 			"range_type": profile.primary_range_type,
 			"equipment_slot": "off",
@@ -123,11 +131,13 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 		"strike_options": options,
 	}
 	trigger_context.merge(profile_context)
+	controller.resolution_runner.begin_trigger_event(&"after_strike")
 	attacker.notify_after_strike(trigger_context)
 	controller.resolution_runner.invoke_trigger(Callable(controller, "resolve_ranger_after_strike"), [trigger_context])
 	controller.resolution_runner.invoke_trigger(Callable(controller.druid_element_rules, "resolve_after_strike"), [attacker, target, trigger_context])
 	controller.resolution_runner.invoke_trigger(Callable(controller.druid_battle_rules, "notify_strike_finished"), [attacker, target, trigger_context])
 	controller.enqueue_trigger(Callable(controller, "_emit_basic_attack_trigger"), [trigger_context], 0, "普通攻击触发", trigger_context)
+	controller.resolution_runner.end_trigger_event()
 	return actual_damage
 
 
@@ -156,6 +166,8 @@ func perform_object_strike_with_modifier(
 	}
 	if not attacker.can_use_attack_mode(equipment_slot, profile_context):
 		return 0
+	profile_context.merge(_strike_identity(attacker, equipment_slot))
+	attacker.reserve_weapon_strike(profile_context)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
 	profile_context = attacker.notify_before_strike(profile_context)
 	var spirit_whisper_bonus := int(profile_context.get("druid_spirit_whisper_next_strike_bonus", 0))
@@ -182,6 +194,8 @@ func perform_object_strike_with_modifier(
 		primary_damage,
 		label,
 		{
+			"strike_id": profile_context.strike_id,
+			"attack_action_id": profile_context.attack_action_id,
 			"strike": true,
 			"range_type": profile.primary_range_type,
 			"equipment_slot": equipment_slot,
@@ -210,6 +224,8 @@ func perform_object_strike_with_modifier(
 			offhand_damage,
 			"%s（副手）" % label,
 			{
+				"strike_id": profile_context.strike_id,
+				"attack_action_id": profile_context.attack_action_id,
 				"strike": true,
 				"range_type": profile.primary_range_type,
 				"equipment_slot": "off",
@@ -248,9 +264,10 @@ func perform_object_strike_with_modifier(
 		"strike_options": {"object_target": true},
 	}
 	trigger_context.merge(profile_context)
+	controller.resolution_runner.begin_trigger_event(&"after_strike")
 	attacker.notify_after_strike(trigger_context)
 	controller.resolution_runner.invoke_trigger(Callable(controller, "resolve_ranger_after_strike"), [trigger_context])
-	controller.druid_element_rules.resolve_after_strike(attacker, null, trigger_context)
+	controller.resolution_runner.invoke_trigger(Callable(controller.druid_element_rules, "resolve_after_strike"), [attacker, null, trigger_context])
 	controller.enqueue_trigger(
 		Callable(controller, "_emit_basic_attack_trigger"),
 		[trigger_context],
@@ -258,6 +275,7 @@ func perform_object_strike_with_modifier(
 		"普通攻击触发",
 		trigger_context
 	)
+	controller.resolution_runner.end_trigger_event()
 	return actual_damage
 
 
@@ -266,3 +284,15 @@ func _apply_damage_multiplier(amount: int, multiplier: float) -> int:
 		return 0
 
 	return maxi(0, ceili(float(amount) * multiplier))
+
+func _strike_identity(attacker: BattleUnitState, equipment_slot: String) -> Dictionary:
+	var strike_id := _next_strike_id
+	_next_strike_id += 1
+	var action_id := controller.get_current_action_id()
+	return {
+		"strike_id": strike_id,
+		"action_id": action_id,
+		"attack_action_id": action_id if action_id > 0 else -strike_id,
+		"strike_equipment": attacker.character_state.weapon_equipment if attacker.character_state != null else attacker.enemy_state.get_active_weapon(),
+		"equipment_slot": equipment_slot,
+	}

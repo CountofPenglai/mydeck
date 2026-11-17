@@ -44,6 +44,7 @@ var equipment_runtime_states: Dictionary = {}
 var pending_next_card_damage_bonus: int = 0
 var active_card_damage_bonuses: Dictionary = {}
 var pending_next_attack_damage_bonus: int = 0
+var pending_next_strike_damage_bonus := 0
 var active_attack_lifesteal_cards: Dictionary = {}
 var turn_serial: int = 0
 var block_lost_rounds: Dictionary = {}
@@ -51,6 +52,7 @@ var druid_transformed: bool = false
 var druid_prepare_used: bool = false
 var druid_state := DruidCombatState.new()
 var druid_max_health_loss: int = 0
+var pending_death_context: Dictionary = {}
 var battle_controller: BattleController
 var ranger_state := RangerCombatState.new()
 var mage_state := MageCombatState.new()
@@ -69,6 +71,8 @@ var trap_limit_modifier: int = 0
 
 func get_threat_level() -> int:
 	var modifier := threat_level_modifier
+	for entry in _get_equipment_effect_entries():
+		modifier += entry.effect.get_threat_level_bonus(self, entry.root, entry.component, entry.runtime)
 	if is_ranger() and ranger_state.stealth_active:
 		modifier -= 1
 	return maxi(0, 1 + modifier)
@@ -92,6 +96,7 @@ func setup_player(id: int, state: CharacterState, default_token_radius: float) -
 	pending_next_card_damage_bonus = 0
 	active_card_damage_bonuses.clear()
 	pending_next_attack_damage_bonus = 0
+	pending_next_strike_damage_bonus = 0
 	active_attack_lifesteal_cards.clear()
 	turn_serial = 0
 	block_lost_rounds.clear()
@@ -123,6 +128,7 @@ func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> voi
 	pending_next_card_damage_bonus = 0
 	active_card_damage_bonuses.clear()
 	pending_next_attack_damage_bonus = 0
+	pending_next_strike_damage_bonus = 0
 	active_attack_lifesteal_cards.clear()
 	turn_serial = 0
 	block_lost_rounds.clear()
@@ -200,6 +206,8 @@ func get_current_health() -> int:
 
 
 func set_current_health(value: int) -> void:
+	if value > 0 and not is_death_confirmed():
+		pending_death_context.clear()
 	if is_curse_proxy:
 		curse_proxy_health = clampi(value, 0, curse_proxy_max_health)
 		return
@@ -435,6 +443,11 @@ func get_equipment_effect_damage_bonus(context: Dictionary = {}) -> int:
 		var effect := entry.get("effect") as EquipmentEffect
 		if effect != null:
 			total += effect.get_damage_bonus(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, context)
+	if character_state != null and character_state.weapon_equipment != null:
+		var runtime := get_equipment_runtime_state(character_state.weapon_equipment, false)
+		var buff: EquipmentTideBuff = runtime.get_data("tide_buff") if runtime != null else null
+		if buff != null and (context.get("equipment") == buff.receiver or context.get("equipment") == buff.receiver.paired_component):
+			total += buff.amount
 	return total
 
 
@@ -464,6 +477,11 @@ func get_equipment_runtime_summary(context: Dictionary = {}) -> String:
 		var summary := effect.get_runtime_summary(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, context)
 		if not summary.is_empty() and not parts.has(summary):
 			parts.append(summary)
+	if character_state != null:
+		var runtime := get_equipment_runtime_state(character_state.weapon_equipment, false)
+		var buff: EquipmentTideBuff = runtime.get_data("tide_buff") if runtime != null else null
+		if buff != null and buff.amount > 0:
+			parts.append("潮汐加值+%d，剩余%d自身回合" % [buff.amount, buff.remaining_turns])
 	return " | ".join(parts)
 
 
@@ -595,10 +613,7 @@ func notify_ap_action_completed(ap_spent: int, context: Dictionary = {}) -> void
 	if ap_spent <= 0:
 		return
 	var event_context := _with_unit_context(context)
-	for status in statuses.duplicate():
-		if status != null:
-			status.on_ap_action_completed(self, ap_spent, event_context)
-	remove_expired_statuses()
+	_notify_status_effects("on_ap_action_completed", [ap_spent], event_context)
 
 
 func notify_after_card_played(card: CardData, context: Dictionary = {}) -> void:
@@ -859,6 +874,8 @@ func modify_incoming_damage(damage_context: DamageContext) -> void:
 	for curse in curse_zone.duplicate():
 		if is_curse_effect_active(curse) and curse.definition != null and curse.definition.effect != null:
 			curse.definition.effect.modify_incoming_damage(self, curse, damage_context)
+	for entry in _get_equipment_effect_entries():
+		entry.effect.modify_incoming_damage(self, entry.root, entry.component, entry.runtime, damage_context)
 	remove_expired_statuses()
 
 
@@ -991,9 +1008,12 @@ func build_strike_profile_object(equipment_slot: String = "", context: Dictionar
 			var effect := entry.get("effect") as EquipmentEffect
 			if effect != null:
 				effect.modify_strike_profile(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, profile, merged_context)
+		_apply_next_strike_bonus(profile, context)
 		return profile
 	if enemy_state != null:
-		return enemy_state.build_strike_profile_object(equipment_slot, merged_context)
+		var profile := enemy_state.build_strike_profile_object(equipment_slot, merged_context)
+		_apply_next_strike_bonus(profile, context)
+		return profile
 
 	var profile := StrikeProfile.new()
 	profile.primary_slot = "unarmed"
@@ -1164,9 +1184,7 @@ func can_start_voluntary_movement() -> bool:
 
 
 func notify_move_ap_cost_paid(context: Dictionary = {}) -> void:
-	for status in statuses.duplicate():
-		if status != null and status.has_method("on_move_ap_cost_paid"):
-			status.on_move_ap_cost_paid(self, context)
+	_notify_status_effects("on_move_ap_cost_paid", [], _with_unit_context(context))
 	notify_action_category_used(CardEnums.ActionCategory.MOVE, context)
 
 	remove_expired_statuses()
@@ -1202,7 +1220,7 @@ func get_alternate_range_origins(context: Dictionary = {}) -> Array[Vector2i]:
 		for origin in status.get_alternate_range_origins(self, context):
 			if origin != BattleHexGrid.INVALID_CELL and not result.has(origin):
 				result.append(origin)
-	for entry in _get_equipment_effect_entries():
+	for entry in _get_equipment_effect_entries(context.get("source_weapon") as EquipmentData):
 		var effect := entry.get("effect") as EquipmentEffect
 		if effect == null:
 			continue
@@ -2118,7 +2136,7 @@ func notify_movement_completed(context: Dictionary = {}) -> void:
 		EnemyRuleDispatcher.on_movement_completed(battle_controller, self, event_context)
 	for card in discard_pile.duplicate():
 		if card != null and card.effect != null and card.effect.has_method("on_discard_owner_movement_completed"):
-			card.effect.call("on_discard_owner_movement_completed", self, card, event_context)
+			_dispatch_trigger(Callable(card.effect, "on_discard_owner_movement_completed"), [self, card, event_context], BattleEffectPriority.for_hook(card.effect, "on_discard_owner_movement_completed"), card.card_name + ".on_discard_owner_movement_completed", event_context)
 	if not bool(event_context.get("forced", false)):
 		if distortion_state.has_field("bloodseeking"):
 			distortion_state.bloodseeking_ready = true
@@ -2185,6 +2203,7 @@ func notify_observed_unit_turn_start(started_unit: BattleUnitState, context: Dic
 
 
 func notify_equipment_turn_end(context: Dictionary = {}) -> void:
+	_dispatch_trigger(Callable(self, "_expire_tide_buff"), [], BattleEffectPriority.PENALTY, "潮汐期限", context)
 	_notify_equipment_effects("on_turn_end", [], _with_unit_context(context))
 
 
@@ -2193,6 +2212,10 @@ func notify_equipment_before_switch_out(equipment: EquipmentData, face_index: in
 
 
 func notify_equipment_switched_out(equipment: EquipmentData, face_index: int, context: Dictionary = {}) -> void:
+	var runtime := get_equipment_runtime_state(equipment, false)
+	var buff: EquipmentTideBuff = runtime.get_data("tide_buff") if runtime != null else null
+	if buff != null:
+		buff.on_receiver_switched_out()
 	_notify_equipment_effects("on_switched_out", [], _with_unit_context(context), equipment, face_index)
 
 
@@ -2556,7 +2579,7 @@ func _notify_card_drawn(card: CardData, context: Dictionary = {}) -> void:
 		_dispatch_trigger(
 			Callable(card.effect, "on_self_drawn"),
 			[self, card, event_context],
-			card.effect.effect_priority,
+			BattleEffectPriority.for_hook(card.effect, "on_self_drawn"),
 			"%s.on_self_drawn" % card.card_name,
 			event_context
 		)
@@ -2617,7 +2640,7 @@ func _notify_status_effects(method_name: String, extra_args: Array = [], context
 		_dispatch_trigger(
 			Callable(self, "_invoke_status_hook"),
 			[status, method_name, args],
-			status.effect_priority,
+			BattleEffectPriority.for_hook(status, method_name),
 			"%s.%s" % [status.display_name, method_name],
 			context
 		)
@@ -2652,7 +2675,7 @@ func _get_equipment_effect_entries(root: EquipmentData = null, face_index: int =
 func _notify_equipment_effects(method_name: String, extra_args: Array = [], context: Dictionary = {}, root: EquipmentData = null, face_index: int = -1) -> void:
 	for entry in _get_equipment_effect_entries(root, face_index):
 		var effect := entry.get("effect") as EquipmentEffect
-		if effect == null or not effect.has_method(method_name):
+		if effect == null or not _script_defines_method(effect, method_name):
 			continue
 		var args := [
 			self,
@@ -2662,7 +2685,7 @@ func _notify_equipment_effects(method_name: String, extra_args: Array = [], cont
 		]
 		args.append_array(extra_args)
 		args.append(context)
-		_invoke_immediate_trigger(Callable(effect, method_name), args)
+		_dispatch_trigger(Callable(effect, method_name), args, BattleEffectPriority.for_hook(effect, method_name), "%s.%s" % [str(entry.get("root").item_name), method_name], context)
 
 
 func _notify_all_equipment_runtime_effects(method_name: String, extra_args: Array = [], context: Dictionary = {}) -> void:
@@ -2672,7 +2695,7 @@ func _notify_all_equipment_runtime_effects(method_name: String, extra_args: Arra
 			continue
 		for raw_entry in runtime.equipment.get_effect_entries(0):
 			var effect := raw_entry.get("effect") as EquipmentEffect
-			if effect == null or not effect.has_method(method_name):
+			if effect == null or not _script_defines_method(effect, method_name):
 				continue
 			if character_state != null and runtime.equipment != character_state.weapon_equipment \
 					and not effect.receives_inactive_runtime_event(method_name):
@@ -2680,7 +2703,7 @@ func _notify_all_equipment_runtime_effects(method_name: String, extra_args: Arra
 			var args := [self, runtime.equipment, raw_entry.get("component") as EquipmentData, runtime]
 			args.append_array(extra_args)
 			args.append(context)
-			_invoke_immediate_trigger(Callable(effect, method_name), args)
+			_dispatch_trigger(Callable(effect, method_name), args, BattleEffectPriority.for_hook(effect, method_name), "%s.%s" % [runtime.equipment.item_name, method_name], context)
 
 
 func _equipment_runtime_key(equipment: EquipmentData) -> String:
@@ -2716,7 +2739,7 @@ func _notify_zone_card_effects_in_zone(cards: Array[CardData], zone_name: String
 		_dispatch_trigger(
 			Callable(self, "_execute_zone_card_trigger").bind(zone_name, zone_card, zone_card.effect, method_name, args),
 			[],
-			zone_card.effect.effect_priority,
+			BattleEffectPriority.for_hook(zone_card.effect, method_name),
 			"%s.%s" % [zone_card.card_name, method_name],
 			event_context
 		)
@@ -2746,7 +2769,7 @@ func _notify_curse_effects(method_name: String, extra_args: Array = [], context:
 		_dispatch_trigger(
 			Callable(self, "_execute_curse_trigger").bind(curse, effect, method_name, args),
 			[],
-			effect.effect_priority,
+			effect.get_trigger_priority(method_name, self, curse),
 			"%s.%s" % [curse.get_display_name(), method_name],
 			event_context
 		)
@@ -2762,15 +2785,12 @@ func _execute_curse_trigger(curse: CurseInstance, effect: CurseEffect, method_na
 
 
 func _dispatch_trigger(callback: Callable, args: Array, priority: int, label: String, context: Dictionary) -> void:
-	if bool(context.get("immediate", false)):
-		_invoke_immediate_trigger(callback, args)
-		return
-	var controller: BattleController = context.get("controller") as BattleController
-	if controller != null and controller.get_current_action_id() > 0:
+	var controller := context.get("controller", battle_controller) as BattleController
+	if controller != null:
 		controller.enqueue_trigger(callback, args, priority, label, context)
 	else:
-		_invoke_immediate_trigger(callback, args)
-
+		# 非战斗数据构建没有结算器；正式战斗通知一律走批次。
+		callback.callv(args)
 
 func _script_defines_method(resource: Resource, method_name: String) -> bool:
 	if resource == null or resource.get_script() == null:
@@ -2801,6 +2821,8 @@ func _get_special_zone(zone_name: String) -> Array[CardData]:
 
 func _with_unit_context(context: Dictionary = {}) -> Dictionary:
 	var event_context := context.duplicate()
+	if battle_controller != null:
+		event_context["trigger_event_id"] = battle_controller.resolution_runner.trigger_dispatcher.next_event_id()
 	event_context["unit"] = self
 	event_context["owner"] = self
 	return event_context
@@ -2862,7 +2884,7 @@ func _notify_curse_state_changed(curse: CurseInstance, context: Dictionary = {})
 func _notify_curse_resource_changed(resource_id: String, delta: int, context: Dictionary = {}) -> void:
 	for curse in curse_zone:
 		if is_curse_effect_active(curse) and curse.definition != null and curse.definition.effect != null:
-			curse.definition.effect.on_curse_resource_changed(self, curse, resource_id, delta, context)
+			_dispatch_trigger(Callable(curse.definition.effect, "on_curse_resource_changed"), [self, curse, resource_id, delta, context], BattleEffectPriority.for_hook(curse.definition.effect, "on_curse_resource_changed"), curse.get_display_name() + ".on_curse_resource_changed", context)
 	var controller: BattleController = context.get("controller", battle_controller) as BattleController
 	if controller != null:
 		controller.state_changed.emit()
@@ -2910,3 +2932,47 @@ func _invoke_immediate_trigger(callback: Callable, args: Array) -> void:
 func _publish_defense_gain(status: StatusEffect, amount: int) -> void:
 	if amount > 0 and status.status_id in ["armor", "block", "abyss_shared_armor"]:
 		BattleEffectEvent.publish(battle_controller, BattleEffectEvent.Kind.SHIELD, self, self, amount)
+
+func notify_attacked(context: Dictionary = {}) -> void:
+	var event_context := _with_unit_context(context)
+	_notify_status_effects("on_attacked", [], event_context)
+	_notify_equipment_effects("on_attacked", [], event_context)
+
+func is_death_confirmed() -> bool:
+	return bool(battle_action_flags.get("death_notified", false))
+
+func can_receive_pending_effects() -> bool:
+	return not is_death_confirmed() and (character_state != null or enemy_state != null or is_curse_proxy)
+
+func can_receive_healing() -> bool:
+	return can_receive_pending_effects()
+
+
+func reserve_weapon_strike(context: Dictionary) -> void:
+	context["next_strike_damage_bonus"] = pending_next_strike_damage_bonus
+	pending_next_strike_damage_bonus = 0
+	for entry in _get_equipment_effect_entries():
+		if entry.root == context.get("strike_equipment"):
+			entry.effect.reserve_strike(self, entry.root, entry.component, entry.runtime, context)
+
+func notify_equipment_block_spent(context: Dictionary) -> void:
+	_notify_equipment_effects("on_block_spent", [], _with_unit_context(context))
+
+
+func _expire_tide_buff() -> void:
+	if character_state == null:
+		return
+	var runtime := get_equipment_runtime_state(character_state.weapon_equipment, false)
+	var buff: EquipmentTideBuff = runtime.get_data("tide_buff") if runtime != null else null
+	if buff != null:
+		buff.on_owner_turn_end()
+
+
+func gain_next_strike_damage_bonus(amount: int) -> void:
+	pending_next_strike_damage_bonus += maxi(0, amount)
+
+func _apply_next_strike_bonus(profile: StrikeProfile, context: Dictionary) -> void:
+	var bonus := int(context.get("next_strike_damage_bonus", pending_next_strike_damage_bonus))
+	profile.primary_damage_bonus += bonus
+	if profile.add_offhand:
+		profile.offhand_damage_bonus += bonus

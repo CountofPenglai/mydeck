@@ -6,37 +6,36 @@
 
 [sub_resource type="Resource" id="Effect_clockwork"]
 script = ExtResource("2_effect")
-maximum_dynamic_bonus = 2
 
 [sub_resource type="Resource" id="GearDisc"]
 script = ExtResource("1_equipment")
 item_name = "齿轮圆盘"
-description = "装备者自身回合内获得等于当前势、至多 +2 的伤害加值；其他单位回合内获得等于当前势、至多 2 点的伤害减免。"
+description = "盾牌，提供1点伤害减免。"
 icon = ExtResource("3_icon")
 max_stack = 1
-base_damage = 1
+base_damage = 0
 attack_range = 2
 damage_type = 0
-equip_slot = 0
+equip_slot = 1
 equip_category = 2
 allowed_classes = PackedInt32Array(1)
 rarity = 2
-subcategories = PackedStringArray("双持")
+subcategories = PackedStringArray("盾牌")
 
 [resource]
 script = ExtResource("1_equipment")
 item_name = "机芯战斧 / 齿轮圆盘"
-description = "装备者每回合首次完成武器打击后获得 1 点势；切出该套装备前再获得 1 点势。每次切入后可以发动 1 次备战 1：支付 1 点势，使下一张牌的 AP 消耗 -1。"
+description = "自身回合每回合限一次：用本武器完成打击且无架势时，进入架势。每回合限一次：发动终势并完全结算、结束架势后，回复1 AP。启动（0 AP，每回合限一次）：终势，抽1张牌。"
 icon = ExtResource("3_icon")
 max_stack = 1
-base_damage = 3
+base_damage = 6
 attack_range = 2
 damage_type = 0
 equip_slot = 0
 equip_category = 0
 allowed_classes = PackedInt32Array(1)
 rarity = 2
-subcategories = PackedStringArray("双持")
+subcategories = PackedStringArray("盾牌")
 paired_component = SubResource("GearDisc")
 passive_effects = [SubResource("Effect_clockwork")]
 trigger_effects = [SubResource("Effect_clockwork")]

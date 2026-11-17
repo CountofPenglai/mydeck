@@ -1,60 +1,22 @@
 extends CardEffect
 class_name DefensiveStanceCardEffect
 
-const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
-
-@export_range(1, 99, 1) var block_stacks: int = 1
-
-
-func can_play(context: Dictionary = {}) -> bool:
-	var controller := context.get("controller") as BattleController
-	var user := context.get("user") as BattleUnitState
-	return controller != null and controller.can_switch_prepared_weapon(user)
-
+@export_range(1, 99, 1) var block_stacks := 1
 
 func play(context: Dictionary = {}, _targets: Array = []) -> void:
-	var controller := context.get("controller") as BattleController
-	var user := context.get("user") as BattleUnitState
-	var card := context.get("card") as CardData
-	if controller == null or user == null or card == null:
+	var c := context.get("controller") as BattleController
+	var u := context.get("user") as BattleUnitState
+	if c == null or u == null:
 		return
-	var switch_result := controller.switch_prepared_weapon(user)
-	if not bool(switch_result.get("success", false)):
-		return
+	# 切换失败不阻止后续；切入派生全部结算后才进入架势并获得抵挡。
+	c.enqueue_effect(Callable(c, "switch_prepared_weapon"), [u], 0, "防御架势：切换武器", context, 0.0)
+	c.enqueue_effect(Callable(self, "_defend"), [c, u, context], 0, "防御架势", context)
 
-	if int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) == CardEnums.CardPlayMode.MOMENTUM:
-		_strike_nearest_enemy(controller, user, card, str(context.get("equipment_slot", "")))
-		return
-
+func _defend(c: BattleController, u: BattleUnitState, context: Dictionary) -> void:
+	WarriorStanceService.enter_stance(c, u, context)
 	var block := BlockStatus.new()
 	block.stacks = block_stacks
-	user.add_status(block)
-	controller._emit_log("%s 获得 %d 层抵挡。" % [user.get_display_name(), block_stacks])
+	u.add_status(block)
 
-
-func _strike_nearest_enemy(
-	controller: BattleController,
-	user: BattleUnitState,
-	card: CardData,
-	equipment_slot: String
-) -> void:
-	var profile := user.build_strike_profile_object(equipment_slot)
-	var nearest: BattleUnitState
-	var nearest_distance := 999999
-	for target in controller.get_units_in_attack_range(
-		user,
-		0,
-		BattleController.UnitFilter.OPPONENTS,
-		equipment_slot
-	):
-		if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
-				and not controller.targeting.has_line_of_sight_between_units(user, target):
-			continue
-		var distance := BattleHexGrid.distance(user.cell, target.cell)
-		if nearest == null or distance < nearest_distance:
-			nearest = target
-			nearest_distance = distance
-	if nearest != null:
-		controller.perform_strike(user, nearest, card, "防御架势余势", equipment_slot)
-		return
-	controller._emit_log("%s 切换武器后，范围内没有可打击的敌人。" % user.get_display_name())
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

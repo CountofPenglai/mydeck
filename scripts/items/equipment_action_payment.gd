@@ -13,8 +13,8 @@ var active: bool = false
 func reserve(
 	target: BattleUnitState,
 	requested_ap_cost: int,
-	requested_resource_name: String,
-	requested_resource_cost: int
+	requested_resource_name: String = "",
+	requested_resource_cost: int = 0
 ) -> bool:
 	if target == null:
 		return false

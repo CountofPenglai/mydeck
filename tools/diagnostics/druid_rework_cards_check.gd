@@ -259,7 +259,7 @@ func _test_multiple_mana_zone_copies() -> void:
 	var copy := (load("res://resources/cards/druid_binding_enchantment.tres") as CardData).duplicate(true) as CardData
 	f.u.mana_zone.assign([f.card, copy])
 	_add_draws(f.u, 2)
-	f.u.notify_zone_turn_start({"controller": f.c, "zone_name": "mana"})
+	f.c.push_action_frame(BattleActionFrame.create(func(): f.u.notify_zone_turn_start({"controller": f.c, "zone_name": "mana"})))
 	_expect(f.u.hand.size() == 3, "each binding mana-zone copy draws once on its owner's turn start")
 
 

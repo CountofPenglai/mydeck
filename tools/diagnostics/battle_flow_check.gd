@@ -104,7 +104,7 @@ class CustomCostEquipmentEffect:
 	extends EquipmentEffect
 
 	var advertised_ap_cost: int = 0
-	var advertised_momentum_cost: int = 0
+	var advertised_resource_cost: int = 0
 	var omit_ap_cost: bool = false
 	var activation_succeeds: bool = true
 	var set_ap_during_activation: int = -1
@@ -121,7 +121,8 @@ class CustomCostEquipmentEffect:
 			"action_id": "diagnostic",
 			"label": "custom AP cost",
 			"enabled": true,
-			"momentum_cost": advertised_momentum_cost,
+			"resource_name": "diagnostic_resource",
+			"resource_cost": advertised_resource_cost,
 		}
 		if not omit_ap_cost:
 			action["ap_cost"] = advertised_ap_cost
@@ -160,6 +161,9 @@ class TurnEndCleanupDiagnosticController:
 
 	var inspected_unit: BattleUnitState
 	var status_present_before_advance: bool = true
+
+	func _check_battle_end() -> bool:
+		return false # 本夹具只测回合清理，无双方部署。
 
 	func advance_turn() -> void:
 		status_present_before_advance = inspected_unit != null \
@@ -230,7 +234,12 @@ func _test_action_chain_limit(controller: BattleController) -> void:
 			BattleResolutionRunner.MAX_ACTIONS_PER_PUMP,
 			_chain_count,
 		])
-	_assert_runner_idle(controller, "action pump limit")
+	if not controller.resolution_runner.resolution_failed or not controller.is_resolving_actions():
+		_fail("FLOW_DIAG: action pump limit must suspend with diagnostics")
+	if not controller.resolution_runner.trigger_dispatcher.tree.has_pending():
+		_fail("FLOW_DIAG: effect budget discarded nested actions")
+	controller.resolution_runner.reset()
+	_assert_runner_idle(controller, "reset after action pump limit")
 
 
 func _chain_action(controller: BattleController, remaining: int) -> void:
@@ -310,7 +319,7 @@ func _test_action_order(controller: BattleController) -> void:
 		Callable(self, "_queue_outer_and_inner"),
 		[controller]
 	))
-	if _order != ["outer_1", "outer_2", "inner_action"]:
+	if _order != ["outer_1", "inner_action", "outer_2"]:
 		_fail("FLOW_DIAG: action/effect order incorrect: %s" % str(_order))
 	_assert_runner_idle(controller, "action order")
 
@@ -345,11 +354,11 @@ func _test_ap_frame_isolation(controller: BattleController) -> void:
 		"outer_main",
 		"main_effect",
 		"main_trigger",
+		"inner_main",
 		"outer_after",
 		"after_effect",
 		"after_trigger",
 		"ap_completed",
-		"inner_main",
 		"ap_completed",
 	]
 	if status.order != expected_order:
@@ -570,20 +579,22 @@ func _test_equipment_action_ap_completion() -> void:
 	if controller.can_activate_equipment_action(unit, custom_effect, "diagnostic"):
 		_fail("FLOW_DIAG: equipment action ignored insufficient AP")
 	custom_effect.activation_succeeds = false
-	custom_effect.advertised_momentum_cost = 2
+	custom_effect.advertised_resource_cost = 2
 	custom_effect.set_ap_during_activation = 0
-	var momentum := unit.get_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	if momentum == null:
-		_fail("FLOW_DIAG: equipment transaction diagnostic found no momentum pool")
-		return
-	momentum.current_value = 5
+	var resource_data := ResourcePoolData.new()
+	resource_data.pool_name = "diagnostic_resource"
+	resource_data.max_value = 5
+	resource_data.initial_value = 5
+	var resource := ResourcePoolState.new()
+	resource.setup(resource_data)
+	unit.character_state.class_resources.append(resource)
 	unit.current_ap = 5
 	if not controller.activate_equipment_action(unit, custom_effect, "diagnostic"):
 		_fail("FLOW_DIAG: failing equipment effect was not queued")
 	if unit.current_ap != 5:
 		_fail("FLOW_DIAG: failed equipment effect spent AP")
-	if unit.get_class_resource_value(BattleController.WARRIOR_MOMENTUM_RESOURCE) != 5:
-		_fail("FLOW_DIAG: failed equipment effect did not roll back momentum")
+	if unit.get_class_resource_value("diagnostic_resource") != 5:
+		_fail("FLOW_DIAG: failed equipment effect did not roll back generic resource")
 	_assert_ap_records(status, [], "failed equipment activation")
 
 	custom_effect.activation_succeeds = true
@@ -594,8 +605,8 @@ func _test_equipment_action_ap_completion() -> void:
 		_fail("FLOW_DIAG: equipment effect did not observe atomically reserved AP")
 	if unit.current_ap != 0:
 		_fail("FLOW_DIAG: successful AP-mutating equipment effect produced invalid AP")
-	if unit.get_class_resource_value(BattleController.WARRIOR_MOMENTUM_RESOURCE) != 3:
-		_fail("FLOW_DIAG: successful equipment action did not commit momentum cost")
+	if unit.get_class_resource_value("diagnostic_resource") != 3:
+		_fail("FLOW_DIAG: successful equipment action did not commit generic resource cost")
 	_assert_ap_records(status, [3], "successful equipment activation")
 	_assert_runner_idle(controller, "equipment AP finalization")
 

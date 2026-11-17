@@ -32,3 +32,8 @@ func reduce_amount(value: int) -> int:
 	if amount <= 0:
 		prevented = true
 	return reduction
+
+
+## 固定伤害跳过来源属性／增伤，仍走目标减伤、抵挡与护甲。
+static func fixed_metadata(extra: Dictionary = {}) -> Dictionary:
+	return extra.merged({"fixed_damage": true}, true)

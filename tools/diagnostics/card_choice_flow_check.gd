@@ -1,5 +1,14 @@
 extends Node
 
+# 通用二选一交互使用专门夹具，避免绑定已改为自动终势的真实卡牌。
+class ChoiceFixture extends CardEffect:
+	func requires_card_choice(context: Dictionary = {}) -> bool:
+		return str(context.get("card_choice", "")).is_empty()
+	func get_card_choice_prompt(_context: Dictionary = {}) -> String:
+		return "选择诊断战术"
+	func get_card_choice_options(_context: Dictionary = {}) -> Array[Dictionary]:
+		return [{"id": "steady", "label": "稳进", "enabled": true}, {"id": "assault", "label": "强攻", "enabled": false}]
+
 
 var _exit_code := 0
 var _continued_cards: Array[CardData] = []
@@ -28,7 +37,7 @@ func _ready() -> void:
 # the scene either skip the choice or permit an unavailable assault branch.
 func _test_binary_choice_delegation() -> void:
 	var card := CardData.new()
-	var effect := WarriorAdvanceRetreatCardEffect.new()
+	var effect := ChoiceFixture.new()
 	var owner := BattleUnitState.new()
 	card.effect = effect
 	if not card.has_method("requires_card_choice") \
@@ -41,7 +50,7 @@ func _test_binary_choice_delegation() -> void:
 	_expect(bool(card.call("requires_card_choice", context)), "binary card requires a choice before play")
 	_expect(options.size() == 2 and str(options[0].get("id", "")) == "steady", "steady option remains visible")
 	_expect(options.size() == 2 and not bool(options[1].get("enabled", true)), "unaffordable assault remains visible but disabled")
-	_expect(str(card.call("get_card_choice_prompt", context)) == "选择进退有势的战术", "binary prompt delegates to effect")
+	_expect(str(card.call("get_card_choice_prompt", context)) == "选择诊断战术", "binary prompt delegates to effect")
 
 
 # Catches a runner that either finalizes before a required selection, accepts a
@@ -311,6 +320,7 @@ func _test_live_binary_choice_popup() -> void:
 		scene.queue_free()
 		return
 	var card := card_template.duplicate(true) as CardData
+	card.effect = ChoiceFixture.new()
 	scene.controller.phase = BattleController.Phase.BATTLE
 	scene.controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	scene.controller.current_unit = warrior

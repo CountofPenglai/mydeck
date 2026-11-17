@@ -102,20 +102,24 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var target := targets[0] as BattleUnitState if targets.size() == 1 and targets[0] is BattleUnitState else null
 	match kind:
 		Kind.APPROACH_BITE:
-			_move_into_weapon_range(controller, user, target, 1)
-			if target != null and target.is_alive() and user.cell_distance_to(target) <= controller.get_effective_attack_range_against(user, target):
-				controller.perform_strike(user, target, card, "逼近啃咬")
+			controller.resolution_runner.enqueue_inline_steps([
+				func(): _move_into_weapon_range(controller, user, target, 1),
+				func():
+					if target != null and target.is_alive() and user.cell_distance_to(target) <= controller.get_effective_attack_range_against(user, target):
+						controller.perform_strike(user, target, card, "逼近啃咬")], "逼近啃咬", context)
 		Kind.DRAG_TEAR:
-			if controller.perform_strike(user, target, card, "拖曳撕扯") > 0 and target != null and target.is_alive():
-				controller.force_move_toward(target, user.cell, 1, user)
+			var result := {"damage": 0}
+			controller.resolution_runner.enqueue_inline_steps([
+				func(): result.damage = controller.perform_strike(user, target, card, "拖曳撕扯"),
+				func():
+					if result.damage > 0 and target != null and target.is_alive():
+						controller.force_move_toward(target, user.cell, 1, user)], "拖曳撕扯", context)
 		Kind.PACK_HUNT:
 			controller.perform_strike_with_modifier(user, target, card, 2 if _has_adjacent_ally(controller, user, target) else 0, "群猎")
 		Kind.HUNKER_HIDE:
 			user.gain_armor(5, {"controller": controller, "source_card": card})
 		Kind.SEWAGE_SPIT:
-			_deal_typed_damage(controller, user, target, card, 2, CardEnums.DamageType.INTELLIGENCE, "污水喷吐")
-			if target != null:
-				controller.apply_base_surface_element(target.cell, BattleSurfaceState.Element.WATER)
+			_queue_damage_then_surface(controller, user, target, card, 2, BattleSurfaceState.Element.WATER, "污水喷吐", context)
 		Kind.SUBMERGE:
 			if targets.size() == 1 and targets[0] is Vector2i:
 				controller.apply_card_movement_to_cell(user, targets[0], "潜泥")
@@ -127,18 +131,20 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		Kind.EMPTY_EYE:
 			_choose_from_top_three(user)
 		Kind.LASHING_TENTACLE:
-			controller.perform_strike(user, target, card, "鞭笞触腕")
-			_apply_stun(target, 2)
+			controller.resolution_runner.enqueue_inline_steps([
+				func(): controller.perform_strike(user, target, card, "鞭笞触腕"),
+				func():
+					if target != null and target.is_alive(): _apply_stun(target, 2)], "鞭笞触腕", context)
 		Kind.BLOOD_MOUTH:
+			controller.resolution_runner.begin_attack_scope()
 			var dealt := controller.perform_strike(user, target, card, "觅血口器")
-			if dealt > 0:
-				controller.heal_unit(user, user, dealt, "觅血口器吸血")
+			controller.resolution_runner.enqueue_after_current_effect_queue(func():
+				if dealt > 0: controller.heal_unit(user, user, dealt, "觅血口器吸血"), [], "觅血口器吸血")
+			controller.resolution_runner.end_attack_scope()
 		Kind.EXTRA_LIMBS:
 			_deal_even_segments(controller, user, card, _get_confirmed_targets(context, controller, user, 3))
 		Kind.SCORCH_SAC:
-			_deal_typed_damage(controller, user, target, card, 3, CardEnums.DamageType.INTELLIGENCE, "灼喉囊")
-			if target != null:
-				controller.apply_base_surface_element(target.cell, BattleSurfaceState.Element.FIRE)
+			_queue_damage_then_surface(controller, user, target, card, 3, BattleSurfaceState.Element.FIRE, "灼喉囊", context)
 		Kind.ENLIGHTENED_TUMOR:
 			_manifest_from_draw_pile(controller, user, card)
 		Kind.NIGHT_MEMBRANE:
@@ -156,6 +162,16 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			_strike_all_in_range(controller, user, card, "奔踏畸足", _get_confirmed_stamping_targets(context, controller, user))
 		Kind.TEMPORARY_JINX:
 			pass
+
+
+## “然后”是正文步骤边界：伤害的全部派生与死亡检查结束后才铺设地表。
+## 伤害为0或目标已死也不取消后一步，仍向目标所在格施加元素。
+func _queue_damage_then_surface(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, base: int, element: int, label: String, context: Dictionary) -> void:
+	controller.resolution_runner.enqueue_inline_steps([
+		func(): _deal_typed_damage(controller, user, target, card, base, CardEnums.DamageType.INTELLIGENCE, label),
+		func():
+			if target != null:
+				controller.apply_base_surface_element(target.cell, element)], label, context)
 
 
 func _deal_typed_damage(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, base: int, damage_type: int, label: String) -> int:
@@ -317,6 +333,11 @@ func _get_confirmed_stamping_targets(context: Dictionary, controller: BattleCont
 
 func _strike_all_in_range(controller: BattleController, user: BattleUnitState, card: CardData, label: String, targets: Array[BattleUnitState]) -> void:
 	for target in targets:
-		if target != null and target.is_alive() and target.is_deployed and target.faction != user.faction \
-				and user.cell_distance_to(target) <= controller.get_effective_attack_range_against(user, target):
-			controller.perform_strike(user, target, card, label)
+		controller.enqueue_effect(Callable(self, "_strike_if_still_in_range"), [controller, user, target, card, label], 0, label)
+
+func _strike_if_still_in_range(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, label: String) -> void:
+	if user.is_alive() and target != null and target.is_alive() and target.is_deployed and target.faction != user.faction and user.cell_distance_to(target) <= controller.get_effective_attack_range_against(user, target):
+		controller.perform_strike(user, target, card, label)
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return kind in [Kind.APPROACH_BITE, Kind.DRAG_TEAR, Kind.LASHING_TENTACLE, Kind.STAMPEDING_FEET, Kind.SEWAGE_SPIT, Kind.SCORCH_SAC]

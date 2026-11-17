@@ -19,7 +19,7 @@ func _ready() -> void:
 	var normal := _run_sequence(true, 1.0)
 	var fast := _run_sequence(true, 4.0)
 	_expect(instant == normal and normal == fast, "identical actions preserve results, event order and battle RNG at all speeds")
-	_expect(_tri_phase(false) == _tri_phase(true), "paced three-strike loop preserves its original trigger deferral and results")
+	_expect(_tri_phase(false) == _tri_phase(true), "paced three-strike loop preserves strike completion boundaries and results")
 	_test_removed_targets()
 	await _test_scene()
 	if OS.get_cmdline_user_args().has("--fullscreen-battle-effects") and DisplayServer.get_name() != "headless":
@@ -164,11 +164,11 @@ func _tri_phase(timed: bool) -> Dictionary:
 	if timed:
 		_expect(trace == ["hit"], "first of three hits is visible alone")
 		controller.resolution_runner.advance_presentation(0.25)
-		_expect(trace == ["hit", "hit"], "second hit occurs after one interval, triggers remain deferred")
+		_expect(trace == ["hit", "trigger", "hit"], "second hit occurs after one interval, the previous strike subtree has completed")
 		controller.resolution_runner.advance_presentation(0.25)
-		_expect(trace == ["hit", "hit", "hit"], "third hit has a separate interval")
+		_expect(trace == ["hit", "trigger", "hit", "trigger", "hit"], "third hit has a separate interval")
 		controller.resolution_runner.advance_presentation(0.25)
-	_expect(trace == ["hit", "hit", "hit", "trigger", "trigger", "trigger"], "original loop order is preserved")
+	_expect(trace == ["hit", "trigger", "hit", "trigger", "hit", "trigger"], "each strike subtree settles before the next strike")
 	_expect(not controller.is_resolving_actions(), "three-strike action settles completely")
 	return {"trace": trace, "health": target.get_current_health(), "rng": controller.rng.state}
 

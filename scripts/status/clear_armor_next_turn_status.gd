@@ -3,6 +3,7 @@ class_name ClearArmorNextTurnStatus
 
 
 func _init() -> void:
+	trigger_priorities = {"on_turn_start": BattleEffectPriority.PENALTY, "on_turn_end": BattleEffectPriority.PENALTY}
 	status_id = "clear_armor_next_turn"
 	display_name = "伤铸壁垒"
 

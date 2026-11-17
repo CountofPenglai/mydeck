@@ -1,9 +1,9 @@
 extends CardEffect
 class_name GatherMomentumWhirlwindCardEffect
 
-@export_range(0, 99, 1) var momentum_gain: int = 3
+@export_range(0, 99, 1) var armor_gain: int = 4
 @export_range(0, 12, 1) var attack_range_bonus: int = 1
-@export_range(0, 99, 1) var damage_per_momentum: int = 2
+@export_range(0, 99, 1) var finisher_damage: int = 3
 
 
 func get_target_type_for_mode(_context: Dictionary = {}, play_mode: int = CardEnums.CardPlayMode.NORMAL, default_target_type: int = CardEnums.TargetType.NONE) -> int:
@@ -57,19 +57,16 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 		_play_whirlwind(context, controller, user, card)
 		return
 
-	controller.enqueue_effect(
-		Callable(controller, "gain_class_resource"),
-		[user, BattleController.WARRIOR_MOMENTUM_RESOURCE, momentum_gain],
-		effect_priority,
-		"蓄势：获得势",
-		context
-	)
+	WarriorStanceService.enter_stance(controller, user, context)
+	user.gain_armor(armor_gain, context)
+
+func has_finisher(context: Dictionary = {}) -> bool:
+	return int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) == CardEnums.CardPlayMode.MOMENTUM
 
 
 func _play_whirlwind(context: Dictionary, controller: BattleController, user: BattleUnitState, card: CardData) -> void:
 	var equipment_slot := str(context.get("equipment_slot", ""))
-	var momentum_stacks := user.get_class_resource_value(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	var damage_modifier := momentum_stacks * damage_per_momentum
+	var damage_modifier := finisher_damage if bool(context.get("finisher_active", false)) else 0
 	var targets: Array[BattleUnitState] = controller.get_units_in_attack_range(
 		user,
 		attack_range_bonus,
@@ -89,7 +86,6 @@ func _play_whirlwind(context: Dictionary, controller: BattleController, user: Ba
 				"user": user,
 				"target": target,
 				"card": card,
-				"momentum_stacks": momentum_stacks,
 				"damage_modifier": damage_modifier,
 			}
 		)

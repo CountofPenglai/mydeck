@@ -26,6 +26,8 @@ func _ready() -> void:
 	_test_original_position()
 	_test_shared_path()
 	_test_ai_charge()
+	_test_surface_children_between_steps()
+	_test_migrated_followups()
 	print("NESTED_CARD_MOVEMENT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(failures)
 
@@ -112,7 +114,7 @@ func _test_shared_path() -> void:
 	f.controller.apply_base_surface_element(f.user.cell, BattleSurfaceState.Element.WATER)
 	_check(hide.effect.get_area_target_cells(f).has(f.user.cell), "water hide allows current cell")
 	var armor: int = f.user.get_armor_stacks()
-	hide.effect.play(f.merged({"card": hide}), [blocker.cell])
+	f.controller.push_action_frame(BattleActionFrame.create(func(): hide.effect.play(f.merged({"card": hide}), [blocker.cell])))
 	_check(f.user.get_armor_stacks() == armor + 3, "failed hide movement still grants defense")
 
 func _test_ai_charge() -> void:
@@ -133,3 +135,50 @@ func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("NESTED_CARD_MOVEMENT: FAIL " + label)
+
+class SurfaceRescue extends StatusEffect:
+	var rescues := 0
+	var armors: Array[int] = []
+	func _init() -> void:
+		status_id = "surface_rescue"
+	func on_after_damage_taken(unit: BattleUnitState, context: Dictionary = {}) -> void:
+		armors.append(unit.get_armor_stacks())
+		if unit.get_current_health() > 0: return
+		rescues += 1
+		var c: BattleController = context.controller
+		c.push_action_frame(BattleActionFrame.create(func(): c.heal_unit(unit, unit, 3)))
+
+func _test_surface_children_between_steps() -> void:
+	var f := _fixture()
+	var rescue := SurfaceRescue.new()
+	f.user.add_status(rescue)
+	f.user.set_current_health(2)
+	var path: Array[Vector2i] = [Vector2i(4, 4), Vector2i(4, 5), Vector2i(4, 6)]
+	for cell in path.slice(1):
+		f.controller.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.MAGMA_FISSURE)
+	var result := BattleCardPathMovement.execute(f.controller, f.user, path, "逐格救回")
+	_check(result.reached and result.steps == 2 and f.user.get_current_health() == 3 and rescue.rescues == 2, "each landing drains healing descendants before next step")
+	_check(f.controller.death_service.pending.is_empty(), "movement descendants leave no pending deaths")
+
+func _test_migrated_followups() -> void:
+	var f := _fixture()
+	f.user.enemy_state.enemy_data.weapon_equipment.attack_range = 1
+	f.user.enemy_state.enemy_data.weapon_equipment.range_type = EquipmentData.WeaponRangeType.MELEE
+	var formation := ChapterTwoEnemyCardEffect.new()
+	formation.kind = ChapterTwoEnemyCardEffect.Kind.FORMATION_ADVANCE
+	var hp: int = f.target.get_current_health()
+	f.controller.push_action_frame(BattleActionFrame.create(func(): formation.play(f.merged({"card": CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)}, true), [f.target])))
+	_check(f.user.cell_distance_to(f.target) <= 1 and f.target.get_current_health() < hp, "formation attacks from completed movement position: cell=%s hp=%d/%d range=%d" % [f.user.cell, f.target.get_current_health(), hp, f.user.get_attack_range()])
+	f = _fixture()
+	f.user.enemy_state.runtime_state["badges"] = PackedStringArray(["wing"])
+	f.controller.push_action_frame(BattleActionFrame.create(func(): ChapterTwoEnemyRules._resolve_next_badge_miracle(f.controller, f.user)))
+	_check(f.target.cell != Vector2i(6, 4) and f.user.cell_distance_to(f.target) > 1, "wing knocks back targets beside final landing")
+	f = _fixture()
+	var observer := SurfaceRescue.new()
+	f.user.add_status(observer)
+	for cell in f.controller.map_data.get_all_cells():
+		if cell != f.user.cell: f.controller.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.MAGMA_FISSURE)
+	var evasive := ChapterTwoEnemyCardEffect.new()
+	evasive.kind = ChapterTwoEnemyCardEffect.Kind.EVASIVE_STEP
+	f.controller.push_action_frame(BattleActionFrame.create(func(): evasive.play(f, [])))
+	_check(not observer.armors.is_empty() and not observer.armors.has(2) and f.user.get_armor_stacks() == 2, "evasive defense follows movement surface effects")

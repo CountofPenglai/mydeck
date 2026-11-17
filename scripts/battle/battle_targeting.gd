@@ -69,7 +69,7 @@ func is_unit_cell_clear(unit: BattleUnitState, target_cell: Vector2i, write_log:
 			controller._emit_log("目标格已被自身的另一身体占据。")
 		return false
 	for other in controller.units:
-		if other == unit or not other.is_deployed or not other.is_alive():
+		if other == unit or not other.is_deployed or not other.can_receive_pending_effects():
 			continue
 		if other.get_occupied_cells().has(target_cell):
 			if write_log:

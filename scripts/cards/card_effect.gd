@@ -15,6 +15,7 @@ func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = [
 	return false
 
 @export var effect_priority: int = 0
+@export var trigger_priorities: Dictionary = {}
 @export var uses_strike: bool = false
 
 func can_play(_context: Dictionary = {}) -> bool:
@@ -355,3 +356,16 @@ func get_enchant_action_label(_context: Dictionary = {}) -> String:
 
 func activate_from_enchant(_context: Dictionary = {}) -> void:
 	pass
+
+
+## 普通／余势模式明确声明终势资格；卡面文本不参与逻辑判断。
+func has_finisher(_context: Dictionary = {}) -> bool:
+	return false
+
+
+## 带模式的查询用于UI、AI和执行共用，旧效果无需重复实现默认行为。
+func requires_landing_choice(_context: Dictionary = {}) -> bool:
+	return provides_landing_target_cells()
+
+func effective_range_for_context(user, equipment_slot: String, current_range: int, _context: Dictionary = {}) -> int:
+	return modify_effective_range(user, equipment_slot, current_range)

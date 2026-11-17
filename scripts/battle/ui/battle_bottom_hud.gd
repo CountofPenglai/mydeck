@@ -332,7 +332,7 @@ func _add_class_action(
 func _build_resource_summary(unit: BattleUnitState) -> String:
 	var parts := PackedStringArray()
 	if unit.get_character_class() == CardEnums.CardClass.WARRIOR:
-		parts.append("势 %d/5" % unit.get_class_resource_value(BattleController.WARRIOR_MOMENTUM_RESOURCE))
+		parts.append("架势中" if WarriorStanceService.has_stance(unit) else "无架势")
 	if unit.is_druid():
 		parts.append("法力 %d  法力区 %d张\n%s" % [unit.get_available_mana(), unit.mana_zone.size(), "变形" if unit.druid_transformed else "人形"])
 	if unit.is_ranger():

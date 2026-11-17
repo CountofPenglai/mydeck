@@ -69,6 +69,7 @@ func _test_resources_and_faces(druid: BattleUnitState) -> void:
 			_fail("DRUID_WEAPONS: inverted projection failed for %s" % resource_name)
 	_set_weapon(druid, load("res://resources/items/druid_kaleidoscope.tres") as EquipmentData)
 	druid.set_druid_transformed(true)
+	druid.battle_controller.resolve_effect_queue()
 	if not druid.is_flying():
 		_fail("DRUID_WEAPONS: kaleidoscope inverse should grant flying")
 
@@ -77,6 +78,7 @@ func _test_stored_mana_and_production(druid: BattleUnitState, controller: Battle
 	druid.mana_zone.clear()
 	druid.druid_state.reset_for_battle()
 	druid.set_druid_transformed(false)
+	druid.battle_controller.resolve_effect_queue()
 	for index in range(3):
 		var card := CardData.new()
 		card.card_name = "mana_%d" % index
@@ -95,11 +97,12 @@ func _test_stored_mana_and_production(druid: BattleUnitState, controller: Battle
 func _test_eagle_armor_bypass(druid: BattleUnitState, enemy: BattleUnitState, controller: BattleController) -> void:
 	_set_weapon(druid, load("res://resources/items/druid_rise_eagle.tres") as EquipmentData)
 	druid.set_druid_transformed(true)
+	druid.battle_controller.resolve_effect_queue()
 	enemy.statuses.clear()
 	enemy.set_current_health(enemy.get_max_health())
 	enemy.gain_armor(99, {"controller": controller})
 	var before := enemy.get_current_health()
-	controller.perform_strike(druid, enemy, null, "eagle diagnostic")
+	_strike(controller, druid, enemy, null, "eagle diagnostic")
 	if enemy.get_current_health() >= before or enemy.get_armor_stacks() != 99:
 		_fail("DRUID_WEAPONS: eagle strike did not bypass armor cleanly")
 
@@ -107,15 +110,17 @@ func _test_eagle_armor_bypass(druid: BattleUnitState, enemy: BattleUnitState, co
 func _test_chaos_conversion(druid: BattleUnitState, enemy: BattleUnitState, controller: BattleController) -> void:
 	_set_weapon(druid, load("res://resources/items/druid_chaos_viper.tres") as EquipmentData)
 	druid.set_druid_transformed(false)
+	druid.battle_controller.resolve_effect_queue()
 	enemy.statuses.clear()
 	enemy.set_current_health(enemy.get_max_health())
 	var before := enemy.get_current_health()
-	controller.perform_strike(druid, enemy, null, "chaos diagnostic")
+	_strike(controller, druid, enemy, null, "chaos diagnostic")
 	var anomaly := enemy.get_status("druid_anomaly")
 	if enemy.get_current_health() != before or anomaly == null or anomaly.stacks <= 0:
 		_fail("DRUID_WEAPONS: chaos damage was not converted to anomaly")
 	druid.set_druid_transformed(true)
-	controller.perform_strike(druid, enemy, null, "viper diagnostic")
+	druid.battle_controller.resolve_effect_queue()
+	_strike(controller, druid, enemy, null, "viper diagnostic")
 	if enemy.curse_wave <= 0:
 		_fail("DRUID_WEAPONS: viper damage was not converted to curse wave")
 
@@ -124,13 +129,14 @@ func _test_dragon_repeat_armor(druid: BattleUnitState, enemy: BattleUnitState, c
 	var weapon := load("res://resources/items/druid_dragon.tres") as EquipmentData
 	_set_weapon(druid, weapon)
 	druid.set_druid_transformed(true)
+	druid.battle_controller.resolve_effect_queue()
 	var runtime := druid.get_equipment_runtime_state(weapon)
 	runtime.set_counter("dragon_maturity", 2)
 	druid.statuses.clear()
 	enemy.statuses.clear()
 	enemy.set_current_health(enemy.get_max_health())
-	controller.perform_strike(druid, enemy, null, "dragon armor diagnostic 1")
-	controller.perform_strike(druid, enemy, null, "dragon armor diagnostic 2")
+	_strike(controller, druid, enemy, null, "dragon armor diagnostic 1")
+	_strike(controller, druid, enemy, null, "dragon armor diagnostic 2")
 	if druid.get_armor_stacks() != 4:
 		_fail("DRUID_WEAPONS: dragon should gain maturity armor after every damaging strike")
 
@@ -138,11 +144,13 @@ func _test_dragon_repeat_armor(druid: BattleUnitState, enemy: BattleUnitState, c
 func _test_runtime_actions(druid: BattleUnitState, controller: BattleController) -> void:
 	_set_weapon(druid, load("res://resources/items/druid_rise_eagle.tres") as EquipmentData)
 	druid.set_druid_transformed(false)
+	druid.battle_controller.resolve_effect_queue()
 	druid.hand.clear()
 	var card := CardData.new()
 	card.card_name = "updraft fodder"
 	druid.hand.append(card)
 	druid.notify_after_card_played(CardData.new(), {"controller": controller})
+	druid.battle_controller.resolve_effect_queue()
 	var action := _find_action(druid, "updraft", controller)
 	if action.is_empty() or not _activate(druid, action, controller):
 		_fail("DRUID_WEAPONS: updraft action was unavailable")
@@ -153,12 +161,13 @@ func _test_runtime_actions(druid: BattleUnitState, controller: BattleController)
 func _test_star_projection(druid: BattleUnitState, enemy: BattleUnitState, controller: BattleController) -> void:
 	_set_weapon(druid, load("res://resources/items/druid_star_firefly.tres") as EquipmentData)
 	druid.set_druid_transformed(true)
+	druid.battle_controller.resolve_effect_queue()
 	var runtime := druid.get_equipment_runtime_state(druid.character_state.weapon_equipment)
 	runtime.set_data("firefly_projections", [Vector2i(4, 4)])
 	enemy.set_hex_cell(Vector2i(6, 4), controller.map_data)
 	if druid.get_range_distance_to(enemy) > 3:
 		_fail("DRUID_WEAPONS: firefly projection was not used as a range origin")
-	controller.perform_strike(druid, enemy, null, "projection diagnostic")
+	_strike(controller, druid, enemy, null, "projection diagnostic")
 	if not (runtime.get_data("firefly_projections", []) as Array).is_empty():
 		_fail("DRUID_WEAPONS: successful projection strike did not consume the projection")
 
@@ -166,14 +175,17 @@ func _test_star_projection(druid: BattleUnitState, enemy: BattleUnitState, contr
 func _test_double_body(druid: BattleUnitState, controller: BattleController) -> void:
 	_set_weapon(druid, load("res://resources/items/druid_double_slime.tres") as EquipmentData)
 	druid.set_druid_transformed(false)
+	druid.battle_controller.resolve_effect_queue()
 	druid.set_hex_cell(Vector2i(2, 4), controller.map_data)
 	druid.notify_equipment_battle_started({"controller": controller})
+	druid.battle_controller.resolve_effect_queue()
 	var occupied_before := druid.get_occupied_cells()
 	if occupied_before.size() != 2:
 		_fail("DRUID_WEAPONS: double-body weapon did not create a proxy body")
 		return
 	var active_before := druid.cell
 	druid.set_druid_transformed(true, {"controller": controller})
+	druid.battle_controller.resolve_effect_queue()
 	if druid.cell == active_before or druid.get_occupied_cells().size() != 2:
 		_fail("DRUID_WEAPONS: form change did not switch the active body")
 	if controller.get_unit_at_cell(active_before) != druid:
@@ -183,6 +195,7 @@ func _test_double_body(druid: BattleUnitState, controller: BattleController) -> 
 func _test_kaleidoscope_resonance(druid: BattleUnitState) -> void:
 	_set_weapon(druid, load("res://resources/items/druid_kaleidoscope.tres") as EquipmentData)
 	druid.set_druid_transformed(true)
+	druid.battle_controller.resolve_effect_queue()
 	var choice := CardData.new()
 	choice.is_choice_one_card = true
 	choice.resonance_cost = 3
@@ -194,6 +207,7 @@ func _test_kaleidoscope_borrowed_origin(druid: BattleUnitState, controller: Batt
 	var weapon := load("res://resources/items/druid_kaleidoscope.tres") as EquipmentData
 	_set_weapon(druid, weapon)
 	druid.set_druid_transformed(false)
+	druid.battle_controller.resolve_effect_queue()
 	for candidate in controller.player_units:
 		if candidate != druid:
 			candidate.is_deployed = true
@@ -231,11 +245,12 @@ func _test_kaleidoscope_wager_charge(druid: BattleUnitState) -> void:
 	var weapon := load("res://resources/items/druid_kaleidoscope.tres") as EquipmentData
 	_set_weapon(druid, weapon)
 	druid.set_druid_transformed(false)
+	druid.battle_controller.resolve_effect_queue()
 	var runtime := druid.get_equipment_runtime_state(weapon)
 	runtime.set_data("wager_elements", [BattleSurfaceState.Element.WATER])
 	var strike_context := {}
 	var effect := weapon.passive_effects[0] as EquipmentEffect
-	effect.on_before_strike(druid, weapon, weapon, runtime, strike_context)
+	effect.reserve_strike(druid, weapon, weapon, runtime, strike_context)
 	if int(strike_context.get("surface_element", BattleSurfaceState.Element.NONE)) != BattleSurfaceState.Element.WATER:
 		_fail("DRUID_WEAPONS: wager element was not attached to the next strike")
 	if not (runtime.get_data("wager_elements", []) as Array).is_empty():
@@ -256,6 +271,7 @@ func _test_kaleidoscope_mirror(druid: BattleUnitState, controller: BattleControl
 	var weapon := load("res://resources/items/druid_kaleidoscope.tres") as EquipmentData
 	_set_weapon(druid, weapon)
 	druid.set_druid_transformed(false)
+	druid.battle_controller.resolve_effect_queue()
 	var runtime := druid.get_equipment_runtime_state(weapon)
 	runtime.set_counter("swap_profile_turn", druid.turn_serial)
 	var card := load("res://resources/cards/battle_slam.tres") as CardData
@@ -285,6 +301,7 @@ func _test_kaleidoscope_action_query_is_read_only(druid: BattleUnitState, contro
 	var weapon := load("res://resources/items/druid_kaleidoscope.tres") as EquipmentData
 	_set_weapon(druid, weapon)
 	druid.set_druid_transformed(false)
+	druid.battle_controller.resolve_effect_queue()
 	druid.turn_serial = 11
 	var runtime := druid.get_equipment_runtime_state(weapon)
 	runtime.set_data("phenomena", [])
@@ -295,6 +312,7 @@ func _test_kaleidoscope_action_query_is_read_only(druid: BattleUnitState, contro
 		_fail("DRUID_WEAPONS: querying kaleidoscope actions mutated runtime state")
 		return
 	druid.notify_equipment_turn_start({"controller": controller, "phase": "turn_start"})
+	druid.battle_controller.resolve_effect_queue()
 	if (runtime.get_data("phenomena", []) as Array).size() != 2 \
 			or runtime.get_counter("phenomena_options_turn", -1) != druid.turn_serial:
 		_fail("DRUID_WEAPONS: turn start did not prepare kaleidoscope phenomena")
@@ -349,6 +367,7 @@ func _test_chaos_transmutation(druid: BattleUnitState, controller: BattleControl
 	var weapon := load("res://resources/items/druid_chaos_viper.tres") as EquipmentData
 	_set_weapon(druid, weapon)
 	druid.set_druid_transformed(false)
+	druid.battle_controller.resolve_effect_queue()
 	controller.surface_state.add_persistent_source(
 		druid.cell,
 		BattleSurfaceState.Element.FIRE,
@@ -367,7 +386,7 @@ func _test_chaos_transmutation(druid: BattleUnitState, controller: BattleControl
 	var changed_element := changed_elements[0]
 	var strike_context := {}
 	var effect := weapon.passive_effects[0] as EquipmentEffect
-	effect.on_before_strike(druid, weapon, weapon, druid.get_equipment_runtime_state(weapon), strike_context)
+	effect.reserve_strike(druid, weapon, weapon, druid.get_equipment_runtime_state(weapon), strike_context)
 	if int(strike_context.get("surface_element", BattleSurfaceState.Element.NONE)) != changed_element:
 		_fail("DRUID_WEAPONS: transmuted element was not attached to the strike context")
 
@@ -375,6 +394,7 @@ func _test_chaos_transmutation(druid: BattleUnitState, controller: BattleControl
 func _test_corrosion_lifecycle(druid: BattleUnitState, enemy: BattleUnitState, controller: BattleController) -> void:
 	_set_weapon(druid, load("res://resources/items/druid_chaos_viper.tres") as EquipmentData)
 	druid.set_druid_transformed(true)
+	druid.battle_controller.resolve_effect_queue()
 	druid.set_hex_cell(Vector2i(2, 4), controller.map_data)
 	enemy.set_hex_cell(Vector2i(3, 4), controller.map_data)
 	enemy.hand.clear()
@@ -384,12 +404,14 @@ func _test_corrosion_lifecycle(druid: BattleUnitState, enemy: BattleUnitState, c
 	enemy.exiled_pile.clear()
 	enemy.curse_wave = 0
 	druid.notify_observed_unit_turn_start(enemy, {"controller": controller})
+	druid.battle_controller.resolve_effect_queue()
 	if enemy.discard_pile.is_empty():
 		_fail("DRUID_WEAPONS: viper did not inject corrosion at enemy turn start")
 		return
 	enemy.draw_pile.append(enemy.discard_pile.pop_back())
 	var health_before := enemy.get_current_health()
 	enemy.draw_cards(1, controller.rng, {"controller": controller, "reason": "diagnostic"})
+	controller.resolve_effect_queue()
 	var pending: StatusEffect = null
 	for status in enemy.statuses:
 		if status != null and status.status_id.begins_with("druid_corrosion_pending"):
@@ -436,3 +458,8 @@ func _fail(message: String) -> void:
 	_exit_code = 1
 	push_error(message)
 	print("ERROR: " + message)
+
+
+# 按正式行动边界排空打击后的装备、元素及死亡触发。
+func _strike(controller: BattleController, owner: BattleUnitState, target: BattleUnitState, source, label: String, slot: String = "") -> void:
+	controller.push_action_frame(BattleActionFrame.create(Callable(controller, "perform_strike"), [owner, target, source, label, slot], 0, label, {"controller": controller, "user": owner}))

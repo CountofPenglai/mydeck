@@ -4,6 +4,7 @@ class_name StatusEffect
 @export var status_id: String = ""
 @export var display_name: String = ""
 @export var effect_priority: int = 0
+@export var trigger_priorities: Dictionary = {}
 @export_range(0, 99, 1) var stacks: int = 1
 @export var is_corruptible_counter: bool = false
 

@@ -41,7 +41,11 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 
 	var equipment_slot := str(context.get("equipment_slot", ""))
 	var mode := _get_weapon_mode(user, equipment_slot, context)
-	controller.perform_strike(user, target, card, "窃取预案", equipment_slot)
+	controller.perform_unit_strike_with_after_effects(user, target, card, "窃取预案", equipment_slot, Callable(self, "_steal").bind(controller, user, target, mode, context))
+
+
+func _steal(controller: BattleController, user: BattleUnitState, target: BattleUnitState, mode: String, context: Dictionary) -> void:
+	if not user.is_alive(): return
 	if target.hand.is_empty():
 		return
 	var selected := _selected_enemy_card(context, target, mode == "melee")

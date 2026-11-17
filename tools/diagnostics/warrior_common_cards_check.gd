@@ -157,33 +157,27 @@ func _test_advance_retreat(controller: BattleController, warrior: BattleUnitStat
 	if template == null:
 		return
 	_reset(warrior, enemy)
-	var missing_choice := template.duplicate() as CardData
-	warrior.hand.append(missing_choice)
-	warrior.current_ap = 10
-	var ap_before := warrior.current_ap
-	if controller.play_card(warrior, missing_choice, [enemy]) or warrior.current_ap != ap_before:
-		_fail("WARRIOR_COMMON: advance retreat consumed AP without a selected choice")
-	_reset(warrior, enemy)
+	warrior.remove_status("warrior_stance")
 	var steady := template.duplicate() as CardData
 	warrior.hand.append(steady)
 	warrior.current_ap = 10
-	if not controller.play_card(warrior, steady, [enemy], {"card_choice": "steady"}):
-		_fail("WARRIOR_COMMON: advance retreat steady play failed")
-	elif warrior.get_class_resource_value(BattleController.WARRIOR_MOMENTUM_RESOURCE) != 1 or warrior.get_armor_stacks() != 2:
-		_fail("WARRIOR_COMMON: advance retreat steady did not grant momentum and armor")
+	if not controller.play_card(warrior, steady, [enemy]):
+		_fail("WARRIOR_COMMON: ordinary advance retreat failed")
+	if not WarriorStanceService.has_stance(warrior) or warrior.get_armor_stacks() != 2 or warrior.current_ap != 8:
+		_fail("WARRIOR_COMMON: ordinary mode must grant stance + 2 armor for 2 AP")
 	_reset(warrior, enemy)
+	WarriorStanceService.enter_stance(controller, warrior)
 	var strong := template.duplicate() as CardData
 	warrior.hand.append(strong)
 	warrior.current_ap = 10
-	ap_before = warrior.current_ap
-	if controller.play_card(warrior, strong, [enemy], {"card_choice": "assault"}) or warrior.current_ap != ap_before:
-		_fail("WARRIOR_COMMON: advance retreat allowed strong attack without 2 momentum")
-	var momentum := warrior.get_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	if momentum != null:
-		momentum.current_value = 2
 	var health_before := enemy.get_current_health()
-	if not controller.play_card(warrior, strong, [enemy], {"card_choice": "assault"}) or warrior.get_class_resource_value(BattleController.WARRIOR_MOMENTUM_RESOURCE) != 0 or enemy.get_current_health() >= health_before:
-		_fail("WARRIOR_COMMON: advance retreat assault did not spend 2 momentum for its strike")
+	var expected_damage := warrior.build_strike_profile_object().primary_base_damage + warrior.build_strike_profile_object().primary_damage_bonus + 5
+	if not controller.play_card(warrior, strong, [enemy]):
+		_fail("WARRIOR_COMMON: finisher advance retreat failed")
+	if WarriorStanceService.has_stance(warrior) or warrior.get_armor_stacks() != 0 or warrior.current_ap != 8:
+		_fail("WARRIOR_COMMON: finisher must end stance without armor for 2 AP")
+	if health_before - enemy.get_current_health() != expected_damage:
+		_fail("WARRIOR_COMMON: finisher must grant exactly +5 damage")
 
 
 func _build_controller() -> BattleController:
@@ -228,9 +222,6 @@ func _reset(warrior: BattleUnitState, enemy: BattleUnitState = null) -> void:
 	warrior.exiled_pile.clear()
 	warrior.statuses.clear()
 	warrior.current_ap = 10
-	var momentum := warrior.get_class_resource(BattleController.WARRIOR_MOMENTUM_RESOURCE)
-	if momentum != null:
-		momentum.current_value = 0
 	if enemy != null:
 		enemy.statuses.clear()
 		enemy.set_current_health(enemy.get_max_health())

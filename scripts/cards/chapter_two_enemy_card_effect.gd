@@ -69,8 +69,9 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	match kind:
 		Kind.FORMATION_ADVANCE:
 			_move_toward(controller, user, target, 1 + (1 if ChapterTwoEnemyRules.is_in_formation(controller, user) else 0))
-			if target != null and target.is_alive() and user.cell_distance_to(target) <= user.get_attack_range():
-				controller.perform_strike(user, target, card, "军阵推进")
+			controller.enqueue_effect(func():
+				if user.is_alive() and target != null and target.is_alive() and user.cell_distance_to(target) <= user.get_attack_range():
+					controller.perform_strike(user, target, card, "军阵推进"), [], 0, "军阵推进打击", context)
 		Kind.SHIELD_WALL:
 			user.gain_armor(6 if ChapterTwoEnemyRules.is_in_formation(controller, user) else 4, _context(controller, user, card))
 		Kind.COORDINATED_THRUST:
@@ -101,7 +102,8 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			user.draw_cards(2, controller.rng, _context(controller, user, card))
 		Kind.EVASIVE_STEP:
 			_move_away(controller, user, controller.get_nearest_opponent(user), 2)
-			user.gain_armor(2, _context(controller, user, card))
+			controller.enqueue_effect(func():
+				if user.is_alive(): user.gain_armor(2, _context(controller, user, card)), [], 0, "闪避步防御", context)
 		Kind.AIMED_SHOT:
 			_deal_typed_damage(controller, user, target, card, 4, CardEnums.DamageType.AGILITY, "瞄准射击")
 		Kind.GOSPEL:

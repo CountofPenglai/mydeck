@@ -122,7 +122,7 @@ func _test_tenacious_fish() -> void:
 	controller.setup(scenario)
 	var fish := controller.enemy_units[0]
 	ChapterOneEnemyRules.on_battle_started(controller)
-	controller.apply_damage(null, fish, 999, "diagnostic", {"fixed_damage": true})
+	controller.push_action_frame(BattleActionFrame.create(func(): controller.apply_damage(null, fish, 999, "diagnostic", {"fixed_damage": true})))
 	if not fish.is_alive() or fish.get_current_health() != 1 or fish.get_max_health() != 15:
 		_fail("hungry fish did not consume tenacity while preserving base maximum health")
 
@@ -176,20 +176,19 @@ func _test_champion_weapon_switch() -> void:
 			player.set_hex_cell(candidate, controller.map_data)
 			break
 	controller.phase = BattleController.Phase.BATTLE
-	champion.enemy_state.runtime_state["momentum"] = 3
+	WarriorStanceService.enter_stance(controller, champion)
 	var behavior := champion.enemy_state.enemy_data.behavior as TacticalEnemyBehavior
-	var switched := behavior._execute_step(controller, champion, {
-		"type": "switch",
-		"target_id": player.unit_id,
-	})
-	if not switched:
-		_fail("champion switch intent did not execute")
+	var step := {"type": "switch", "target_id": player.unit_id, "ap": 0}
+	controller.push_action_frame(BattleActionFrame.create(func():
+		if not behavior._execute_step(controller, champion, step):
+			_fail("champion switch intent did not execute")))
+
 	if champion.enemy_state.active_weapon_index != 1:
 		_fail("champion did not switch to reserve spear")
-	if int(champion.enemy_state.runtime_state.get("momentum", -1)) != 0:
-		_fail("champion switch did not consume momentum")
-	if champion.pending_next_attack_damage_bonus != 6:
-		_fail("champion switch did not grant the expected next-attack bonus")
+	if WarriorStanceService.has_stance(champion):
+		_fail("champion finisher did not end stance")
+	if champion.pending_next_strike_damage_bonus != 4:
+		_fail("champion switch did not grant the expected next-strike bonus")
 
 	var charge := load("res://resources/cards/battle_charge.tres") as CardData
 	var effect := charge.effect as ChargeCardEffect

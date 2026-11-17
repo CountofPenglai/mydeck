@@ -32,17 +32,23 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		var is_in_weapon_range := distance <= weapon_range
 		var damage_multiplier := close_damage_multiplier if is_close else 1.0
 
-		controller.perform_strike_with_multiplier(user, target_unit, card, damage_multiplier, "哨卫打击", equipment_slot)
+		controller.enqueue_effect(func():
+			controller.perform_unit_strike_with_options_and_after_effects(user, target_unit, card, 0, damage_multiplier, "哨卫打击", equipment_slot, {},
+				Callable(self, "_after_strike").bind(controller, user, target_unit, is_in_weapon_range)), [], 0, "哨卫打击", context)
 
-		if is_in_weapon_range:
-			if target_unit.is_alive():
-				var cripple := CrippleStatus.new()
-				cripple.stacks = cripple_stacks
-				target_unit.add_status(cripple)
-				controller._emit_log("%s 获得 %d 层致残。" % [target_unit.get_display_name(), cripple_stacks])
-		else:
-			var discount := NextMoveApDiscountStatus.new()
-			discount.stacks = 1
-			discount.discount_amount = move_ap_discount
-			user.add_status(discount)
-			controller._emit_log("%s 的下次移动 AP 消耗 -%d。" % [user.get_display_name(), move_ap_discount])
+func _after_strike(controller: BattleController, user: BattleUnitState, target_unit: BattleUnitState, is_in_weapon_range: bool) -> void:
+	if is_in_weapon_range:
+		if target_unit.is_alive():
+			var cripple := CrippleStatus.new()
+			cripple.stacks = cripple_stacks
+			target_unit.add_status(cripple)
+			controller._emit_log("%s 获得 %d 层致残。" % [target_unit.get_display_name(), cripple_stacks])
+	elif user.is_alive():
+		var discount := NextMoveApDiscountStatus.new()
+		discount.stacks = 1
+		discount.discount_amount = move_ap_discount
+		user.add_status(discount)
+		controller._emit_log("%s 的下次移动 AP 消耗 -%d。" % [user.get_display_name(), move_ap_discount])
+
+func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
+	return true

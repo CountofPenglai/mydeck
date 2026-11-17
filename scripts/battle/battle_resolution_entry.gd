@@ -4,6 +4,13 @@ class_name BattleResolutionEntry
 # 时长为入队时的快照；触发来源随派生项传递，不改写共享卡牌资源。
 const DEFAULT_EFFECT_TIME := 0.25
 
+var entry_id := 0
+var batch_id := 0
+var parent_entry_id := 0
+var sort_name: StringName
+var death_scope_id := 0
+var execution_frame: BattleActionFrame
+
 var callback: Callable
 var args: Array = []
 var priority: int = 0

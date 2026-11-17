@@ -2,6 +2,7 @@ extends Resource
 class_name EquipmentEffect
 
 @export var effect_priority: int = 0
+@export var trigger_priorities: Dictionary = {}
 
 
 func get_damage_bonus(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> int:
@@ -216,7 +217,6 @@ func get_activated_actions(owner: BattleUnitState, root: EquipmentData, componen
 	return [{
 		"action_id": "default",
 		"label": get_action_label(owner, root, component, runtime, context),
-		"momentum_cost": get_action_momentum_cost(owner, root, component, runtime, context),
 		"ap_cost": get_action_ap_cost(owner, root, component, runtime, context),
 		"enabled": can_activate(owner, root, component, runtime, context),
 	}]
@@ -224,10 +224,6 @@ func get_activated_actions(owner: BattleUnitState, root: EquipmentData, componen
 
 func get_action_label(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> String:
 	return ""
-
-
-func get_action_momentum_cost(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> int:
-	return 0
 
 
 func get_action_ap_cost(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> int:
@@ -240,3 +236,33 @@ func can_activate(_owner: BattleUnitState, _root: EquipmentData, _component: Equ
 
 func activate(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> bool:
 	return false
+
+## 受到攻击与失去生命不同：护甲／抵挡完全吸收也发出此事件。
+func on_attacked(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
+	pass
+
+
+func reserve_finisher(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _scope: WarriorFinisherScope, _context: Dictionary = {}) -> void:
+	pass
+
+func on_stance_entered(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
+	pass
+
+func on_stance_ended(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
+	pass
+
+
+## 打击提交时预留一次性资格并锁定元素、弹药等伤害参数。
+## 与伤害替代步骤一样属于原子打击准备，不是延后通知；只读预览不得调用。
+func reserve_strike(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary) -> void:
+	pass
+
+func modify_incoming_damage(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _damage: DamageContext) -> void:
+	pass
+
+func on_block_spent(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
+	pass
+
+
+func get_threat_level_bonus(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState) -> int:
+	return 0

@@ -6,6 +6,7 @@ var expires_on_turn_serial: int = -1
 
 
 func _init() -> void:
+	trigger_priorities = {"on_turn_start": BattleEffectPriority.PENALTY, "on_turn_end": BattleEffectPriority.PENALTY}
 	status_id = "druid_corrosion_pending:%d" % get_instance_id()
 	display_name = "蛊蚀待发"
 

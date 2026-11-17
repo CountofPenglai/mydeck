@@ -67,7 +67,7 @@ func _test_atomic_scope_and_group() -> void:
 		)
 		controller.enqueue_effect(_record, ["following"])
 	))
-	_expect(_events == ["nested trigger", "attack returned"] and runner.queue_scopes.size() == 2, "attack scope completes synchronously before its wait")
+	_expect(_events == ["attack returned"] and runner.queue_scopes.size() == 2, "collection closes without synchronously executing descendants")
 	runner.advance_presentation(0.25)
 	runner.advance_presentation(0.25)
 	_expect(_events.back() == "following" and not controller.is_resolving_actions(), "nested scope resumes cleanly")
@@ -172,7 +172,7 @@ func _test_after_queue_order_and_trigger_frame() -> void:
 			))
 		)
 	))
-	_expect(_events == ["trigger action", "trigger action after"] and not controller.is_resolving_actions(), "synchronous equipment-style trigger provenance survives action frames and finalizers")
+	_expect(_events == ["trigger action", "trigger action after"] and not controller.is_resolving_actions(), "queued equipment trigger provenance survives action frames and finalizers")
 
 
 func _test_successive_choice_custom_duration() -> void:
@@ -215,8 +215,10 @@ func _test_inline_steps_preserve_effect_cap() -> void:
 	))
 	for interval in 3:
 		runner.advance_presentation(0.25)
-	_expect(_events == ["inline hit", "inline hit", "inline hit"], "splitting an already-counted callback does not truncate its remaining work at effect cap")
-	_expect(not controller.is_resolving_actions(), "capped inline sequence still finishes")
+	_expect(_events.is_empty() and runner.resolution_failed, "over-budget action suspends without pretending the remaining steps completed")
+	_expect(controller.is_resolving_actions() and runner.trigger_dispatcher.tree.has_pending(), "pending work survives the failure for diagnostics")
+	runner.reset()
+	_expect(not runner.resolution_failed and not runner.trigger_dispatcher.tree.has_pending(), "explicit reset clears failed battle")
 
 
 func _expect(condition: bool, label: String) -> void:

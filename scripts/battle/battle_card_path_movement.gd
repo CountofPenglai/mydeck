@@ -8,7 +8,11 @@ static func move_to_committed_cell(controller: BattleController, unit: BattleUni
 	if path.is_empty():
 		return {"started": false, "reached": false, "steps": 0, "failure_reason": &"no_legal_path"}
 	var result := execute(controller, unit, path, label)
-	result["failure_reason"] = &"" if result.reached else &"movement_interrupted"
+	var finish := func(): result["failure_reason"] = &"" if result.reached else &"movement_interrupted"
+	if controller.resolution_runner.action_active:
+		controller.enqueue_effect(finish, [], 0, "移动完成原因", null, 0.0)
+	else:
+		finish.call()
 	return result
 
 ## 规划与交互共用的只读路径查询，支持假想开场移动后的起点。
@@ -33,10 +37,17 @@ static func _query_path_uncached(controller: BattleController, unit: BattleUnitS
 # Callers retain payment and completion notifications; physical progression is
 # shared so no unit can persist on an airborne-only tile, even on interruption.
 static func execute(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i], label: String) -> Dictionary:
-	var start := unit.cell if unit != null else BattleHexGrid.INVALID_CELL
-	var result := advance_path(controller, unit, path)
-	if result.steps > 0:
-		controller._complete_card_movement(unit, start, label, result.steps)
+	var result := {"started": false, "reached": false, "steps": 0}
+	var run := func():
+		var start := unit.cell
+		_queue_path(controller, unit, path, result)
+		controller.enqueue_effect(func():
+			if result.steps > 0:
+				controller._complete_card_movement(unit, start, label, result.steps), [], 0, label + "完成", null, 0.0)
+	if controller.resolution_runner.action_active:
+		run.call()
+	else:
+		controller.push_action_frame(BattleActionFrame.create(run, [], 0, label))
 	return result
 
 
@@ -51,31 +62,46 @@ static func is_path_valid(controller: BattleController, unit: BattleUnitState, p
 	return true
 
 
+## 返回共享结果；行动内调用者须在下一正文步骤读取最终steps/reached。
+## 每个落脚点是独立步骤，完成其地表触发／死亡检查后才继续前进。
 static func advance_path(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i]) -> Dictionary:
 	var result := {"started": false, "reached": false, "steps": 0}
-	if not is_path_valid(controller, unit, path) or controller.phase != BattleController.Phase.BATTLE \
-			or not unit.is_alive() or not unit.is_deployed or (path.size() > 1 and not unit.can_start_voluntary_movement()):
-		return result
-	result.started = true
-	var index := 1
-	while index < path.size():
-		if not unit.is_alive() or not unit.is_deployed or not unit.can_start_voluntary_movement():
-			break
-		var end := index
-		while end < path.size() and not BattlePathfinder.can_land(controller, unit, path[end]):
-			end += 1
-		if end >= path.size():
-			break
-		for step in range(index, end + 1):
-			if not BattlePathfinder.can_traverse(controller, unit, path[step]):
-				result.reached = false
-				return result
-		# Atomic logical crossing to the next landing. Costs include every edge;
-		# intermediate gaps/occupied tiles never trigger standing/surface effects.
-		unit.set_hex_cell(path[end], controller.map_data)
-		result.steps += end - index + 1
-		index = end + 1
-		if controller.process_surface_entry(unit, unit.cell) or not unit.is_alive():
-			break
-	result.reached = unit.is_alive() and unit.cell == path.back()
+	var run := func(): _queue_path(controller, unit, path, result)
+	if controller.resolution_runner.action_active:
+		run.call()
+	else:
+		controller.push_action_frame(BattleActionFrame.create(run, [], 0, "逐格移动"))
 	return result
+
+static func _queue_path(c: BattleController, unit: BattleUnitState, path: Array[Vector2i], result: Dictionary) -> void:
+	if not is_path_valid(c, unit, path) or c.phase != BattleController.Phase.BATTLE \
+			or not unit.is_alive() or not unit.is_deployed or (path.size() > 1 and not unit.can_start_voluntary_movement()):
+		return
+	result.started = true
+	var state := {"index": 1, "stopped": false}
+	for _index in range(1, path.size()):
+		c.enqueue_effect(Callable(BattleCardPathMovement, "_advance_one_landing"), [c, unit, path, state, result], 0, "移动落脚", null, 0.0)
+	c.enqueue_effect(func(): result.reached = unit.is_alive() and unit.is_deployed and unit.cell == path.back(), [], 0, "移动结果", null, 0.0)
+
+static func _advance_one_landing(c: BattleController, unit: BattleUnitState, path: Array[Vector2i], state: Dictionary, result: Dictionary) -> void:
+	var index := int(state.index)
+	if state.stopped or index >= path.size():
+		return
+	if not unit.is_alive() or not unit.is_deployed or not unit.can_start_voluntary_movement() or unit.cell != path[index - 1]:
+		state.stopped = true
+		return
+	var end := index
+	while end < path.size() and not BattlePathfinder.can_land(c, unit, path[end]):
+		end += 1
+	if end >= path.size():
+		state.stopped = true
+		return
+	for step in range(index, end + 1):
+		if not BattlePathfinder.can_traverse(c, unit, path[step]):
+			state.stopped = true
+			return
+	# 飞越不能落脚的格子是一次原子跨越，不在空隙／被占格触发站立地表。
+	unit.set_hex_cell(path[end], c.map_data)
+	result.steps += end - index + 1
+	state.index = end + 1
+	state.stopped = c.process_surface_entry(unit, unit.cell)
