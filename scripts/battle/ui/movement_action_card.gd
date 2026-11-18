@@ -8,7 +8,7 @@ signal preview_ended
 
 const FACE := preload("res://scripts/battle/ui/card_face.gd")
 const ART := preload("res://assets/art/cards/tactical/movement.png")
-var face := FACE.new()
+var face := FACE.new(true)
 var _available := false
 var _selected := false
 

@@ -23,6 +23,7 @@ func _ready() -> void:
 		for id in registry.get_all_ids():
 			var value: CardData = registry.get_card(StringName(id))
 			_check(value != null and value.get("card_id") == StringName(id), "every ID must resolve consistently: " + id)
+			_check(value != null and value.artwork != null and value.artwork.get_width() > 0, "registered card has no illustration: " + id)
 		_check(str(registry.get_card(CardIds.HIDDEN_BLADE_AGAIN).card_id).begins_with("neutral_"), "cross-class card uses neutral namespace")
 		_check(str(registry.get_card(CardIds.MONSTER_TEMPORARY_JINX).card_id).begins_with("neutral_"), "player curse is not an enemy-only identity")
 		var first_condition := registry.get_card(CardIds.BARBARIC_BRAWL) as CardData

@@ -1,268 +1,564 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/battle/ui/battle_bottom_hud.gd" id="1"]
-
 [ext_resource type="Script" path="res://scripts/battle/ui/battle_pile_button.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/battle/ui/movement_action_card.gd" id="3"]
+
+[ext_resource type="StyleBoxTexture" path="res://scenes/ui/battle/folio_mount.tres" id="paper"]
+[ext_resource type="Script" path="res://scripts/battle/ui/folio_health_bar.gd" id="health"]
+[ext_resource type="Theme" path="res://scenes/ui/battle/folio_controls.tres" id="theme"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/battle_hud/field_marks.png" id="marks"]
+
+[sub_resource type="StyleBoxEmpty" id="Clear"]
+
+[sub_resource type="AtlasTexture" id="EquipmentMark"]
+atlas = ExtResource("marks")
+region = Rect2(0, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="CurseMark"]
+atlas = ExtResource("marks")
+region = Rect2(32, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="EnchantMark"]
+atlas = ExtResource("marks")
+region = Rect2(64, 0, 32, 32)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="StatusMark"]
+atlas = ExtResource("marks")
+region = Rect2(96, 0, 32, 32)
+filter_clip = true
 
 [node name="BattleBottomHud" type="Control"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0,196)
+texture_filter = 2
+theme = ExtResource("theme")
+custom_minimum_size = Vector2(0, 196)
+mouse_filter = 0
 script = ExtResource("1")
-mouse_filter = 1
 
-[node name="BottomSurface" type="Panel" parent="."]
+[node name="Columns" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-mouse_filter = 2
-
-[node name="StatusRow" type="Control" parent="."]
-unique_name_in_owner = true
-layout_mode = 1
-anchor_right = 1.0
-offset_left = 8.0
-offset_right = -8.0
-offset_top = 4.0
-offset_bottom = 68.0
-
-[node name="VitalsRegion" type="PanelContainer" parent="StatusRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(260,64)
-
-[node name="VitalsMargin" type="MarginContainer" parent="StatusRow/VitalsRegion"]
-unique_name_in_owner = true
-theme_override_constants/margin_left = 6
-theme_override_constants/margin_right = 6
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_bottom = 4
-
-[node name="VitalsRow" type="HBoxContainer" parent="StatusRow/VitalsRegion/VitalsMargin"]
-unique_name_in_owner = true
+offset_top = 8.0
+offset_bottom = -8.0
 theme_override_constants/separation = 8
 
-[node name="PortraitHolder" type="Control" parent="StatusRow/VitalsRegion/VitalsMargin/VitalsRow"]
+[node name="Dossier" type="Control" parent="Columns"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48,52)
+custom_minimum_size = Vector2(252, 0)
+mouse_filter = 1
 
-[node name="PortraitRect" type="TextureRect" parent="StatusRow/VitalsRegion/VitalsMargin/VitalsRow/PortraitHolder"]
-unique_name_in_owner = true
-layout_mode = 1
+[node name="DossierPaper" type="Panel" parent="Columns/Dossier"]
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = -3.0
+offset_top = -4.0
+offset_right = 3.0
+offset_bottom = 4.0
+theme_override_styles/panel = ExtResource("paper")
+mouse_filter = 2
+
+[node name="VitalsRegion" type="Control" parent="Columns/Dossier"]
+unique_name_in_owner = true
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = -10.0
+offset_bottom = 78.0
+mouse_filter = 1
+
+[node name="PortraitMount" type="Panel" parent="Columns/Dossier/VitalsRegion"]
+offset_right = 66.0
+offset_bottom = 67.0
+theme_override_styles/panel = ExtResource("paper")
+mouse_filter = 2
+
+[node name="PortraitRect" type="TextureRect" parent="Columns/Dossier/VitalsRegion"]
+unique_name_in_owner = true
+offset_left = 5.0
+offset_top = 5.0
+offset_right = 61.0
+offset_bottom = 62.0
 expand_mode = 1
 stretch_mode = 6
 mouse_filter = 2
 
-[node name="VitalsStack" type="VBoxContainer" parent="StatusRow/VitalsRegion/VitalsMargin/VitalsRow"]
+[node name="BoundUnitLabel" type="Label" parent="Columns/Dossier/VitalsRegion"]
+theme_type_variation = &"FolioHeading"
 unique_name_in_owner = true
-size_flags_horizontal = 3
-theme_override_constants/separation = 2
-
-[node name="BoundUnitLabel" type="Label" parent="StatusRow/VitalsRegion/VitalsMargin/VitalsRow/VitalsStack"]
-unique_name_in_owner = true
-theme_override_font_sizes/font_size = 14
+anchor_right = 1.0
+offset_left = 74.0
+offset_bottom = 24.0
 text_overrun_behavior = 3
+mouse_filter = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+vertical_alignment = 1
 
-[node name="HealthBar" type="ProgressBar" parent="StatusRow/VitalsRegion/VitalsMargin/VitalsRow/VitalsStack"]
+[node name="HealthBar" type="ProgressBar" parent="Columns/Dossier/VitalsRegion"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0,18)
+anchor_right = 1.0
+offset_left = 74.0
+offset_top = 40.0
+offset_right = -2.0
+offset_bottom = 48.0
+theme_override_styles/background = SubResource("Clear")
+theme_override_styles/fill = SubResource("Clear")
 show_percentage = false
 mouse_filter = 2
+script = ExtResource("health")
 
-[node name="HealthLabel" type="Label" parent="StatusRow/VitalsRegion/VitalsMargin/VitalsRow/VitalsStack/HealthBar"]
-unique_name_in_owner = true
-layout_mode = 1
+[node name="VitalsValues" type="HBoxContainer" parent="Columns/Dossier/VitalsRegion"]
 anchor_right = 1.0
-anchor_bottom = 1.0
+offset_left = 74.0
+offset_top = 21.0
+offset_right = -2.0
+offset_bottom = 39.0
+theme_override_constants/separation = 3
+mouse_filter = 1
+
+[node name="HealthLabel" type="Label" parent="Columns/Dossier/VitalsRegion/VitalsValues"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_font_sizes/font_size = 13
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.16, 0.19, 0.13, 1)
 vertical_alignment = 1
 
-[node name="APRow" type="HBoxContainer" parent="StatusRow/VitalsRegion/VitalsMargin/VitalsRow/VitalsStack"]
-unique_name_in_owner = true
+[node name="ArmorMark" type="TextureRect" parent="Columns/Dossier/VitalsRegion/VitalsValues"]
+custom_minimum_size = Vector2(14, 14)
+texture = SubResource("StatusMark")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
 
-
-[node name="APLabel" type="Label" parent="StatusRow/VitalsRegion/VitalsMargin/VitalsRow/VitalsStack/APRow"]
+[node name="ArmorLabel" type="Label" parent="Columns/Dossier/VitalsRegion/VitalsValues"]
 unique_name_in_owner = true
 theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.24, 0.19, 0.13, 1)
+mouse_filter = 1
+vertical_alignment = 1
+
+[node name="APLabel" type="Label" parent="Columns/Dossier/VitalsRegion"]
+unique_name_in_owner = true
+offset_left = 74.0
+offset_top = 47.0
+offset_right = 96.0
+offset_bottom = 67.0
 text = "AP"
+mouse_filter = 1
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+vertical_alignment = 1
 
-[node name="APOrbLayer" type="Control" parent="StatusRow/VitalsRegion/VitalsMargin/VitalsRow/VitalsStack/APRow"]
+[node name="APOrbLayer" type="Control" parent="Columns/Dossier/VitalsRegion"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(160,16)
+anchor_right = 1.0
+offset_left = 99.0
+offset_top = 49.0
+offset_bottom = 65.0
+mouse_filter = 2
 
-[node name="LeftStatusGroup" type="HBoxContainer" parent="StatusRow"]
-unique_name_in_owner = true
-theme_override_constants/separation = 4
+[node name="AttributeRule" type="ColorRect" parent="Columns/Dossier"]
+anchor_right = 1.0
+offset_left = 12.0
+offset_right = -12.0
+offset_top = 77.0
+offset_bottom = 78.0
+color = Color(0.31, 0.22, 0.13, 0.48)
+mouse_filter = 2
 
-[node name="EquipmentRegion" type="PanelContainer" parent="StatusRow/LeftStatusGroup"]
+[node name="AttributesLabel" type="Label" parent="Columns/Dossier"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(160,64)
+anchor_right = 1.0
+offset_left = 11.0
+offset_top = 78.0
+offset_right = -9.0
+offset_bottom = 102.0
 
-[node name="EquipmentButton" type="Button" parent="StatusRow/LeftStatusGroup/EquipmentRegion"]
-unique_name_in_owner = true
-flat = true
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+vertical_alignment = 1
 
-[node name="EquipmentLabel" type="Label" parent="StatusRow/LeftStatusGroup/EquipmentRegion/EquipmentButton"]
+[node name="ResourceRule" type="ColorRect" parent="Columns/Dossier"]
+anchor_right = 1.0
+offset_left = 12.0
+offset_right = -12.0
+offset_top = 102.0
+offset_bottom = 103.0
+color = Color(0.31, 0.22, 0.13, 0.48)
+mouse_filter = 2
+
+[node name="CharacterResourceRegion" type="VBoxContainer" parent="Columns/Dossier"]
 unique_name_in_owner = true
-layout_mode = 1
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 6.0
-offset_right = -6.0
+offset_left = 10.0
+offset_top = 103.0
+offset_right = -12.0
+offset_bottom = -11.0
+theme_override_constants/separation = 3
+
+[node name="CharacterResourceLabel" type="Label" parent="Columns/Dossier/CharacterResourceRegion"]
+unique_name_in_owner = true
+autowrap_mode = 3
 mouse_filter = 2
-theme_override_font_sizes/font_size = 13
+theme_override_constants/line_spacing = -4
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+vertical_alignment = 1
+
+[node name="ResourceActionList" type="HBoxContainer" parent="Columns/Dossier/CharacterResourceRegion"]
+unique_name_in_owner = true
+theme_override_constants/separation = 6
+
+[node name="HandColumn" type="Control" parent="Columns"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+mouse_filter = 1
+
+[node name="FieldSlip" type="Panel" parent="Columns/HandColumn"]
+anchor_right = 1.0
+offset_left = -2.0
+offset_top = -4.0
+offset_right = 2.0
+offset_bottom = 44.0
+theme_override_styles/panel = ExtResource("paper")
+self_modulate = Color(0.95, 0.94, 0.92, 1)
+mouse_filter = 2
+
+[node name="StatusRow" type="HBoxContainer" parent="Columns/HandColumn"]
+unique_name_in_owner = true
+anchor_right = 1.0
+offset_bottom = 40.0
+theme_override_constants/separation = 1
+
+[node name="EquipmentRegion" type="Panel" parent="Columns/HandColumn/StatusRow"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Clear")
+mouse_filter = 1
+
+[node name="EquipmentButton" type="Button" parent="Columns/HandColumn/StatusRow/EquipmentRegion"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_type_variation = &"FolioInk"
+
+[node name="EquipmentMark" type="TextureRect" parent="Columns/HandColumn/StatusRow/EquipmentRegion/EquipmentButton"]
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 7.0
+offset_right = 25.0
+offset_top = -9.0
+offset_bottom = 9.0
+texture = SubResource("EquipmentMark")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="EquipmentHeading" type="Label" parent="Columns/HandColumn/StatusRow/EquipmentRegion/EquipmentButton"]
+theme_type_variation = &"FolioHeading"
+unique_name_in_owner = true
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_right = 60.0
+text = "装备"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+vertical_alignment = 1
+
+[node name="EquipmentLabel" type="Label" parent="Columns/HandColumn/StatusRow/EquipmentRegion/EquipmentButton"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 64.0
+offset_right = -5.0
 autowrap_mode = 3
 text_overrun_behavior = 3
-horizontal_alignment = 1
+max_lines_visible = 2
+mouse_filter = 2
+theme_override_constants/line_spacing = -4
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
 vertical_alignment = 1
 
-[node name="EnchantRegion" type="PanelContainer" parent="StatusRow/LeftStatusGroup"]
+[node name="CurseRegion" type="Panel" parent="Columns/HandColumn/StatusRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110,64)
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Clear")
+mouse_filter = 1
 
-[node name="EnchantButton" type="Button" parent="StatusRow/LeftStatusGroup/EnchantRegion"]
+[node name="HudCurseButton" type="Button" parent="Columns/HandColumn/StatusRow/CurseRegion"]
 unique_name_in_owner = true
-flat = true
-
-[node name="EnchantLabel" type="Label" parent="StatusRow/LeftStatusGroup/EnchantRegion/EnchantButton"]
-unique_name_in_owner = true
-layout_mode = 1
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 6.0
-offset_right = -6.0
+theme_type_variation = &"FolioInk"
+
+[node name="CurseMark" type="TextureRect" parent="Columns/HandColumn/StatusRow/CurseRegion/HudCurseButton"]
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 7.0
+offset_right = 25.0
+offset_top = -9.0
+offset_bottom = 9.0
+texture = SubResource("CurseMark")
+expand_mode = 1
+stretch_mode = 5
 mouse_filter = 2
-theme_override_font_sizes/font_size = 13
+
+[node name="InkDivider" type="ColorRect" parent="Columns/HandColumn/StatusRow/CurseRegion/HudCurseButton"]
+anchor_bottom = 1.0
+offset_top = 8.0
+offset_right = 1.0
+offset_bottom = -8.0
+color = Color(0.26, 0.19, 0.13, 0.45)
+mouse_filter = 2
+
+[node name="CurseHeading" type="Label" parent="Columns/HandColumn/StatusRow/CurseRegion/HudCurseButton"]
+theme_type_variation = &"FolioHeading"
+unique_name_in_owner = true
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_right = 60.0
+text = "诅咒"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+vertical_alignment = 1
+
+[node name="CurseLabel" type="Label" parent="Columns/HandColumn/StatusRow/CurseRegion/HudCurseButton"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 64.0
+offset_right = -5.0
 autowrap_mode = 3
 text_overrun_behavior = 3
-horizontal_alignment = 1
+max_lines_visible = 2
+mouse_filter = 2
+theme_override_constants/line_spacing = -4
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
 vertical_alignment = 1
 
-[node name="CurseRegion" type="PanelContainer" parent="StatusRow/LeftStatusGroup"]
+[node name="EnchantRegion" type="Panel" parent="Columns/HandColumn/StatusRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110,64)
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Clear")
+mouse_filter = 1
 
-[node name="HudCurseButton" type="Button" parent="StatusRow/LeftStatusGroup/CurseRegion"]
+[node name="EnchantButton" type="Button" parent="Columns/HandColumn/StatusRow/EnchantRegion"]
 unique_name_in_owner = true
-flat = true
-
-[node name="CurseLabel" type="Label" parent="StatusRow/LeftStatusGroup/CurseRegion/HudCurseButton"]
-unique_name_in_owner = true
-layout_mode = 1
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 6.0
-offset_right = -6.0
+theme_type_variation = &"FolioInk"
+
+[node name="EnchantMark" type="TextureRect" parent="Columns/HandColumn/StatusRow/EnchantRegion/EnchantButton"]
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 7.0
+offset_right = 25.0
+offset_top = -9.0
+offset_bottom = 9.0
+texture = SubResource("EnchantMark")
+expand_mode = 1
+stretch_mode = 5
 mouse_filter = 2
-theme_override_font_sizes/font_size = 13
+
+[node name="InkDivider" type="ColorRect" parent="Columns/HandColumn/StatusRow/EnchantRegion/EnchantButton"]
+anchor_bottom = 1.0
+offset_top = 8.0
+offset_right = 1.0
+offset_bottom = -8.0
+color = Color(0.26, 0.19, 0.13, 0.45)
+mouse_filter = 2
+
+[node name="EnchantHeading" type="Label" parent="Columns/HandColumn/StatusRow/EnchantRegion/EnchantButton"]
+theme_type_variation = &"FolioHeading"
+unique_name_in_owner = true
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_right = 60.0
+text = "附魔"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+vertical_alignment = 1
+
+[node name="EnchantLabel" type="Label" parent="Columns/HandColumn/StatusRow/EnchantRegion/EnchantButton"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 64.0
+offset_right = -5.0
 autowrap_mode = 3
 text_overrun_behavior = 3
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="RightStatusGroup" type="HBoxContainer" parent="StatusRow"]
-unique_name_in_owner = true
-theme_override_constants/separation = 4
-
-[node name="CharacterResourceRegion" type="PanelContainer" parent="StatusRow/RightStatusGroup"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(210,64)
-
-[node name="ResourceStack" type="VBoxContainer" parent="StatusRow/RightStatusGroup/CharacterResourceRegion"]
-unique_name_in_owner = true
-theme_override_constants/separation = 0
-
-[node name="CharacterResourceLabel" type="Label" parent="StatusRow/RightStatusGroup/CharacterResourceRegion/ResourceStack"]
-unique_name_in_owner = true
-size_flags_vertical = 3
+max_lines_visible = 2
+mouse_filter = 2
+theme_override_constants/line_spacing = -4
 theme_override_font_sizes/font_size = 13
-autowrap_mode = 3
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
 vertical_alignment = 1
 
-[node name="ResourceActionList" type="HBoxContainer" parent="StatusRow/RightStatusGroup/CharacterResourceRegion/ResourceStack"]
+[node name="StatusRegion" type="Panel" parent="Columns/HandColumn/StatusRow"]
 unique_name_in_owner = true
-alignment = 1
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Clear")
+mouse_filter = 1
 
-[node name="StatusRegion" type="PanelContainer" parent="StatusRow/RightStatusGroup"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(90,64)
+[node name="StatusMark" type="TextureRect" parent="Columns/HandColumn/StatusRow/StatusRegion"]
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 7.0
+offset_right = 25.0
+offset_top = -9.0
+offset_bottom = 9.0
+texture = SubResource("StatusMark")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
 
-[node name="StatusLabel" type="Label" parent="StatusRow/RightStatusGroup/StatusRegion"]
+[node name="InkDivider" type="ColorRect" parent="Columns/HandColumn/StatusRow/StatusRegion"]
+anchor_bottom = 1.0
+offset_top = 8.0
+offset_right = 1.0
+offset_bottom = -8.0
+color = Color(0.26, 0.19, 0.13, 0.45)
+mouse_filter = 2
+
+[node name="StatusHeading" type="Label" parent="Columns/HandColumn/StatusRow/StatusRegion"]
+theme_type_variation = &"FolioHeading"
 unique_name_in_owner = true
-theme_override_font_sizes/font_size = 13
-theme_override_constants/line_spacing = 2
-horizontal_alignment = 1
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_right = 60.0
+text = "状态"
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
 vertical_alignment = 1
 
-[node name="CommandRegion" type="PanelContainer" parent="StatusRow/RightStatusGroup"]
+[node name="StatusLabel" type="Label" parent="Columns/HandColumn/StatusRow/StatusRegion"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(136,64)
-
-[node name="HudEndTurnButton" type="Button" parent="StatusRow/RightStatusGroup/CommandRegion"]
-unique_name_in_owner = true
-text = "结束回合"
-tooltip_text = "结束当前行动"
-
-[node name="HandFrame" type="ScrollContainer" parent="."]
-unique_name_in_owner = true
-layout_mode = 1
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 108.0
-offset_top = 76.0
-offset_right = -144.0
-offset_bottom = -4.0
-horizontal_scroll_mode = 3
+offset_left = 64.0
+offset_right = -5.0
+autowrap_mode = 3
+text_overrun_behavior = 3
+max_lines_visible = 2
+mouse_filter = 2
+theme_override_constants/line_spacing = -4
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+vertical_alignment = 1
+
+[node name="HandRow" type="HBoxContainer" parent="Columns/HandColumn"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 57.0
+theme_override_constants/separation = 8
+
+[node name="MovementActionCard" type="Button" parent="Columns/HandColumn/HandRow"]
+unique_name_in_owner = true
+size_flags_vertical = 0
+script = ExtResource("3")
+
+[node name="HandFrame" type="ScrollContainer" parent="Columns/HandColumn/HandRow"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+follow_focus = true
+horizontal_scroll_mode = 1
 vertical_scroll_mode = 0
 mouse_force_pass_scroll_events = false
 
-[node name="HandList" type="HBoxContainer" parent="HandFrame"]
+[node name="HandList" type="HBoxContainer" parent="Columns/HandColumn/HandRow/HandFrame"]
 unique_name_in_owner = true
 size_flags_horizontal = 3
+size_flags_vertical = 0
 theme_override_constants/separation = 8
-alignment = 0
 
-[node name="HudDeckButton" type="Button" parent="."]
+[node name="CommandRegion" type="Panel" parent="Columns"]
 unique_name_in_owner = true
-layout_mode = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -136.0
-offset_right = -76.0
-offset_top = 96.0
-offset_bottom = 164.0
-script = ExtResource("2")
+custom_minimum_size = Vector2(160, 0)
+theme_override_styles/panel = ExtResource("paper")
+mouse_filter = 1
 
-[node name="PileLabel" type="Label" parent="HudDeckButton"]
-layout_mode = 1
-anchor_right = 1.0
-anchor_bottom = 1.0
+[node name="PileDivider" type="ColorRect" parent="Columns/CommandRegion"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 23.0
+offset_right = 1.0
+offset_bottom = 81.0
+color = Color(0.34, 0.25, 0.15, 0.43)
 mouse_filter = 2
-theme_override_font_sizes/font_size = 14
-horizontal_alignment = 1
-vertical_alignment = 1
 
-[node name="HudDiscardButton" type="Button" parent="."]
+[node name="Piles" type="HBoxContainer" parent="Columns/CommandRegion"]
 unique_name_in_owner = true
-layout_mode = 1
-anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -68.0
+offset_left = 8.0
+offset_top = 12.0
 offset_right = -8.0
-offset_top = 96.0
-offset_bottom = 164.0
+offset_bottom = 91.0
+theme_override_constants/separation = 6
+
+[node name="HudDeckButton" type="Button" parent="Columns/CommandRegion/Piles"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_type_variation = &"FolioInk"
 script = ExtResource("2")
 
-[node name="PileLabel" type="Label" parent="HudDiscardButton"]
-layout_mode = 1
+[node name="PileLabel" type="Label" parent="Columns/CommandRegion/Piles/HudDeckButton"]
+offset_top = 34.0
 anchor_right = 1.0
 anchor_bottom = 1.0
+horizontal_alignment = 1
 mouse_filter = 2
 theme_override_font_sizes/font_size = 14
-horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="HudDiscardButton" type="Button" parent="Columns/CommandRegion/Piles"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_type_variation = &"FolioInk"
+script = ExtResource("2")
+is_discard = true
+
+[node name="PileLabel" type="Label" parent="Columns/CommandRegion/Piles/HudDiscardButton"]
+offset_top = 34.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+horizontal_alignment = 1
+mouse_filter = 2
+theme_override_font_sizes/font_size = 14
+vertical_alignment = 1
+
+[node name="CommandRule" type="ColorRect" parent="Columns/CommandRegion"]
+anchor_right = 1.0
+offset_left = 12.0
+offset_right = -12.0
+offset_top = 100.0
+offset_bottom = 101.0
+color = Color(0.31, 0.22, 0.13, 0.48)
+mouse_filter = 2
+
+[node name="HudEndTurnButton" type="Button" parent="Columns/CommandRegion"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = -59.0
+offset_right = -8.0
+offset_bottom = -10.0
+theme_type_variation = &"FolioStamp"
+text = "结束回合"
+tooltip_text = "结束当前行动"

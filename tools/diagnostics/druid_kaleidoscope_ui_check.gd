@@ -42,6 +42,7 @@ func _ready() -> void:
 	controller.current_unit = druid
 	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	druid.notify_equipment_turn_start({"controller": controller, "phase": "turn_start"})
+	controller.resolve_effect_queue()
 	var runtime := druid.get_equipment_runtime_state(druid.character_state.weapon_equipment)
 	runtime.set_flag("wager_pending", true)
 	battle_scene._refresh()

@@ -1,0 +1,184 @@
+[gd_resource type="Theme" load_steps=15 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/art/ui/battle_hud/madder_tab.png" id="tab"]
+
+[sub_resource type="SystemFont" id="FolioLettering"]
+font_names = PackedStringArray("Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", "serif")
+font_weight = 700
+
+[sub_resource type="StyleBoxFlat" id="Clear"]
+bg_color = Color(0,0,0,0)
+content_margin_left = 0.0
+content_margin_right = 0.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="InkHover"]
+bg_color = Color(0.30,0.20,0.11,0.11)
+content_margin_left = 0.0
+content_margin_right = 0.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="InkPressed"]
+bg_color = Color(0.27,0.17,0.09,0.20)
+content_margin_left = 0.0
+content_margin_right = 0.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="Focus"]
+bg_color = Color(0,0,0,0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.43,0.29,0.15,1)
+content_margin_left = 0.0
+content_margin_right = 0.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="Inset"]
+bg_color = Color(0.38,0.26,0.14,0.10)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35,0.23,0.12,0.55)
+content_margin_left = 0.0
+content_margin_right = 0.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxTexture" id="Stamp"]
+texture = ExtResource("tab")
+texture_margin_left = 8.0
+content_margin_left = 0.0
+texture_margin_top = 8.0
+content_margin_top = 0.0
+texture_margin_right = 8.0
+content_margin_right = 0.0
+texture_margin_bottom = 8.0
+content_margin_bottom = 0.0
+axis_stretch_horizontal = 2
+axis_stretch_vertical = 2
+
+[sub_resource type="StyleBoxTexture" id="StampHover"]
+texture = ExtResource("tab")
+texture_margin_left = 8.0
+content_margin_left = 0.0
+texture_margin_top = 8.0
+content_margin_top = 0.0
+texture_margin_right = 8.0
+content_margin_right = 0.0
+texture_margin_bottom = 8.0
+content_margin_bottom = 0.0
+axis_stretch_horizontal = 2
+axis_stretch_vertical = 2
+modulate_color = Color(1.16,1.13,1.06,1)
+
+[sub_resource type="StyleBoxTexture" id="StampPressed"]
+texture = ExtResource("tab")
+texture_margin_left = 8.0
+content_margin_left = 0.0
+texture_margin_top = 8.0
+content_margin_top = 0.0
+texture_margin_right = 8.0
+content_margin_right = 0.0
+texture_margin_bottom = 8.0
+content_margin_bottom = 0.0
+axis_stretch_horizontal = 2
+axis_stretch_vertical = 2
+modulate_color = Color(0.76,0.75,0.73,1)
+
+[sub_resource type="StyleBoxTexture" id="StampDisabled"]
+texture = ExtResource("tab")
+texture_margin_left = 8.0
+content_margin_left = 0.0
+texture_margin_top = 8.0
+content_margin_top = 0.0
+texture_margin_right = 8.0
+content_margin_right = 0.0
+texture_margin_bottom = 8.0
+content_margin_bottom = 0.0
+axis_stretch_horizontal = 2
+axis_stretch_vertical = 2
+modulate_color = Color(0.72,0.72,0.72,0.73)
+
+[sub_resource type="StyleBoxFlat" id="TrayScroll"]
+bg_color = Color(0.10, 0.08, 0.055, 0.54)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+content_margin_left = 4.0
+content_margin_right = 4.0
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="TrayThumb"]
+bg_color = Color(0.54, 0.45, 0.33, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+content_margin_left = 4.0
+content_margin_right = 4.0
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="TrayThumbHover"]
+bg_color = Color(0.7, 0.6, 0.45, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+content_margin_left = 4.0
+content_margin_right = 4.0
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+
+[resource]
+FolioInk/base_type = &"Button"
+FolioInk/styles/normal = SubResource("Clear")
+FolioInk/styles/hover = SubResource("InkHover")
+FolioInk/styles/pressed = SubResource("InkPressed")
+FolioInk/styles/disabled = SubResource("Clear")
+FolioInk/styles/focus = SubResource("Focus")
+FolioInk/colors/font_color = Color(0.17,0.13,0.10,1)
+FolioInk/colors/font_focus_color = Color(0.17,0.13,0.10,1)
+FolioInk/colors/font_hover_color = Color(0.17,0.13,0.10,1)
+FolioInk/colors/font_pressed_color = Color(0.17,0.13,0.10,1)
+FolioInk/colors/font_disabled_color = Color(0.34,0.29,0.23,1)
+FolioAction/base_type = &"Button"
+FolioAction/styles/normal = SubResource("Inset")
+FolioAction/styles/hover = SubResource("InkHover")
+FolioAction/styles/pressed = SubResource("InkPressed")
+FolioAction/styles/disabled = SubResource("Inset")
+FolioAction/styles/focus = SubResource("Focus")
+FolioAction/colors/font_color = Color(0.17,0.13,0.10,1)
+FolioAction/colors/font_focus_color = Color(0.17,0.13,0.10,1)
+FolioAction/colors/font_hover_color = Color(0.17,0.13,0.10,1)
+FolioAction/colors/font_pressed_color = Color(0.17,0.13,0.10,1)
+FolioAction/colors/font_disabled_color = Color(0.34,0.29,0.23,1)
+FolioStamp/base_type = &"Button"
+FolioStamp/styles/normal = SubResource("Stamp")
+FolioStamp/styles/hover = SubResource("StampHover")
+FolioStamp/styles/pressed = SubResource("StampPressed")
+FolioStamp/styles/disabled = SubResource("StampDisabled")
+FolioStamp/styles/focus = SubResource("Focus")
+FolioStamp/colors/font_color = Color(1.0,0.94,0.81,1)
+FolioStamp/colors/font_focus_color = Color(1.0,0.94,0.81,1)
+FolioStamp/colors/font_hover_color = Color(1.0,0.94,0.81,1)
+FolioStamp/colors/font_pressed_color = Color(1.0,0.94,0.81,1)
+FolioStamp/colors/font_disabled_color = Color(1.0,0.94,0.81,1)
+HScrollBar/styles/scroll = SubResource("TrayScroll")
+HScrollBar/styles/scroll_focus = SubResource("TrayScroll")
+HScrollBar/styles/grabber = SubResource("TrayThumb")
+HScrollBar/styles/grabber_highlight = SubResource("TrayThumbHover")
+HScrollBar/styles/grabber_pressed = SubResource("TrayThumbHover")
+FolioStamp/fonts/font = SubResource("FolioLettering")
+FolioStamp/font_sizes/font_size = 20
+FolioHeading/base_type = &"Label"
+FolioHeading/fonts/font = SubResource("FolioLettering")

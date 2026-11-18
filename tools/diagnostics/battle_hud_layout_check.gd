@@ -19,9 +19,21 @@ func _check_size(target: Vector2i) -> void:
 	for legacy in ["HudMoveButton","BottomArtwork","TurnRailArtwork","DetailArtwork","CurrentUnitRing"]:
 		_expect(hud.find_child(legacy,true,false) == null,"legacy decoration remains: " + legacy)
 	_expect(bottom.size.y == 196 and bottom.get_global_rect().end.y <= target.y,"bottom HUD leaves supported viewport")
+	var surface := hud.get_node("%BottomSurface") as Control
+	_expect(surface.size.x == target.x and surface.global_position.y == bottom.global_position.y, "folio backing must span the viewport")
 	var bounds := Rect2(Vector2.ZERO,target)
 	var status := bottom.get_node("%StatusRow") as Control
-	var hand := bottom.get_node("%HandFrame") as Control
+	var hand := bottom.get_node("%HandFrame") as ScrollContainer
+	var hand_row := bottom.get_node("%HandRow") as Control
+	var dossier := bottom.get_node("%Dossier") as Control
+	var commands := bottom.get_node("%CommandRegion") as Control
+	_expect(dossier.size.x == 252 and commands.size.x == 160, "outer column widths changed")
+	_expect(status.size.y == 40 and status.size.x == hand_row.size.x and status.global_position.x == hand_row.global_position.x, "strip and hand are misaligned")
+	_expect(status.global_position.x == dossier.get_global_rect().end.x + 8, "missing left gutter")
+	_expect(commands.global_position.x == status.get_global_rect().end.x + 8, "missing right gutter")
+	_expect(status.get_child(0).name == &"EquipmentRegion" and status.get_child(1).name == &"CurseRegion" and status.get_child(2).name == &"EnchantRegion" and status.get_child(3).name == &"StatusRegion", "strip order changed")
+	if target.x == 1280:
+		_expect(hand_row.size.x == 820, "central column misses 720p width budget")
 	_expect(not status.get_global_rect().intersects(hand.get_global_rect()),"status overlaps hand")
 	var regions: Array[Control] = []
 	for name in ["VitalsRegion","EquipmentRegion","EnchantRegion","CurseRegion","CharacterResourceRegion","StatusRegion","CommandRegion"]:
@@ -34,8 +46,9 @@ func _check_size(target: Vector2i) -> void:
 	_expect(not bottom.movement_card.get_global_rect().intersects(hand.get_global_rect()),"movement action overlaps hand scroll")
 	_expect(bottom.get_node("%HudEndTurnButton").text == "结束回合","end turn lacks readable label")
 	var map := battle.get_node("%MapView") as BattleMapView
-	var covered := battle.controller.map_data.map_size * map.view_zoom
-	_expect(is_equal_approx(minf(covered.x / target.x, covered.y / target.y), 0.95),"default battlefield must use requested 95% cover scale")
+	var covered := BattleMapView.TerrainRenderer.projected_map_bounds(battle.controller.map_data).size * map.view_zoom
+	var map_space := hud.get_battle_safe_rect().size
+	_expect(is_equal_approx(maxf(covered.x / map_space.x, covered.y / map_space.y), 0.95),"default battlefield must use requested 95% cover scale")
 	var safe := hud.get_battle_safe_rect()
 	_expect(safe.position.y >= 80 and safe.end.y <= bottom.position.y,"navigation safe rect includes persistent HUD")
 	var detail := hud.get_node("%BattleDetailPanel") as BattleDetailPanel
@@ -55,7 +68,7 @@ func _check_size(target: Vector2i) -> void:
 		bottom.bind_unit(player,battle.controller,true)
 		await _settle()
 		var region := bottom.get_node("%CharacterResourceRegion") as Control
-		_expect(region.size.y <= 64 and not region.get_global_rect().intersects(hand.get_global_rect()),player.get_display_name() + " resource region grows into hand")
+		_expect(dossier.get_global_rect().encloses(region.get_global_rect()) and not region.get_global_rect().intersects(hand.get_global_rect()),player.get_display_name() + " resource region grows into hand")
 		for label in [bottom.get_node("%CharacterResourceLabel"),bottom.get_node("%ResourceActionList")]:
 			_expect(region.get_global_rect().encloses(label.get_global_rect()),"class resource/actions overflow region")
 	bottom.bind_unit(unit,battle.controller,false)
@@ -87,14 +100,14 @@ func _test_warrior_equipment_summary(
 		return
 
 	var active_weapon := load("res://resources/items/mountain_cleaver.tres") as EquipmentData
-	var reserve_weapon := load("res://resources/items/lion_greatsword.tres") as EquipmentData
+	var reserve_weapon := load("res://resources/items/iron_rock_pair.tres") as EquipmentData
 	if active_weapon == null or reserve_weapon == null:
 		_fail("BATTLE_HUD_LAYOUT_CHECK: warrior weapon resources missing at %s" % target_size)
 		return
 	warrior.character_state.weapon_equipment = active_weapon
 	warrior.character_state.weapon_face = 0
 	warrior.character_state.reserve_weapon_equipment = reserve_weapon
-	warrior.character_state.reserve_weapon_face = 1
+	warrior.character_state.reserve_weapon_face = 0
 	warrior.equipment_runtime_states.clear()
 	var action_context := {"controller": controller, "unit": warrior, "phase": "battle"}
 	var current_actions := warrior.get_equipment_actions(action_context)
@@ -116,7 +129,7 @@ func _test_warrior_equipment_summary(
 	hud_root.call("refresh_view")
 	await get_tree().process_frame
 	var equipment_label := bottom_hud.get_node_or_null("%EquipmentLabel") as Label
-	var expected_summary := "当前：%s\n备战：%s" % [active_weapon.item_name, reserve_weapon.get_face(1).item_name]
+	var expected_summary := "当前：%s\n备战：%s" % [active_weapon.item_name, reserve_weapon.item_name]
 	if equipment_label == null or equipment_label.text != expected_summary:
 		_fail("BATTLE_HUD_LAYOUT_CHECK: warrior current/reserve summary mismatch at %s" % target_size)
 	elif equipment_label.text.split("\n").size() != 2:

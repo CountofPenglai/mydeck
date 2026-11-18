@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://bcu8i4ga1rkkw"]
 
 [ext_resource type="Script" uid="uid://q0mn1r2vt85r" path="res://scripts/cards/card_data.gd" id="1_card"]
-[ext_resource type="Texture2D" uid="uid://e0g61ii5ck0q" path="res://assets/art/cards/scroll_card_background.png" id="2_art"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/curse_industry_blood.webp" id="2_art"]
 [ext_resource type="Script" uid="uid://ce24c36qg8dnn" path="res://scripts/cards/curse_industry_card_effect.gd" id="3_effect"]
 
 [sub_resource type="Resource" id="Effect"]

@@ -14,6 +14,19 @@ const CHAPTER_ONE := {
 	CardIds.ENEMY_CH1_CANOPY_SHAPE: ["蓄翠化形", "使用者获得 6 护甲，然后抽 1 张牌。", 2, CardEnums.TargetType.NONE, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterOneEnemyClassCardEffect.Kind.CANOPY_SHAPE, 0],
 	CardIds.ENEMY_CH1_WILD_SHAPE: ["野性变形", "使用者本回合获得 +2 伤害加值，然后抽 1 张牌。", 1, CardEnums.TargetType.NONE, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterOneEnemyClassCardEffect.Kind.WILD_SHAPE, 0],
 }
+# 第一章与角色同招的牌沿用同一幅画；独有敌牌的草图按稳定 ID 命名。
+const CHAPTER_ONE_ART := {
+	CardIds.ENEMY_CH1_SLAM: "tactical/battle_slam.png",
+	CardIds.ENEMY_CH1_CHARGE: "tactical/battle_charge.png",
+	CardIds.ENEMY_CH1_DEFENSIVE_STANCE: "tactical/defensive_stance.png",
+	CardIds.ENEMY_CH1_PERILOUS_ASSAULT: "sketches/ranger_perilous_assault.webp",
+	CardIds.ENEMY_CH1_CROSSBOW_TETHER: "sketches/ranger_crossbow_tether.webp",
+	CardIds.ENEMY_CH1_VERDANT_STRIKE: "sketches/druid_verdant_strike.webp",
+	CardIds.ENEMY_CH1_MOONLIGHT: "tactical/druid_moonlit_mend_card.png",
+	CardIds.ENEMY_CH1_ROOTED_INSIGHT: "sketches/druid_rooted_insight.webp",
+	CardIds.ENEMY_CH1_CANOPY_SHAPE: "sketches/druid_canopy_cycle.webp",
+	CardIds.ENEMY_CH1_WILD_SHAPE: "sketches/druid_wild_shape.webp",
+}
 const CHAPTER_TWO := {
 	CardIds.ENEMY_CH2_GOSPEL: ["福音", "使用者对所有其他存活单位分别造成基础伤害 6 的智力伤害。每名实际受到正数伤害的单位获得 1 点咒波，并将 1 张辐照咒害洗入其牌库。然后使用者进入第二阶段：力量改为 6、敏捷改为 3、智力改为 1、生命上限改为 169、武器基础伤害改为 5、攻击范围改为 2，并将当前 AP 改为 0；当前生命不会因生命上限变化而回复。", 0, CardEnums.TargetType.NONE, CardEnums.CardType.CURSE, CardEnums.DamageType.INTELLIGENCE, ChapterTwoEnemyCardEffect.Kind.GOSPEL, 6],
 	CardIds.ENEMY_CH2_AIMED_SHOT: ["裂片·瞄准射击", "使用者对目标造成 4 点敏捷伤害。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.AGILITY, ChapterTwoEnemyCardEffect.Kind.AIMED_SHOT, 5],
@@ -42,11 +55,13 @@ static func create_card(card_id: StringName) -> CardData:
 		card.card_type = CardEnums.CardType.CURSE
 		card.ap_cost = 99
 		card.effect = DruidCorrosionCurseEffect.new()
+		card.artwork = _get_artwork(card_id)
 		return card
 	var first := CHAPTER_ONE.has(card_id)
 	var spec: Array = CHAPTER_ONE.get(card_id, []) if first else CHAPTER_TWO.get(card_id, [])
 	if spec.is_empty():
 		return null
+	card.artwork = _get_artwork(card_id)
 	card.card_name = spec[0]
 	card.description = spec[1]
 	card.ap_cost = spec[2]
@@ -58,7 +73,6 @@ static func create_card(card_id: StringName) -> CardData:
 	card.card_range = range_value if first and range_value > 0 else (card.card_range if first else range_value)
 	if first:
 		card.rarity = CardEnums.Rarity.BASIC
-		card.artwork = load("res://assets/art/cards/monster_card_basic.svg") as Texture2D
 		card.effect = ChapterOneEnemyClassCardEffect.new()
 	else:
 		card.effect = ChapterTwoEnemyCardEffect.new()
@@ -75,3 +89,8 @@ static func create_card(card_id: StringName) -> CardData:
 		card.card_text = card.description
 		card.resolution_rules = "目标半径3，实际路径最多4步，可绕至目标身后；已相邻可选择原格。目标和落点选定后统一付费，逐格结算地表，无法抵达或打击不合法时不打击。"
 	return card
+
+
+static func _get_artwork(card_id: StringName) -> Texture2D:
+	var file: String = CHAPTER_ONE_ART.get(card_id, "sketches/%s.webp" % card_id)
+	return load("res://assets/art/cards/" + file) as Texture2D

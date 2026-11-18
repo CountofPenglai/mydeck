@@ -1,10 +1,14 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/battle/ui/battle_hud_root.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/battle/ui/battle_turn_order_bar.gd" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/battle/battle_bottom_hud.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/ui/battle/battle_detail_panel.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/ui/battle/battle_equipment_actions_popup.tscn" id="5"]
+
+[ext_resource type="Texture2D" path="res://assets/art/ui/battle_hud/bookcloth.png" id="cloth"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/battle_hud/cloth_binding.png" id="binding"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/battle_hud/stitched_corner.png" id="corner"]
 
 [node name="BattleHudRoot" type="Control"]
 unique_name_in_owner = true
@@ -119,6 +123,38 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 1
 text_overrun_behavior = 3
+
+[node name="BottomSurface" type="TextureRect" parent="."]
+unique_name_in_owner = true
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+mouse_force_pass_scroll_events = false
+texture = ExtResource("cloth")
+texture_repeat = 3
+expand_mode = 1
+stretch_mode = 1
+self_modulate = Color(0.86, 0.88, 0.91, 1)
+
+[node name="ClothBinding" type="NinePatchRect" parent="BottomSurface"]
+anchor_right = 1.0
+offset_top = -3.0
+offset_bottom = 8.0
+texture = ExtResource("binding")
+axis_stretch_horizontal = 2
+self_modulate = Color(0.78, 0.8, 0.82, 1)
+mouse_filter = 2
+
+[node name="StitchedCorner" type="TextureRect" parent="BottomSurface"]
+offset_left = 3.0
+offset_right = 75.0
+offset_top = -16.0
+offset_bottom = 32.0
+expand_mode = 1
+stretch_mode = 5
+texture = ExtResource("corner")
+mouse_filter = 2
 
 [node name="BattleBottomHud" parent="." instance=ExtResource("3")]
 layout_mode = 0

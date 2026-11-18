@@ -6,10 +6,6 @@ signal deployment_unit_selected(unit: BattleUnitState)
 signal start_battle_pressed
 
 const COMPACT_WIDTH := 1400.0
-const WIDE_WIDTH := 1600.0
-const BOTTOM_HEIGHT_RATIO := 0.26
-const BOTTOM_MIN_HEIGHT := 196.0
-const BOTTOM_MAX_HEIGHT := 196.0
 const WIDE_BOTTOM_MAX_WIDTH := 1560.0
 const MAP_HORIZONTAL_INSET := 24.0
 const MAP_VERTICAL_SHIFT_RATIO := 0.42
@@ -457,10 +453,9 @@ func _apply_responsive_layout() -> void:
 	turn_order_bar.call("set_compact", _compact_mode)
 	bottom_hud.call("set_compact", _compact_mode)
 
-	var bottom_height := clampf(size.y * BOTTOM_HEIGHT_RATIO, BOTTOM_MIN_HEIGHT, BOTTOM_MAX_HEIGHT)
-	var bottom_width := size.x - 32.0
-	if size.x > WIDE_WIDTH:
-		bottom_width = minf(WIDE_BOTTOM_MAX_WIDTH, size.x - 64.0)
+	var bottom_height := bottom_hud.custom_minimum_size.y
+	var bottom_width := minf(WIDE_BOTTOM_MAX_WIDTH, size.x - 32.0)
+	%BottomSurface.offset_top = -bottom_height
 	bottom_hud.position = Vector2((size.x - bottom_width) * 0.5, size.y - bottom_height)
 	bottom_hud.size = Vector2(bottom_width, bottom_height)
 

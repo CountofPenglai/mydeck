@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://q0mn1r2vt85r" path="res://scripts/cards/card_data.gd" id="1"]
 [ext_resource type="Script" uid="uid://bf8k8nd22sdvq" path="res://scripts/cards/monster_card_effect.gd" id="2"]
-[ext_resource type="Texture2D" uid="uid://nd16i5xfo3g4" path="res://assets/art/cards/monster_card_mutation.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/blood_mouth.webp" id="3"]
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")

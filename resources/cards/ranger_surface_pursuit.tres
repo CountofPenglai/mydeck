@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/scroll_card_background.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_surface_pursuit.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_surface_pursuit_effect.tres" id="3"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_surface_pursuit_combo_condition.tres" id="4"]
 

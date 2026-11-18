@@ -6,7 +6,7 @@ signal play_requested(card: CardData)
 
 const CARD_FACE := preload("res://scripts/battle/ui/card_face.gd")
 var card: CardData
-var face := CARD_FACE.new()
+var face := CARD_FACE.new(true)
 var _interactive := false
 var _selected := false
 
