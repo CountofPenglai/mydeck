@@ -14,7 +14,7 @@ func _ready() -> void:
 	await _settle()
 	var hero := scene.run_state.party[0]
 	hero.inventory.clear()
-	for index in range(CharacterState.INVENTORY_LIMIT):
+	for index in range(hero.inventory_capacity):
 		var item := InventoryStack.new()
 		item.item_data = load("res://resources/items/heavy_greatsword.tres")
 		item.stack_id = "full_inventory_%d" % index

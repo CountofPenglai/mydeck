@@ -34,13 +34,13 @@ func _test_1_stealth_damage_and_descendant_boundary() -> void:
 	adjacent.is_deployed = true
 	adjacent.set_hex_cell(Vector2i(5, 3), f.c.map_data)
 	adjacent.set_current_health(adjacent.get_max_health())
-	_seed_residue(f.c, f.r.cell, BattleSurfaceState.Element.FIRE)
+	f.r.ranger_state.add_element(BattleSurfaceState.Element.FIRE)
 	var descendant := DamageDescendantStatus.new()
 	descendant.status_id = "ranger_bottle_damage_descendant"
 	descendant.controller = f.c
 	descendant.center = f.e.cell
 	f.r.add_status(descendant)
-	var agility_bonus: int = f.r.get_damage_bonus({"controller": f.c, "resolved_damage_type": CardEnums.DamageType.AGILITY})
+	var agility_bonus: int = f.r.get_damage_bonus({"controller": f.c, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
 	var center_before: int = f.e.get_current_health()
 	var adjacent_before: int = adjacent.get_current_health()
 	if not f.c.enter_ranger_stealth(f.r, "爆瓶合同诊断"):
@@ -50,8 +50,8 @@ func _test_1_stealth_damage_and_descendant_boundary() -> void:
 		_fail("1 stealth: actual controller play rejected")
 		return
 	var multiplier := 1.5
-	var expected_center := ceili(float(8 + agility_bonus) * multiplier)
-	var expected_adjacent := ceili(float(4 + agility_bonus) * multiplier)
+	var expected_center := ceili(float(12 + agility_bonus) * multiplier)
+	var expected_adjacent := ceili(float(8 + agility_bonus) * multiplier)
 	if center_before - f.e.get_current_health() != expected_center or adjacent_before - adjacent.get_current_health() != expected_adjacent:
 		_fail("1 stealth: center=%d/%d adjacent=%d/%d" % [center_before - f.e.get_current_health(), expected_center, adjacent_before - adjacent.get_current_health(), expected_adjacent])
 	if descendant.runs <= 0 or not descendant.all_saw_pre_payload:
@@ -62,8 +62,9 @@ func _test_2_lethal_trap_reads_final_surface() -> void:
 	var bottle_center := Vector2i(3, 3)
 	var trap_cell := Vector2i(4, 3)
 	var exterior_cell := Vector2i(5, 3)
+	f.c.surface_state.clear()
 	f.e.set_hex_cell(Vector2i(6, 3), f.c.map_data)
-	_seed_residue(f.c, f.r.cell, BattleSurfaceState.Element.WATER)
+	f.r.ranger_state.add_element(BattleSurfaceState.Element.WATER)
 	f.c.apply_base_surface_element(trap_cell, BattleSurfaceState.Element.FIRE, {"diagnostic": "bottle trap old surface"})
 	var trap: BattleObjectState = f.c.place_elemental_trap(f.r, trap_cell)
 	if trap == null:
@@ -76,8 +77,8 @@ func _test_2_lethal_trap_reads_final_surface() -> void:
 	var final_surface: int = f.c.surface_state.get_element(trap_cell)
 	if trap.is_active() or final_surface == BattleSurfaceState.Element.FIRE:
 		_fail("2 trap: lethal trap did not finish after payload active=%s final=%d" % [str(trap.is_active()), final_surface])
-	if final_surface != BattleSurfaceState.Element.STEAM or f.c.surface_state.get_element(exterior_cell) != BattleSurfaceState.Element.STEAM:
-		_fail("2 trap: exterior trap-only ring was not final STEAM exterior=%d final=%d" % [f.c.surface_state.get_element(exterior_cell), final_surface])
+	if final_surface != BattleSurfaceState.Element.STEAM or f.c.surface_state.get_element(exterior_cell) != BattleSurfaceState.Element.FIRE:
+		_fail("2 trap: trap did not spread pre-payload FIRE to exterior ring exterior=%d final=%d" % [f.c.surface_state.get_element(exterior_cell), final_surface])
 
 func _test_3_unit_damage_is_not_weapon_strike_but_collection_hooks_run() -> void:
 	var f := _fixture(Vector2i(1, 3), Vector2i(4, 3))
@@ -86,19 +87,19 @@ func _test_3_unit_damage_is_not_weapon_strike_but_collection_hooks_run() -> void
 	weapon.passive_effects.append(observer)
 	f.r.character_state.weapon_equipment = weapon
 	f.r.equipment_runtime_states.clear()
-	_seed_residue(f.c, f.r.cell, BattleSurfaceState.Element.FIRE)
+	f.r.ranger_state.add_element(BattleSurfaceState.Element.FIRE)
 	if not f.c.play_card(f.r, _hand_card(f.r), [f.e.cell], {"bottle_payload": [BattleSurfaceState.Element.FIRE]}, CardEnums.CardPlayMode.NORMAL):
 		_fail("3 hooks: actual controller play rejected")
 		return
 	if observer.after_strike_calls != 0 or observer.weapon_strike_metadata_calls != 0:
 		_fail("3 hooks: bottle dispatched weapon semantics after_strike=%d strike_metadata=%d" % [observer.after_strike_calls, observer.weapon_strike_metadata_calls])
-	if observer.after_damage_calls <= 0 or observer.collection_modifier_calls <= 0 or observer.collection_notifications <= 0 or observer.collected_amount != 2 or int(f.r.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) != 1:
-		_fail("3 hooks: damage=%d modifier=%d notifications=%d collected=%d leftover=%d" % [observer.after_damage_calls, observer.collection_modifier_calls, observer.collection_notifications, observer.collected_amount, int(f.r.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0))])
+	if observer.after_damage_calls <= 0 or observer.collection_modifier_calls != 0 or observer.collection_notifications != 0 or f.r.ranger_state.get_element_total() != 0:
+		_fail("3 hooks: bottle should deal damage without collection hooks or remaining materials")
 
 func _test_4_paired_range_cooldown_and_payload_rejections() -> void:
 	var heavy := _fixture(Vector2i(1, 3), Vector2i(4, 3))
 	_set_weapon(heavy.r, "ranger_sea_dragon_pair")
-	_seed_residue(heavy.c, heavy.r.cell, BattleSurfaceState.Element.FIRE)
+	heavy.r.ranger_state.add_element(BattleSurfaceState.Element.FIRE)
 	heavy.c.push_action_frame(BattleActionFrame.create(func(): heavy.c.perform_strike(heavy.r, heavy.e, null, "爆瓶合同：重弩冷却", "paired")))
 	if heavy.r.can_use_attack_mode("paired"):
 		_fail("4 cooldown: heavy ranged weapon did not enter cooldown")
@@ -118,13 +119,10 @@ func _test_4_paired_range_cooldown_and_payload_rejections() -> void:
 	_seed_residue(wrong_paired.c, wrong_paired.r.cell, BattleSurfaceState.Element.FIRE)
 	wrong_paired.r.character_state.weapon_equipment.paired_component = EquipmentData.new()
 	_assert_rejected_without_mutation(wrong_paired, [BattleSurfaceState.Element.FIRE], "wrong paired")
-	for payload in [[], [BattleSurfaceState.Element.FIRE, BattleSurfaceState.Element.FIRE], [BattleSurfaceState.Element.ICE]]:
+	for payload in [[BattleSurfaceState.Element.FIRE, BattleSurfaceState.Element.FIRE], [BattleSurfaceState.Element.ICE]]:
 		var invalid := _fixture(Vector2i(1, 3), Vector2i(4, 3))
 		_seed_residue(invalid.c, invalid.r.cell, BattleSurfaceState.Element.FIRE)
 		_assert_rejected_without_mutation(invalid, payload, "invalid payload %s" % str(payload))
-	var old_only := _fixture(Vector2i(1, 3), Vector2i(4, 3))
-	old_only.r.ranger_state.add_element(BattleSurfaceState.Element.FIRE)
-	_assert_rejected_without_mutation(old_only, [BattleSurfaceState.Element.FIRE], "old inventory only")
 
 func _assert_rejected_without_mutation(f: Dictionary, payload: Array, label: String) -> void:
 	var card := _hand_card(f.r)

@@ -1,282 +1,184 @@
 extends Node
 
-const WEAPONS := {
-	"ranger_dagger_crossbow": [4, 1, 3, 3],
-	"ranger_marrow_origin_pair": [3, 1, 3, 3],
-	"ranger_blood_volley_pair": [4, 1, 3, 3],
-	"ranger_sea_dragon_pair": [2, 1, 7, 4],
-	"ranger_leaf_hunter_pair": [3, 1, 4, 3],
-	"ranger_sacred_tree_pair": [4, 2, 4, 4],
-	"ranger_beloved_pair": [2, 1, 5, 4],
-	"ranger_wind_hunter_pair": [4, 1, 4, 3],
-}
-
-var _exit_code := 0
-
+var failures := 0
 
 func _ready() -> void:
-	var controller := _build_controller()
-	var ranger := _find_ranger(controller)
-	var enemy := controller.enemy_units[0] if controller != null and not controller.enemy_units.is_empty() else null
-	if controller == null or ranger == null or enemy == null:
-		_fail("RANGER_WEAPONS: missing controller or units")
-		get_tree().quit(_exit_code)
-		return
-	_prepare(controller, ranger, enemy)
-	_test_resources_and_profiles(ranger)
-	_test_runtime_snapshot(ranger)
-	_test_wolf_cycle(controller, ranger, enemy)
-	_test_marrow_collection(controller, ranger)
-	_test_blood_marks(controller, ranger, enemy)
-	_test_heavy_cooldown(controller, ranger, enemy)
-	_test_leaf_ambush(controller, ranger)
-	_test_sacred_tree(controller, ranger)
-	_test_beloved_setup_and_ammo(controller, ranger, enemy)
-	_test_wind_actions(controller, ranger, enemy)
-	_test_object_ammo(controller, ranger)
-	print("RANGER_WEAPONS: completed")
-	get_tree().quit(_exit_code)
-
-
-func _test_resources_and_profiles(ranger: BattleUnitState) -> void:
-	for resource_name in WEAPONS:
-		var weapon := load("res://resources/items/%s.tres" % resource_name) as EquipmentData
-		if weapon == null or weapon.paired_component == null or weapon.paired_attack_mode != EquipmentData.PairedAttackMode.SELECT_ONE:
-			_fail("RANGER_WEAPONS: invalid paired resource %s" % resource_name)
-			continue
-		var expected: Array = WEAPONS[resource_name]
-		if [weapon.base_damage, weapon.attack_range, weapon.paired_component.base_damage, weapon.paired_component.attack_range] != expected:
-			_fail("RANGER_WEAPONS: values differ for %s" % resource_name)
-		_set_weapon(ranger, weapon)
-		var melee := ranger.build_strike_profile_object("weapon")
-		var ranged := ranger.build_strike_profile_object("paired")
-		if melee.add_offhand or melee.primary_range_type != EquipmentData.WeaponRangeType.MELEE or ranged.primary_range_type != EquipmentData.WeaponRangeType.RANGED:
-			_fail("RANGER_WEAPONS: SELECT_ONE profile incorrect for %s" % resource_name)
-
-
-func _test_runtime_snapshot(ranger: BattleUnitState) -> void:
-	var weapon := load("res://resources/items/ranger_blood_volley_pair.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
-	var runtime := ranger.get_equipment_runtime_state(weapon)
-	var second_instance := weapon.duplicate(true) as EquipmentData
-	var second_runtime := ranger.get_equipment_runtime_state(second_instance)
-	if runtime == second_runtime:
-		_fail("RANGER_WEAPONS: duplicate equipment instances share runtime state")
-	runtime.set_data("diagnostic", {3: [1, 2, 3]})
-	var snapshot := ranger.snapshot_equipment_runtime_states()
-	ranger.equipment_runtime_states.clear()
-	ranger.restore_equipment_runtime_states(snapshot)
-	var restored := ranger.get_equipment_runtime_state(weapon, false)
-	if restored == null or restored.get_data("diagnostic", {}) != {3: [1, 2, 3]}:
-		_fail("RANGER_WEAPONS: structured runtime snapshot failed")
-
-
-func _test_wolf_cycle(controller: BattleController, ranger: BattleUnitState, enemy: BattleUnitState) -> void:
-	var weapon := load("res://resources/items/ranger_dagger_crossbow.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
-	_reset_enemy(enemy)
-	_strike(controller, ranger, enemy, null, "wolf ranged", "paired")
-	if ranger.get_next_move_distance_bonus({"controller": controller}) != 1:
-		_fail("RANGER_WEAPONS: tracking bow move bonus missing")
-	ranger.notify_movement_completed({"controller": controller, "forced": false})
-	ranger.battle_controller.resolve_effect_queue()
-	var profile := ranger.build_strike_profile_object("weapon", {"controller": controller, "target": enemy})
-	if profile.primary_damage_bonus < CharacterAttributeRules.get_damage_bonus(ranger.get_agility()) + 1:
-		_fail("RANGER_WEAPONS: wolf knife melee bonus missing")
-	_strike(controller, ranger, enemy, null, "wolf melee", "weapon")
-	if ranger.get_equipment_runtime_state(weapon).get_flag("next_melee_bonus"):
-		_fail("RANGER_WEAPONS: wolf knife bonus was not consumed")
-
-
-func _test_marrow_collection(controller: BattleController, ranger: BattleUnitState) -> void:
-	var weapon := load("res://resources/items/ranger_marrow_origin_pair.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
-	ranger.ranger_state.element_inventory.clear()
-	ranger.set_current_health(maxi(1, ranger.get_max_health() - 4))
-	controller.surface_state.add_residue(
-		ranger.cell,
-		BattleSurfaceState.Element.FIRE,
-		controller.battle_round
-	)
-	var before := ranger.get_current_health()
-	var added := controller.collect_surface_elements(ranger, ranger.cell, "diagnostic", {"from_melee_strike": true})
-	controller.resolve_effect_queue()
-	if added != 2 or ranger.get_current_health() - before != 2:
-		_fail("RANGER_WEAPONS: marrow double collection or healing failed")
-
-
-func _test_heavy_cooldown(controller: BattleController, ranger: BattleUnitState, enemy: BattleUnitState) -> void:
-	var weapon := load("res://resources/items/ranger_sea_dragon_pair.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
-	_reset_enemy(enemy)
-	_strike(controller, ranger, enemy, null, "heavy", "paired")
-	if ranger.can_use_attack_mode("paired"):
-		_fail("RANGER_WEAPONS: heavy crossbow cooldown missing")
-	controller.enter_ranger_stealth(ranger, "diagnostic reload")
-	ranger.battle_controller.resolve_effect_queue()
-	if not ranger.can_use_attack_mode("paired"):
-		_fail("RANGER_WEAPONS: stealth did not clear heavy cooldown")
-
-
-func _test_blood_marks(controller: BattleController, ranger: BattleUnitState, enemy: BattleUnitState) -> void:
-	var weapon := load("res://resources/items/ranger_blood_volley_pair.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
-	_reset_enemy(enemy)
-	_strike(controller, ranger, enemy, null, "blood mark", "weapon")
-	var runtime := ranger.get_equipment_runtime_state(weapon)
-	var marks := runtime.get_data("ranger_marks", {}) as Dictionary
-	if int(marks.get(enemy.unit_id, 0)) != 1:
-		_fail("RANGER_WEAPONS: melee mark was not applied")
-	ranger.ranger_state.combo_points = 1
-	controller.gain_ranger_combo(ranger, 1)
-	controller.resolve_effect_queue()
-	marks = runtime.get_data("ranger_marks", {}) as Dictionary
-	if int(marks.get(enemy.unit_id, 0)) != 0:
-		_fail("RANGER_WEAPONS: volley did not consume mark")
-
-
-func _test_leaf_ambush(controller: BattleController, ranger: BattleUnitState) -> void:
-	var weapon := load("res://resources/items/ranger_leaf_hunter_pair.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
-	controller.enter_ranger_stealth(ranger, "leaf diagnostic")
-	ranger.battle_controller.resolve_effect_queue()
-	if not is_equal_approx(controller.consume_ranger_stealth_for_attack(ranger, 0.0, {"equipment_slot": "weapon"}), 2.0):
-		_fail("RANGER_WEAPONS: leaf melee ambush is not x2")
-	controller.enter_ranger_stealth(ranger, "leaf override diagnostic")
-	ranger.battle_controller.resolve_effect_queue()
-	if not is_equal_approx(controller.consume_ranger_stealth_for_attack(ranger, 3.0, {"equipment_slot": "weapon"}), 3.0):
-		_fail("RANGER_WEAPONS: explicit card ambush did not override leaf weapon")
-
-
-func _test_sacred_tree(controller: BattleController, ranger: BattleUnitState) -> void:
-	var weapon := load("res://resources/items/ranger_sacred_tree_pair.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
-	ranger.ranger_state.element_inventory.clear()
-	ranger.statuses.clear()
-	ranger.notify_equipment_battle_started({"controller": controller})
-	ranger.battle_controller.resolve_effect_queue()
-	if ranger.ranger_state.get_element_total() != 2:
-		_fail("RANGER_WEAPONS: sacred tree battle-start elements incorrect")
-	ranger.notify_ranger_payload_completed({"controller": controller, "is_melee": true, "ingredients": [BattleSurfaceState.Element.FIRE, BattleSurfaceState.Element.WATER]})
-	ranger.battle_controller.resolve_effect_queue()
-	if not ranger.has_status("block"):
-		_fail("RANGER_WEAPONS: sacred melee payload did not grant block")
-	var before := ranger.ranger_state.get_element_total()
-	ranger.notify_ranger_payload_completed({"controller": controller, "is_melee": false, "ingredients": [BattleSurfaceState.Element.FIRE, BattleSurfaceState.Element.WATER]})
-	ranger.battle_controller.resolve_effect_queue()
-	if ranger.ranger_state.get_element_total() != before + 1:
-		_fail("RANGER_WEAPONS: sacred ranged payload did not refund ingredient")
-
-
-func _test_beloved_setup_and_ammo(controller: BattleController, ranger: BattleUnitState, enemy: BattleUnitState) -> void:
-	var weapon := load("res://resources/items/ranger_beloved_pair.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
-	var context := {"controller": controller, "unit": ranger, "phase": "deployment"}
-	for blend in [BattleSurfaceState.Element.STEAM, BattleSurfaceState.Element.LAVA, BattleSurfaceState.Element.STEAM]:
-		var action_id := "ammo_%d" % blend
-		var action := _find_action(ranger, context, action_id)
-		if action.is_empty() or not _activate_direct(ranger, action, controller, action_id, "deployment"):
-			_fail("RANGER_WEAPONS: failed to configure beloved ammo")
-	if not ranger.is_equipment_setup_ready(context):
-		_fail("RANGER_WEAPONS: beloved setup did not become ready")
-	_reset_enemy(enemy)
-	_strike(controller, ranger, enemy, null, "beloved", "paired")
-	var runtime := ranger.get_equipment_runtime_state(weapon)
-	if (runtime.get_data("preloaded_ammo", []) as Array).size() != 2:
-		_fail("RANGER_WEAPONS: beloved did not consume front ammo")
-
-
-func _test_wind_actions(controller: BattleController, ranger: BattleUnitState, enemy: BattleUnitState) -> void:
-	var weapon := load("res://resources/items/ranger_wind_hunter_pair.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
-	ranger.notify_equipment_battle_started({"controller": controller})
-	ranger.battle_controller.resolve_effect_queue()
-	ranger.notify_movement_completed({"controller": controller, "forced": false})
-	ranger.battle_controller.resolve_effect_queue()
-	var direction := BattleHexGrid.direction_index(ranger.cell, enemy.cell)
-	var action_id := "wind_%d" % direction
-	var context := {"controller": controller, "unit": ranger, "phase": "battle"}
-	var action := _find_action(ranger, context, action_id)
-	if action.is_empty() or not _activate_direct(ranger, action, controller, action_id, "battle"):
-		_fail("RANGER_WEAPONS: wind direction action failed")
-	elif controller.get_effective_attack_range_against(ranger, enemy, "paired") != 4:
-		_fail("RANGER_WEAPONS: downwind range bonus failed")
-
-
-func _find_action(owner: BattleUnitState, context: Dictionary, action_id: String) -> Dictionary:
-	for action in owner.get_equipment_actions(context):
-		if str(action.get("action_id", "")) == action_id:
-			return action
-	return {}
-
-
-func _activate_direct(owner: BattleUnitState, action: Dictionary, controller: BattleController, action_id: String, phase_name: String) -> bool:
-	var effect := action.get("effect") as EquipmentEffect
-	return effect != null and effect.activate(owner, action.get("root") as EquipmentData, action.get("component") as EquipmentData, action.get("runtime") as EquipmentRuntimeState, {
-		"controller": controller,
-		"unit": owner,
-		"equipment_action_id": action_id,
-		"phase": phase_name,
-	})
-
-
-func _build_controller() -> BattleController:
-	var scenario := load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario
 	var controller := BattleController.new()
-	controller.setup(scenario)
-	return controller
-
-
-func _find_ranger(controller: BattleController) -> BattleUnitState:
+	controller.setup(load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario)
+	var ranger: BattleUnitState
 	for unit in controller.player_units:
-		if unit != null and unit.is_ranger():
-			return unit
-	return null
-
-
-func _prepare(controller: BattleController, ranger: BattleUnitState, enemy: BattleUnitState) -> void:
+		if unit.is_ranger():
+			ranger = unit
+			break
+	if ranger == null or controller.enemy_units.is_empty():
+		_fail("missing test units")
+		get_tree().quit(1)
+		return
+	var enemy := controller.enemy_units[0]
 	controller.phase = BattleController.Phase.BATTLE
 	controller.current_unit = ranger
 	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	ranger.turn_serial = 1
 	ranger.set_hex_cell(Vector2i(2, 4), controller.map_data)
 	enemy.set_hex_cell(Vector2i(3, 4), controller.map_data)
+	_test_resource_profiles(ranger)
+	_test_runtime_snapshot(ranger)
+	_test_bonus(ranger)
+	_test_single_bow_melee_bonus()
+	_test_wolf(controller, ranger)
+	_test_leaf_and_heavy(controller, ranger, enemy)
+	_test_ammo(controller, ranger, enemy)
+	_test_sacred(controller, ranger)
+	print("RANGER_WEAPON_REWORK: %d failures" % failures)
+	get_tree().quit(1 if failures else 0)
 
+func _test_bonus(ranger: BattleUnitState) -> void:
+	ranger.add_next_weapon_action_damage_bonus(2)
+	ranger.add_next_weapon_action_damage_bonus(3, true)
+	var ranged := {"attack_action_id": 110, "equipment_slot": "paired"}
+	ranger.reserve_weapon_strike(ranged, EquipmentData.WeaponRangeType.RANGED)
+	_check(int(ranged.weapon_action_damage_bonus) == 2, "ranged reserves general bonus")
+	var melee := {"attack_action_id": 110, "equipment_slot": "weapon"}
+	ranger.reserve_weapon_strike(melee, EquipmentData.WeaponRangeType.MELEE)
+	_check(int(melee.weapon_action_damage_bonus) == 5, "melee adds its reserved bonus")
+	var next := {"attack_action_id": 111, "equipment_slot": "weapon"}
+	ranger.reserve_weapon_strike(next, EquipmentData.WeaponRangeType.MELEE)
+	_check(int(next.weapon_action_damage_bonus) == 0, "nested action cannot reuse reserved bonus")
+	var repeat := {"attack_action_id": 110, "equipment_slot": "weapon"}
+	ranger.reserve_weapon_strike(repeat, EquipmentData.WeaponRangeType.MELEE)
+	_check(int(repeat.weapon_action_damage_bonus) == 5, "multiple hits share action bonus")
+	ranger.finish_weapon_action_bonus(110)
+	ranger.finish_weapon_action_bonus(111)
 
-func _set_weapon(owner: BattleUnitState, equipment: EquipmentData) -> void:
-	owner.character_state.weapon_equipment = equipment
-	owner.character_state.weapon_face = 0
-	owner.equipment_runtime_states.clear()
+func _test_wolf(controller: BattleController, ranger: BattleUnitState) -> void:
+	var weapon := load("res://resources/items/ranger_dagger_crossbow.tres") as EquipmentData
+	ranger.character_state.weapon_equipment = weapon
+	ranger.equipment_runtime_states.clear()
+	ranger.notify_movement_completed({"controller": controller, "forced": false})
+	controller.resolve_effect_queue()
+	_check(ranger.pending_wolf_action_bonus == 1, "movement grants wolf bonus")
+	ranger.notify_equipment_turn_end({"controller": controller})
+	controller.resolve_effect_queue()
+	_check(ranger.pending_wolf_action_bonus == 0, "wolf bonus expires at turn end")
 
-
-func _reset_enemy(enemy: BattleUnitState) -> void:
-	enemy.set_current_health(enemy.get_max_health())
-	enemy.statuses.clear()
-
-
-func _fail(message: String) -> void:
-	_exit_code = 1
-	push_error(message)
-	print("ERROR: " + message)
-
-
-# 按正式行动边界排空打击后的装备、元素及死亡触发。
-func _strike(controller: BattleController, owner: BattleUnitState, target: BattleUnitState, source, label: String, slot: String = "") -> void:
-	controller.push_action_frame(BattleActionFrame.create(Callable(controller, "perform_strike"), [owner, target, source, label, slot], 0, label, {"controller": controller, "user": owner}))
-
-
-func _test_object_ammo(controller: BattleController, ranger: BattleUnitState) -> void:
+func _test_ammo(controller: BattleController, ranger: BattleUnitState, enemy: BattleUnitState) -> void:
 	var weapon := load("res://resources/items/ranger_beloved_pair.tres") as EquipmentData
-	_set_weapon(ranger, weapon)
+	ranger.character_state.weapon_equipment = weapon
+	ranger.equipment_runtime_states.clear()
+	ranger.notify_equipment_battle_started({"controller": controller})
+	controller.resolve_effect_queue()
 	var runtime := ranger.get_equipment_runtime_state(weapon)
-	runtime.set_data("preloaded_ammo", [{"blend": BattleSurfaceState.Element.STEAM}])
-	var object := BattleObjectState.create(987, BattleObjectDefinition.Kind.KRAKEN_ARM, Vector2i(4, 4))
-	object.current_health = 100
-	controller.battle_objects.append(object)
-	controller.push_action_frame(BattleActionFrame.create(func():
-		controller.perform_object_strike_with_modifier(ranger, object, null, 0, "物件预装弹", "paired")
-	))
-	if not (runtime.get_data("preloaded_ammo", []) as Array).is_empty() or ranger.can_use_attack_mode("paired") or not ranger.is_stealthed():
-		_fail("RANGER_WEAPONS: object strike did not finish the final payload and break the ranged component")
-	if ranger.consume_equipment_preloaded_payload({}) != BattleSurfaceState.Element.NONE:
-		_fail("RANGER_WEAPONS: payload leaked into another strike")
+	var ammo := runtime.get_data("preloaded_ammo", []) as Array
+	_check(ammo.size() == 3 and not bool(ammo[0].get("final", false)) and not bool(ammo[1].get("final", false)) and bool(ammo[2].get("final", false)), "two ordinary rounds and final last")
+	_check(weapon.paired_component.base_damage == 6, "crossbow base damage")
+	var effect := weapon.trigger_effects[0] as RangerPairedWeaponEffect
+	var melee := StrikeProfile.new()
+	melee.primary_range_type = EquipmentData.WeaponRangeType.MELEE
+	var copy_context := {"strike_profile_object": melee, "actual_damage": 1, "attack_action_id": 220, "target": enemy}
+	effect.on_after_strike(ranger, weapon, weapon, runtime, copy_context)
+	effect.on_after_strike(ranger, weapon, weapon, runtime, copy_context)
+	ammo = runtime.get_data("preloaded_ammo", []) as Array
+	_check(ammo.size() == 4 and bool(ammo.back().get("final", false)), "multi-hit action adds one ordinary round before final")
+	copy_context["attack_action_id"] = 221
+	effect.on_after_strike(ranger, weapon, weapon, runtime, copy_context)
+	copy_context["attack_action_id"] = 222
+	effect.on_after_strike(ranger, weapon, weapon, runtime, copy_context)
+	ammo = runtime.get_data("preloaded_ammo", []) as Array
+	_check(ammo.size() == 5 and bool(ammo.back().get("final", false)) and runtime.get_counter("ammo_copy_count") == 2, "two-round combat limit preserves final last")
+	enemy.set_current_health(maxi(1, (enemy.get_max_health() - 1) / 2))
+	runtime.set_data("preloaded_ammo", [{"final": true}])
+	var context := {"equipment_slot": "paired", "target": enemy}
+	effect.reserve_strike(ranger, weapon, weapon, runtime, context)
+	_check(is_equal_approx(float(context.get("strike_damage_multiplier", 1.0)), 1.5), "final round below half multiplier")
+
+func _test_sacred(controller: BattleController, ranger: BattleUnitState) -> void:
+	var weapon := load("res://resources/items/ranger_sacred_tree_pair.tres") as EquipmentData
+	ranger.character_state.weapon_equipment = weapon
+	ranger.equipment_runtime_states.clear()
+	ranger.statuses.clear()
+	ranger.set_current_health(maxi(1, ranger.get_max_health() - 5))
+	var before := ranger.get_current_health()
+	ranger.notify_equipment_event("on_consumable_drunk", {"controller": controller})
+	controller.resolve_effect_queue()
+	_check(ranger.get_current_health() == mini(ranger.get_max_health(), before + 4), "potion heals four")
+	_check(ranger.has_status("block"), "potion grants block")
+
+func _check(condition: bool, label: String) -> void:
+	if not condition:
+		_fail(label)
+
+func _fail(label: String) -> void:
+	failures += 1
+	push_error("RANGER_WEAPON_REWORK: " + label)
+
+
+func _test_resource_profiles(ranger: BattleUnitState) -> void:
+	var expected := {
+		"ranger_dagger_crossbow": [4, 1, 3, 3], "ranger_marrow_origin_pair": [3, 1, 3, 3],
+		"ranger_blood_volley_pair": [4, 1, 3, 3], "ranger_sea_dragon_pair": [2, 1, 7, 4],
+		"ranger_leaf_hunter_pair": [3, 1, 4, 3], "ranger_sacred_tree_pair": [4, 2, 4, 4],
+		"ranger_beloved_pair": [2, 1, 6, 4], "ranger_wind_hunter_pair": [4, 1, 4, 3],
+	}
+	for name in expected:
+		var weapon := load("res://resources/items/%s.tres" % name) as EquipmentData
+		_check(weapon != null and weapon.paired_component != null, "paired resource %s" % name)
+		if weapon == null or weapon.paired_component == null:
+			continue
+		_check([weapon.base_damage, weapon.attack_range, weapon.paired_component.base_damage, weapon.paired_component.attack_range] == expected[name], "weapon values %s" % name)
+		ranger.character_state.weapon_equipment = weapon
+		ranger.equipment_runtime_states.clear()
+		var melee := ranger.build_strike_profile_object("weapon")
+		var ranged := ranger.build_strike_profile_object("paired")
+		_check(not melee.add_offhand and melee.primary_range_type == EquipmentData.WeaponRangeType.MELEE and ranged.primary_range_type == EquipmentData.WeaponRangeType.RANGED, "paired profiles %s" % name)
+
+func _test_runtime_snapshot(ranger: BattleUnitState) -> void:
+	var weapon := load("res://resources/items/ranger_blood_volley_pair.tres") as EquipmentData
+	ranger.character_state.weapon_equipment = weapon
+	ranger.equipment_runtime_states.clear()
+	var runtime := ranger.get_equipment_runtime_state(weapon)
+	var other := ranger.get_equipment_runtime_state(weapon.duplicate(true) as EquipmentData)
+	_check(runtime != other, "weapon instances have independent state")
+	runtime.set_data("diagnostic", {3: [1, 2, 3]})
+	var snapshot := ranger.snapshot_equipment_runtime_states()
+	ranger.equipment_runtime_states.clear()
+	ranger.restore_equipment_runtime_states(snapshot)
+	var restored := ranger.get_equipment_runtime_state(weapon, false)
+	_check(restored != null and restored.get_data("diagnostic", {}) == {3: [1, 2, 3]}, "weapon state snapshot restores")
+
+
+func _test_leaf_and_heavy(controller: BattleController, ranger: BattleUnitState, enemy: BattleUnitState) -> void:
+	var leaf := load("res://resources/items/ranger_leaf_hunter_pair.tres") as EquipmentData
+	ranger.character_state.weapon_equipment = leaf
+	ranger.equipment_runtime_states.clear()
+	ranger.leave_stealth()
+	controller.enter_ranger_stealth(ranger, "diagnostic")
+	controller.resolve_effect_queue()
+	_check(is_equal_approx(controller.consume_ranger_stealth_for_attack(ranger, 0.0, {"equipment_slot": "weapon"}), 2.0), "leaf ambush doubles damage")
+	controller.enter_ranger_stealth(ranger, "diagnostic")
+	controller.resolve_effect_queue()
+	_check(is_equal_approx(controller.consume_ranger_stealth_for_attack(ranger, 3.0, {"equipment_slot": "weapon"}), 3.0), "stronger card ambush wins")
+	var heavy := load("res://resources/items/ranger_sea_dragon_pair.tres") as EquipmentData
+	ranger.character_state.weapon_equipment = heavy
+	ranger.equipment_runtime_states.clear()
+	controller.perform_strike(ranger, enemy, null, "diagnostic", "paired")
+	controller.resolve_effect_queue()
+	_check(not ranger.can_use_attack_mode("paired"), "heavy crossbow enters cooldown")
+	controller.enter_ranger_stealth(ranger, "diagnostic")
+	controller.resolve_effect_queue()
+	_check(ranger.can_use_attack_mode("paired"), "entering stealth clears cooldown")
+
+
+func _test_single_bow_melee_bonus() -> void:
+	var f := WarriorWeaponTestFixture.create("training_bow")
+	var c: BattleController = f.c
+	var unit: BattleUnitState = f.u
+	var enemy: BattleUnitState = f.e
+	var baseline := c.perform_strike(unit, enemy, null, "基准")
+	unit.add_next_weapon_action_damage_bonus(2, true)
+	var preview := unit.build_strike_profile_object("weapon")
+	var actual := c.perform_strike(unit, enemy, null, "短弓", "weapon")
+	_check(actual == baseline and actual == preview.primary_base_damage + preview.primary_damage_bonus and unit.pending_melee_action_bonus == 2, "single ranged main hand preserves melee bonus")
+	unit.character_state.weapon_equipment = load("res://resources/items/training_sword.tres")
+	preview = unit.build_strike_profile_object("weapon")
+	actual = c.perform_strike(unit, enemy, null, "短剑", "weapon")
+	_check(actual == preview.primary_base_damage + preview.primary_damage_bonus and unit.pending_melee_action_bonus == 0, "next actual melee strike consumes the bonus")

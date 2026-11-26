@@ -124,7 +124,7 @@ func _run_sequence(timed: bool, speed: float) -> Dictionary:
 	var waits := _drain(controller)
 	if timed:
 		_expect(waits >= 2, "multi-step card presents separate intervals")
-	_expect(stun.stacks == 2, "AP finalization occurs once after complete card")
+	_expect(stun.stacks == 5, "AP actions do not consume stun")
 	# Absorbed hits do not fabricate damage; damage events retain actual applied amount.
 	controller.push_action_frame(BattleActionFrame.create(func():
 		controller.enqueue_effect(Callable(controller, "apply_damage"), [target, owner, 4, "blocked fixture"])

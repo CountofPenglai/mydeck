@@ -18,5 +18,6 @@ static func apply(run: PartyRunState, result: BattleResult) -> bool:
 			return false
 		state.commit_curse_state_to(hero)
 		hero.current_health = maxi(1, state.current_health) if result.victory else state.current_health
+		hero.consumable_slots.assign(state.consumable_slots)
 		hero.ranger_element_inventory = state.ranger_element_inventory.duplicate(true)
 	return true

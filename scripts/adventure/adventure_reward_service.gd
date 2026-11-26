@@ -48,6 +48,19 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 			reward["max_equipment"] = 1
 			reward["ritual_points"] = 1
 			reward["camp_supplies"] = 1
+	# 判定与种类使用地图事件序列；已生成的具体结果进入奖励事务。
+	var loot_rng := run_state.random_streams.get_stream(&"map_events")
+	var count := 0
+	match room.room_type:
+		AdventureEnums.RoomType.NORMAL_BATTLE:
+			var attempt := int(run_state.adventure_flags.get("potion_attempt", 1))
+			var dropped := loot_rng.randf() < minf(1.0, 0.1579831 * attempt) or attempt >= 7
+			run_state.adventure_flags["potion_attempt"] = 1 if dropped else attempt + 1
+			count = 1 if dropped else 0
+		AdventureEnums.RoomType.ELITE_BATTLE: count = 1
+		AdventureEnums.RoomType.BOSS_BATTLE: count = 3
+	if count > 0:
+		reward["consumables"] = get_consumable_candidates(run_state.run_seed, 0, count, loot_rng)
 	return reward
 
 

@@ -22,13 +22,9 @@ func _ready() -> void:
 func _test_melee_cost_and_range() -> void:
 	var f := _fixture()
 	var card := _hand(f.r, &"ranger_015")
-	var filler := _hand(f.r, &"ranger_014")
-	f.r.ranger_state.combo_window_open = true
-	_expect(not f.c.play_card(f.r, card, [f.e], {"ordered_discard_cards": []}, CardEnums.CardPlayMode.COMBO), "empty discard must not buy melee combo with AP")
-	_expect(f.r.current_ap == 9 and f.r.hand.has(card), "rejected combo leaves AP and source card unchanged")
-	_expect(not f.c.play_card(f.r, card, [f.e], {"ordered_discard_cards": [card]}, CardEnums.CardPlayMode.COMBO), "source card cannot pay its own discard cost")
-	_expect(f.c.play_card(f.r, card, [f.e], {"ordered_discard_cards": [filler]}, CardEnums.CardPlayMode.COMBO), "selected discard enables melee combo")
-	_expect(f.r.current_ap == 9 and f.r.discard_pile.has(filler) and f.r.ranger_state.combo_points == 1, "melee combo pays one card, not AP, and increments combo")
+	_expect(not card.has_combo, "melee no longer offers combo mode")
+	_expect(f.c.play_card(f.r, card, [f.e]), "melee plays normally")
+	_expect(f.r.current_ap == 7 and f.r.ranger_state.combo_points == 1, "paid melee costs two and increments combo")
 	var paid := _fixture()
 	var normal := _hand(paid.r, &"ranger_015")
 	_expect(paid.c.play_card(paid.r, normal, [paid.e]), "melee can decline combo and pay normally without other cards")
@@ -72,7 +68,7 @@ func _test_ranged_followup() -> void:
 		_expect(f.r.current_ap == (9 if free else 7), "ranged mode pays correct AP")
 		_expect(observer.observed_cell == start, "after-strike listeners finish before knockback")
 		_expect(f.c.map_data.get_distance(start, target.cell) == 1 and f.c.map_data.get_distance(f.r.cell, target.cell) > f.c.map_data.get_distance(f.r.cell, start), "shot pushes surviving target away one hex even through armor")
-		_expect(f.r.ranger_state.combo_points == (1 if free else 0), "only combo shot increases counter")
+		_expect(f.r.ranger_state.combo_points == 1, "every successful shot increases counter")
 		f.r.ranger_state.start_turn(2)
 		_expect(not shot.combo_conditions[0].can_pay({"user": f.r}), "melee prerequisite resets next own turn")
 		f.c.perform_strike(f.r, f.e, null, "setup next battle", "weapon")
@@ -134,16 +130,9 @@ func _test_live_discard_cancel() -> void:
 	ranger.ranger_state.combo_window_open = true
 	var card := _hand(ranger, &"ranger_015")
 	var filler := _hand(ranger, &"ranger_014")
-	scene._select_card_with_mode(card, CardEnums.CardPlayMode.COMBO)
-	_expect(scene._ordered_discard_popup.visible, "melee combo opens real discard selection")
-	var confirm := _find_button(scene._ordered_discard_popup, "确认")
-	var cancel := _find_button(scene._ordered_discard_popup, "取消")
-	_expect(confirm != null and confirm.disabled, "cannot confirm combo with no discard selected")
-	_expect(cancel != null, "discard UI provides cancellation")
-	if cancel != null:
-		cancel.emit_signal("pressed")
-	await get_tree().process_frame
-	_expect(ranger.current_ap == 9 and ranger.hand.has(card) and ranger.hand.has(filler) and ranger.ranger_state.combo_points == 0, "cancel preserves AP, hand and combo count")
+	scene._select_card_with_mode(card, CardEnums.CardPlayMode.NORMAL)
+	_expect(not scene._ordered_discard_popup.visible, "melee no longer opens a discard selection")
+	_expect(ranger.current_ap == 9 and ranger.hand.has(card) and ranger.hand.has(filler), "target selection preserves hand and AP")
 	scene.queue_free()
 	await get_tree().process_frame
 
@@ -166,7 +155,7 @@ func _test_starter() -> void:
 	unit._prepare_deck(starter.deck, RandomNumberGenerator.new(), 0)
 	for card in unit.draw_pile:
 		counts[card.card_id] = int(counts.get(card.card_id, 0)) + 1
-	_expect(counts == {&"ranger_015": 3, &"ranger_024": 2, &"ranger_018": 2, &"ranger_014": 1}, "starter expands to 3 melee, 2 ranged, 2 shadow, 1 inspiration")
+	_expect(counts == {&"ranger_015": 5, &"ranger_024": 2, &"ranger_018": 1}, "starter expands to 5 melee, 2 ranged, 1 shadow")
 
 
 func _fixture() -> Dictionary:

@@ -65,6 +65,7 @@ static func resolve_pending(controller: BattleController, scope_id: int = 0) -> 
 	return deaths
 
 static func _publish_death(controller: BattleController, target: BattleUnitState, context: Dictionary) -> void:
+	RangerKillRules.on_confirmed_death(controller, target, context)
 	EnemyRuleDispatcher.on_death(controller, target, context)
 	controller.druid_battle_rules.clear_source_statuses(target)
 	target.notify_death(context)

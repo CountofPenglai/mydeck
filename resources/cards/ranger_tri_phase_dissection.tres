@@ -3,19 +3,20 @@
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_tri_phase_dissection.webp" id="2_art"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_tri_phase_dissection_effect.tres" id="3_effect"]
-[ext_resource type="Resource" path="res://resources/cards/ranger_elements_collected_condition.tres" id="4_combo"]
+[ext_resource type="Resource" path="res://resources/cards/ranger_melee_ranged_condition.tres" id="4_combo"]
 
 [resource]
 script = ExtResource("1_card")
 card_id = &"ranger_022"
 card_name = "三相解剖"
-description = "你对同一目标依次进行至多 3 次近战武器打击；每次打击将武器基础伤害改为 1，目标死亡后停止后续打击。每次造成正数生命伤害时，分别按通用规则采集目标格。\n\n连击：本回合实际加入库存的元素至少 2 枚。你以 0 AP 结算上述效果。"
-card_text = "连击：本回合实际采集的元素至少 2 枚。对同一目标依次进行至多 3 次近战武器打击；每次打击将武器基础伤害改为 1，目标死亡后停止后续打击。每次造成正数生命伤害时，分别按通用规则采集目标格。"
-resolution_rules = "普通模式支付 2 AP。连击模式要求本回合实际采集的元素至少 2 枚；两种模式均最多进行三次基础伤害为 1 的近战打击，并在每次造成正数生命伤害时采集目标格。"
+description = "连击：你本回合进行过近战攻击和远程攻击。近战。对同一目标依次进行3次武器打击，每次打击的武器基础伤害视为1。每次打击后，使目标受到的伤害+1，持续至目标的回合结束，可叠加。"
+card_text = "连击：你本回合进行过近战攻击和远程攻击。近战。对同一目标依次进行3次武器打击，每次打击的武器基础伤害视为1。每次打击后，使目标受到的伤害+1，持续至目标的回合结束，可叠加。"
+resolution_rules = "每击先结算伤害，再叠加目标受伤加值。"
 artwork = ExtResource("2_art")
 rarity = 2
 card_class = 3
 card_type = 0
+attack_mode = 1
 card_tags = 1
 damage_type = 3
 target_type = 1

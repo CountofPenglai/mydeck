@@ -53,7 +53,7 @@ func _ready() -> void:
 	u.set_hex_cell(Vector2i.ZERO, c.map_data)
 	BattleTemplateFixtures.set_flying(u, true)
 	check(c.get_movement_path(u, Vector2i(2, 0)).is_empty(), "flight cannot cross wall")
-	check(c.apply_card_movement_to_cell(u, Vector2i(2, 0), "teleport"), "teleport retains landing-only semantics")
+	check(c.apply_transfer_to_cell(u, Vector2i(2, 0), "teleport"), "teleport retains landing-only semantics")
 	c.surface_state.set_terrain(Vector2i(1, 0), BattleSurfaceState.Terrain.SHALLOW_WATER)
 	check(c.map_data.get_cell_kind(Vector2i(1, 0)) == BattleMapData.CellKind.SOLID, "terrain does not replace topology")
 	u.set_hex_cell(Vector2i.ZERO, c.map_data)
@@ -76,6 +76,7 @@ func _ready() -> void:
 	u.druid_transformed = false
 	u.equipment_runtime_states.clear()
 	u.notify_equipment_battle_started({"controller": c})
+	c.resolve_effect_queue()
 	var occupied := u.get_occupied_cells()
 	check(occupied.size() == 2, "slime finds an adjacent floor body without using gap")
 	var extra := BattleHexGrid.INVALID_CELL
@@ -85,5 +86,14 @@ func _ready() -> void:
 			extra = cell
 	check(c.move_unit_to_cell(u, Vector2i(2, 2)), "slime active body can walk around gap")
 	check(u.get_occupied_cells().has(extra), "independent slime body does not translate with active body")
+	var prior := u.cell
+	check(not c.apply_transfer_to_cell(u, extra, "双体转移") and u.cell == prior, "transfer rejects its other occupied body")
+	var empty := BattleHexGrid.INVALID_CELL
+	for cell in c.map_data.get_all_cells():
+		if cell != u.cell and cell != extra and c.targeting.is_unit_cell_clear(u, cell, false):
+			empty = cell
+			break
+	check(empty != BattleHexGrid.INVALID_CELL and c.apply_transfer_to_cell(u, empty, "双体转移"), "slime transfers to a legal empty cell")
+	check(u.cell == empty and u.get_occupied_cells().has(extra), "transfer leaves the other slime body in place")
 	print("BATTLE_TEMPLATE_MOVEMENT_CHECK: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)

@@ -25,7 +25,7 @@
 | 福音之业 | 诅咒 | 0 | 无需目标 | 不进入奖励池 | 你须拥有多于 3D 点生命才能打出。你失去 3D 点生命，然后对范围 3 内每个其他单位造成 4+2D 加你的智力伤害加值的伤害。每名实际失去生命的单位获得 D 点咒波，并将 1 张临时辐照咒害洗入其牌库。 | [curse_industry_gospel.tres](../../resources/cards/curse_industry_gospel.tres) |
 | 贪欲之业 | 诅咒 | 0 | 无需目标 | — | 你预先从所有单位的弃牌堆和你的牌库选择至多 2+D 张牌；若候选不足则选择全部。你磨空牌库，然后将所选牌从其当前弃牌堆移入你的手牌。 | [curse_industry_greed.tres](../../resources/cards/curse_industry_greed.tres) |
 | 赝作之业 | 诅咒 | 0 | 无需目标 | — | 你选择另一张深度低于 3 的诅咒和 1 张非诅咒手牌。将所选诅咒加深 1，然后复制所选手牌并将副本加入你的手牌；副本 AP 消耗 -D，最低为 0，打出后或本回合结束时放逐。 | [curse_industry_counterfeit.tres](../../resources/cards/curse_industry_counterfeit.tres) |
-| 跛行之业 | 诅咒 | 0 | 指定范围；范围 6 | — | 你获得 4 层眩晕，并选择距你不超过 3+D 格的目标格。若目标格合法且空置，你传送至该格；否则留在原位。然后你获得 2+D AP。 | [curse_industry_cripple.tres](../../resources/cards/curse_industry_cripple.tres) |
+| 跛行之业 | 诅咒 | 0 | 指定范围；范围 6 | — | 你获得 4 层眩晕，并选择距你不超过 3+D 格的目标格。若目标格合法且空置，你转移至该格；否则留在原位。然后你获得 2+D AP。 | [curse_industry_cripple.tres](../../resources/cards/curse_industry_cripple.tres) |
 | 遗逝之业 | 诅咒 | 0 | 无需目标 | — | 你弃置所有其他手牌，然后从任意单位当前弃牌堆选择至多 D+1 张牌，在你的手牌中生成其 0 AP 副本；副本打出后或本回合结束时放逐。 | [curse_industry_passing.tres](../../resources/cards/curse_industry_passing.tres) |
 | 饕餮之业 | 诅咒 | 0 | 单体；范围 1 | — | 选择范围 1 内 1 名敌人。若其当前生命不高于你的当前生命 +5×（D-1），令其失去全部生命，并使你恢复等同于其实际生命损失的生命；否则你失去全部生命。 | [curse_industry_gluttony.tres](../../resources/cards/curse_industry_gluttony.tres) |
 | 鲜血之业 | 诅咒 | 0 | 无需目标 | — | 你须拥有多于 3+2D 点生命才能打出。你失去 3+2D 点生命，然后对范围 3 内每名敌人造成 8+4D 点固定伤害；每名敌人实际损失多少生命，你便恢复多少生命。 | [curse_industry_blood.tres](../../resources/cards/curse_industry_blood.tres) |

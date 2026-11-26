@@ -1,8 +1,8 @@
 extends CardEffect
 class_name RangerExoticBottleCardEffect
 
-@export_range(0, 99, 1) var center_base_damage: int = 8
-@export_range(0, 99, 1) var adjacent_base_damage: int = 4
+@export_range(0, 99, 1) var center_base_damage: int = 10
+@export_range(0, 99, 1) var adjacent_base_damage: int = 6
 
 func get_fixed_equipment_slot(_context: Dictionary = {}) -> String:
 	return "paired"
@@ -18,7 +18,7 @@ func get_ranger_recipe_options(context: Dictionary = {}) -> Array[Dictionary]:
 		var labels: Array[String] = []
 		for element in payload:
 			labels.append(BattleSurfaceState.label(element))
-		result.append({"label": "装载：%s" % " → ".join(labels), "bottle_payload": payload.duplicate()})
+		result.append({"label": "不消耗元素" if payload.is_empty() else "装载：%s" % " → ".join(labels), "bottle_payload": payload.duplicate()})
 	return result
 
 
@@ -32,7 +32,7 @@ func can_play(context: Dictionary = {}) -> bool:
 	)
 	if paired_equipment == null or paired_equipment.range_type != EquipmentData.WeaponRangeType.RANGED:
 		return false
-	return not _preview_payloads(context).is_empty()
+	return true
 
 
 func modify_effective_range(user_value, equipment_slot: String, current_range: int) -> int:
@@ -44,7 +44,7 @@ func modify_effective_range(user_value, equipment_slot: String, current_range: i
 
 func can_pay_play_cost(context: Dictionary = {}) -> bool:
 	var payload := _payload_from_context(context)
-	if payload.is_empty():
+	if not context.has("bottle_payload") or (context.get("bottle_payload") as Array).size() != payload.size():
 		return false
 	var available := _preview_elements(context)
 	for element in payload:
@@ -61,7 +61,9 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], write_log:
 	var cell := targets[0] as Vector2i
 	if controller.map_data == null or not controller.map_data.is_valid_cell(cell):
 		return false
-	if controller.map_data.get_distance(user.cell, cell) <= controller.get_effective_targeting_range_at_cell(user, cell, "paired"):
+	var card := context.get("card") as CardData
+	var mode := card.attack_mode if card != null else CardEnums.AttackMode.THROWN
+	if AttackComponentRules.cell_in_range(controller, user.cell, cell, controller.get_effective_targeting_range_at_cell(user, cell, "paired"), mode):
 		return true
 	if write_log:
 		controller._emit_log("异域爆瓶的目标位置超出远程配件实际射程。")
@@ -75,25 +77,25 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	if controller == null or user == null or card == null or targets.size() != 1 or not targets[0] is Vector2i:
 		return
 	var payload := _payload_from_context(context)
-	var cells := _collection_cells(controller, user)
-	var batch := controller.collect_ranger_temporary_batch(user, cells, "异域爆瓶", {"card": card})
-	if not _batch_contains(batch.get("elements", {}) as Dictionary, payload):
+	if not user.ranger_state.pay_elements(payload):
 		return
-	_store_leftovers(user, batch.get("elements", {}) as Dictionary, payload)
+	user.sync_ranger_element_inventory()
 	var target_cell := targets[0] as Vector2i
-	var bonus := user.get_damage_bonus({"controller": controller, "source": card, "card": card, "resolved_damage_type": CardEnums.DamageType.AGILITY})
+	var bonus := user.get_damage_bonus({"controller": controller, "source": card, "card": card, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
 	var multiplier := controller.consume_ranger_stealth_for_attack(user)
 	controller.resolution_runner.begin_attack_scope()
 	controller.resolution_runner.begin_descendant_scope()
-	_apply_damage(controller, user, target_cell, center_base_damage, bonus, multiplier, "异域爆瓶中心", card)
+	_apply_damage(controller, user, target_cell, center_base_damage + payload.size() * 2, bonus, multiplier, "异域爆瓶中心", card)
 	for cell in BattleHexGrid.neighbors(target_cell):
 		if controller.map_data.is_valid_cell(cell):
-			_apply_damage(controller, user, cell, adjacent_base_damage, bonus, multiplier, "异域爆瓶波及", card)
+			_apply_damage(controller, user, cell, adjacent_base_damage + payload.size() * 2, bonus, multiplier, "异域爆瓶波及", card)
 	controller.resolution_runner.end_descendant_scope()
 	controller.resolution_runner.end_attack_scope()
-	controller.enqueue_effect(Callable(self, "_place_payload"), [controller, user, card, target_cell, payload], 0, "异域爆瓶：投放地表", context)
+	controller.resolution_runner.enqueue_after_current_effect_queue(Callable(self, "_place_payload"), [controller, user, card, target_cell, payload], "异域爆瓶：投放地表")
 
 func _place_payload(controller: BattleController, user: BattleUnitState, card: CardData, target_cell: Vector2i, payload: Array) -> void:
+	if payload.is_empty():
+		return
 	for element in payload:
 		controller.apply_surface_element(target_cell, element, {
 			"source": user,
@@ -117,19 +119,18 @@ func _apply_damage(controller: BattleController, user: BattleUnitState, cell: Ve
 	var amount := maxi(0, ceili(float(base + bonus) * multiplier))
 	var unit := controller.get_unit_at_cell(cell)
 	if unit != null and unit.faction != user.faction and unit.is_alive():
-		controller.apply_damage(user, unit, amount, label, {
+		controller.apply_damage(user, unit, amount, label, AttackComponentRules.thrown_attack_metadata({
 			"source_card": card,
 			"area": true,
-			"agility_damage": true,
-		})
+			"intelligence_damage": true,
+		}))
 	var object := controller.get_battle_object_at_cell(cell)
 	if object != null:
-		controller.apply_object_damage(user, object, amount, label, {
+		controller.apply_object_damage(user, object, amount, label, AttackComponentRules.thrown_attack_metadata({
 			"source_card": card,
 			"area": true,
-			"strike": true,
 			"source_cell": user.cell,
-		})
+		}))
 
 func _preview_payloads(context: Dictionary) -> Array[Array]:
 	var elements := _preview_elements(context)
@@ -137,7 +138,7 @@ func _preview_payloads(context: Dictionary) -> Array[Array]:
 	for element in BattleSurfaceState.BASE_ELEMENTS:
 		if int(elements.get(element, 0)) > 0:
 			bases.append(element)
-	var result: Array[Array] = []
+	var result: Array[Array] = [[]]
 	for first in bases:
 		result.append([first])
 		for second in bases:
@@ -145,28 +146,12 @@ func _preview_payloads(context: Dictionary) -> Array[Array]:
 	return result
 
 func _preview_elements(context: Dictionary) -> Dictionary:
-	var controller := context.get("controller") as BattleController
 	var user := context.get("user") as BattleUnitState
-	if controller == null or user == null:
-		return {}
-	return RangerSurfaceElementCollector.preview(
-		controller,
-		user,
-		_collection_cells(controller, user),
-		"异域爆瓶",
-		context
-	).get("elements", {}) as Dictionary
-
-func _collection_cells(controller: BattleController, user: BattleUnitState) -> Array[Vector2i]:
-	var result: Array[Vector2i] = [user.cell]
-	for cell in BattleHexGrid.neighbors(user.cell):
-		if controller.map_data.is_valid_cell(cell):
-			result.append(cell)
-	return result
+	return user.ranger_state.element_inventory if user != null else {}
 
 func _payload_from_context(context: Dictionary) -> Array[int]:
 	var raw: Array = context.get("bottle_payload", []) as Array
-	if raw.is_empty() or raw.size() > 2:
+	if raw.size() > 2:
 		return []
 	var result: Array[int] = []
 	for value in raw:
@@ -175,16 +160,3 @@ func _payload_from_context(context: Dictionary) -> Array[int]:
 			return []
 		result.append(element)
 	return result
-
-func _batch_contains(elements: Dictionary, payload: Array[int]) -> bool:
-	for element in payload:
-		if int(elements.get(element, 0)) < 1:
-			return false
-	return true
-
-func _store_leftovers(user: BattleUnitState, elements: Dictionary, payload: Array[int]) -> void:
-	for element_value in elements:
-		var element := int(element_value)
-		var amount := int(elements.get(element, 0)) - (1 if payload.has(element) else 0)
-		user.ranger_state.store_element_without_collection(element, amount)
-	user.sync_ranger_element_inventory()

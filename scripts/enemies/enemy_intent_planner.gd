@@ -99,6 +99,8 @@ static func get_target_configurations(controller: BattleController, unit: Battle
 
 static func _get_target_options(controller: BattleController, unit: BattleUnitState, card: CardData, extra_context: Dictionary = {}) -> Array:
 	var result: Array = []
+	if card.is_movement_blocked_for(unit):
+		return result
 	var context := {"controller": controller, "user": unit, "card": card}
 	context.merge(extra_context, true)
 	var target_type := card.get_target_type_for_mode(CardEnums.CardPlayMode.NORMAL, context)

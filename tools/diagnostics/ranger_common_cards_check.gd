@@ -61,8 +61,8 @@ func _test_resources() -> void:
 		_expect(farthest.card_text == "连击：目标与你的距离等于远程配件对该目标的实际射程。使用远程配件进行1次获得+X伤害加值的武器打击，X等于你与目标的距离-1，最高为+3。", "farthest arrow text")
 	if pursuit != null:
 		_expect(pursuit.card_name == "踏境追刃", "surface pursuit name")
-		_expect(pursuit.rarity == CardEnums.Rarity.COMMON and pursuit.ap_cost == 2, "surface pursuit common 2 AP")
-		_expect(pursuit.card_text == "连击：你位于元素地表。使用近战配件进行1次武器打击，然后额外采集你所在格中的元素。", "surface pursuit text")
+		_expect(pursuit.rarity == CardEnums.Rarity.COMMON and pursuit.ap_cost == 1, "surface pursuit common 1 AP")
+		_expect(pursuit.card_text == "连击：你位于元素地表。近战。进行1次武器打击。若你本回合进行过远程攻击，本次打击获得+2伤害加值。", "surface pursuit text")
 
 
 func _test_stealth_preparation_resource() -> void:
@@ -89,7 +89,7 @@ func _test_stealth_preparation_resource() -> void:
 		var reward_card := load(path) as CardData
 		_expect(reward_card != null and reward_card.can_appear_in_rewards() and ranger_rewards.has(reward_card), "COMMON reward query exposes %s" % path)
 	var starter := load("res://resources/characters/battle_ranger_state.tres") as CharacterState
-	_expect(starter != null and starter.deck.size() == 4 and _starter_count(starter, "险步突袭") == 3 and _starter_count(starter, "衔尾射击") == 2 and _starter_count(starter, "猎影穿行") == 2 and _starter_count(starter, "透支灵感") == 1, "ranger starter contains 3 melee + 2 ranged + 2 shadow + 1 overdrawn")
+	_expect(starter != null and starter.deck.size() == 3 and _starter_count(starter, "险步突袭") == 5 and _starter_count(starter, "衔尾射击") == 2 and _starter_count(starter, "猎影穿行") == 1, "ranger starter contains 3 melee + 2 ranged + 2 shadow + 1 overdrawn")
 
 
 func _test_stealth_preparation_actual_discards_and_next_turn_ap() -> void:
@@ -182,8 +182,12 @@ func _test_live_stealth_preparation_ordered_discard_buttons() -> void:
 		selected_button.emit_signal("pressed")
 	if confirm_button != null:
 		confirm_button.emit_signal("pressed")
+	for _step in range(50):
+		if not controller.is_resolving_actions():
+			break
+		controller.resolution_runner.advance_presentation(10.0)
 	await get_tree().process_frame
-	_expect(not ranger.hand.has(confirmed) and ranger.discard_pile.has(selected) and ranger.is_stealthed(), "live preparation Confirm discards, resolves once, and enters stealth")
+	_expect(not ranger.hand.has(confirmed) and ranger.discard_pile.has(selected) and ranger.is_stealthed(), "live preparation Confirm discards, resolves once, and enters stealth source=%s discard=%s stealth=%s resolving=%s" % [str(ranger.hand.has(confirmed)), str(ranger.discard_pile.has(selected)), str(ranger.is_stealthed()), str(controller.is_resolving_actions())])
 	var discard_count: int = ranger.discard_pile.count(selected)
 	if confirm_button != null:
 		confirm_button.emit_signal("pressed")
@@ -210,7 +214,7 @@ func _test_farthest_actual_target_modes() -> void:
 	var closed := _fixture(Vector2i(1, 3), Vector2i(4, 3))
 	_set_weapon(closed.r, "ranger_dagger_crossbow")
 	var closed_card := _hand_card(closed.r, FARTHEST_PATH)
-	_expect(not closed.c.play_card(closed.r, closed_card, [closed.e], {}, CardEnums.CardPlayMode.COMBO), "closed combo window rejects before payment")
+	_expect(closed.c.play_card(closed.r, closed_card, [closed.e], {}, CardEnums.CardPlayMode.COMBO), "valid combo does not require an open window")
 
 
 func _test_farthest_paid_distance_two_damage() -> void:
@@ -228,7 +232,7 @@ func _test_surface_pursuit_modes_and_collection() -> void:
 	var normal_card := _hand_card(normal.r, PURSUIT_PATH)
 	var normal_ap: int = normal.r.current_ap
 	_expect(normal.c.play_card(normal.r, normal_card, [normal.e]), "surface pursuit ordinary bare-cell play")
-	_expect(normal.r.current_ap == normal_ap - 2, "surface pursuit ordinary payment")
+	_expect(normal.r.current_ap == normal_ap - 1, "surface pursuit ordinary payment")
 	var combo := _fixture(Vector2i(1, 3), Vector2i(2, 3))
 	_set_weapon(combo.r, "ranger_dagger_crossbow")
 	combo.c.surface_state.add_residue(combo.r.cell, BattleSurfaceState.Element.FIRE, combo.c.battle_round)
@@ -236,7 +240,7 @@ func _test_surface_pursuit_modes_and_collection() -> void:
 	var combo_card := _hand_card(combo.r, PURSUIT_PATH)
 	var combo_ap: int = combo.r.current_ap
 	_expect(combo.c.play_card(combo.r, combo_card, [combo.e], {}, CardEnums.CardPlayMode.COMBO), "surface pursuit combo on elemental surface")
-	_expect(combo.r.current_ap == combo_ap and combo.r.ranger_state.get_element_total() >= 1, "surface pursuit free combo collects own surface")
+	_expect(combo.r.current_ap == combo_ap and combo.r.ranger_state.get_element_total() == 0, "surface pursuit free combo does not collect")
 
 
 func _test_farthest_selected_target_and_universal_preview() -> void:
@@ -303,7 +307,7 @@ func _test_wind_range_and_object_strikes() -> void:
 	_expect(object_fixture.c.surface_state.get_readable_elements(object_fixture.r.cell).has(BattleSurfaceState.Element.FIRE), "pursuit object fixture has readable own fire")
 	var elements: int = object_fixture.r.ranger_state.get_element_total()
 	_expect(object_fixture.c.play_card(object_fixture.r, _hand_card(object_fixture.r, PURSUIT_PATH), [pursuit_object]), "surface pursuit object play")
-	_expect(object_fixture.r.ranger_state.get_element_total() > elements, "surface pursuit object collects own cell total=%d before=%d" % [object_fixture.r.ranger_state.get_element_total(), elements])
+	_expect(object_fixture.r.ranger_state.get_element_total() == elements, "surface pursuit object does not collect own cell total=%d before=%d" % [object_fixture.r.ranger_state.get_element_total(), elements])
 
 
 func _test_object_only_targetless_combo_availability() -> void:
@@ -351,7 +355,7 @@ func _test_pursuit_after_strike_source_order_and_combo_finish() -> void:
 	fixture.r.ranger_state.combo_points = 2
 	fixture.r.ranger_state.combo_window_open = true
 	_expect(fixture.c.play_card(fixture.r, _hand_card(fixture.r, PURSUIT_PATH), [fixture.e], {}, CardEnums.CardPlayMode.COMBO), "pursuit combo plays with after-strike source observer")
-	_expect(observer.combo_during_hook == 2 and int(fixture.r.ranger_state.element_inventory.get(BattleSurfaceState.Element.WATER, 0)) == 1 and int(fixture.r.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) == 0 and fixture.r.ranger_state.combo_points == 3, "after-strike descendant replaces source before collection and combo increments only on card finish")
+	_expect(observer.combo_during_hook == 2 and int(fixture.r.ranger_state.element_inventory.get(BattleSurfaceState.Element.WATER, 0)) == 0 and int(fixture.r.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) == 0 and fixture.r.ranger_state.combo_points == 3, "after-strike descendant replaces source before collection and combo increments only on card finish")
 
 
 func _test_lethal_cistern_final_cell_evidence() -> void:
@@ -399,7 +403,11 @@ func _test_live_scene_combo_targeting() -> void:
 	scene._handle_card_target(near.cell, near)
 	_expect(scene.pending_card == card and ranger.hand.has(card), "live combo targeting denies near target")
 	scene._handle_card_target(far.cell, far)
-	_expect(scene.pending_card == null and not ranger.hand.has(card), "live combo targeting accepts legal far target")
+	for _step in range(50):
+		if not controller.is_resolving_actions():
+			break
+		controller.resolution_runner.advance_presentation(10.0)
+	_expect(scene.pending_card == null and not ranger.hand.has(card), "live combo targeting accepts legal far target pending=%s hand=%s resolving=%s preview=%s" % [str(scene.pending_card != null), str(ranger.hand.has(card)), str(controller.is_resolving_actions()), str(controller.can_preview_card_targets(ranger, card, [far], "paired", CardEnums.CardPlayMode.COMBO))])
 	scene.queue_free()
 
 
@@ -412,7 +420,7 @@ func _test_pursuit_advanced_zero_and_kill_collection() -> void:
 	advanced.r.ranger_state.combo_window_open = true
 	var before: int = advanced.r.ranger_state.get_element_total()
 	_expect(advanced.c.play_card(advanced.r, _hand_card(advanced.r, PURSUIT_PATH), [advanced.e], {}, CardEnums.CardPlayMode.COMBO), "advanced surface enables pursuit combo")
-	_expect(advanced.e.get_current_health() == health and advanced.r.ranger_state.get_element_total() > before, "advanced alone enables combo while armor reduces health damage to zero and collection succeeds")
+	_expect(advanced.e.get_current_health() == health and advanced.r.ranger_state.get_element_total() == before, "advanced enables combo without collection even when armor absorbs damage")
 	var lethal := _fixture(Vector2i(1, 3), Vector2i(2, 3))
 	_set_weapon(lethal.r, "ranger_dagger_crossbow")
 	lethal.c.surface_state.add_residue(lethal.r.cell, BattleSurfaceState.Element.FIRE, lethal.c.battle_round)
@@ -482,6 +490,7 @@ func _starter_count(starter: CharacterState, card_name: String) -> int:
 
 
 func _wind_action(controller: BattleController, ranger: BattleUnitState, direction: int) -> bool:
+	controller.resolve_effect_queue()
 	var action_id := "wind_%d" % direction
 	for action in ranger.get_equipment_actions({"controller": controller, "unit": ranger, "phase": "battle"}):
 		if str(action.get("action_id", "")) != action_id:

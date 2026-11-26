@@ -25,7 +25,7 @@ func _ready() -> void:
 	_test_charge(controller, warrior, enemy)
 	_test_defensive_stance(controller, warrior, enemy)
 	_test_perilous_assault(ranger)
-	_test_tri_phase_dissection()
+	_test_tri_phase_dissection(ranger)
 
 	print("CARD_ADJUST: completed")
 	get_tree().quit(_exit_code)
@@ -101,8 +101,8 @@ func _test_defensive_stance(controller: BattleController, warrior: BattleUnitSta
 	var card := _card("defensive_stance")
 	if card == null:
 		return
-	if card.ap_cost != 1 or not card.has_momentum:
-		_fail("CARD_ADJUST: defensive stance AP or momentum setup is stale")
+	if card.ap_cost != 1 or card.has_momentum:
+		_fail("CARD_ADJUST: defensive stance should cost 1 AP and have no momentum")
 		return
 	if not warrior.has_method("record_block_lost"):
 		_fail("CARD_ADJUST: warrior cannot record a lost block round")
@@ -171,24 +171,8 @@ func _test_defensive_stance(controller: BattleController, warrior: BattleUnitSta
 	if not warrior.has_status("block"):
 		_fail("CARD_ADJUST: defensive stance did not grant block")
 
-	controller.battle_round = 2
-	warrior.call("record_block_lost", 1)
-	warrior.call("record_block_lost", 2)
-	if not warrior.lost_block_in_previous_round(2):
-		_fail("CARD_ADJUST: current-round block loss erased the previous-round record")
-	_reset_zones(warrior)
-	var momentum := card.duplicate(true) as CardData
-	warrior.discard_pile.append(momentum)
-	warrior.current_ap = 0
-	_reset_enemy(enemy, Vector2i(3, 4), controller)
-	warrior.set_hex_cell(Vector2i(2, 4), controller.map_data)
-	var before := enemy.get_current_health()
-	if not controller.play_card(warrior, momentum, [warrior], {}, CardEnums.CardPlayMode.MOMENTUM):
-		_fail("CARD_ADJUST: free defensive stance momentum play failed")
-	elif enemy.get_current_health() >= before:
-		_fail("CARD_ADJUST: defensive stance momentum did not strike the nearest enemy")
-	if warrior.current_ap != 0:
-		_fail("CARD_ADJUST: previous-round block loss did not waive momentum AP")
+	if not warrior.has_status("warrior_stance"):
+		_fail("CARD_ADJUST: defensive stance did not enter stance")
 
 
 func _test_perilous_assault(ranger: BattleUnitState) -> void:
@@ -197,56 +181,28 @@ func _test_perilous_assault(ranger: BattleUnitState) -> void:
 		return
 	if card.ap_cost != 2 or card.effect.get_fixed_equipment_slot() != "weapon":
 		_fail("CARD_ADJUST: perilous assault text or AP is stale")
-	var effect := card.effect
-	var filler := _card("ranger_shadow_passage")
-	if effect == null or filler == null:
-		_fail("CARD_ADJUST: perilous assault resources missing")
-		return
-	var context := {
-		"user": ranger,
-		"card": card,
-		"play_mode": CardEnums.CardPlayMode.COMBO,
-	}
-	ranger.hand.assign([card, filler])
-	ranger.current_ap = 1
-	if not card.requires_ordered_discard_choice(context):
-		_fail("CARD_ADJUST: perilous assault does not request its discard choice")
-	if card.get_ordered_discard_choice_min_count(context) != 1 \
-		or card.get_ordered_discard_choice_max_count(context) != 1:
-		_fail("CARD_ADJUST: perilous assault requires exactly one selected discard")
-	if card.combo_conditions.is_empty():
-		_fail("CARD_ADJUST: perilous assault alternative condition is missing")
-		return
-	var condition := card.combo_conditions[0] as CardPlayCondition
-	if condition == null:
-		_fail("CARD_ADJUST: perilous assault combo condition has the wrong type")
-		return
-	var ap_context := context.duplicate()
-	ap_context["ordered_discard_cards"] = []
-	if condition.pay(ap_context) or ranger.current_ap != 1:
-		_fail("CARD_ADJUST: perilous assault must reject the removed AP option")
-
-	ranger.hand.assign([card, filler])
-	ranger.discard_pile.clear()
-	ranger.current_ap = 0
-	var discard_context := context.duplicate()
-	discard_context["ordered_discard_cards"] = [filler]
-	if not condition.pay(discard_context) or not ranger.discard_pile.has(filler):
-		_fail("CARD_ADJUST: perilous assault did not pay its discard option")
+	var context := {"user": ranger, "card": card, "play_mode": CardEnums.CardPlayMode.NORMAL}
+	if card.has_combo or card.requires_ordered_discard_choice(context):
+		_fail("CARD_ADJUST: perilous assault must not require combo or discard")
 
 
-func _test_tri_phase_dissection() -> void:
+func _test_tri_phase_dissection(ranger: BattleUnitState) -> void:
 	var card := _card("ranger_tri_phase_dissection")
 	if card == null:
 		return
-	if card.ap_cost != 2:
-		_fail("CARD_ADJUST: tri-phase dissection AP is not 2")
-	if card.combo_conditions.is_empty():
-		_fail("CARD_ADJUST: tri-phase dissection combo condition is missing")
+	if card.ap_cost != 2 or card.combo_conditions.is_empty():
+		_fail("CARD_ADJUST: tri-phase dissection AP or combo condition is stale")
 		return
-	var condition := card.combo_conditions[0] as RangerElementsCollectedCondition
-	if condition == null or condition.required_count != 2:
-		_fail("CARD_ADJUST: tri-phase dissection combo threshold is not 2")
+	var condition := card.combo_conditions[0] as RangerMeleeRangedCondition
+	if condition == null:
+		_fail("CARD_ADJUST: tri-phase condition has wrong type")
+		return
+	for melee in [false, true]:
+		for ranged in [false, true]:
+			ranger.ranger_state.melee_struck_this_turn = melee
+			ranger.ranger_state.ranged_struck_this_turn = ranged
+			if condition.can_pay({"user": ranger}) != (melee and ranged):
+				_fail("CARD_ADJUST: tri-phase condition should require both attack types")
 
 
 func _find_charge_target_cell(controller: BattleController, warrior: BattleUnitState) -> Vector2i:

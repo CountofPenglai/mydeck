@@ -3,7 +3,7 @@ class_name RangerCrossbowTetherCardEffect
 
 const CROSSBOW_SLOT := "paired"
 
-@export_range(1, 12, 1) var pull_distance: int = 1
+@export_range(1, 12, 1) var pull_distance: int = 2
 
 
 func _init() -> void:
@@ -60,14 +60,13 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	if target == null:
 		return
 
-	controller.perform_unit_strike_with_after_effects(user, target, card, "弩索牵引", CROSSBOW_SLOT, Callable(self, "_pull_and_collect").bind(controller, user, target))
+	controller.perform_unit_strike_with_after_effects(user, target, card, "弩索牵引", CROSSBOW_SLOT, Callable(self, "_pull_survivor").bind(controller, user, target, 3 if int(context.get("ranger_preplay_combo", user.ranger_state.combo_points)) >= 3 else 0))
 
 
-func _pull_and_collect(controller: BattleController, user: BattleUnitState, target: BattleUnitState) -> void:
+func _pull_survivor(controller: BattleController, user: BattleUnitState, target: BattleUnitState, collision_bonus: int) -> void:
 	if target == null or not target.is_alive():
 		return
-	controller.force_move_toward(target, user.cell, pull_distance, user)
-	controller.collect_surface_elements(user, target.cell, "牵引终点")
+	controller.force_move_toward(target, user.cell, pull_distance, user, collision_bonus)
 
 
 func _has_crossbow(user: BattleUnitState) -> bool:

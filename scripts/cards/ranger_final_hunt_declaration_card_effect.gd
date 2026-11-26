@@ -31,9 +31,6 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 func _resolve_final_hunt(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, equipment_slot: String, is_dagger: bool) -> void:
 	if user == null or target == null or not user.is_alive() or not target.is_alive():
 		return
-	var copied_blend := BattleSurfaceState.Element.NONE
-	if not is_dagger and user.ranger_state.prepared_weapon_slot == equipment_slot:
-		copied_blend = user.ranger_state.prepared_blend
 	var multiplier := 3.0 if is_dagger else 2.0
 	controller.perform_strike_with_options(
 		user,
@@ -45,12 +42,18 @@ func _resolve_final_hunt(controller: BattleController, user: BattleUnitState, ta
 		equipment_slot,
 		{"ranger_ambush_override": multiplier}
 	)
-	if is_dagger and target.is_alive():
+	if is_dagger:
+		var root := controller.resolution_runner.get_action_root()
+		if root != null:
+			root.collect_completion("final_hunt_lock:%d" % target.get_instance_id(), Callable(self, "_finish_dagger").bind(user, target, equipment_slot))
+		else:
+			controller.resolution_runner.enqueue_after_current_effect_queue(Callable(self, "_finish_dagger"), [user, target, equipment_slot], "终猎宣告：检查目标")
+
+
+func _finish_dagger(user: BattleUnitState, target: BattleUnitState, equipment_slot: String) -> void:
+	if user != null and user.is_alive() and target != null and not target.is_death_confirmed() and target.is_alive():
 		user.ranger_state.active_weapon_lock_slot = equipment_slot
 		user.ranger_state.weapon_lock_expires_turn_serial = user.turn_serial + 1
-	elif copied_blend != BattleSurfaceState.Element.NONE:
-		user.ranger_state.prepared_blend = copied_blend
-		user.ranger_state.prepared_weapon_slot = equipment_slot
 
 
 func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:

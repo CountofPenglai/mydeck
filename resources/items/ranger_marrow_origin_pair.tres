@@ -10,8 +10,8 @@ weapon_kind = 1
 
 [sub_resource type="Resource" id="OriginCrossbow"]
 script = ExtResource("1_equipment")
-item_name = "溯源手弩"
-description = "完成远程武器打击后，若目标仍存活，将装备者所在格的每种可读基础元素依次施加至目标格。"
+item_name = "拖肉弩"
+description = "1 AP 启动，每回合限一次：将射程内一名敌人向你牵引 2 格。"
 icon = ExtResource("3_icon")
 max_stack = 1
 base_damage = 3
@@ -25,8 +25,8 @@ rarity = 1
 
 [resource]
 script = ExtResource("1_equipment")
-item_name = "食髓者 / 溯源手弩"
-description = "近战武器打击触发的元素采集数量 x2；每成功采集 1 个基础元素，装备者恢复 1 点生命。"
+item_name = "补刀锯 / 拖肉弩"
+description = "敌人受到陷阱、地形或地表伤害后，你的下一次近战攻击行动获得 +2 伤害加值，此效果最高储存 +2。"
 icon = ExtResource("3_icon")
 max_stack = 1
 base_damage = 3

@@ -59,18 +59,24 @@ func _test_card_text() -> void:
 	dual_card.card_text = "正位新版效果。"
 	_expect(RulesTextFormatter.format_card(dual_card, {"druid_orientation": CardEnums.DruidOrientation.INVERTED}).contains("逆位旧版效果。"),
 		"inverted legacy description keeps priority")
+	var shadow := CardRegistry.get_card(CardIds.RANGER_SHADOW_PASSAGE)
+	var assault := CardRegistry.get_card(CardIds.RANGER_PERILOUS_ASSAULT)
+	_expect(not shadow.has_combo and not assault.has_combo, "starter reworks do not display a combo cost")
+	var pounce := CardRegistry.get_card(CardIds.DRUID_WILD_POUNCE)
+	var front := RulesTextFormatter.card_sections(pounce, {"druid_orientation": CardEnums.DruidOrientation.UPRIGHT})
+	var back := RulesTextFormatter.card_sections(pounce, {"druid_orientation": CardEnums.DruidOrientation.INVERTED})
+	_expect("移动" in front.facts and "冲锋" not in front.facts, "upright detail shows movement tag")
+	_expect("冲锋" in back.facts and "移动" not in back.facts, "inverted detail shows charge tag")
 	_test_ranger_combo_display_faces()
 
 
 func _test_ranger_combo_display_faces() -> void:
 	var paths := [
-		"res://resources/cards/ranger_perilous_assault.tres",
 		"res://resources/cards/hidden_blade_again.tres",
 		"res://resources/cards/ranger_seamless_pursuit.tres",
 		"res://resources/cards/ranger_overdrawn_inspiration.tres",
 		"res://resources/cards/ranger_desperate_string.tres",
 		"res://resources/cards/ranger_relentless_backslash.tres",
-		"res://resources/cards/ranger_shadow_passage.tres",
 		"res://resources/cards/ranger_tri_phase_dissection.tres",
 	]
 	for path: String in paths:
@@ -87,13 +93,13 @@ func _test_ranger_combo_display_faces() -> void:
 	var seamless := load("res://resources/cards/ranger_seamless_pursuit.tres") as CardData
 	_expect(seamless != null and seamless.get_description_for_context().contains("若以连击模式打出"), "seamless pursuit keeps combo-only continuation rider")
 	var overdrawn := load("res://resources/cards/ranger_overdrawn_inspiration.tres") as CardData
-	_expect(overdrawn != null and overdrawn.get_description_for_context().contains("若以连击模式打出"), "overdrawn inspiration keeps combo-only debt rider")
+	_expect(overdrawn != null and overdrawn.get_description_for_context().begins_with("连击：本回合结束时弃置2张牌。") and overdrawn.get_resolution_rules_for_context().contains("仅连击模式"), "overdrawn inspiration keeps combo-only debt rider")
 
 
 func _test_equipment_text() -> void:
 	var equipment := load("res://resources/items/ranger_dagger_crossbow.tres") as EquipmentData
 	var equipment_text := RulesTextFormatter.format_equipment(equipment)
-	_expect(equipment_text.contains("标签：单手"), "paired select-one weapon keeps one-hand rule tag")
+	_expect(equipment_text.contains("标签：近战、单手"), "paired select-one weapon keeps one-hand rule tag")
 	_expect(equipment_text.contains("近战组件"), "paired melee component")
 	_expect(equipment_text.contains("远程组件"), "paired ranged component")
 	_expect(equipment_text.count("乌狼猎刀") == 1, "paired primary component appears once")
@@ -109,16 +115,16 @@ func _test_equipment_text() -> void:
 	var druid_weapon := load("res://resources/items/druid_brute_bear.tres") as EquipmentData
 	var druid_text := RulesTextFormatter.format_equipment(druid_weapon)
 	_expect(druid_text.contains("正位效果") and druid_text.contains("逆位效果"), "dual equipment renders both effects")
-	_expect(druid_text.contains("标签：单手"), "druid weapon keeps its hand rule tag")
+	_expect(druid_text.contains("标签：近战、单手"), "druid weapon keeps its hand rule tag")
 	_expect(not druid_text.contains("druid_weapon") and not druid_text.contains("德鲁伊武器") and not druid_text.contains("T0"), "druid and tier metadata are not rendered as tags")
 	var sword_shield := load("res://resources/items/ceremonial_sword_shield.tres") as EquipmentData
 	var sword_shield_text := RulesTextFormatter.format_equipment(sword_shield)
-	_expect(sword_shield_text.contains("标签：单手、盾牌"), "sword-shield keeps hand and shield rule tags")
+	_expect(sword_shield_text.contains("标签：近战、单手、盾牌"), "sword-shield keeps hand and shield rule tags")
 	_expect(not sword_shield_text.contains("T0"), "equipment tier is not rendered as a tag")
-	var dual_wield := load("res://resources/items/clockwork_gear_pair.tres") as EquipmentData
+	var dual_wield := load("res://resources/items/iron_rock_pair.tres") as EquipmentData
 	var dual_wield_text := RulesTextFormatter.format_equipment(dual_wield)
-	_expect(dual_wield_text.contains("标签：单手、双持"), "dual-wield keeps hand and dual-wield rule tags")
-	_expect(not dual_wield_text.contains("T2"), "dual-wield tier is not rendered as a tag")
+	_expect(dual_wield_text.contains("标签：近战、单手、双持"), "dual-wield keeps hand and dual-wield rule tags")
+	_expect(not dual_wield_text.contains("T1"), "dual-wield tier is not rendered as a tag")
 
 
 func _test_enemy_text() -> void:
@@ -216,7 +222,7 @@ func _is_expected_resource_for_root(root: String, resource: Resource) -> bool:
 
 
 func _check_weapon_rule_tags(path: String, equipment: EquipmentData) -> void:
-	var allowed_display_tags := PackedStringArray(["单手", "双手", "双持", "盾牌"])
+	var allowed_display_tags := PackedStringArray(["近战", "远程", "单手", "双手", "双持", "盾牌"])
 	for tag in equipment.get_display_tags():
 		_expect(allowed_display_tags.has(tag), "%s renders non-rule weapon tag '%s'" % [path, tag])
 	var faces: Array[EquipmentData] = [equipment]
@@ -252,7 +258,7 @@ func _check_special_condition_sentence(path: String, card: CardData, play_mode: 
 			"%s requires an explicit %s condition sentence" % [path, label])
 		return
 	var expected := "%s：%s。" % [label, card.get_special_condition_text(play_mode)]
-	_expect(card.get_description_for_context().contains(expected), "%s requires condition sentence '%s'" % [path, expected])
+	_expect(card.get_description_for_context().replace(" ", "").contains(expected.replace(" ", "")), "%s requires condition sentence '%s'" % [path, expected])
 
 
 func _collect_resource_paths(root: String) -> PackedStringArray:

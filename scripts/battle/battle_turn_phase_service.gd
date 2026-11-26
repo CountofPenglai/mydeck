@@ -13,6 +13,10 @@ static func resolve_start(controller: BattleController, unit: BattleUnitState) -
 		return
 	controller.active_turn_serial += 1
 	unit.start_turn(controller.config)
+	var stun := unit.get_status("stun") as StunStatus
+	if stun != null:
+		stun.consume_at_turn_start(unit, controller)
+		unit.remove_expired_statuses()
 	controller.druid_battle_rules.expire_source_statuses(unit)
 	# 产法是法力区收益的规则前置阶段，其派生完成后才收集同一时点的收益。
 	controller.enqueue_effect(Callable(DruidTurnRules, "resolve_turn_start"), [unit, {"controller": controller, "phase": "turn_start"}], 0, "回合开始产法", null, 0.0)

@@ -7,7 +7,7 @@ const DEFAULT_CATALOG := preload("res://resources/card_catalog.tres")
 
 var catalog: CardCatalog
 var search_edit: LineEdit
-var class_filter: OptionButton
+var class_tabs: TabBar
 var rarity_filter: OptionButton
 var card_list: ItemList
 var count_label: Label
@@ -36,21 +36,33 @@ func _ready() -> void:
 	var back := MenuTheme.button("返回主菜单")
 	back.pressed.connect(func() -> void: back_requested.emit())
 	header.add_child(back)
+	class_tabs = TabBar.new()
+	class_tabs.name = "ClassTabs"
+	class_tabs.tab_alignment = TabBar.ALIGNMENT_LEFT
+	class_tabs.add_theme_color_override("font_selected_color", Color("#fff2cd"))
+	class_tabs.add_theme_color_override("font_unselected_color", MenuTheme.INK)
+	class_tabs.add_theme_color_override("font_hovered_color", MenuTheme.INK)
+	class_tabs.add_theme_stylebox_override("tab_selected", MenuTheme.box(Color("#4b4637"), MenuTheme.ACCENT, 2))
+	class_tabs.add_theme_stylebox_override("tab_unselected", MenuTheme.box(Color("#ded0aa"), MenuTheme.MUTED))
+	class_tabs.add_theme_stylebox_override("tab_hovered", MenuTheme.box(Color("#f5e6bd"), MenuTheme.INK))
+	class_tabs.add_theme_stylebox_override("tab_focus", MenuTheme.box(Color.TRANSPARENT, MenuTheme.ACCENT, 2))
+	for value in CardEnums.CardClass.values():
+		if value != CardEnums.CardClass.NEUTRAL:
+			class_tabs.add_tab(CardEnums.class_label(value))
+			class_tabs.set_tab_metadata(class_tabs.tab_count - 1, value)
+	class_tabs.add_tab(CardEnums.class_label(CardEnums.CardClass.NEUTRAL))
+	class_tabs.set_tab_metadata(class_tabs.tab_count - 1, CardEnums.CardClass.NEUTRAL)
+	class_tabs.add_tab("全部")
+	class_tabs.set_tab_metadata(class_tabs.tab_count - 1, -1)
+	root.add_child(class_tabs)
 	var filters := HBoxContainer.new()
 	root.add_child(filters)
 	search_edit = LineEdit.new()
 	search_edit.placeholder_text = "搜索卡名 / 逆位名称"
 	search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	filters.add_child(search_edit)
-	class_filter = OptionButton.new()
-	class_filter.add_item("全部职业")
-	class_filter.set_item_metadata(0, -1)
-	for value in CardEnums.CardClass.values():
-		class_filter.add_item(CardEnums.class_label(value))
-		class_filter.set_item_metadata(class_filter.item_count - 1, value)
-	filters.add_child(class_filter)
 	rarity_filter = OptionButton.new()
-	rarity_filter.add_item("全部品质")
+	rarity_filter.add_item("全部稀有度")
 	rarity_filter.set_item_metadata(0, -1)
 	for value in CardCatalog.RARITY_ORDER:
 		rarity_filter.add_item(CardEnums.rarity_label(value))
@@ -100,7 +112,7 @@ func _ready() -> void:
 	detail_rules = _text_box()
 	details.add_child(detail_rules)
 	search_edit.text_changed.connect(func(_text: String) -> void: refresh_cards())
-	class_filter.item_selected.connect(func(_index: int) -> void: refresh_cards())
+	class_tabs.tab_changed.connect(func(_index: int) -> void: refresh_cards())
 	rarity_filter.item_selected.connect(func(_index: int) -> void: refresh_cards())
 	card_list.item_selected.connect(func(index: int) -> void: show_card(filtered[index]))
 	refresh_cards()
@@ -108,11 +120,15 @@ func _ready() -> void:
 
 
 func refresh_cards() -> void:
-	filtered = catalog.query(int(class_filter.get_selected_metadata()), int(rarity_filter.get_selected_metadata()), search_edit.text)
+	filtered = catalog.query(int(class_tabs.get_tab_metadata(class_tabs.current_tab)), int(rarity_filter.get_selected_metadata()), search_edit.text)
 	card_list.clear()
 	for card in filtered:
 		card_list.add_item("%s  ·  %s\n%s / %d AP" % [card.card_name, card.get_rarity_label(), card.get_class_label(), card.ap_cost], card.artwork)
-	count_label.text = "%d 张卡牌 · 基础 → 普通 → 稀有 → 史诗 → 传说" % filtered.size()
+	count_label.text = "%s · %s · %d 张卡牌" % [
+		class_tabs.get_tab_title(class_tabs.current_tab),
+		rarity_filter.get_item_text(rarity_filter.selected),
+		filtered.size()
+	]
 	if filtered.is_empty():
 		show_card(null)
 	else:
@@ -127,7 +143,7 @@ func show_card(card: CardData, show_inverted: bool = false) -> void:
 	if card == null:
 		detail_title.text = "没有符合条件的卡牌"
 		detail_meta.text = ""
-		detail_body.text = "试试其他职业、品质或名称。"
+		detail_body.text = "试试其他职业、稀有度或名称。"
 		detail_rules.text = ""
 		artwork.texture = null
 		return

@@ -2,5 +2,5 @@
 [ext_resource type="Script" path="res://scripts/cards/ranger_overdrawn_inspiration_card_effect.gd" id="1"]
 [resource]
 script = ExtResource("1")
-draw_count = 2
+draw_count = 3
 combo_debt = 2

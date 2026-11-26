@@ -36,9 +36,32 @@ static func resolve(user: BattleUnitState, card: CardData, context: Dictionary =
 		return _failure("attack_component_unavailable")
 	return {"ok": true, "slot": slot, "range_type": component.range_type if component != null else EquipmentData.WeaponRangeType.MELEE, "error": &""}
 
+## 投掷仍使用远程射程。实际进行武器打击才要求组件可用；
+## 只借用射程的爆瓶和自带射程的消耗品不消耗弹药，也不登记武器打击。
+static func requires_usable_component(card: CardData) -> bool:
+	return card != null and card.attack_mode != CardEnums.AttackMode.UNRESTRICTED and (
+		card.attack_mode != CardEnums.AttackMode.THROWN or (card.effect != null and card.effect.uses_strike))
+
+
+static func needs_sight(attack_mode: int, range_type: int) -> bool:
+	return range_type == EquipmentData.WeaponRangeType.RANGED and attack_mode != CardEnums.AttackMode.THROWN
+
+
+## 爆瓶伤害按远程攻击结算；只有武器打击入口会登记打击。
+static func thrown_attack_metadata(extra: Dictionary = {}) -> Dictionary:
+	var metadata := {"attack": true, "range_type": EquipmentData.WeaponRangeType.RANGED}
+	metadata.merge(extra, true)
+	return metadata
+
+
+static func cell_in_range(c: BattleController, origin: Vector2i, cell: Vector2i, reach: int, mode: int) -> bool:
+	return c.map_data.is_valid_cell(cell) and c.map_data.get_distance(origin, cell) <= reach and (
+		not needs_sight(mode, EquipmentData.WeaponRangeType.RANGED) or c.targeting.has_line_of_sight(origin, cell))
+
+
 static func _matches(component: EquipmentData, mode: int) -> bool:
 	var range_type := component.range_type if component != null else EquipmentData.WeaponRangeType.MELEE
-	return range_type == (EquipmentData.WeaponRangeType.RANGED if mode == CardEnums.AttackMode.RANGED else EquipmentData.WeaponRangeType.MELEE)
+	return range_type == (EquipmentData.WeaponRangeType.RANGED if mode in [CardEnums.AttackMode.RANGED, CardEnums.AttackMode.THROWN] else EquipmentData.WeaponRangeType.MELEE)
 
 static func _failure(reason: StringName) -> Dictionary:
 	return {"ok": false, "slot": "", "range_type": -1, "error": reason}

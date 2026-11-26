@@ -11,7 +11,7 @@ weapon_kind = 5
 [sub_resource type="Resource" id="SacredBow"]
 script = ExtResource("1_equipment")
 item_name = "圣树枝弓"
-description = "远程载荷结算完成后，从该载荷使用的原料中选择装备者当前持有数量最少的一种，返还 1 个；数量相同时按原料顺序选择。没有原料时不返还。"
+description = "每次饮用药水后回复 4 生命并获得 1 层抵挡。"
 icon = ExtResource("3_icon")
 max_stack = 1
 base_damage = 4
@@ -26,7 +26,7 @@ rarity = 2
 [resource]
 script = ExtResource("1_equipment")
 item_name = "圣树荆棘 / 圣树枝弓"
-description = "战斗开始时，从装备者持有数量最少的基础元素中按火、水、土、气顺序选取 2 种，各获得 1 个。近战载荷结算完成后，装备者获得 1 层抵挡。"
+description = "以近战组件击杀符合条件的敌人时，本次元素掉落数量翻倍。"
 icon = ExtResource("3_icon")
 max_stack = 1
 base_damage = 4

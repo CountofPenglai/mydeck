@@ -24,7 +24,10 @@ class_name CharacterState
 @export var off_hand_equipment: EquipmentData
 @export_range(0, 1, 1) var main_hand_face: int = 0
 @export_range(0, 1, 1) var off_hand_face: int = 0
+## 冒险中所有角色引用同一个队伍背包；战斗消耗品只读自己的两个栏位。
 @export var inventory: Array[InventoryStack] = []
+@export var inventory_capacity := 4
+@export var consumable_slots: Array[ConsumableData] = [null, null]
 @export var class_resources: Array[ResourcePoolState] = []
 @export var ranger_element_inventory: Dictionary = {}
 @export var extra_ap_bonus: int = 0
@@ -48,7 +51,6 @@ class_name CharacterState
 @export var damage_reduction: int = 0
 const UNARMED_BASE_DAMAGE := 1
 const UNARMED_ATTACK_RANGE := 1
-const INVENTORY_LIMIT := 20
 const MAX_HEALTH_PER_STRENGTH := 3
 const HEALTH_GROWTH_PER_STRENGTH_LEVEL := 1
 

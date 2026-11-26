@@ -8,6 +8,7 @@ script = ExtResource("2")
 script = ExtResource("1")
 card_id = &"enemy_047"
 card_name = "退射"
+card_tags = 4
 description = "远程。进行1次武器打击，然后移动至2格内的目标位置。"
 card_text = "远程。进行1次武器打击，然后移动至2格内的目标位置。"
 resolution_rules = "先选择打击目标再选择落点，可选择原格；全部选择完成后支付2 AP。整次攻击及派生结算后，从当前位置重新检查到原定落点最多2步的可通行路径，无路则留在原地，已完成攻击不回滚。"

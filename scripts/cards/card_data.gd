@@ -32,7 +32,7 @@ const MUTATION_FIELD_LABELS: Dictionary = {
 @export_enum("中立", "战士", "法师", "游侠", "德鲁伊", "术士") var card_class: int = CardEnums.CardClass.NEUTRAL
 @export var allowed_classes: PackedInt32Array = []
 @export_enum("攻击", "技能", "附魔", "诅咒") var card_type: int = CardEnums.CardType.SKILL
-@export_flags("Physical", "Magical") var card_tags: int = 0
+@export_flags("Physical", "Magical", "移动", "转移", "冲锋") var card_tags: int = 0
 @export_flags("Fire", "Water", "Earth", "Air") var element_tags: int = 0
 @export_enum("力量", "敏捷", "智力", "武器") var damage_type: int = CardEnums.DamageType.STRENGTH
 @export_enum("无需目标", "单体", "多目标", "指定范围", "自身", "全体") var target_type: int = CardEnums.TargetType.NONE
@@ -43,7 +43,7 @@ const MUTATION_FIELD_LABELS: Dictionary = {
 @export_range(0, 12, 1) var card_range: int = 2
 @export var can_target_battle_objects: bool = false
 @export var effect: CardEffect
-@export_enum("不限", "近战", "远程") var attack_mode: int = CardEnums.AttackMode.UNRESTRICTED
+@export_enum("不限", "近战", "远程", "投掷") var attack_mode: int = CardEnums.AttackMode.UNRESTRICTED
 
 @export_group("Mutation")
 @export var mutation_fields: PackedStringArray = []
@@ -60,6 +60,7 @@ var bound_curse_instance: CurseInstance
 @export var is_druid_dual_card: bool = false
 @export var allow_upright_play: bool = true
 @export var allow_inverted_play: bool = true
+@export_flags("移动:4", "转移:8", "冲锋:16") var inverted_movement_tags: int = 0
 @export var inverted_name: String = ""
 @export_multiline var inverted_description: String = ""
 @export_multiline var inverted_card_text: String = ""
@@ -104,7 +105,9 @@ func get_printed_elements() -> Array[int]:
 
 func can_play(context: Dictionary = {}) -> bool:
 	var user := context.get("user") as BattleUnitState
-	if user != null and attack_mode != CardEnums.AttackMode.UNRESTRICTED and not AttackComponentRules.resolve(user, self, context).ok:
+	if is_movement_blocked_for(user):
+		return false
+	if user != null and AttackComponentRules.requires_usable_component(self) and not AttackComponentRules.resolve(user, self, context).ok:
 		return false
 	if effect == null:
 		return true
@@ -118,6 +121,17 @@ func can_pay_play_cost(context: Dictionary = {}) -> bool:
 
 func pay_play_cost(context: Dictionary = {}) -> bool:
 	return effect == null or effect.pay_play_cost(context)
+
+
+func get_movement_kind(context: Dictionary = {}) -> StringName:
+	var tags := get_card_tags(context)
+	if tags & CardEnums.CardTag.CHARGE:
+		return &"charge"
+	if tags & CardEnums.CardTag.TRANSFER:
+		return &"transfer"
+	if tags & CardEnums.CardTag.MOVE:
+		return &"path"
+	return &""
 
 
 func get_valid_targets(context: Dictionary = {}) -> Array:
@@ -395,8 +409,19 @@ func get_mutation_label() -> String:
 	return "畸变~%s" % "、".join(labels)
 
 
-func has_card_tag(tag: int) -> bool:
-	return (card_tags & tag) != 0
+func get_card_tags(context: Dictionary = {}) -> int:
+	if is_druid_dual_card and _is_inverted_context(context):
+		return (card_tags & ~CardEnums.MOVEMENT_TAGS) | inverted_movement_tags
+	return card_tags
+
+
+func has_card_tag(tag: int, context: Dictionary = {}) -> bool:
+	return (get_card_tags(context) & tag) != 0
+
+
+## 定身限制打出整张带移动标签的当前牌面，包括零步落点和余势。
+func is_movement_blocked_for(user: BattleUnitState) -> bool:
+	return user != null and has_card_tag(CardEnums.MOVEMENT_TAGS, {"user": user}) and not user.can_start_voluntary_movement()
 
 
 func is_physical_attack() -> bool:
@@ -504,7 +529,7 @@ func get_play_timing_label() -> String:
 
 func resolve_equipment_slot(context: Dictionary = {}) -> String:
 	var user := context.get("user") as BattleUnitState
-	if user != null and (attack_mode != CardEnums.AttackMode.UNRESTRICTED or (effect != null and effect.uses_weapon_target_geometry(context))):
+	if user != null and (AttackComponentRules.requires_usable_component(self) or (effect != null and effect.uses_weapon_target_geometry(context))):
 		var resolved := AttackComponentRules.resolve(user, self, context)
 		return resolved.slot if resolved.ok else "__invalid_component"
 	var equipment_slot := str(context.get("equipment_slot", ""))

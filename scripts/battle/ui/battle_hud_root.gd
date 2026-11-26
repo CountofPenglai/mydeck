@@ -318,7 +318,7 @@ func _card_context(card: CardData) -> Dictionary:
 			or controller.can_use_druid_twin_spell_entry(unit, card)
 		context["playable"] = playable
 		if not playable:
-			context["unavailable_reason"] = "当前条件不满足，无法打出"
+			context["unavailable_reason"] = "定身期间无法使用此牌" if card.is_movement_blocked_for(unit) else "当前条件不满足，无法打出"
 	return context
 
 
@@ -424,13 +424,14 @@ func _on_equipment_detail_selected(equipment: EquipmentData, unit: BattleUnitSta
 func _on_class_action_pressed(action_id: StringName, unit: BattleUnitState) -> void:
 	if battle_scene == null:
 		return
+	if str(action_id).begins_with("consumable_"):
+		battle_scene._on_consumable_pressed(unit, int(str(action_id).trim_prefix("consumable_")))
+		return
 	match action_id:
 		&"druid_transform":
 			battle_scene._on_druid_prepare_transform_pressed(unit)
 		&"druid_untransform":
 			battle_scene._on_druid_prepare_untransform_pressed(unit)
-		&"ranger_blend":
-			battle_scene._show_ranger_blend_popup(unit)
 
 
 func _on_detail_lock_changed(_locked: bool) -> void:

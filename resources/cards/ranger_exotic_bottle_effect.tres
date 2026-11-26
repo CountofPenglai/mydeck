@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1_effect")
 target_range = 4
-center_base_damage = 8
-adjacent_base_damage = 4
+center_base_damage = 10
+adjacent_base_damage = 6

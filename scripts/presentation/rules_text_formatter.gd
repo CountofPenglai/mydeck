@@ -20,7 +20,7 @@ static func card_sections(card: CardData, context: Dictionary = {}) -> Dictionar
 	if card == null:
 		return {"facts": "", "body": "", "runtime": ""}
 	var facts := _card_header(card, context)
-	var tags := _card_tag_line(card)
+	var tags := _card_tag_line(card, context)
 	if not tags.is_empty():
 		facts += "\n" + tags
 	var body := card.get_description_for_context(context).strip_edges()
@@ -204,7 +204,7 @@ static func _format_dual_card(card: CardData) -> String:
 
 static func _format_card_orientation(card: CardData, context: Dictionary) -> String:
 	var lines := PackedStringArray([_card_header(card, context)])
-	var tags := _card_tag_line(card)
+	var tags := _card_tag_line(card, context)
 	if not tags.is_empty():
 		lines.append(tags)
 	var body := card.get_description_for_context(context).strip_edges()
@@ -251,11 +251,18 @@ static func _card_range_label(card: CardData, context: Dictionary, target_type: 
 	return "武器范围 %s%d" % ["+" if modifier > 0 else "", modifier]
 
 
-static func _card_tag_line(card: CardData) -> String:
+static func _card_tag_line(card: CardData, context: Dictionary) -> String:
 	var tags := PackedStringArray()
-	if (card.card_tags & CardEnums.CardTag.PHYSICAL) != 0:
+	var face_tags := card.get_card_tags(context)
+	if face_tags & CardEnums.CardTag.MOVE:
+		tags.append("移动")
+	if face_tags & CardEnums.CardTag.TRANSFER:
+		tags.append("转移")
+	if face_tags & CardEnums.CardTag.CHARGE:
+		tags.append("冲锋")
+	if (face_tags & CardEnums.CardTag.PHYSICAL) != 0:
 		tags.append("物理")
-	if (card.card_tags & CardEnums.CardTag.MAGICAL) != 0:
+	if (face_tags & CardEnums.CardTag.MAGICAL) != 0:
 		tags.append("魔法")
 	if (card.element_tags & CardEnums.ElementTag.FIRE) != 0:
 		tags.append("火")

@@ -45,6 +45,11 @@ var pending_next_card_damage_bonus: int = 0
 var active_card_damage_bonuses: Dictionary = {}
 var pending_next_attack_damage_bonus: int = 0
 var pending_next_strike_damage_bonus := 0
+var pending_weapon_action_bonus := 0
+var pending_turn_weapon_action_bonus := 0
+var pending_melee_action_bonus := 0
+var pending_wolf_action_bonus := 0
+var reserved_weapon_action_bonuses: Dictionary = {}
 var active_attack_lifesteal_cards: Dictionary = {}
 var turn_serial: int = 0
 var block_lost_rounds: Dictionary = {}
@@ -97,6 +102,11 @@ func setup_player(id: int, state: CharacterState, default_token_radius: float) -
 	active_card_damage_bonuses.clear()
 	pending_next_attack_damage_bonus = 0
 	pending_next_strike_damage_bonus = 0
+	pending_weapon_action_bonus = 0
+	pending_turn_weapon_action_bonus = 0
+	pending_melee_action_bonus = 0
+	pending_wolf_action_bonus = 0
+	reserved_weapon_action_bonuses.clear()
 	active_attack_lifesteal_cards.clear()
 	turn_serial = 0
 	block_lost_rounds.clear()
@@ -129,6 +139,11 @@ func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> voi
 	active_card_damage_bonuses.clear()
 	pending_next_attack_damage_bonus = 0
 	pending_next_strike_damage_bonus = 0
+	pending_weapon_action_bonus = 0
+	pending_turn_weapon_action_bonus = 0
+	pending_melee_action_bonus = 0
+	pending_wolf_action_bonus = 0
+	reserved_weapon_action_bonuses.clear()
 	active_attack_lifesteal_cards.clear()
 	turn_serial = 0
 	block_lost_rounds.clear()
@@ -335,7 +350,6 @@ func enter_stealth() -> bool:
 		return false
 	ranger_state.stealth_active = true
 	ranger_state.stealth_expires_turn_serial = turn_serial + 1
-	ranger_state.refresh_blend_opportunity()
 	_notify_all_equipment_runtime_effects("on_ranger_stealth_entered", [], _with_unit_context({
 		"controller": battle_controller,
 	}))
@@ -355,14 +369,6 @@ func leave_stealth() -> bool:
 
 func is_stealthed() -> bool:
 	return ranger_state.stealth_active
-
-
-func collect_ranger_element(element: int, amount: int = 1) -> int:
-	if not is_ranger():
-		return 0
-	var added := ranger_state.add_element(element, amount)
-	sync_ranger_element_inventory()
-	return added
 
 
 func sync_ranger_element_inventory() -> void:
@@ -2105,8 +2111,7 @@ func notify_after_heal_received(context: Dictionary = {}) -> void:
 
 func notify_after_strike(context: Dictionary = {}) -> void:
 	var event_context := _with_unit_context(context)
-	if is_ranger():
-		ranger_state.record_strike(event_context)
+	ranger_state.record_strike(event_context)
 	_notify_status_effects("on_after_strike", [], event_context)
 	_notify_zone_card_effects("on_zone_owner_after_strike", [], event_context)
 	_notify_equipment_effects("on_after_strike", [], event_context)
@@ -2147,36 +2152,8 @@ func notify_ranger_combo_milestone(threshold: int, context: Dictionary = {}) -> 
 	_notify_equipment_effects("on_ranger_combo_milestone", [threshold], _with_unit_context(context))
 
 
-func notify_ranger_elements_collected(added: int, context: Dictionary = {}) -> void:
-	_notify_equipment_effects("on_ranger_elements_collected", [added], _with_unit_context(context))
-
-
-func notify_ranger_payload_completed(context: Dictionary = {}) -> void:
-	_notify_equipment_effects("on_ranger_payload_completed", [], _with_unit_context(context))
-
-
-func consume_equipment_preloaded_payload(context: Dictionary = {}) -> int:
-	for entry in _get_equipment_effect_entries():
-		var effect := entry.get("effect") as EquipmentEffect
-		if effect == null:
-			continue
-		var payload := effect.consume_preloaded_payload_after_strike(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, context)
-		if payload != BattleSurfaceState.Element.NONE:
-			return payload
-	return BattleSurfaceState.Element.NONE
-
-
 func notify_equipment_battle_started(context: Dictionary = {}) -> void:
 	_notify_equipment_effects("on_battle_started", [], _with_unit_context(context))
-
-
-func modify_ranger_element_collection(current_amount: int, context: Dictionary = {}) -> int:
-	var result := current_amount
-	for entry in _get_equipment_effect_entries():
-		var effect := entry.get("effect") as EquipmentEffect
-		if effect != null:
-			result = effect.modify_ranger_element_collection(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, result, context)
-	return maxi(0, result)
 
 
 func modify_ranger_ambush_multiplier(current_multiplier: float, context: Dictionary = {}) -> float:
@@ -2948,7 +2925,39 @@ func can_receive_healing() -> bool:
 	return can_receive_pending_effects()
 
 
-func reserve_weapon_strike(context: Dictionary) -> void:
+func add_next_weapon_action_damage_bonus(amount: int, melee_only: bool = false) -> void:
+	if melee_only:
+		pending_melee_action_bonus += maxi(0, amount)
+	else:
+		pending_weapon_action_bonus += maxi(0, amount)
+
+
+func add_turn_weapon_action_damage_bonus(amount: int) -> void:
+	pending_turn_weapon_action_bonus += maxi(0, amount)
+
+
+func finish_weapon_action_bonus(action_id: int) -> void:
+	reserved_weapon_action_bonuses.erase(action_id)
+
+
+func notify_equipment_event(method_name: String, context: Dictionary = {}) -> void:
+	_notify_equipment_effects(method_name, [], _with_unit_context(context))
+
+
+func reserve_weapon_strike(context: Dictionary, range_type: int) -> void:
+	var action_id := int(context.get("attack_action_id", 0))
+	var reserved: Dictionary = reserved_weapon_action_bonuses.get(action_id, {})
+	if not reserved.has("any"):
+		reserved["any"] = pending_weapon_action_bonus + pending_turn_weapon_action_bonus
+		pending_weapon_action_bonus = 0
+		pending_turn_weapon_action_bonus = 0
+	var melee := range_type == EquipmentData.WeaponRangeType.MELEE
+	if melee and not reserved.has("melee"):
+		reserved["melee"] = pending_melee_action_bonus + pending_wolf_action_bonus
+		pending_melee_action_bonus = 0
+		pending_wolf_action_bonus = 0
+	reserved_weapon_action_bonuses[action_id] = reserved
+	context["weapon_action_damage_bonus"] = int(reserved.get("any", 0)) + (int(reserved.get("melee", 0)) if melee else 0)
 	context["next_strike_damage_bonus"] = pending_next_strike_damage_bonus
 	pending_next_strike_damage_bonus = 0
 	for entry in _get_equipment_effect_entries():
@@ -2973,6 +2982,12 @@ func gain_next_strike_damage_bonus(amount: int) -> void:
 
 func _apply_next_strike_bonus(profile: StrikeProfile, context: Dictionary) -> void:
 	var bonus := int(context.get("next_strike_damage_bonus", pending_next_strike_damage_bonus))
+	if context.has("weapon_action_damage_bonus"):
+		bonus += int(context.weapon_action_damage_bonus)
+	else:
+		bonus += pending_weapon_action_bonus + pending_turn_weapon_action_bonus
+		if profile.primary_range_type == EquipmentData.WeaponRangeType.MELEE:
+			bonus += pending_melee_action_bonus + pending_wolf_action_bonus
 	profile.primary_damage_bonus += bonus
 	if profile.add_offhand:
 		profile.offhand_damage_bonus += bonus

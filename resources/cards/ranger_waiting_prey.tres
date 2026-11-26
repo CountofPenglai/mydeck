@@ -6,13 +6,13 @@
 script = ExtResource("1")
 card_id = &"ranger_023"
 card_name = "守候猎物"
-description = "选择 1 个公开的敌人意图。使其 AP 预算 -1，然后获得实际减少的 AP。"
-card_text = "选择 1 个公开的敌人意图。使其 AP 预算 -1，然后获得实际减少的 AP。"
-resolution_rules = "可选择任意敌人的主意图或备用意图；已锁定、预算为 0 或不可削减的意图不能选择。选择取消或结算前计划替换时不支付 AP。"
+description = "选择范围3内的1个空格，再选择距该格至多2格的另一个空格，在两格之间放置1条【绊索陷阱】。"
+card_text = "选择范围3内的1个空格，再选择距该格至多2格的另一个空格，在两格之间放置1条【绊索陷阱】。"
+resolution_rules = "首名穿越绊索的敌人受到5加智力伤害加值的伤害，中断移动并定身至其自身回合结束。"
 artwork = ExtResource("2")
 rarity = 0
 card_class = 3
 card_type = 1
-target_type = 0
+target_type = 3
 ap_cost = 1
 effect = ExtResource("3")

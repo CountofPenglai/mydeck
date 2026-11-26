@@ -166,4 +166,4 @@ func _check_finisher_chain() -> void:
 	_expect(f.c.play_card(f.u, card, [], {"equipment_slot": "weapon"}, CardEnums.CardPlayMode.MOMENTUM), "integrated whirlwind accepted")
 	_expect(probe.during_stance and f.u.get_current_health() == 3 and not f.u.is_death_confirmed(), "nested strike healing completes while stance retained")
 	_expect(probe.completion == {"stance": false, "ap": 9, "stun": 6, "hp": 3}, "finisher and refund precede AP completion")
-	_expect(stun.stacks == 4 and not f.c.is_resolving_actions(), "only actual two AP decay stun after full chain")
+	_expect(stun.stacks == 6 and not f.c.is_resolving_actions(), "stun remains after the full chain")

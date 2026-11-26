@@ -244,8 +244,7 @@ func _play_cripple(user: BattleUnitState, depth: int, controller: BattleControll
 	stun.stacks = 4
 	user.add_status(stun)
 	var destination: Vector2i = targets[0] if targets.size() == 1 and targets[0] is Vector2i else user.cell
-	if controller.map_data.is_valid_cell(destination) and controller.targeting.is_unit_cell_clear(user, destination, false):
-		user.set_hex_cell(destination, controller.map_data)
+	controller.apply_transfer_to_cell(user, destination, "跛行之业", false, false)
 	user.current_ap += 2 + depth
 	controller.state_changed.emit()
 

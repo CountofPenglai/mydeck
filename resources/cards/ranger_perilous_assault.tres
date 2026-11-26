@@ -1,23 +1,21 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_perilous_assault.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_perilous_assault_effect.tres" id="3"]
-[ext_resource type="Resource" path="res://resources/cards/ranger_perilous_assault_combo_condition.tres" id="4"]
 [resource]
 script = ExtResource("1")
 card_id = &"ranger_015"
 card_name = "险步突袭"
-description = "连击：选择并弃置 1 张其他手牌。使用近战配件进行1次武器打击。"
-card_text = "连击：选择并弃置 1 张其他手牌。使用近战配件进行1次武器打击。"
-resolution_rules = "固定使用近战配件及其实际射程。普通模式支付2 AP，不弃牌。连击模式选择并弃置1张其他手牌，不支付卡牌AP费用；取消选择不扣费、不弃牌，可改用普通模式。连击完成后增加连击计数。"
+description = "近战。进行1次武器打击。若你的连击计数不低于5，本次打击获得+2伤害加值。若你的手牌不多于3张，本次打击再获得+2伤害加值。"
+card_text = "近战。进行1次武器打击。若你的连击计数不低于5，本次打击获得+2伤害加值。若你的手牌不多于3张，本次打击再获得+2伤害加值。"
+resolution_rules = "出牌前检查连击与手牌数，手牌包含本牌。"
 artwork = ExtResource("2")
 rarity = 4
 card_class = 3
 card_type = 0
+attack_mode = 1
 card_tags = 1
 damage_type = 3
 target_type = 1
 ap_cost = 2
 effect = ExtResource("3")
-has_combo = true
-combo_conditions = [ExtResource("4")]

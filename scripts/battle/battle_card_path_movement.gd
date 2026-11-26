@@ -101,7 +101,10 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 			state.stopped = true
 			return
 	# 飞越不能落脚的格子是一次原子跨越，不在空隙／被占格触发站立地表。
+	var previous := unit.cell
 	unit.set_hex_cell(path[end], c.map_data)
 	result.steps += end - index + 1
 	state.index = end + 1
 	state.stopped = c.process_surface_entry(unit, unit.cell)
+	if c.trap_controller.on_unit_moved(unit, previous, unit.cell):
+		state.stopped = true

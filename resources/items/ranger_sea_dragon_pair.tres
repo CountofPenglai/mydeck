@@ -26,7 +26,7 @@ rarity = 1
 [resource]
 script = ExtResource("1_equipment")
 item_name = "潜鳞猎刀 / 海龙骨重弩"
-description = "本回合连击首次达到 4 时，若该连击牌刚以本组件完成近战武器打击且重弩仍在冷却，装备者进入潜行并立即结束重弩冷却；每回合限触发 1 次。"
+description = "每回合限一次：本回合进行过远程攻击且重弩冷却时，完成近战武器打击后进入潜行。真实入潜立即解除重弩冷却。"
 icon = ExtResource("3_icon")
 max_stack = 1
 base_damage = 2

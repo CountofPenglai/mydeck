@@ -24,10 +24,13 @@ func _test_resources() -> void:
 		if candidate.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:
 			room = candidate
 			break
-	run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "reward_ui", {"room_id": room.room_id})
+	var payload := AdventureBattleSetupService.create_payload(run, room, AdventureEnums.EncounterTier.WEAK)
+	run.begin_transaction(AdventureEnums.TransactionType.BATTLE, payload.battle_id, payload)
 	var gold_before := run.gold
 	var result := BattleResult.new()
 	result.victory = true
+	result.battle_id = payload.battle_id
+	result.battle_rng_after = payload.battle_rng_start
 	_check(session.resolve_pending_battle_result(result), "battle reward creation failed")
 	_check(run.gold == gold_before, "resource reward credited before being clicked")
 	var reward := run.adventure_flags.pending_reward as Dictionary
@@ -201,10 +204,10 @@ func _test_ui() -> void:
 	screen.candidate_buttons[str(entry.id)].pressed.emit()
 	_check((session.get_pending_reward().claimed_cards as Array).size() == 2, "second card cannot be selected")
 	_check(not session.claim_reward_candidate(str(reward.cards[2].id)), "card choice limit bypassed")
-	# A full inventory is disabled; another recipient remains usable.
+	# 背包已满时所有队员共享限制。腾出一格后才允许领取。
 	var full_hero := session.current_run.party[0]
 	full_hero.inventory.clear()
-	for index in range(CharacterState.INVENTORY_LIMIT):
+	for index in range(full_hero.inventory_capacity):
 		var item := InventoryStack.new()
 		item.item_data = load("res://resources/items/heavy_greatsword.tres")
 		full_hero.inventory.append(item)
@@ -213,6 +216,11 @@ func _test_ui() -> void:
 	_check(screen.receiver_buttons[full_hero.adventure_character_id].disabled, "full backpack can receive equipment")
 	_check(not session.claim_reward_candidate("lion_greatsword", full_hero.adventure_character_id), "service accepted a full backpack")
 	var receiver := session.current_run.party[1]
+	_check(screen.receiver_buttons[receiver.adventure_character_id].disabled, "changing hero bypassed shared capacity")
+	full_hero.ensure_adventure_instance_ids()
+	_check(session.discard_bag_item(full_hero.adventure_character_id, full_hero.inventory[0].stack_id), "could not free a slot during reward")
+	screen.show_equipment()
+	await _settle()
 	var inventory_before := receiver.get_inventory_item_count()
 	screen.receiver_buttons[receiver.adventure_character_id].pressed.emit()
 	_check(screen.view == "overview" and receiver.get_inventory_item_count() == inventory_before + 1, "equipment recipient does not claim and return")

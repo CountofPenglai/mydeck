@@ -2,6 +2,7 @@ extends CardEffect
 class_name RangerTriPhaseDissectionCardEffect
 
 const DAGGER_SLOT := "weapon"
+const DISSECTION_STATUS := preload("res://scripts/status/ranger_dissection_status.gd")
 
 @export_range(1, 9, 1) var strike_count: int = 3
 @export_range(0, 99, 1) var replacement_base_damage: int = 1
@@ -34,14 +35,24 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 
 
 func _resolve_strike(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, strike_index: int) -> void:
-	if not user.is_alive() or not target.is_alive():
+	if not user.is_alive():
 		controller.resolution_runner.timing.skip_current_interval()
 		return
-	controller.perform_strike_with_options(
+	controller.perform_unit_strike_with_options_and_after_effects(
 		user, target, card, 0, 1.0,
 		"三相解剖（%d/%d）" % [strike_index + 1, strike_count],
-		DAGGER_SLOT, {"primary_base_damage_override": replacement_base_damage}
+		DAGGER_SLOT, {"primary_base_damage_override": replacement_base_damage, "allow_pending_death_target": true},
+		Callable(self, "_apply_dissection").bind(target)
 	)
+
+
+func _apply_dissection(target: BattleUnitState) -> void:
+	var status := target.get_status("ranger_dissection")
+	if status == null:
+		status = DISSECTION_STATUS.new()
+		target.add_status(status)
+	else:
+		status.add_stacks(1)
 
 
 func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:

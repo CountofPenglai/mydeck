@@ -63,13 +63,13 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	controller.resolution_runner.enqueue_after_current_effect_queue(
 		Callable(self, "_resolve_teleport"),
 		[controller, user, landing],
-		"随风入野：传送"
+		"随风入野：转移"
 	)
 
 
 func _resolve_teleport(controller: BattleController, user: BattleUnitState, landing: Vector2i) -> void:
 	if _is_valid_landing(controller, user, landing):
-		controller.apply_card_movement_to_cell(user, landing, "随风入野")
+		controller.apply_transfer_to_cell(user, landing, "随风入野")
 
 
 func _is_valid_landing(controller: BattleController, user: BattleUnitState, cell: Vector2i) -> bool:

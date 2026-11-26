@@ -181,6 +181,8 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 
 
 func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
+	if battle_scene != null and battle_scene.input_mode == BattleScene.InputMode.CONSUMABLE_CELL:
+		queue_redraw()
 	if not _pointer_down:
 		_update_movement_hover(event.position)
 		return
@@ -353,6 +355,20 @@ func _draw_target_preview() -> void:
 			_draw_card_target_preview(preview)
 		BattleScene.InputMode.CARD_LANDING:
 			_draw_card_landing_preview(preview)
+		BattleScene.InputMode.CONSUMABLE_CELL:
+			_draw_consumable_preview()
+
+
+func _draw_consumable_preview() -> void:
+	var unit := controller.current_unit
+	if unit == null:
+		return
+	for cell in controller.map_data.get_cells_in_range(unit.cell, 3):
+		_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
+	var hovered := controller.map_data.map_to_cell(screen_to_map(get_local_mouse_position()))
+	if ConsumableBattleService.valid_target(controller, unit, hovered):
+		for cell in controller.map_data.get_cells_in_range(hovered, 1):
+			_draw_hex_cell(cell, Color(0.9, 0.35, 0.2, 0.25), Color(0.95, 0.55, 0.35, 0.8))
 
 
 func _ensure_movement_preview() -> bool:
@@ -603,7 +619,7 @@ func _draw_basic_attack_preview() -> void:
 func _draw_card_target_preview(preview: Dictionary) -> void:
 	var unit := controller.current_unit
 	var card: CardData = preview.get("pending_card") as CardData
-	if unit == null or card == null:
+	if unit == null or card == null or card.is_movement_blocked_for(unit):
 		return
 
 	var play_mode := int(preview.get("pending_play_mode", CardEnums.CardPlayMode.NORMAL))
@@ -669,7 +685,7 @@ func _draw_card_landing_preview(preview: Dictionary) -> void:
 	var unit := controller.current_unit
 	var card: CardData = preview.get("pending_card") as CardData
 	var target: BattleUnitState = preview.get("pending_unit_target") as BattleUnitState
-	if unit == null or card == null or target == null:
+	if unit == null or card == null or target == null or card.is_movement_blocked_for(unit):
 		return
 	var equipment_slot := str(preview.get("pending_equipment_slot", ""))
 	var play_mode := int(preview.get("pending_play_mode", CardEnums.CardPlayMode.NORMAL))
@@ -722,6 +738,10 @@ func _draw_battle_objects() -> void:
 		if battle_object == null or not battle_object.is_active():
 			continue
 		var center := map_to_screen(controller.map_data.cell_to_map(battle_object.cell))
+		if battle_object.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
+			draw_line(center, map_to_screen(controller.map_data.cell_to_map(battle_object.trap_endpoint)), Color(0.95, 0.72, 0.3), 3.0)
+		if battle_object.definition.kind in [BattleObjectDefinition.Kind.TRIPWIRE_TRAP, BattleObjectDefinition.Kind.SHOCK_TRAP]:
+			continue
 		var width := clampf(40.0 * view_zoom, 28.0, 60.0)
 		var bar_rect := Rect2(center + Vector2(-width * 0.5, 15.0), Vector2(width, 4.0))
 		draw_rect(bar_rect.grow(1), Color(0.05, 0.07, 0.07, 0.95))
@@ -794,7 +814,8 @@ func _draw_hex_cell(cell: Vector2i, fill: Color, stroke: Color) -> void:
 func _display_token_radius(unit: BattleUnitState) -> float:
 	# Keep portrait identity readable at the minimum supported viewport.
 	# Cell occupation and targeting continue to use the unit's actual geometry.
-	return maxf(unit.token_radius,20.0 / maxf(view_zoom,0.01))
+	var scale_factor := 1.35 if unit.get_status("consumable_giant") != null else (0.75 if unit.get_status("consumable_small") != null else 1.0)
+	return maxf(unit.token_radius,20.0 / maxf(view_zoom,0.01)) * scale_factor
 
 
 func _draw_screen_space_unit_labels() -> void:

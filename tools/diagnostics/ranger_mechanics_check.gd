@@ -55,9 +55,9 @@ func _ready() -> void:
 		return
 	_test_weapon_modes(ranger)
 	_test_attribute_damage_formula(ranger)
-	if ranger.character_state == null or ranger.character_state.deck.size() != 4 \
+	if ranger.character_state == null or ranger.character_state.deck.size() != 3 \
 			or ranger.character_state.get_deck_card_count() != 8:
-		_fail("RANGER_DIAG: default ranger deck is not the 3+2+2+1 starter set")
+		_fail("RANGER_DIAG: default ranger deck is not the 5+2+1 starter set")
 	if not controller.surface_state.get_readable_elements(Vector2i(4, 2)).has(BattleSurfaceState.Element.FIRE) \
 			or not controller.surface_state.get_readable_elements(Vector2i(7, 5)).has(BattleSurfaceState.Element.AIR):
 		_fail("RANGER_DIAG: sample map base elements were not loaded")
@@ -126,8 +126,8 @@ func _test_combo_bonus_cap(controller: BattleController, ranger: BattleUnitState
 	ranger.ranger_state.combo_points = 3
 	controller.gain_ranger_combo(ranger, 1)
 	var status := ranger.get_status("ranger_turn_damage_bonus")
-	if status == null or status.stacks != 2:
-		_fail("RANGER_DIAG: combo 4 damage bonus stacked more than once in one turn")
+	if status != null:
+		_fail("RANGER_DIAG: combo 4 still grants an intermediate bonus")
 
 
 func _test_turn_end_collection(controller: BattleController, ranger: BattleUnitState) -> void:
@@ -139,27 +139,24 @@ func _test_turn_end_collection(controller: BattleController, ranger: BattleUnitS
 		"diagnostic"
 	)
 	controller._resolve_ranger_turn_end(ranger)
-	if int(ranger.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) != 1:
-		_fail("RANGER_DIAG: ranger did not collect the element underfoot at turn end")
+	if int(ranger.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) != 0:
+		_fail("RANGER_DIAG: retired end-turn collection granted an element")
 	controller._resolve_ranger_turn_end(ranger)
-	if int(ranger.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) != 1:
-		_fail("RANGER_DIAG: turn-end collection ignored the per-source collection limit")
+	if int(ranger.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) != 0:
+		_fail("RANGER_DIAG: repeated turn end granted an element")
 
 
 func _test_element_inventory(controller: BattleController, ranger: BattleUnitState) -> void:
 	ranger.ranger_state.element_inventory.clear()
-	ranger.collect_ranger_element(BattleSurfaceState.Element.FIRE, 1)
-	ranger.collect_ranger_element(BattleSurfaceState.Element.WATER, 1)
-	ranger.collect_ranger_element(BattleSurfaceState.Element.EARTH, 3)
+	ranger.ranger_state.add_element(BattleSurfaceState.Element.FIRE, 1)
+	ranger.ranger_state.add_element(BattleSurfaceState.Element.WATER, 1)
+	ranger.ranger_state.add_element(BattleSurfaceState.Element.EARTH, 3)
 	if ranger.ranger_state.get_element_total() != 5:
 		_fail("RANGER_DIAG: element inventory cap setup failed")
-	if ranger.collect_ranger_element(BattleSurfaceState.Element.AIR, 1) != 0:
+	if ranger.ranger_state.add_element(BattleSurfaceState.Element.AIR, 1) != 0:
 		_fail("RANGER_DIAG: element inventory exceeded cap 5")
-	controller.enter_ranger_stealth(ranger, "diagnostic")
-	if not controller.prepare_ranger_blend(ranger, BattleSurfaceState.Element.STEAM, "weapon"):
-		_fail("RANGER_DIAG: failed to prepare payable stealth blend")
-	if ranger.ranger_state.prepared_blend != BattleSurfaceState.Element.STEAM:
-		_fail("RANGER_DIAG: prepared blend state missing")
+	if controller.has_method("prepare_ranger_blend"):
+		_fail("RANGER_DIAG: obsolete battle brewing entry remains")
 
 
 func _test_concealment(controller: BattleController, ranger: BattleUnitState) -> void:

@@ -13,7 +13,6 @@ const RangerMoveSurchargeStatus = preload("res://scripts/status/ranger_move_surc
 const RangerBurnStatus = preload("res://scripts/status/ranger_burn_status.gd")
 const RangerBlindStatus = preload("res://scripts/status/ranger_blind_status.gd")
 const RangerCombatState = preload("res://scripts/ranger/ranger_combat_state.gd")
-const RangerSurfaceElementCollector = preload("res://scripts/ranger/ranger_surface_element_collector.gd")
 const DruidTurnRules = preload("res://scripts/druid/druid_turn_rules.gd")
 const DruidTwinSpellService = preload("res://scripts/druid/druid_twin_spell_service.gd")
 const DruidElementRules = preload("res://scripts/druid/druid_element_rules.gd")
@@ -23,6 +22,7 @@ const CurseCatalog = preload("res://scripts/curses/curse_catalog.gd")
 const EnemyIntentInterferenceService = preload("res://scripts/enemies/enemy_intent_interference_service.gd")
 const EquipmentActionPayment = preload("res://scripts/items/equipment_action_payment.gd")
 const BattleTrapController = preload("res://scripts/battle/battle_trap_controller.gd")
+const BattleForcedMovement = preload("res://scripts/battle/battle_forced_movement.gd")
 
 signal log_message(message: String)
 signal state_changed
@@ -298,6 +298,7 @@ func _create_runtime_character_state(template: CharacterState) -> CharacterState
 
 	state.ensure_initialized()
 	state.reset_class_resources()
+	state.consumable_slots = template.consumable_slots.duplicate()
 	state.current_health = clampi(template.current_health, 0, state.get_max_health())
 	return state
 
@@ -653,6 +654,8 @@ func _finish_turn_end_action(unit: BattleUnitState) -> void:
 
 
 func _advance_after_turn_end_action(unit: BattleUnitState) -> void:
+	if unit != null:
+		unit.pending_turn_weapon_action_bonus = 0
 	if unit != null and unit.faction == BattleUnitState.Faction.ENEMY:
 		_lock_enemy_intent(unit)
 	if current_unit == unit:
@@ -772,6 +775,8 @@ func play_card(user: BattleUnitState, card: CardData, targets: Array, strike_con
 	if context == null:
 		return false
 
+	context.extra["ranger_preplay_combo"] = user.ranger_state.combo_points
+	context.extra["ranger_preplay_hand_size"] = user.hand.size()
 	var frame := BattleCardFrame.create(user, card, targets, context)
 	var priority := card.effect.effect_priority if card.effect != null else 0
 	var card_instance_id := card.get_instance_id()
@@ -1135,12 +1140,11 @@ func _finish_card_play_frame(frame: BattleCardFrame) -> void:
 	_notify_opponents_card_completed(frame.user, frame.card)
 	if frame.user.is_ranger():
 		frame.user.ranger_state.cards_played_this_turn += 1
-		if frame.context.play_mode == CardEnums.CardPlayMode.COMBO and frame.card.is_available_to_class(CardEnums.CardClass.RANGER):
-			gain_ranger_combo(frame.user, 1, {
-				"card": frame.card,
-				"play_mode": frame.context.play_mode,
-				"equipment_slot": frame.context.equipment_slot,
-			})
+		gain_ranger_combo(frame.user, 1, {
+			"card": frame.card,
+			"play_mode": frame.context.play_mode,
+			"equipment_slot": frame.context.equipment_slot,
+		})
 		frame.user.ranger_state.combo_window_open = true
 		_resolve_ranger_no_place_recall(frame.user)
 	_emit_log("%s 打出 %s，消耗 %d AP。" % [frame.user.get_display_name(), frame.card.card_name, actual_ap_cost])
@@ -1231,6 +1235,10 @@ func _snapshot_card_payment_state(user: BattleUnitState) -> Dictionary:
 		"pending_next_card_damage_bonus": user.pending_next_card_damage_bonus,
 		"active_card_damage_bonuses": user.active_card_damage_bonuses.duplicate(true),
 		"pending_next_attack_damage_bonus": user.pending_next_attack_damage_bonus,
+		"pending_weapon_action_bonus": user.pending_weapon_action_bonus,
+		"pending_melee_action_bonus": user.pending_melee_action_bonus,
+		"pending_wolf_action_bonus": user.pending_wolf_action_bonus,
+		"reserved_weapon_action_bonuses": user.reserved_weapon_action_bonuses.duplicate(true),
 		"active_attack_lifesteal_cards": user.active_attack_lifesteal_cards.duplicate(true),
 		"distortion_state": user.distortion_state.snapshot(),
 		"statuses": _duplicate_resources(user.statuses),
@@ -1239,8 +1247,6 @@ func _snapshot_card_payment_state(user: BattleUnitState) -> Dictionary:
 		"druid_state": user.druid_state.snapshot(),
 		"druid_max_health_loss": user.druid_max_health_loss,
 		"ranger_elements": user.ranger_state.element_inventory.duplicate(true),
-		"ranger_prepared_blend": user.ranger_state.prepared_blend,
-		"ranger_prepared_weapon_slot": user.ranger_state.prepared_weapon_slot,
 		"mage_state": user.mage_state.snapshot(),
 		"warlock_state": user.warlock_state.snapshot(),
 		"mage_infusion_state": mage_infusion_state.snapshot(),
@@ -1289,6 +1295,10 @@ func _restore_card_payment_state(user: BattleUnitState, snapshot: Dictionary) ->
 	user.pending_next_card_damage_bonus = int(snapshot.get("pending_next_card_damage_bonus", 0))
 	user.active_card_damage_bonuses = (snapshot.get("active_card_damage_bonuses", {}) as Dictionary).duplicate(true)
 	user.pending_next_attack_damage_bonus = int(snapshot.get("pending_next_attack_damage_bonus", 0))
+	user.pending_weapon_action_bonus = int(snapshot.get("pending_weapon_action_bonus", 0))
+	user.pending_melee_action_bonus = int(snapshot.get("pending_melee_action_bonus", 0))
+	user.pending_wolf_action_bonus = int(snapshot.get("pending_wolf_action_bonus", 0))
+	user.reserved_weapon_action_bonuses = (snapshot.get("reserved_weapon_action_bonuses", {}) as Dictionary).duplicate(true)
 	user.active_attack_lifesteal_cards = (snapshot.get("active_attack_lifesteal_cards", {}) as Dictionary).duplicate(true)
 	user.distortion_state.restore(snapshot.get("distortion_state", {}) as Dictionary)
 	var status_snapshot: Array = snapshot.get("statuses", []) as Array
@@ -1298,8 +1308,6 @@ func _restore_card_payment_state(user: BattleUnitState, snapshot: Dictionary) ->
 	user.druid_state.restore(snapshot.get("druid_state", {}) as Dictionary)
 	user.druid_max_health_loss = int(snapshot.get("druid_max_health_loss", user.druid_max_health_loss))
 	user.ranger_state.element_inventory = (snapshot.get("ranger_elements", {}) as Dictionary).duplicate(true)
-	user.ranger_state.prepared_blend = int(snapshot.get("ranger_prepared_blend", user.ranger_state.prepared_blend))
-	user.ranger_state.prepared_weapon_slot = str(snapshot.get("ranger_prepared_weapon_slot", user.ranger_state.prepared_weapon_slot))
 	user.mage_state.restore(snapshot.get("mage_state", {}) as Dictionary)
 	user.warlock_state.restore(snapshot.get("warlock_state", {}) as Dictionary)
 	mage_infusion_state.restore(snapshot.get("mage_infusion_state", {}) as Dictionary)
@@ -1569,7 +1577,7 @@ func can_play_card_with_mode(user: BattleUnitState, card: CardData, play_mode: i
 
 
 func can_preview_card_targets(user: BattleUnitState, card: CardData, targets: Array, equipment_slot: String = "", play_mode: int = CardEnums.CardPlayMode.NORMAL, extra_context: Dictionary = {}) -> bool:
-	if card == null or not _can_submit_turn_action(user, "选择目标", false):
+	if card == null or card.is_movement_blocked_for(user) or not _can_submit_turn_action(user, "选择目标", false):
 		return false
 
 	if not _targets_are_valid(user, card, targets, false, equipment_slot, play_mode, extra_context):
@@ -1723,9 +1731,7 @@ func _card_supports_play_mode_for_user(user: BattleUnitState, card: CardData, pl
 		return false
 	if not user.is_ranger():
 		return card.supports_play_mode(play_mode)
-	if not user.ranger_state.combo_window_open:
-		return false
-	return card.supports_play_mode(play_mode) or user.ranger_state.universal_combo_ready
+	return card.supports_play_mode(play_mode) or (user.ranger_state.combo_window_open and user.ranger_state.universal_combo_ready)
 
 
 func _is_ranger_universal_combo(user: BattleUnitState, play_mode: int) -> bool:
@@ -1934,19 +1940,23 @@ func _get_blocked_movement_cells(unit: BattleUnitState) -> Dictionary:
 	return blocked
 
 
-func apply_card_movement_to_cell(unit: BattleUnitState, cell: Vector2i, label: String = "卡牌移动") -> bool:
+func apply_transfer_to_cell(unit: BattleUnitState, cell: Vector2i, label: String = "转移", require_voluntary: bool = true, notify_movement: bool = true) -> bool:
 	if phase != Phase.BATTLE or unit == null or not unit.is_alive():
 		return false
 	if not _is_cell_valid_for_unit(unit, cell, false):
 		return false
-	if not unit.can_start_voluntary_movement():
+	if require_voluntary and not unit.can_start_voluntary_movement():
+		return false
+	if cell == unit.cell:
 		return false
 
 	var start_cell := unit.cell
 	unit.set_hex_cell(cell, map_data)
 	if not unit.is_flying():
 		process_surface_entry(unit, cell)
-	_complete_card_movement(unit, start_cell, label)
+	trap_controller.on_unit_moved(unit, start_cell, cell, false)
+	if notify_movement:
+		_complete_card_movement(unit, start_cell, label, -1, &"transfer")
 	return true
 
 
@@ -1971,7 +1981,7 @@ func apply_card_path_movement_to_cell(
 	return bool(BattleCardPathMovement.execute(self, unit, path, label).get("started", false))
 
 
-func _complete_card_movement(unit: BattleUnitState, start_cell: Vector2i, label: String, actual_steps: int = -1) -> void:
+func _complete_card_movement(unit: BattleUnitState, start_cell: Vector2i, label: String, actual_steps: int = -1, movement_kind: StringName = &"path") -> void:
 	_notify_opponents_movement_completed(unit)
 	unit.notify_movement_completed({
 		"controller": self,
@@ -1980,6 +1990,7 @@ func _complete_card_movement(unit: BattleUnitState, start_cell: Vector2i, label:
 		"distance": actual_steps if actual_steps >= 0 else BattleHexGrid.distance(start_cell, unit.cell),
 		"forced": false,
 		"card_movement": true,
+		"movement_kind": movement_kind,
 	})
 	_emit_log("%s 移动到格 (%d, %d)（%s）。" % [unit.get_display_name(), unit.cell.x, unit.cell.y, label])
 	state_changed.emit()
@@ -2237,7 +2248,7 @@ func use_druid_twin_spell_entry(unit: BattleUnitState, card: CardData) -> bool:
 
 
 func _resolve_druid_twin_spell_entry(unit: BattleUnitState, card: CardData) -> void:
-	if unit == null or card == null or not unit.has_card_in_hand(card) or card.get_twin_spell_face() < 0:
+	if not druid_twin_spell_service.is_entry_available(unit, card):
 		return
 	var candidates := druid_twin_spell_service.get_candidates(unit, card)
 	if candidates.is_empty():
@@ -2590,10 +2601,7 @@ func gain_ranger_combo(unit: BattleUnitState, amount: int, context: Dictionary =
 	var current: int = unit.ranger_state.combo_points
 	for _point in range(amount):
 		current += 1
-		if current == 2 or current == 4 or current == 6 or current == 8:
-			_queue_ranger_combo_reward(unit, current)
-			unit.notify_ranger_combo_milestone(current, context.merged({"controller": self}))
-		elif current >= 10:
+		if current >= 10:
 			_queue_ranger_combo_reward(unit, 10)
 			unit.notify_ranger_combo_milestone(10, context.merged({"controller": self}))
 			current -= 10
@@ -2606,93 +2614,6 @@ func gain_ranger_combo(unit: BattleUnitState, amount: int, context: Dictionary =
 func _close_ranger_combo_window(unit: BattleUnitState) -> void:
 	if unit != null and unit.is_ranger():
 		unit.ranger_state.combo_window_open = false
-
-
-func collect_surface_elements(unit: BattleUnitState, cell: Vector2i, label: String = "采集", context: Dictionary = {}) -> int:
-	var result := RangerSurfaceElementCollector.collect(self, unit, [cell], label, context, true)
-	return int(result.get("total", 0))
-
-
-func collect_ranger_temporary_batch(unit: BattleUnitState, cells: Array[Vector2i], label: String = "异域爆瓶", context: Dictionary = {}) -> Dictionary:
-	return RangerSurfaceElementCollector.collect(self, unit, cells, label, context, false)
-
-
-func can_prepare_ranger_blend(unit: BattleUnitState) -> bool:
-	if phase != Phase.BATTLE or turn_flow_state != TurnFlowState.ACTIVE or is_resolving_actions() or resolution_state_notification_active:
-		return false
-	if unit == null or unit != current_unit or not unit.is_alive() or not unit.is_ranger():
-		return false
-	if not unit.ranger_state.blend_opportunity_available:
-		return false
-	if unit.ranger_state.prepared_blend != BattleSurfaceState.Element.NONE:
-		return false
-	return unit.ranger_state.get_element_type_count() >= 2
-
-
-func prepare_ranger_blend(unit: BattleUnitState, blend: int, equipment_slot: String, catalyst: int = BattleSurfaceState.Element.NONE) -> bool:
-	if not can_prepare_ranger_blend(unit):
-		return false
-	var has_usable_slot := false
-	for option_value in unit.get_attack_weapon_options():
-		var option := option_value as Dictionary
-		if str(option.get("slot", "")) == equipment_slot:
-			has_usable_slot = true
-			break
-	if not has_usable_slot:
-		return false
-	var ingredients: Array[int] = surface_state.get_component_elements(blend)
-	if ingredients.size() != 2:
-		return false
-	if catalyst != BattleSurfaceState.Element.NONE:
-		ingredients.append(catalyst)
-	if not unit.ranger_state.pay_elements(ingredients):
-		return false
-	unit.sync_ranger_element_inventory()
-	unit.ranger_state.prepared_blend = blend
-	unit.ranger_state.prepared_weapon_slot = equipment_slot
-	unit.ranger_state.consume_blend_opportunity()
-	_close_ranger_combo_window(unit)
-	_emit_log("%s 调配%s，并装填至%s。" % [unit.get_display_name(), BattleSurfaceState.label(blend), equipment_slot])
-	state_changed.emit()
-	return true
-
-
-func resolve_ranger_after_strike(context: Dictionary) -> void:
-	var attacker: BattleUnitState = context.get("attacker") as BattleUnitState
-	var target: BattleUnitState = context.get("target") as BattleUnitState
-	var target_object := context.get("target_object") as BattleObjectState
-	var profile: StrikeProfile = context.get("strike_profile_object") as StrikeProfile
-	if attacker == null or (target == null and target_object == null) or profile == null or not attacker.is_ranger():
-		return
-	var actual_damage := int(context.get("actual_damage", 0))
-	var is_melee := profile.primary_range_type == EquipmentData.WeaponRangeType.MELEE
-	if is_melee and actual_damage > 0 and target != null:
-		collect_surface_elements(attacker, target.cell, "目标", {"from_melee_strike": true, "strike_context": context})
-	var state: RangerCombatState = attacker.ranger_state
-	var payloads: Array[Dictionary] = []
-	var preloaded := attacker.consume_equipment_preloaded_payload(context)
-	if preloaded != BattleSurfaceState.Element.NONE:
-		payloads.append({"blend": preloaded, "source": "preloaded"})
-	if state.prepared_blend != BattleSurfaceState.Element.NONE and state.prepared_weapon_slot == profile.primary_slot:
-		payloads.append({"blend": state.prepared_blend, "source": "prepared"})
-		state.prepared_blend = BattleSurfaceState.Element.NONE
-		state.prepared_weapon_slot = ""
-	for index in range(payloads.size()):
-		var payload: Dictionary = payloads[index]
-		var blend := int(payload.get("blend", BattleSurfaceState.Element.NONE))
-		# 物件不接收单位状态；仍完成本发载荷及弹尽通知，不把载荷带到下一次打击。
-		_apply_ranger_blend_payload(attacker, target, blend, is_melee)
-		attacker.notify_ranger_payload_completed({
-			"controller": self,
-			"target": target,
-			"blend": blend,
-			"ingredients": surface_state.get_component_elements(blend),
-			"equipment_slot": profile.primary_slot,
-			"is_melee": is_melee,
-			"payload_source": payload.get("source", ""),
-			"target_object": target_object,
-			"final_for_strike": index == payloads.size() - 1,
-		})
 
 
 func apply_base_surface_element(cell: Vector2i, element: int, source_context: Dictionary = {}) -> int:
@@ -2904,58 +2825,12 @@ func consume_mage_primordial(unit: BattleUnitState) -> bool:
 	return true
 
 
-func force_move_toward(unit: BattleUnitState, destination: Vector2i, max_steps: int, source: BattleUnitState = null) -> int:
-	if unit == null or map_data == null or max_steps <= 0:
-		return 0
-	if should_cancel_hostile_effect(source, unit, "强制移动"):
-		return 0
-	var start_cell := unit.cell
-	var path := map_data.get_line(unit.cell, destination)
-	var moved := 0
-	for index in range(1, mini(path.size(), max_steps + 1)):
-		var next_cell: Vector2i = path[index]
-		if not map_data.is_valid_cell(next_cell) or not targeting.is_unit_cell_clear(unit, next_cell, false):
-			break
-		unit.set_hex_cell(next_cell, map_data)
-		moved += 1
-		if process_surface_entry(unit, next_cell):
-			break
-	if moved > 0:
-		_notify_opponents_movement_completed(unit)
-		unit.notify_movement_completed({"controller": self, "start_cell": start_cell, "end_cell": unit.cell, "distance": moved, "forced": true})
-		_emit_log("%s 被强制移动 %d 格。" % [unit.get_display_name(), moved])
-		state_changed.emit()
-	return moved
+func force_move_toward(unit: BattleUnitState, destination: Vector2i, max_steps: int, source: BattleUnitState = null, collision_bonus: int = 0) -> int:
+	return BattleForcedMovement.start(self, unit, destination, max_steps, source, false, collision_bonus)
 
 
-func force_move_away(unit: BattleUnitState, origin: Vector2i, max_steps: int, source: BattleUnitState = null) -> int:
-	if unit == null or max_steps <= 0 or map_data == null:
-		return 0
-	var start_cell := unit.cell
-	var moved := 0
-	for _step in range(max_steps):
-		var best := BattleHexGrid.INVALID_CELL
-		var best_distance := map_data.get_distance(unit.cell, origin)
-		for neighbor in BattleHexGrid.neighbors(unit.cell):
-			if not map_data.is_valid_cell(neighbor) or not targeting.is_unit_cell_clear(unit, neighbor, false):
-				continue
-			var distance := map_data.get_distance(neighbor, origin)
-			if distance > best_distance:
-				best = neighbor
-				best_distance = distance
-		if best == BattleHexGrid.INVALID_CELL:
-			break
-		if should_cancel_hostile_effect(source, unit, "强制移动"):
-			break
-		unit.set_hex_cell(best, map_data)
-		moved += 1
-		if process_surface_entry(unit, best):
-			break
-	if moved > 0:
-		_notify_opponents_movement_completed(unit)
-		unit.notify_movement_completed({"controller": self, "start_cell": start_cell, "end_cell": unit.cell, "distance": moved, "forced": true})
-		state_changed.emit()
-	return moved
+func force_move_away(unit: BattleUnitState, origin: Vector2i, max_steps: int, source: BattleUnitState = null, collision_bonus: int = 0) -> int:
+	return BattleForcedMovement.start(self, unit, origin, max_steps, source, true, collision_bonus)
 
 
 func _notify_opponents_movement_completed(moved_unit: BattleUnitState) -> void:
@@ -2970,60 +2845,6 @@ func _notify_opponents_card_completed(card_user: BattleUnitState, card: CardData
 		return
 	for observer in get_opposing_units(card_user):
 		observer.notify_enemy_card_completed(card_user, card, {"controller": self, "source": card_user})
-
-
-func _apply_ranger_blend_payload(attacker: BattleUnitState, target: BattleUnitState, blend: int, is_melee: bool) -> void:
-	var target_valid := target != null and target.is_alive()
-	match blend:
-		BattleSurfaceState.Element.STEAM:
-			if is_melee:
-				enter_ranger_stealth(attacker, "雾隐回身")
-			elif target_valid:
-				force_move_away(target, attacker.cell, 1, attacker)
-		BattleSurfaceState.Element.LAVA:
-			if is_melee:
-				if target_valid:
-					_apply_burn(target, 2, 2)
-			else:
-				if target_valid:
-					_apply_burn(target, 1, 2)
-					for other in get_units_in_range(target, 1, UnitFilter.ALL):
-						if other.faction != attacker.faction:
-							_apply_burn(other, 1, 2)
-		BattleSurfaceState.Element.BLAZE:
-			if is_melee:
-				gain_ranger_combo(attacker, 2)
-			elif target_valid:
-				var breach := BreachStatus.new()
-				breach.applied_by = attacker
-				breach.expires_on_source_turn = attacker.turn_serial + 1
-				target.remove_status("breach")
-				target.add_status(breach)
-		BattleSurfaceState.Element.POISON_BOG:
-			if not target_valid:
-				return
-			var gain_status := RangerGainMultiplierStatus.new()
-			gain_status.status_id = "ranger_bad_blood" if is_melee else "ranger_corrosion"
-			gain_status.display_name = "坏血" if is_melee else "蚀甲"
-			gain_status.gain_kind = RangerGainMultiplierStatus.GainKind.HEALING if is_melee else RangerGainMultiplierStatus.GainKind.ARMOR
-			target.remove_status(gain_status.status_id)
-			target.add_status(gain_status)
-		BattleSurfaceState.Element.ICE:
-			if is_melee:
-				var discount := NextMoveApDiscountStatus.new()
-				discount.discount_amount = 1
-				attacker.add_status(discount)
-			elif target_valid:
-				var surcharge := RangerMoveSurchargeStatus.new()
-				target.remove_status(surcharge.status_id)
-				target.add_status(surcharge)
-		BattleSurfaceState.Element.SANDSTORM:
-			if is_melee:
-				attacker.gain_armor(3, {"controller": self, "reason": "ranger_stone_skin"})
-			elif target_valid:
-				var blind := RangerBlindStatus.new()
-				target.remove_status(blind.status_id)
-				target.add_status(blind)
 
 
 func _apply_burn(target: BattleUnitState, damage: int, turns: int) -> void:
@@ -3386,7 +3207,6 @@ func enqueue_after_current_attack(callback: Callable, args: Array = [], label: S
 func _resolve_ranger_turn_end(unit: BattleUnitState) -> void:
 	if unit == null or not unit.is_ranger():
 		return
-	collect_surface_elements(unit, unit.cell, "回合结束", {"reason": "ranger_turn_end"})
 	if unit.ranger_state.stealth_active and unit.turn_serial >= unit.ranger_state.stealth_expires_turn_serial:
 		unit.leave_stealth()
 		_emit_log("%s 的潜行自然结束。" % unit.get_display_name())
@@ -3395,32 +3215,14 @@ func _resolve_ranger_turn_end(unit: BattleUnitState) -> void:
 
 
 func _queue_ranger_combo_reward(unit: BattleUnitState, threshold: int) -> void:
-	match threshold:
-		2:
-			resolution_runner.enqueue_trigger(Callable(unit, "draw_cards"), [1, rng, {"controller": self, "reason": "ranger_combo_2"}], 0, "连击2：抽牌")
-		4:
-			var existing := unit.get_status("ranger_turn_damage_bonus")
-			if existing != null:
-				existing.stacks = maxi(existing.stacks, 2)
-			else:
-				var status := RangerTurnDamageBonusStatus.new()
-				status.stacks = 2
-				unit.add_status(status)
-		6:
-			var move_status := NextMoveApDiscountStatus.new()
-			move_status.discount_amount = 1
-			unit.add_status(move_status)
-		8:
-			resolution_runner.enqueue_trigger(Callable(self, "enter_ranger_stealth"), [unit, "连击潜行"], 0, "连击8：潜行")
-		10:
-			resolution_runner.enqueue_trigger(Callable(self, "_grant_ranger_finisher"), [unit], 0, "连击10：猎杀时刻")
+	if threshold == 10:
+		resolution_runner.enqueue_trigger(Callable(self, "_grant_ranger_finisher"), [unit], 0, "连击10：猎杀时刻")
 
 
 func _grant_ranger_finisher(unit: BattleUnitState) -> void:
-	var template := load("res://resources/cards/ranger_hunt_moment.tres") as CardData
-	if unit == null or template == null:
+	var card := CardRegistry.get_card(&"ranger_010")
+	if unit == null or card == null:
 		return
-	var card := template.duplicate(true) as CardData
 	unit.hand.append(card)
 	unit.mark_temporary_card(card, 0, true, true)
 	_emit_log("%s 获得衍生牌“猎杀时刻”。" % unit.get_display_name())
@@ -3504,6 +3306,10 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	target.set_current_health(maxi(health_floor, health_before - damage_context.amount))
 	var actual := health_before - target.get_current_health()
 	BattleEffectEvent.publish_damage(self, source, target, actual, metadata)
+	if actual > 0 and (bool(metadata.get("environmental", false)) or bool(metadata.get("trap_damage", false)) or bool(metadata.get("collision_damage", false))):
+		for observer in units:
+			if observer != null and observer.is_alive() and observer.faction != target.faction:
+				observer.notify_equipment_event("on_environmental_enemy_damaged", {"controller": self, "target": target})
 	if actual > 0 and target.is_curse_proxy and target.curse_proxy_mirrors_damage and target.curse_proxy_owner != null:
 		lose_life(target, target.curse_proxy_owner, actual, "活根伤害转移", {"curse_source": true})
 	var source_name := "效果"
@@ -4138,7 +3944,7 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 					{"controller": self}
 				)
 				object_range += BattleTargetProjection.attack_range(self, user, target_object.cell, equipment_slot, origin) - targetless_weapon_range
-				if object_profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
+				if AttackComponentRules.needs_sight(card.attack_mode, object_profile.primary_range_type) \
 						and not targeting.has_line_of_sight(origin, target_object.cell):
 					return false
 			if map_data.get_distance(origin, target_object.cell) > object_range and not BattleAttackCoverage.extended_cell(self, user, target_object.cell, object_context):
@@ -4184,7 +3990,7 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 			var effective_weapon_range := BattleTargetProjection.attack_range(self, user, projected_cell, equipment_slot, origin, target)
 			var targetless_weapon_range := user.get_attack_range(equipment_slot, {"controller": self})
 			card_range += effective_weapon_range - targetless_weapon_range
-			if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
+			if AttackComponentRules.needs_sight(card.attack_mode, profile.primary_range_type) \
 					and not BattleTargetProjection.has_sight(self, user, target, origin, target_context):
 				if write_log:
 					_emit_log("%s \u4e0e %s \u4e4b\u95f4\u7684\u89c6\u7ebf\u88ab\u963b\u6321\u3002" % [
@@ -4414,6 +4220,9 @@ func _on_action_frames_cancelled(frames: Array) -> void:
 
 
 func _on_action_resolution_completed(action_id: int) -> void:
+	for unit in units:
+		if unit != null:
+			unit.finish_weapon_action_bonus(action_id)
 	var prefix := "%d:" % action_id
 	for key_value in stealth_cancelled_actions.keys().duplicate():
 		if str(key_value).begins_with(prefix):

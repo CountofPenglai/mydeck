@@ -22,6 +22,9 @@ static func execute(session: AdventureSessionService, operation: Callable) -> Va
 	var ok: bool = (result is bool and result) or (result is Dictionary and bool(result.get("ok", false)))
 	var error := OK
 	if ok:
+		var learned := AdventurePotionService.discover_recipes(draft)
+		if not learned.is_empty():
+			session.random_command_message += " 学会配方：" + "、".join(learned)
 		AdventureRandomPreparation.prepare(draft)
 		error = session.save_store.save_run(draft)
 		ok = error == OK

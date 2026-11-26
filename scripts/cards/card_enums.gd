@@ -1,7 +1,7 @@
 extends RefCounted
 class_name CardEnums
 
-enum AttackMode { UNRESTRICTED, MELEE, RANGED }
+enum AttackMode { UNRESTRICTED, MELEE, RANGED, THROWN }
 
 enum Rarity {
 	COMMON,
@@ -30,7 +30,12 @@ enum CardType {
 enum CardTag {
 	PHYSICAL = 1,
 	MAGICAL = 2,
+	MOVE = 4,
+	TRANSFER = 8,
+	CHARGE = 16,
 }
+
+const MOVEMENT_TAGS := CardTag.MOVE | CardTag.TRANSFER | CardTag.CHARGE
 
 enum ElementTag {
 	FIRE = 1,

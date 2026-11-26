@@ -20,7 +20,7 @@ class MoveAfterStrikeStatus extends StatusEffect:
 		var controller := context.get("controller") as BattleController
 		var target := context.get("target") as BattleUnitState
 		if controller != null and target != null:
-			controller.apply_card_movement_to_cell(target, Vector2i(0, 0), "diagnostic attached move")
+			controller.apply_transfer_to_cell(target, Vector2i(0, 0), "diagnostic attached move")
 
 
 func _ready() -> void:

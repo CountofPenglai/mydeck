@@ -252,8 +252,7 @@ func _test_inverse_rechecks_line_of_sight() -> void:
 	_expect(not f.c.resolution_runner.has_pending_unit_target_choice() and target.get_current_health() == health_before and f.u.discard_pile.has(f.card), "a blocked ranged target is not offered and inverse ends without an illegal strike")
 
 
-# Catches finalizing AP/stun at draw time or after an intermediate strike rather
-# than after the optional action and every attack descendant has resolved.
+# Stun gained after turn start remains through the whole action and until next turn.
 func _test_inverse_stun_spans_whole_action() -> void:
 	var f := DruidExpansionFixture.make("druid_wellspring_return", true)
 	f.u.gain_mana(2, {"controller": f.c})
@@ -271,7 +270,7 @@ func _test_inverse_stun_spans_whole_action() -> void:
 	_expect(f.c.resolution_runner.submit_unit_target_choice(first), "stunned inverse completes its first strike")
 	_expect(f.c.resolution_runner.has_pending_unit_target_choice() and f.u.get_status("stun") != null and f.u.get_status("stun").stacks == 3, "stun survives an intermediate strike and successor choice")
 	_expect(f.c.resolution_runner.submit_unit_target_choice(second), "stunned inverse completes its final strike")
-	_expect(f.u.get_status("stun") == null and f.u.current_ap == 7, "stun loses exactly the original three AP only after the whole inverse action completes")
+	_expect(f.u.get_status("stun") != null and f.u.get_status("stun").stacks == 3 and f.u.current_ap == 7, "stun remains after the whole inverse action")
 
 
 func _test_typed_unit_choice_contract() -> void:

@@ -29,7 +29,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var user := context.get("user") as BattleUnitState
 	if controller == null or user == null:
 		return
-	_enqueue_weapon_strike(context, targets[0] as BattleUnitState, "踏境追刃", 0, 1.0, {"after_strike_effect": Callable(self, "_collect_own_surface").bind(controller, user)}, effect_priority)
+	_enqueue_weapon_strike(context, targets[0] as BattleUnitState, "踏境追刃", 2 if user.ranger_state.ranged_struck_this_turn else 0, 1.0, {}, effect_priority)
 
 
 func play_on_object(context: Dictionary = {}, target: BattleObjectState = null) -> void:
@@ -38,20 +38,7 @@ func play_on_object(context: Dictionary = {}, target: BattleObjectState = null) 
 	var card := context.get("card") as CardData
 	if controller == null or user == null or card == null or target == null:
 		return
-	controller.perform_object_strike_with_modifier(user, target, card, 0, "踏境追刃", WEAPON_SLOT)
-	controller.enqueue_effect(
-		Callable(self, "_collect_own_surface"),
-		[controller, user],
-		effect_priority,
-		"踏境追刃：采集自身",
-		context
-	)
-
-
-func _collect_own_surface(controller: BattleController, user: BattleUnitState) -> void:
-	if controller != null and user != null:
-		controller.collect_surface_elements(user, user.cell, "踏境追刃")
-
+	controller.perform_object_strike_with_modifier(user, target, card, 2 if user.ranger_state.ranged_struck_this_turn else 0, "踏境追刃", WEAPON_SLOT)
 
 func _has_melee_component(user: BattleUnitState) -> bool:
 	if user == null or user.character_state == null:

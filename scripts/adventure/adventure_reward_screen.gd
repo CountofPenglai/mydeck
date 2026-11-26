@@ -2,6 +2,7 @@ extends Control
 class_name AdventureRewardScreen
 
 signal completed(battle_started: bool)
+signal inventory_requested
 signal save_requested
 
 const CARD_FACE := preload("res://scripts/battle/ui/card_face.gd")
@@ -153,7 +154,14 @@ func show_overview() -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 10)
 	scroll.add_child(rows)
+	var bag := _overview_row(rows, "共享背包", "整理与装配  ›")
+	bag.pressed.connect(func() -> void: inventory_requested.emit())
 	if not event_mode:
+		for item in _reward.get("consumables", []):
+			var taken := bool(_reward.get("potion_taken", false))
+			var button := _overview_row(rows, str(item.name), "已选择" if taken else "选择1件", taken)
+			button.tooltip_text = str(item.description)
+			button.pressed.connect(_take_potion.bind(str(item.id)))
 		for key: String in RESOURCE_LABELS:
 			var amount := int(_reward.get(key, 0))
 			if amount <= 0:
@@ -409,8 +417,8 @@ func _build_receivers(parent: Control, action: String) -> void:
 		var button := Button.new()
 		button.custom_minimum_size.y = 44
 		var uses_bag := action in ["equipment", "sealed_reliquary", "arcanist_pendant"]
-		button.text = "%s · %s" % [hero.get_character_name(), "背包 %d/%d" % [hero.get_inventory_item_count(), CharacterState.INVENTORY_LIMIT] if uses_bag else "负荷 %d/%d" % [hero.get_curse_load(), hero.get_curse_load_limit()]]
-		button.disabled = uses_bag and hero.get_inventory_item_count() >= CharacterState.INVENTORY_LIMIT
+		button.text = "%s · %s" % [hero.get_character_name(), "背包 %d/%d" % [hero.get_inventory_item_count(), hero.inventory_capacity] if uses_bag else "负荷 %d/%d" % [hero.get_curse_load(), hero.get_curse_load_limit()]]
+		button.disabled = uses_bag and hero.get_inventory_item_count() >= hero.inventory_capacity
 		button.pressed.connect(_claim_for_hero.bind(action, hero.adventure_character_id))
 		parent.add_child(button)
 		receiver_buttons[hero.adventure_character_id] = button
@@ -469,6 +477,12 @@ func _show_special(action: String) -> void:
 			session.decline_gospel_reward()
 			show_overview())
 		stack.add_child(decline)
+
+
+func _take_potion(id: String) -> void:
+	if not session.claim_potion(id):
+		feedback.text = "共享背包已满，请先整理。"
+	show_overview()
 
 
 func _claim_resource(key: String) -> void:
@@ -566,6 +580,8 @@ func _gospel_resolved() -> bool:
 
 
 func _has_unclaimed() -> bool:
+	if not (_reward.get("consumables", []) as Array).is_empty() and not _reward.get("potion_taken", false):
+		return true
 	for key: String in RESOURCE_LABELS:
 		if int(_reward.get(key, 0)) > 0 and not (_reward.get("claimed_resources", []) as Array).has(key):
 			return true

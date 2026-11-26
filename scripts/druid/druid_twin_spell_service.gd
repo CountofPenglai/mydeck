@@ -19,7 +19,12 @@ func can_begin(owner: BattleUnitState, card: CardData) -> bool:
 		return false
 	return controller.current_unit == owner and owner.faction == BattleUnitState.Faction.PLAYER and owner.is_alive() and owner.is_druid() \
 		and not controller.is_resolving_actions() and not controller.resolution_state_notification_active \
-		and owner.has_card_in_hand(card) and card.get_twin_spell_face() >= 0
+		and is_entry_available(owner, card)
+
+
+## 入栈与实际结算时都检查当前牌面，避免中途定身后仍弹出检索选择。
+func is_entry_available(owner: BattleUnitState, card: CardData) -> bool:
+	return owner != null and card != null and owner.has_card_in_hand(card) and card.get_twin_spell_face() >= 0 and not card.is_movement_blocked_for(owner)
 
 
 func get_candidates(owner: BattleUnitState, card: CardData) -> Array[CardData]:
@@ -47,7 +52,7 @@ func is_candidate_for(source: CardData, candidate: CardData) -> bool:
 
 
 func execute(owner: BattleUnitState, card: CardData, selected: CardData = null, searched_deck: bool = false) -> bool:
-	if owner == null or card == null or card.get_twin_spell_face() < 0 or not owner.has_card_in_hand(card):
+	if not is_entry_available(owner, card):
 		return false
 	if selected != null and not get_candidates(owner, card).has(selected):
 		return false

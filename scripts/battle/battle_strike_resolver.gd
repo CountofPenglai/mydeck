@@ -23,7 +23,7 @@ func perform_strike_with_multiplier(attacker: BattleUnitState, target: BattleUni
 
 
 func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, target: BattleUnitState, source = null, damage_modifier: int = 0, damage_multiplier: float = 1.0, label: String = "打击", equipment_slot: String = "", options: Dictionary = {}) -> int:
-	if controller == null or attacker == null or target == null or not attacker.is_alive() or not target.is_alive():
+	if controller == null or attacker == null or target == null or not attacker.is_alive() or (not target.is_alive() and not (bool(options.get("allow_pending_death_target", false)) and target.can_receive_pending_effects())):
 		return 0
 	var component := AttackComponentRules.resolve(attacker, source as CardData, {"controller": controller, "user": attacker, "equipment_slot": equipment_slot})
 	if not component.ok:
@@ -40,7 +40,7 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	profile_context["equipment_slot"] = equipment_slot
 	profile_context["strike"] = true
 	profile_context.merge(_strike_identity(attacker, equipment_slot))
-	attacker.reserve_weapon_strike(profile_context)
+	attacker.reserve_weapon_strike(profile_context, component.range_type)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
 	profile_context = attacker.notify_before_strike(profile_context)
 	var spirit_whisper_bonus := int(profile_context.get("druid_spirit_whisper_next_strike_bonus", 0))
@@ -71,15 +71,17 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 			float(options.get("ranger_ambush_override", 0.0)),
 			profile_context
 		)
+	resolved_multiplier *= float(profile_context.get("strike_damage_multiplier", 1.0))
 	var primary_weapon_damage := int(options.get("primary_base_damage_override", profile.primary_base_damage))
 	var primary_base_damage := maxi(0, primary_weapon_damage + profile.primary_damage_bonus + damage_modifier + spirit_whisper_bonus)
 	var primary_damage := _apply_damage_multiplier(primary_base_damage, resolved_multiplier)
 	var damage_metadata := {
+		"strike_equipment": profile_context.strike_equipment,
 		"strike_id": profile_context.strike_id,
 		"attack_action_id": profile_context.attack_action_id,
 		"strike": true,
 		"range_type": profile.primary_range_type,
-		"equipment_slot": equipment_slot,
+		"equipment_slot": profile.primary_slot,
 		"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.primary_equipment, profile.primary_range_type),
 		"source_card": source,
 		"ignore_ranged_surface_reduction": bool(options.get("ignore_ranged_surface_reduction", false)),
@@ -133,7 +135,6 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	trigger_context.merge(profile_context)
 	controller.resolution_runner.begin_trigger_event(&"after_strike")
 	attacker.notify_after_strike(trigger_context)
-	controller.resolution_runner.invoke_trigger(Callable(controller, "resolve_ranger_after_strike"), [trigger_context])
 	controller.resolution_runner.invoke_trigger(Callable(controller.druid_element_rules, "resolve_after_strike"), [attacker, target, trigger_context])
 	controller.resolution_runner.invoke_trigger(Callable(controller.druid_battle_rules, "notify_strike_finished"), [attacker, target, trigger_context])
 	controller.enqueue_trigger(Callable(controller, "_emit_basic_attack_trigger"), [trigger_context], 0, "普通攻击触发", trigger_context)
@@ -167,7 +168,7 @@ func perform_object_strike_with_modifier(
 	if not attacker.can_use_attack_mode(equipment_slot, profile_context):
 		return 0
 	profile_context.merge(_strike_identity(attacker, equipment_slot))
-	attacker.reserve_weapon_strike(profile_context)
+	attacker.reserve_weapon_strike(profile_context, component.range_type)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
 	profile_context = attacker.notify_before_strike(profile_context)
 	var spirit_whisper_bonus := int(profile_context.get("druid_spirit_whisper_next_strike_bonus", 0))
@@ -266,7 +267,6 @@ func perform_object_strike_with_modifier(
 	trigger_context.merge(profile_context)
 	controller.resolution_runner.begin_trigger_event(&"after_strike")
 	attacker.notify_after_strike(trigger_context)
-	controller.resolution_runner.invoke_trigger(Callable(controller, "resolve_ranger_after_strike"), [trigger_context])
 	controller.resolution_runner.invoke_trigger(Callable(controller.druid_element_rules, "resolve_after_strike"), [attacker, null, trigger_context])
 	controller.enqueue_trigger(
 		Callable(controller, "_emit_basic_attack_trigger"),

@@ -77,7 +77,10 @@ static func create_card(card_id: StringName) -> CardData:
 	else:
 		card.effect = ChapterTwoEnemyCardEffect.new()
 	card.effect.set("kind", spec[6])
+	if card_id in [CardIds.ENEMY_CH1_PERILOUS_ASSAULT, CardIds.ENEMY_CH2_EVASIVE_STEP, CardIds.ENEMY_CH2_FORMATION_ADVANCE]:
+		card.card_tags |= CardEnums.CardTag.MOVE
 	if card_id == CardIds.ENEMY_CH1_CHARGE:
+		card.card_tags |= CardEnums.CardTag.CHARGE
 		# 怪物与玩家共用目标／落点和结算规则，仅参数不同。
 		var charge := ChargeCardEffect.new()
 		charge.fixed_target_radius = 3

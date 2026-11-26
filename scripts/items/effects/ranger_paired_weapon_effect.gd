@@ -22,13 +22,8 @@ const TRANSIENT_TURN := "transient_turn"
 const MARKS := "ranger_marks"
 const HEAVY_COOLDOWN_UNTIL := "heavy_cooldown_until"
 const HEAVY_RELOAD_TURN := "heavy_reload_turn"
-const LAST_CARD_ID := "last_card_id"
-const LAST_CARD_MELEE := "last_card_melee"
 const AMMO := "preloaded_ammo"
-const AMMO_NEXT_ID := "ammo_next_id"
 const AMMO_COPY_COUNT := "ammo_copy_count"
-const AMMO_CONFIG_LOCKED := "ammo_config_locked"
-const LOCKED_PAYLOAD := "locked_preloaded_payload"
 const REMOTE_BROKEN := "remote_broken"
 const WIND_DIRECTION := "wind_direction"
 const WIND_SET_TURN := "wind_set_turn"
@@ -37,14 +32,6 @@ const WIND_PIN_AVAILABLE := "wind_pin_available"
 const WIND_PIN_PREPARED := "wind_pin_prepared"
 const WIND_PIN_LOCKED := "wind_pin_locked"
 
-const BLENDS: Array[int] = [
-	BattleSurfaceState.Element.STEAM,
-	BattleSurfaceState.Element.LAVA,
-	BattleSurfaceState.Element.BLAZE,
-	BattleSurfaceState.Element.POISON_BOG,
-	BattleSurfaceState.Element.ICE,
-	BattleSurfaceState.Element.SANDSTORM,
-]
 const DIRECTION_LABELS := ["东", "东北", "西北", "西", "西南", "东南"]
 
 
@@ -52,8 +39,6 @@ func get_damage_bonus(owner: BattleUnitState, _root: EquipmentData, _component: 
 	if not (context.get("equipment") is EquipmentData):
 		return 0
 	var slot := _context_slot(context)
-	if weapon_kind == WeaponKind.WOLF and slot == "weapon" and runtime.get_flag(NEXT_MELEE_BONUS) and _is_current_turn(owner, runtime):
-		return 1
 	if weapon_kind == WeaponKind.BELOVED and slot == "weapon" and runtime.get_flag(REMOTE_BROKEN):
 		return 3
 	if weapon_kind == WeaponKind.WIND and slot == "paired":
@@ -79,12 +64,6 @@ func get_next_move_distance_bonus(_owner: BattleUnitState, _root: EquipmentData,
 	return 0
 
 
-func modify_ranger_element_collection(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, current_amount: int, context: Dictionary = {}) -> int:
-	if weapon_kind == WeaponKind.MARROW and bool(context.get("from_melee_strike", false)):
-		return current_amount * 2
-	return current_amount
-
-
 func modify_ranger_ambush_multiplier(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, current_multiplier: float, context: Dictionary = {}) -> float:
 	if weapon_kind == WeaponKind.LEAF_SHADOW and str(context.get("equipment_slot", "")) != "paired":
 		return maxf(current_multiplier, 2.0)
@@ -102,7 +81,7 @@ func can_use_attack_mode(owner: BattleUnitState, _root: EquipmentData, _componen
 
 
 func is_battle_setup_ready(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> bool:
-	return weapon_kind != WeaponKind.BELOVED or _ammo(runtime).size() == 3
+	return true
 
 
 func receives_inactive_runtime_event(event_name: String) -> bool:
@@ -119,7 +98,7 @@ func get_runtime_summary(owner: BattleUnitState, _root: EquipmentData, _componen
 		WeaponKind.SEA_DRAGON:
 			return "重弩%s" % ("冷却中" if owner.turn_serial <= runtime.get_counter(HEAVY_COOLDOWN_UNTIL, -1) else "就绪")
 		WeaponKind.BELOVED:
-			return "弹仓 %d / 复制 %d/2%s" % [_ammo(runtime).size(), runtime.get_counter(AMMO_COPY_COUNT), " / 远程报废" if runtime.get_flag(REMOTE_BROKEN) else ""]
+			return "弹仓 %d / 已补弹 %d/2%s" % [_ammo(runtime).size(), runtime.get_counter(AMMO_COPY_COUNT), " / 远程报废" if runtime.get_flag(REMOTE_BROKEN) else ""]
 		WeaponKind.WIND:
 			var direction := runtime.get_counter(WIND_DIRECTION, -1)
 			if not _is_current_turn(owner, runtime):
@@ -130,15 +109,8 @@ func get_runtime_summary(owner: BattleUnitState, _root: EquipmentData, _componen
 
 
 func on_battle_started(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
-	if weapon_kind == WeaponKind.SACRED_TREE:
-		var elements := BattleSurfaceState.BASE_ELEMENTS.duplicate()
-		elements.sort_custom(func(a: int, b: int) -> bool:
-			var left := int(owner.ranger_state.element_inventory.get(a, 0))
-			var right := int(owner.ranger_state.element_inventory.get(b, 0))
-			return left < right or (left == right and a < b)
-		)
-		for index in range(mini(2, elements.size())):
-			owner.collect_ranger_element(elements[index], 1)
+	if weapon_kind == WeaponKind.BELOVED:
+		runtime.set_data(AMMO, [{"final": false}, {"final": false}, {"final": true}])
 	elif weapon_kind == WeaponKind.WIND:
 		runtime.set_flag(WIND_PIN_AVAILABLE, true)
 	var controller := context.get("controller") as BattleController
@@ -153,21 +125,28 @@ func on_turn_start(owner: BattleUnitState, _root: EquipmentData, _component: Equ
 
 func on_turn_end(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
 	if weapon_kind in [WeaponKind.WOLF, WeaponKind.WIND]:
+		if weapon_kind == WeaponKind.WOLF:
+			_owner.pending_wolf_action_bonus = 0
 		runtime.set_flag(NEXT_MOVE_BONUS, false)
 		runtime.set_flag(NEXT_MELEE_BONUS, false)
 
 
 ## 正式打击提交时锁定参数／弹药；这些数据必须先于伤害计算，预览不得调用。
 func reserve_strike(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
+	if weapon_kind == WeaponKind.MARROW and _context_slot(context) == "weapon":
+		runtime.set_flag("marrow_bonus_pending", false)
 	if _context_slot(context) != "paired":
 		return
 	if weapon_kind == WeaponKind.BELOVED:
 		var ammo := _ammo(runtime)
 		if not ammo.is_empty():
-			runtime.set_flag(AMMO_CONFIG_LOCKED, true)
 			var entry: Dictionary = ammo.pop_front()
 			runtime.set_data(AMMO, ammo)
-			context[LOCKED_PAYLOAD] = int(entry.get("blend", BattleSurfaceState.Element.NONE))
+			context["beloved_final"] = bool(entry.get("final", false))
+			if bool(entry.get("final", false)) and context.get("target") is BattleUnitState:
+				var target := context.get("target") as BattleUnitState
+				if target.get_current_health() * 2 < target.get_max_health():
+					context["strike_damage_multiplier"] = 1.5
 	elif weapon_kind == WeaponKind.WIND:
 		var target := context.get("target") as BattleUnitState
 		var downwind := _is_downwind(owner, runtime, target)
@@ -183,35 +162,31 @@ func on_after_strike(owner: BattleUnitState, _root: EquipmentData, _component: E
 		return
 	var melee := profile.primary_range_type == EquipmentData.WeaponRangeType.MELEE
 	var actual_damage := int(context.get("actual_damage", 0))
-	var source: Variant = context.get("source")
-	if source is CardData:
-		runtime.set_counter(LAST_CARD_ID, (source as CardData).get_instance_id())
-		runtime.set_flag(LAST_CARD_MELEE, melee)
 	match weapon_kind:
 		WeaponKind.WOLF:
-			if melee:
-				runtime.set_flag(NEXT_MELEE_BONUS, false)
-			else:
+			if not melee:
 				runtime.set_flag(NEXT_MOVE_BONUS, true)
 				runtime.set_counter(TRANSIENT_TURN, owner.turn_serial)
-		WeaponKind.MARROW:
-			if not melee and target != null and target.is_alive():
-				var controller := context.get("controller") as BattleController
-				if controller != null:
-					for element in controller.surface_state.get_readable_elements(owner.cell):
-						controller.apply_base_surface_element(target.cell, element, {
-							"source": owner,
-							"source_cell": owner.cell,
-						})
 		WeaponKind.BLOOD:
 			if actual_damage > 0 and target != null:
 				_add_mark(runtime, target.unit_id, 1, not melee)
 		WeaponKind.SEA_DRAGON:
 			if not melee:
 				runtime.set_counter(HEAVY_COOLDOWN_UNTIL, owner.turn_serial + 1)
+			elif owner.ranger_state.ranged_struck_this_turn and owner.turn_serial <= runtime.get_counter(HEAVY_COOLDOWN_UNTIL, -1) and runtime.get_counter(HEAVY_RELOAD_TURN, -1) != owner.turn_serial:
+				runtime.set_counter(HEAVY_RELOAD_TURN, owner.turn_serial)
+				var controller := context.get("controller") as BattleController
+				if controller != null:
+					controller.enter_ranger_stealth(owner, "潜鳞重装")
 		WeaponKind.BELOVED:
-			if melee and actual_damage > 0:
+			if melee and actual_damage > 0 and runtime.get_counter("ammo_copy_action", -1) != int(context.get("attack_action_id", -1)):
 				_copy_front_ammo(runtime)
+				runtime.set_counter("ammo_copy_action", int(context.get("attack_action_id", -1)))
+			elif not melee and bool(context.get("beloved_final", false)):
+				runtime.set_flag(REMOTE_BROKEN, true)
+				var controller := context.get("controller") as BattleController
+				if controller != null:
+					controller.enter_ranger_stealth(owner, "弹尽变形")
 		WeaponKind.WIND:
 			if melee:
 				runtime.set_flag(NEXT_MOVE_BONUS, true)
@@ -230,36 +205,13 @@ func on_movement_completed(_owner: BattleUnitState, _root: EquipmentData, _compo
 		return
 	if weapon_kind == WeaponKind.WOLF:
 		runtime.set_flag(NEXT_MOVE_BONUS, false)
-		runtime.set_flag(NEXT_MELEE_BONUS, true)
+		_owner.pending_wolf_action_bonus += 1
 		runtime.set_counter(TRANSIENT_TURN, _owner.turn_serial)
 	elif weapon_kind == WeaponKind.WIND:
 		runtime.set_flag(NEXT_MOVE_BONUS, false)
 		runtime.set_counter(WIND_DIRECTION, -1)
 		runtime.set_flag(WIND_PERMISSION, true)
 		runtime.set_counter(TRANSIENT_TURN, _owner.turn_serial)
-
-
-func on_ranger_combo_milestone(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, threshold: int, context: Dictionary = {}) -> void:
-	if weapon_kind == WeaponKind.BLOOD and threshold in [2, 4, 6]:
-		var key := "volley_%d_%d" % [owner.turn_serial, threshold]
-		if runtime.get_flag(key):
-			return
-		runtime.set_flag(key, true)
-		var controller := context.get("controller") as BattleController
-		if controller != null:
-			controller.enqueue_effect(Callable(self, "_resolve_mark_volley"), [controller, owner, runtime], effect_priority, "逐血齐射", context)
-	elif weapon_kind == WeaponKind.SEA_DRAGON and threshold == 4:
-		var card := context.get("card") as CardData
-		if card == null or runtime.get_counter(LAST_CARD_ID, -1) != card.get_instance_id() or not runtime.get_flag(LAST_CARD_MELEE):
-			return
-		if int(context.get("play_mode", -1)) != CardEnums.CardPlayMode.COMBO:
-			return
-		if owner.turn_serial > runtime.get_counter(HEAVY_COOLDOWN_UNTIL, -1) or runtime.get_counter(HEAVY_RELOAD_TURN, -1) == owner.turn_serial:
-			return
-		runtime.set_counter(HEAVY_RELOAD_TURN, owner.turn_serial)
-		var controller := context.get("controller") as BattleController
-		if controller != null:
-			controller.enqueue_effect(Callable(controller, "enter_ranger_stealth"), [owner, "潜鳞重装"], effect_priority - 10, "潜鳞重装", context)
 
 
 func on_ranger_stealth_entered(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
@@ -285,51 +237,37 @@ func on_ranger_stealth_cancelled(owner: BattleUnitState, _root: EquipmentData, _
 	)
 
 
-func on_ranger_elements_collected(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, added: int, context: Dictionary = {}) -> void:
-	if weapon_kind != WeaponKind.MARROW or not bool(context.get("from_melee_strike", false)) or added <= 0:
+func on_environmental_enemy_damaged(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
+	if weapon_kind != WeaponKind.MARROW or runtime.get_flag("marrow_bonus_pending"):
+		return
+	runtime.set_flag("marrow_bonus_pending", true)
+	owner.add_next_weapon_action_damage_bonus(2, true)
+
+
+func on_consumable_drunk(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
+	if weapon_kind != WeaponKind.SACRED_TREE:
 		return
 	var controller := context.get("controller") as BattleController
 	if controller != null:
-		controller.heal_unit(owner, owner, added, "食髓者")
-
-
-func on_ranger_payload_completed(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
-	if weapon_kind == WeaponKind.SACRED_TREE:
-		if bool(context.get("is_melee", false)):
-			var block := BlockStatus.new()
-			block.stacks = 1
-			owner.add_status(block)
-		else:
-			_refund_recipe_element(owner, context.get("ingredients", []) as Array)
-	elif weapon_kind == WeaponKind.BELOVED and bool(context.get("final_for_strike", false)) and _ammo(runtime).is_empty() and not runtime.get_flag(REMOTE_BROKEN):
-		runtime.set_flag(REMOTE_BROKEN, true)
-		var controller := context.get("controller") as BattleController
-		if controller != null:
-			controller.enter_ranger_stealth(owner, "弹尽变形")
-
-
-func consume_preloaded_payload_after_strike(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> int:
-	if weapon_kind != WeaponKind.BELOVED:
-		return BattleSurfaceState.Element.NONE
-	# 载荷属于本次打击，不能借武器运行时滞留到另一发或被嵌套射击覆盖。
-	var blend := int(context.get(LOCKED_PAYLOAD, BattleSurfaceState.Element.NONE))
-	context.erase(LOCKED_PAYLOAD)
-	return blend
+		controller.heal_unit(owner, owner, 4, "圣树枝弓")
+	var block := BlockStatus.new()
+	block.stacks = 1
+	owner.add_status(block)
 
 
 func get_activated_actions(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> Array[Dictionary]:
 	var actions: Array[Dictionary] = []
 	var phase_name := str(context.get("phase", ""))
-	var can_configure_ammo := weapon_kind == WeaponKind.BELOVED \
-		and phase_name in ["deployment", "battle"] \
-		and not runtime.get_flag(AMMO_CONFIG_LOCKED) \
-		and not runtime.get_flag(REMOTE_BROKEN)
-	if can_configure_ammo:
-		if _ammo(runtime).size() < 3:
-			for blend in BLENDS:
-				actions.append({"action_id": "ammo_%d" % blend, "label": "装填：%s" % BattleSurfaceState.label(blend), "enabled": true})
-		if not _ammo(runtime).is_empty():
-			actions.append({"action_id": "ammo_reset", "label": "清空预装弹", "enabled": true})
+	if weapon_kind == WeaponKind.BLOOD and phase_name == "battle":
+		var controller := context.get("controller") as BattleController
+		var has_target := false
+		if controller != null:
+			for unit in controller.units:
+				if unit != null and unit.is_alive() and unit.faction != owner.faction and int(_marks(runtime).get(unit.unit_id, 0)) > 0:
+					has_target = true
+		actions.append({"action_id": "blood_volley", "label": "逐血齐射", "ap_cost": 0, "enabled": has_target and runtime.get_counter("volley_turn", -1) != owner.turn_serial})
+	elif weapon_kind == WeaponKind.MARROW and phase_name == "battle":
+		actions.append({"action_id": "marrow_pull", "label": "拖肉弩牵引", "ap_cost": 1, "requires_target": true, "enabled": runtime.get_counter("pull_turn", -1) != owner.turn_serial})
 	elif weapon_kind == WeaponKind.WIND and phase_name == "battle":
 		if runtime.get_flag(WIND_PERMISSION) and _is_current_turn(owner, runtime):
 			for index in range(BattleHexGrid.AXIAL_DIRECTIONS.size()):
@@ -341,14 +279,20 @@ func get_activated_actions(owner: BattleUnitState, _root: EquipmentData, _compon
 
 func activate(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> bool:
 	var action_id := str(context.get("equipment_action_id", ""))
-	if action_id.begins_with("ammo_"):
-		if action_id == "ammo_reset":
-			runtime.set_data(AMMO, [])
-			runtime.set_counter(AMMO_NEXT_ID, 0)
-			return true
-		if _ammo(runtime).size() >= 3:
+	if action_id == "blood_volley" and weapon_kind == WeaponKind.BLOOD:
+		var controller := context.get("controller") as BattleController
+		if controller == null or runtime.get_counter("volley_turn", -1) == owner.turn_serial:
 			return false
-		_append_original_ammo(runtime, int(action_id.trim_prefix("ammo_")))
+		runtime.set_counter("volley_turn", owner.turn_serial)
+		_resolve_mark_volley(controller, owner, runtime)
+		return true
+	if action_id == "marrow_pull" and weapon_kind == WeaponKind.MARROW:
+		var controller := context.get("controller") as BattleController
+		var target := context.get("target") as BattleUnitState
+		if controller == null or target == null or not target.is_alive() or owner.cell_distance_to(target) > controller.get_effective_attack_range_against(owner, target, "paired"):
+			return false
+		runtime.set_counter("pull_turn", owner.turn_serial)
+		controller.force_move_toward(target, owner.cell, 2, owner)
 		return true
 	if action_id.begins_with("wind_") and action_id != "wind_pin":
 		if not runtime.get_flag(WIND_PERMISSION):
@@ -402,7 +346,11 @@ func _resolve_mark_volley(controller: BattleController, owner: BattleUnitState, 
 	if not targets.is_empty() and owner.is_stealthed():
 		owner.leave_stealth()
 	for target in targets:
-		controller.apply_damage(owner, target, 2, "逐血齐射", {"equipment_automatic": true, "fixed_damage": true, "damage_type": CardEnums.DamageType.AGILITY})
+		var combo := owner.ranger_state.combo_points
+		var damage := 2 + mini(3, combo / 3)
+		var dealt := controller.apply_damage(owner, target, damage, "逐血齐射", {"equipment_automatic": true, "fixed_damage": true, "damage_type": CardEnums.DamageType.AGILITY})
+		if combo == 9 and dealt > 0:
+			controller.heal_unit(owner, owner, 1, "逐血齐射")
 		var remaining := int(marks.get(target.unit_id, 0)) - 1
 		if remaining <= 0:
 			marks.erase(target.unit_id)
@@ -415,41 +363,15 @@ func _ammo(runtime: EquipmentRuntimeState) -> Array:
 	return (runtime.get_data(AMMO, []) as Array).duplicate(true)
 
 
-func _append_original_ammo(runtime: EquipmentRuntimeState, blend: int) -> void:
-	var ammo := _ammo(runtime)
-	var next_id := runtime.get_counter(AMMO_NEXT_ID)
-	ammo.append({"id": next_id, "blend": blend, "copied": false, "copied_once": false})
-	runtime.set_counter(AMMO_NEXT_ID, next_id + 1)
-	runtime.set_data(AMMO, ammo)
-
-
 func _copy_front_ammo(runtime: EquipmentRuntimeState) -> void:
-	if runtime.get_counter(AMMO_COPY_COUNT) >= 2:
+	if runtime.get_counter(AMMO_COPY_COUNT) >= 2 or runtime.get_flag(REMOTE_BROKEN):
 		return
 	var ammo := _ammo(runtime)
 	if ammo.is_empty():
 		return
-	var front: Dictionary = ammo[0]
-	if bool(front.get("copied", false)) or bool(front.get("copied_once", false)):
-		return
-	front["copied_once"] = true
-	ammo[0] = front
-	ammo.append({"id": -1, "blend": int(front.get("blend", 0)), "copied": true, "copied_once": true})
+	ammo.insert(ammo.size() - 1, {"final": false})
 	runtime.set_data(AMMO, ammo)
 	runtime.add_counter(AMMO_COPY_COUNT, 1, 2)
-
-
-func _refund_recipe_element(owner: BattleUnitState, ingredients: Array) -> void:
-	if ingredients.is_empty():
-		return
-	var selected := int(ingredients[0])
-	for raw_element in ingredients:
-		var element := int(raw_element)
-		var selected_count := int(owner.ranger_state.element_inventory.get(selected, 0))
-		var count := int(owner.ranger_state.element_inventory.get(element, 0))
-		if count < selected_count or (count == selected_count and element < selected):
-			selected = element
-	owner.collect_ranger_element(selected, 1)
 
 
 func _is_downwind(owner: BattleUnitState, runtime: EquipmentRuntimeState, target: BattleUnitState) -> bool:

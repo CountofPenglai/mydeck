@@ -83,7 +83,7 @@ func _resolve_cross_step(
 		{}
 	)
 	controller.enqueue_effect(
-		Callable(controller, "apply_card_movement_to_cell"),
+		Callable(controller, "apply_transfer_to_cell"),
 		[user, landing_cell, "交错猎步"],
 		-10,
 		"交错猎步：转移"

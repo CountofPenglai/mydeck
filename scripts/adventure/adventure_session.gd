@@ -83,8 +83,8 @@ func restart_same_seed() -> void:
 
 
 func equip_inventory_item(hero_id: String, stack_id: String, slot: String) -> Dictionary:
-	if _loadout_change_is_blocked():
-		return _failure("战斗或奖励结算期间不能更换装备。")
+	if not _can_manage_inventory():
+		return _failure("战斗期间不能更换装备。")
 	var hero := _get_hero(hero_id)
 	if hero == null:
 		return _failure("没有找到要整理装备的角色。")
@@ -97,8 +97,8 @@ func equip_inventory_item(hero_id: String, stack_id: String, slot: String) -> Di
 
 
 func unequip_item(hero_id: String, slot: String) -> Dictionary:
-	if _loadout_change_is_blocked():
-		return _failure("战斗或奖励结算期间不能更换装备。")
+	if not _can_manage_inventory():
+		return _failure("战斗期间不能更换装备。")
 	var hero := _get_hero(hero_id)
 	if hero == null:
 		return _failure("没有找到要整理装备的角色。")
@@ -111,8 +111,8 @@ func unequip_item(hero_id: String, slot: String) -> Dictionary:
 
 
 func sort_inventory(hero_id: String) -> Dictionary:
-	if _loadout_change_is_blocked():
-		return _failure("战斗或奖励结算期间不能整理背包。")
+	if not _can_manage_inventory():
+		return _failure("战斗期间不能整理背包。")
 	var hero := _get_hero(hero_id)
 	if hero == null:
 		return _failure("没有找到要整理背包的角色。")
@@ -124,8 +124,8 @@ func sort_inventory(hero_id: String) -> Dictionary:
 
 
 func transfer_inventory_item(source_id: String, stack_id: String, target_id: String) -> Dictionary:
-	if _loadout_change_is_blocked():
-		return _failure("战斗或奖励结算期间不能转交装备。")
+	if not _can_manage_inventory():
+		return _failure("战斗期间不能转交装备。")
 	var source := _get_hero(source_id)
 	var target := _get_hero(target_id)
 	if source == null or target == null:
@@ -529,7 +529,7 @@ func claim_reward_candidate(candidate_id: String, receiver_id: String = "") -> b
 		if claimed_equipment.size() >= int(reward.get("max_equipment", 0)) or claimed_equipment.has(candidate_id):
 			return false
 		var receiver := _get_hero(receiver_id)
-		if receiver == null or receiver.get_inventory_item_count() >= CharacterState.INVENTORY_LIMIT:
+		if receiver == null or receiver.get_inventory_item_count() >= receiver.inventory_capacity:
 			return false
 		var stack := reward_service.create_item_stack(str(equipment_data.get("path", "")), "%s_reward_%s" % [receiver.adventure_character_id, candidate_id])
 		if stack == null:
@@ -697,86 +697,70 @@ func _use_camp_activity(activity_id: String, hero_id: String) -> bool:
 			modifiers["damage_bonus"] = int(modifiers.get("damage_bonus", 0)) + 1
 			hero.equipment_adventure_modifiers[weapon_instance_id] = modifiers
 			current_run.adventure_flags["sharpen_%s" % hero.adventure_character_id] = true
-		"ranger_dig":
-			if hero == null or hero.character_data == null or hero.character_data.character_class != CardEnums.CardClass.RANGER:
-				return false
-			var key := "ranger_dig_%s" % hero.adventure_character_id
-			var progress := int(current_run.adventure_flags.get(key, 0))
-			if progress >= 3:
-				return false
-			if progress < 2:
-				if not current_run.spend_camp_points(2):
-					return false
-				var elements := _grant_ranger_dig_elements(hero, progress)
-				current_run.adventure_flags[key] = progress + 1
-				_save_and_emit("%s 第 %d 次挖掘：获得 %s。元素库存 %d/%d；还可挖掘 %d 次。" % [
-					hero.get_character_name(),
-					progress + 1,
-					"、".join(elements) if not elements.is_empty() else "元素库存已满，未能收入元素",
-					_get_ranger_element_total(hero),
-					RangerCombatState.ELEMENT_LIMIT,
-					2 - progress,
-				])
-				return true
-			var equipment_candidates := reward_service.get_equipment_candidates(
-				current_run,
-				hero.adventure_character_id.hash() + current_run.floor_index * 7919,
-				3,
-				current_run.floor_index
-			)
-			if equipment_candidates.is_empty() or not current_run.spend_camp_points(2):
-				return false
-			current_run.adventure_flags[key] = 3
-			current_run.adventure_flags["pending_event_reward"] = {
-				"event_id": "ranger_dig",
-				"room_id": camp_room.room_id if camp_room != null else "",
-				"title": "挖掘宝藏",
-				"kind": "equipment",
-				"instructions": "第三次挖掘发现了装备。请选择 1 件当前楼层装备，并指定背包接收者。",
-				"starts_battle": false,
-				"complete_room": false,
-				"completion_message": "%s 完成了三次挖掘。" % hero.get_character_name(),
-				"required_equipment": 1,
-				"equipment": equipment_candidates,
-				"claimed_equipment": "",
-				"equipment_receiver": "",
-				"cards": [],
-				"required_card_hero_ids": [],
-				"claimed_cards": {},
-			}
-			_save_and_emit("%s 第 3 次挖掘：发现 3 件当前楼层装备，请选择其中 1 件并指定接收者。" % hero.get_character_name())
-			return true
 		_:
 			return false
 	_save_and_emit("扎营活动已结算。")
 	return true
 
 
-func _grant_ranger_dig_elements(hero: CharacterState, progress: int) -> PackedStringArray:
-	var labels := PackedStringArray()
-	if hero == null:
-		return labels
-	var first_index := posmod(
-		current_run.run_seed + current_run.floor_index + progress * 2,
-		BattleSurfaceState.BASE_ELEMENTS.size()
-	)
-	for offset in [0, 1]:
-		if _get_ranger_element_total(hero) >= RangerCombatState.ELEMENT_LIMIT:
-			break
-		var index := posmod(first_index + offset + progress, BattleSurfaceState.BASE_ELEMENTS.size())
-		var element := BattleSurfaceState.BASE_ELEMENTS[index]
-		hero.ranger_element_inventory[element] = int(hero.ranger_element_inventory.get(element, 0)) + 1
-		labels.append("%s×1" % BattleSurfaceState.label(element))
-	return labels
+## 营地调制及背包装配在同一份事务草稿扣料、入包、保存。
+func brew_potion(hero_id: String, recipe: StringName) -> bool:
+	if not random_command_active:
+		return bool(AdventureRunCommand.execute(self, brew_potion.bind(hero_id, recipe)))
+	var hero := _get_hero(hero_id)
+	if not _camp_is_available() or not AdventurePotionService.brew(current_run, hero, recipe):
+		return false
+	_save_and_emit("已将%s收入共享背包。" % AdventurePotionService.find_recipe(recipe).item_name)
+	return true
 
 
-func _get_ranger_element_total(hero: CharacterState) -> int:
+func change_potion_slot(hero_id: String, slot: int, stack_id: String = "") -> bool:
+	if not random_command_active:
+		return bool(AdventureRunCommand.execute(self, change_potion_slot.bind(hero_id, slot, stack_id)))
+	if not _can_manage_inventory() or not AdventurePotionService.change_slot(_get_hero(hero_id), slot, stack_id):
+		return false
+	_save_and_emit("已更新消耗品栏。")
+	return true
+
+
+func discard_bag_item(hero_id: String, stack_id: String) -> bool:
+	if not random_command_active:
+		return bool(AdventureRunCommand.execute(self, discard_bag_item.bind(hero_id, stack_id)))
+	var hero := _get_hero(hero_id)
+	if hero == null or not _can_manage_inventory():
+		return false
+	for i in range(hero.inventory.size()):
+		var stack := hero.inventory[i]
+		if stack != null and stack.stack_id == stack_id:
+			CharacterEquipmentModel.remove_inventory_item_at(hero, i)
+			if stack.count == 0:
+				hero.equipment_adventure_modifiers.erase(stack_id)
+			_save_and_emit("已丢弃1件%s。" % stack.item_data.item_name)
+			return true
+	return false
+
+
+func claim_potion(candidate_id: String) -> bool:
+	if not random_command_active:
+		return bool(AdventureRunCommand.execute(self, claim_potion.bind(candidate_id)))
+	if not has_pending_reward():
+		return false
+	var reward := current_run.adventure_flags["pending_reward"] as Dictionary
+	if reward.get("potion_taken", false):
+		return false
+	var hero := _first_inventory_receiver()
 	if hero == null:
-		return 0
-	var total := 0
-	for element in BattleSurfaceState.BASE_ELEMENTS:
-		total += maxi(0, int(hero.ranger_element_inventory.get(element, 0)))
-	return total
+		return false
+	for entry in reward.get("consumables", []):
+		if entry.id != candidate_id:
+			continue
+		var item := load(str(entry.path)) as ConsumableData
+		if not CharacterEquipmentModel.add_inventory_item(hero, item):
+			return false
+		reward["potion_taken"] = true
+		_save_and_emit("已领取%s。" % item.item_name)
+		return true
+	return false
 
 
 func infuse_card(druid_id: String, target_hero_id: String, stack_id: String, element: int) -> bool:
@@ -980,8 +964,10 @@ func _request_shop_restock(operation_id: String) -> Dictionary:
 
 
 func buy_shop_entry(index: int) -> bool:
+	if not random_command_active:
+		return bool(AdventureRunCommand.execute(self, buy_shop_entry.bind(index)))
 	var room := _current_room_of_type(AdventureEnums.RoomType.SHOP)
-	if room == null or _loadout_change_is_blocked():
+	if room == null or has_pending_reward() or has_pending_event_reward() or _loadout_change_is_blocked():
 		return false
 	var stock := _get_room_shop_stock(room)
 	if index < 0 or index >= stock.size():
@@ -1009,7 +995,7 @@ func buy_shop_entry(index: int) -> bool:
 		success = true
 	else:
 		var receiver := _first_inventory_receiver()
-		if receiver != null and receiver.get_inventory_item_count() < CharacterState.INVENTORY_LIMIT:
+		if receiver != null and receiver.get_inventory_item_count() < receiver.inventory_capacity:
 			var stack := reward_service.create_item_stack(str(entry.get("path", "")), "%s_shop_%s_%d" % [receiver.adventure_character_id, room.room_id, index])
 			if stack != null:
 				receiver.inventory.append(stack)
@@ -1135,14 +1121,14 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			var item_path := str(selection.get("item_path", ""))
 			if hero == null or not _event_candidate_path_is_valid(_get_locked_event_consumables(room, option_id), item_path):
 				return _failure("请选择一件候选消耗品及其获得者。")
-			if hero.get_inventory_item_count() >= CharacterState.INVENTORY_LIMIT:
+			if hero.get_inventory_item_count() >= hero.inventory_capacity:
 				return _failure("%s 的背包已满。" % hero.get_character_name())
 			var stack := reward_service.create_item_stack(item_path, "%s_event_%s" % [hero.adventure_character_id, room.room_id])
 			if stack == null:
 				return _failure("所选消耗品资源无效。")
 			hero.inventory.append(stack)
 			room.completed = true
-			message = "%s 将「%s」收入背包。背包现在为 %d/%d。" % [hero.get_character_name(), stack.item_data.item_name, hero.get_inventory_item_count(), CharacterState.INVENTORY_LIMIT]
+			message = "%s 将「%s」收入背包。背包现在为 %d/%d。" % [hero.get_character_name(), stack.item_data.item_name, hero.get_inventory_item_count(), hero.inventory_capacity]
 		"altar_resolve":
 			var curse_counts := selection.get("curse_counts", {}) as Dictionary
 			var result_lines := PackedStringArray()
@@ -1163,7 +1149,7 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			var carrier := hero
 			if carrier == null:
 				return _failure("请选择遗骨携带者。")
-			if carrier.get_inventory_item_count() >= CharacterState.INVENTORY_LIMIT:
+			if carrier.get_inventory_item_count() >= carrier.inventory_capacity:
 				return _failure("%s 的背包已满。" % carrier.get_character_name())
 			var remains_stack := reward_service.create_item_stack("res://resources/items/adventurer_remains.tres", "%s_remains_%s" % [carrier.adventure_character_id, room.room_id])
 			if remains_stack == null:
@@ -1210,7 +1196,7 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			if not current_run.pay_ritual(1):
 				return _failure("仪式点不足。")
 			var aid_item_path := str(selection.get("item_path", ""))
-			if hero == null or hero.get_inventory_item_count() >= CharacterState.INVENTORY_LIMIT or not _event_candidate_path_is_valid(_get_locked_event_consumables(room, option_id), aid_item_path):
+			if hero == null or hero.get_inventory_item_count() >= hero.inventory_capacity or not _event_candidate_path_is_valid(_get_locked_event_consumables(room, option_id), aid_item_path):
 				current_run.gain_ritual_points(1)
 				return _failure("请选择有背包空间的获得者和候选消耗品。")
 			var aid_stack := reward_service.create_item_stack(aid_item_path, "%s_wanderer_%s" % [hero.adventure_character_id, room.room_id])
@@ -1487,7 +1473,7 @@ func _find_reward_candidate(candidates: Array, candidate_id: String) -> Dictiona
 
 
 func _grant_event_item(hero: CharacterState, item_path: String, stack_suffix: String) -> Dictionary:
-	if hero == null or hero.get_inventory_item_count() >= CharacterState.INVENTORY_LIMIT:
+	if hero == null or hero.get_inventory_item_count() >= hero.inventory_capacity:
 		return _failure("所选角色的背包已满。")
 	var stack := reward_service.create_item_stack(item_path, "%s_%s" % [hero.adventure_character_id, stack_suffix])
 	if stack == null:
@@ -1616,7 +1602,7 @@ func _event_hero_entries(require_inventory_space: bool) -> Array[Dictionary]:
 	for hero in current_run.party:
 		if hero == null:
 			continue
-		var inventory_space := CharacterState.INVENTORY_LIMIT - hero.get_inventory_item_count()
+		var inventory_space := hero.inventory_capacity - hero.get_inventory_item_count()
 		result.append({
 			"id": hero.adventure_character_id,
 			"name": hero.get_character_name(),
@@ -1776,9 +1762,6 @@ func _ensure_camp_opened(room: AdventureRoomState) -> void:
 		else bool(room.runtime_data.get(flag_key, false))
 	if opened:
 		return
-	for hero in current_run.party:
-		if hero != null and hero.character_data != null and hero.character_data.character_class == CardEnums.CardClass.RANGER:
-			hero.ranger_element_inventory.clear()
 	if room == null:
 		current_run.adventure_flags[flag_key] = true
 	else:
@@ -1820,6 +1803,11 @@ func _current_room_of_type(room_type: int) -> AdventureRoomState:
 	return room if room != null and room.room_type == room_type else null
 
 
+func _can_manage_inventory() -> bool:
+	return current_run != null and not current_run.run_failed and not has_pending_battle() and (
+		has_pending_reward() or has_pending_event_reward() or not _loadout_change_is_blocked())
+
+
 func _loadout_change_is_blocked() -> bool:
 	if current_run == null or current_run.run_complete or current_run.run_failed:
 		return true
@@ -1841,7 +1829,7 @@ func _first_inventory_receiver() -> CharacterState:
 	if current_run == null:
 		return null
 	for hero in current_run.party:
-		if hero != null and hero.get_inventory_item_count() < CharacterState.INVENTORY_LIMIT:
+		if hero != null and hero.get_inventory_item_count() < hero.inventory_capacity:
 			return hero
 	return null
 

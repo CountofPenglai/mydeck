@@ -27,7 +27,7 @@ func _test_1_tether_actual_pull_collect() -> void:
 	c.surface_state.add_residue(Vector2i(3, 3), BattleSurfaceState.Element.FIRE, c.battle_round)
 	var card := _hand_card(r, TETHER_PATH); var ap := r.current_ap
 	if not c.play_card(r, card, [e]): _fail("1 tether: ordinary paired range-3 actual play rejected")
-	if e.cell != Vector2i(3, 3) or r.ranger_state.get_element_total() != 1 or r.current_ap != ap - 2 or r.hand.has(card) or not r.discard_pile.has(card):
+	if e.cell != Vector2i(2, 3) or r.ranger_state.get_element_total() != 0 or r.current_ap != ap - 2 or r.hand.has(card) or not r.discard_pile.has(card):
 		_fail("1 tether: final=%s elements=%d ap=%d hand=%s discard=%s" % [str(e.cell), r.ranger_state.get_element_total(), r.current_ap, str(r.hand.has(card)), str(r.discard_pile.has(card))])
 
 func _test_1b_tether_rejects_unavailable_paired_mode() -> void:
@@ -35,6 +35,7 @@ func _test_1b_tether_rejects_unavailable_paired_mode() -> void:
 	var c: BattleController = f.c; var r: BattleUnitState = f.r; var e: BattleUnitState = f.e
 	_set_weapon(r, "ranger_sea_dragon_pair")
 	c.perform_strike(r, e, null, "diagnostic cooldown", "paired")
+	c.resolve_effect_queue()
 	var card := _hand_card(r, TETHER_PATH); var ap := r.current_ap
 	if r.can_use_attack_mode("paired") or c.play_card(r, card, [e]) or r.current_ap != ap or not r.hand.has(card):
 		_fail("1b tether: unavailable paired mode consumed AP/card or resolved a pull")
@@ -94,15 +95,15 @@ func _test_2_target_sensitive_range_and_los() -> void:
 func _test_3_tether_kill_and_blocked_pull() -> void:
 	var kill := _fixture(Vector2i(1, 3), Vector2i(4, 3)); _set_weapon(kill.r, "ranger_dagger_crossbow")
 	kill.e.set_current_health(1); kill.c.surface_state.add_residue(kill.e.cell, BattleSurfaceState.Element.FIRE, kill.c.battle_round)
-	if not kill.c.play_card(kill.r, _hand_card(kill.r, TETHER_PATH), [kill.e]) or kill.e.is_alive() or kill.e.cell != Vector2i(4, 3) or kill.r.ranger_state.get_element_total() != 0: _fail("3 tether kill: dead target moved or collected (cell=%s, elements=%d)" % [str(kill.e.cell), kill.r.ranger_state.get_element_total()])
+	if not kill.c.play_card(kill.r, _hand_card(kill.r, TETHER_PATH), [kill.e]) or kill.e.is_alive() or kill.e.cell != Vector2i(4, 3) or kill.r.ranger_state.get_element_total() != 1: _fail("3 tether kill: dead target moved or collected (cell=%s, elements=%d)" % [str(kill.e.cell), kill.r.ranger_state.get_element_total()])
 	var blocked := _fixture(Vector2i(1, 3), Vector2i(4, 3)); _set_weapon(blocked.r, "ranger_dagger_crossbow")
 	blocked.c.spawn_battle_object(BattleObjectDefinition.Kind.WATER_CISTERN, Vector2i(3, 3)); blocked.c.surface_state.add_residue(Vector2i(4, 3), BattleSurfaceState.Element.FIRE, blocked.c.battle_round)
-	if not blocked.c.play_card(blocked.r, _hand_card(blocked.r, TETHER_PATH), [blocked.e]) or blocked.e.cell != Vector2i(4, 3) or blocked.r.ranger_state.get_element_total() != 1: _fail("3 tether blocked: final=%s elements=%d" % [str(blocked.e.cell), blocked.r.ranger_state.get_element_total()])
+	if not blocked.c.play_card(blocked.r, _hand_card(blocked.r, TETHER_PATH), [blocked.e]) or blocked.e.cell != Vector2i(3, 3) or blocked.r.ranger_state.get_element_total() != 0: _fail("3 tether blocked: final=%s elements=%d" % [str(blocked.e.cell), blocked.r.ranger_state.get_element_total()])
 
 func _test_4_tether_after_strike_descendant_order() -> void:
 	var f := _fixture(Vector2i(1, 3), Vector2i(4, 3)); _set_weapon(f.r, "ranger_dagger_crossbow")
 	var status := AFTER_STRIKE_STATUS.new() as StatusEffect; status.status_id = "ranger_terrain_after_strike"; status.stacks = 1; status.controller = f.c; status.cell = Vector2i(3, 3); f.r.add_status(status)
-	if not f.c.play_card(f.r, _hand_card(f.r, TETHER_PATH), [f.e]) or not status.ran or f.r.ranger_state.get_element_total() != 2: _fail("4 tether ordering: descendant=%s collected=%d" % [str(status.ran), f.r.ranger_state.get_element_total()])
+	if not f.c.play_card(f.r, _hand_card(f.r, TETHER_PATH), [f.e]) or not status.ran or f.r.ranger_state.get_element_total() != 0: _fail("4 tether ordering: descendant=%s collected=%d" % [str(status.ran), f.r.ranger_state.get_element_total()])
 
 func _test_5_bait_rejections_and_valid_play() -> void:
 	var f := _fixture(Vector2i(1, 3), Vector2i(5, 3)); var bad_cells := [Vector2i(2, 3), Vector2i(5, 3), Vector2i(6, 3)]
@@ -145,7 +146,7 @@ func _test_7_full_flavor_draws() -> void:
 		for index in range(5): f.r.draw_pile.append((load(TETHER_PATH) as CardData).duplicate(true) as CardData)
 		if (load(FLAVOR_PATH) as CardData).rarity != CardEnums.Rarity.COMMON: _fail("7 flavor: fixture resource is not CardEnums.Rarity.COMMON")
 		var played: bool = f.c.play_card(f.r, source, [f.r])
-		if not played or f.r.hand.size() != 2 + (1 if types >= 2 else 0) + (1 if types >= 4 else 0) or f.r.ranger_state.element_inventory != inventory: _fail("7 flavor: types=%d play=%s hand=%d draw=%d discard=%d inventory=%s" % [types, str(played), f.r.hand.size(), f.r.draw_pile.size(), f.r.discard_pile.size(), str(f.r.ranger_state.element_inventory)])
+		if not played or f.r.hand.size() != 4 or f.r.ranger_state.element_inventory != inventory: _fail("7 flavor: types=%d play=%s hand=%d draw=%d discard=%d inventory=%s" % [types, str(played), f.r.hand.size(), f.r.draw_pile.size(), f.r.discard_pile.size(), str(f.r.ranger_state.element_inventory)])
 
 func _fixture(ranger_cell: Vector2i, enemy_cell: Vector2i) -> Dictionary:
 	var scenario := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
@@ -170,6 +171,7 @@ func _seed_elemental_surface(c: BattleController, cell: Vector2i, element: int) 
 		_fail("fixture: expected elemental surface %d at %s, found %d" % [element, str(cell), c.surface_state.get_element(cell)])
 
 func _wind_action(c: BattleController, r: BattleUnitState, direction: int) -> bool:
+	c.resolve_effect_queue()
 	var action_id := "wind_%d" % direction
 	for action in r.get_equipment_actions({"controller": c, "unit": r, "phase": "battle"}):
 		if str(action.get("action_id", "")) == action_id:

@@ -57,10 +57,6 @@ func get_next_move_distance_bonus(_owner: BattleUnitState, _root: EquipmentData,
 	return 0
 
 
-func modify_ranger_element_collection(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, current_amount: int, _context: Dictionary = {}) -> int:
-	return current_amount
-
-
 func modify_ranger_ambush_multiplier(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, current_multiplier: float, _context: Dictionary = {}) -> float:
 	return current_multiplier
 
@@ -131,18 +127,6 @@ func on_ranger_stealth_entered(_owner: BattleUnitState, _root: EquipmentData, _c
 
 func on_ranger_stealth_cancelled(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
 	pass
-
-
-func on_ranger_elements_collected(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _added: int, _context: Dictionary = {}) -> void:
-	pass
-
-
-func on_ranger_payload_completed(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> void:
-	pass
-
-
-func consume_preloaded_payload_after_strike(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> int:
-	return 0
 
 
 func on_after_card_played(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _card: CardData, _context: Dictionary = {}) -> void:

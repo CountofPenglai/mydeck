@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="RangerMeleeRangedCondition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/conditions/ranger_melee_ranged_condition.gd" id="1_condition"]
+
+[resource]
+script = ExtResource("1_condition")

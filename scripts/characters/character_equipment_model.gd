@@ -49,9 +49,10 @@ static func equip_inventory_item_at(state: CharacterState, stack_index: int, slo
 	var previous := _get_slot_equipment(state, slot)
 	var previous_face := _get_slot_face(state, slot)
 	var previous_id := str(state.equipment_instance_ids.get(slot, ""))
-	if previous != null and source_stack.count > 1 and not _can_add_inventory_item(state, previous, previous_id):
-		return _result(false, "背包已满，无法收起当前装备。")
 
+	# 换装只交换两件物品，满包时净占格为零。超容量不能先扣取再失败。
+	if previous != null and state.get_inventory_item_count() > state.inventory_capacity:
+		return _result(false, "背包已超出容量，无法收起当前装备。")
 	var incoming_id := _take_inventory_item_at(state, stack_index)
 	if previous != null and not add_inventory_item(state, previous, previous_id):
 		return _result(false, "背包已满，无法收起当前装备。")
@@ -148,11 +149,11 @@ static func transfer_inventory_stack(
 	target: CharacterState,
 	stack_id: String
 ) -> Dictionary:
-	if source == null or target == null or source == target:
+	if source == null or target == null or source == target or is_same(source.inventory, target.inventory):
 		return _result(false, "请选择另一名接收者。")
 	if stack_id.is_empty():
 		return _result(false, "背包物品不存在。")
-	if target.inventory.size() >= CharacterState.INVENTORY_LIMIT:
+	if target.get_inventory_item_count() >= target.inventory_capacity:
 		return _result(false, "%s 的背包已满。" % target.get_character_name())
 
 	for index in range(source.inventory.size()):
@@ -186,10 +187,8 @@ static func preview_equipment_switch(state: CharacterState, preferred_equipment:
 	if state.character_data != null and not equipment.is_available_to_class(state.character_data.character_class):
 		return _result(false, "%s无法使用这件装备。" % state.get_character_name())
 	var previous := _get_slot_equipment(state, slot)
-	var source_stack := state.inventory[stack_index]
-	var previous_id := str(state.equipment_instance_ids.get(slot, ""))
-	if previous != null and source_stack.count > 1 and not _can_add_inventory_item(state, previous, previous_id):
-		return _result(false, "背包已满，无法收起当前装备。")
+	if previous != null and state.get_inventory_item_count() > state.inventory_capacity:
+		return _result(false, "背包已超出容量，无法收起当前装备。")
 	return {
 		"success": true,
 		"equipment": equipment,
@@ -231,14 +230,13 @@ static func add_inventory_item(state: CharacterState, item: ItemData, instance_i
 	if state == null or item == null:
 		return false
 
+	if state.get_inventory_item_count() >= state.inventory_capacity:
+		return false
 	if instance_id.is_empty():
 		for stack in state.inventory:
 			if stack != null and stack.item_data == item and stack.count < item.max_stack:
 				stack.count += 1
 				return true
-	if state.inventory.size() >= CharacterState.INVENTORY_LIMIT:
-		return false
-
 	var new_stack := InventoryStack.new()
 	new_stack.item_data = item
 	new_stack.count = 1
@@ -262,14 +260,8 @@ static func _take_inventory_item_at(state: CharacterState, index: int) -> String
 	return instance_id
 
 
-static func _can_add_inventory_item(state: CharacterState, item: ItemData, instance_id: String = "") -> bool:
-	if state == null or item == null:
-		return false
-	if instance_id.is_empty():
-		for stack in state.inventory:
-			if stack != null and stack.item_data == item and stack.count < item.max_stack:
-				return true
-	return state.inventory.size() < CharacterState.INVENTORY_LIMIT
+static func _can_add_inventory_item(state: CharacterState, item: ItemData, _instance_id: String = "") -> bool:
+	return state != null and item != null and state.get_inventory_item_count() < state.inventory_capacity
 
 
 static func _find_inventory_equipment(state: CharacterState, preferred_equipment: EquipmentData = null) -> Dictionary:

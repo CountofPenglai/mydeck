@@ -147,6 +147,8 @@ func bind_hand(cards: Array[CardData], costs: Array[int], interactive: bool, sel
 			or bound_controller.can_play_card_with_mode(bound_unit, card, CardEnums.CardPlayMode.COMBO)
 			or bound_controller.can_use_druid_twin_spell_entry(bound_unit, card))
 		context["unavailable_reason"] = "当前条件不满足，无法打出" if interactive else "当前不能行动"
+		if interactive and not playable and card.is_movement_blocked_for(bound_unit):
+			context["unavailable_reason"] = "定身期间无法使用此牌"
 		slot.bind_card(card, context, playable)
 		displayed += 1
 	while hand_list.get_child_count() > displayed:
@@ -254,6 +256,11 @@ func _refresh_class_actions(unit: BattleUnitState, controller: BattleController,
 	_clear_children(resource_action_list)
 	if unit == null or controller == null:
 		return
+	if unit.character_state != null:
+		for slot in range(unit.character_state.consumable_slots.size()):
+			var item := unit.character_state.consumable_slots[slot]
+			if item != null:
+				_add_class_action(StringName("consumable_%d" % slot), item.get_display_name(), item.description, unit, interactive and ConsumableBattleService.can_use(controller, unit, slot))
 	for hand_card in unit.hand:
 		if hand_card != null and hand_card.get_twin_spell_face() >= 0:
 			var twin_hint := Label.new()
@@ -281,19 +288,6 @@ func _refresh_class_actions(unit: BattleUnitState, controller: BattleController,
 			"支付 1 点法力解除变形状态。",
 			unit,
 			true
-		)
-	if unit.is_ranger() and unit.is_alive() \
-			and unit.ranger_state.prepared_blend == BattleSurfaceState.Element.NONE:
-		var can_prepare_blend := controller.can_prepare_ranger_blend(unit)
-		var blend_tooltip := "每回合一次：在自己的自由时间消耗两枚不同基础元素，为近战或远程模式装填一份特调。只有实际进入潜行（从非潜行转变）才会刷新这次机会。"
-		if not can_prepare_blend:
-			blend_tooltip += "\n当前不能调配：调配机会可能已用尽，或不在自己的自由时间，或元素不足。"
-		_add_class_action(
-			&"ranger_blend",
-			"特调",
-			blend_tooltip,
-			unit,
-			can_prepare_blend
 		)
 
 

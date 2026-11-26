@@ -16,6 +16,7 @@ var owner_faction: int = BattleUnitState.Faction.PLAYER
 var threat_level: int = 0
 var is_trap: bool = false
 var trap_explosion_queued: bool = false
+var trap_endpoint: Vector2i = BattleHexGrid.INVALID_CELL
 
 
 static func create(

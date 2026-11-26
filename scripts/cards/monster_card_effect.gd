@@ -122,7 +122,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			_queue_damage_then_surface(controller, user, target, card, 2, BattleSurfaceState.Element.WATER, "污水喷吐", context)
 		Kind.SUBMERGE:
 			if targets.size() == 1 and targets[0] is Vector2i:
-				controller.apply_card_movement_to_cell(user, targets[0], "潜泥")
+				controller.apply_transfer_to_cell(user, targets[0], "潜泥")
 				user.gain_armor(3, {"controller": controller, "source_card": card})
 		Kind.GUARD_HISS:
 			if target != null:

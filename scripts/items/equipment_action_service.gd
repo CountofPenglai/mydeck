@@ -23,7 +23,7 @@ static func can_begin(c: BattleController, u: BattleUnitState, effect: Equipment
 		return false
 	if u.get_class_resource_value(str(action.get("resource_name", ""))) < maxi(0, int(action.get("resource_cost", 0))):
 		return false
-	return not bool(action.get("requires_target", false)) or not targets(c, u).is_empty()
+	return not bool(action.get("requires_target", false)) or not targets(c, u, id).is_empty()
 
 static func begin(c: BattleController, u: BattleUnitState, effect: EquipmentEffect, id: String = "default") -> bool:
 	if not can_begin(c, u, effect, id):
@@ -41,7 +41,7 @@ static func resolve(c: BattleController, u: BattleUnitState, effect: EquipmentEf
 		# 复用目标选择器的展示来源，只用于标题，不作为游戏牌加入任何区域。
 		var source := CardData.new()
 		source.card_name = str(action.label)
-		c.resolution_runner.request_unit_target_choice(u, source, "选择武器打击目标（取消不消耗）", Callable(EquipmentActionService, "_target_chosen").bind(c, u, effect, id), targets(c, u))
+		c.resolution_runner.request_unit_target_choice(u, source, "选择武器打击目标（取消不消耗）", Callable(EquipmentActionService, "_target_chosen").bind(c, u, effect, id), targets(c, u, id))
 	else:
 		_commit(c, u, effect, id, null)
 
@@ -56,7 +56,7 @@ static func _commit(c: BattleController, u: BattleUnitState, effect: EquipmentEf
 	var action := action_for(c, u, effect, id)
 	if not _available(u, action) or (c.phase == BattleController.Phase.BATTLE and not c._is_turn_action_execution_valid(u)):
 		return
-	if bool(action.get("requires_target", false)) and not targets(c, u).has(target):
+	if bool(action.get("requires_target", false)) and not targets(c, u, id).has(target):
 		return
 	var context := {"controller": c, "unit": u, "target": target, "action_id": c.get_current_action_id(), "equipment_action_id": id, "phase": "deployment" if c.phase == BattleController.Phase.DEPLOYMENT else "battle"}
 	var payment := EquipmentActionPayment.new()
@@ -78,12 +78,15 @@ static func _commit(c: BattleController, u: BattleUnitState, effect: EquipmentEf
 	c._emit_log("%s 使用 %s。" % [u.get_display_name(), action.label])
 	c.state_changed.emit()
 
-static func targets(c: BattleController, u: BattleUnitState) -> Array:
+static func targets(c: BattleController, u: BattleUnitState, id: String = "default") -> Array:
 	var result: Array = []
 	for target in c.get_hostile_target_candidates(u):
-		if c.can_basic_attack_target(u, target):
+		if id == "marrow_pull":
+			if target is BattleUnitState and u.cell_distance_to(target) <= c.get_effective_attack_range_against(u, target, "paired"):
+				result.append(target)
+		elif c.can_basic_attack_target(u, target):
 			result.append(target)
 	for target in c.battle_objects:
-		if not result.has(target) and c.can_basic_attack_target(u, target):
+		if id != "marrow_pull" and not result.has(target) and c.can_basic_attack_target(u, target):
 			result.append(target)
 	return result

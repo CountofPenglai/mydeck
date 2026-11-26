@@ -8,6 +8,7 @@ script = ExtResource("2")
 script = ExtResource("1")
 card_id = &"enemy_051"
 card_name = "静水潜伏"
+card_tags = 4
 description = "移动到范围4内的1个水元素格，然后获得3点护甲。"
 card_text = "移动到范围4内的1个水元素格，然后获得3点护甲。"
 resolution_rules = "落点须为水元素格且实际路径最多4步，允许原地。结算时重新检查路径，无法移动仍获得护甲；死亡不继续获得收益。"

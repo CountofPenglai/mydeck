@@ -1,18 +1,22 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_full_flavor.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_full_flavor_effect.tres" id="3"]
+[ext_resource type="Resource" path="res://resources/cards/ranger_consumable_combo_condition.tres" id="4"]
 [resource]
 script = ExtResource("1")
 card_id = &"ranger_009"
 card_name = "百味齐备"
-description = "抽 2 张；元素库存至少有 2 种时额外抽 1 张，四种齐全时再额外抽 1 张。"
-card_text = "抽 2 张牌。若你的元素库存中有至少 2 种不同的基础元素，额外抽 1 张；若四种基础元素齐全，再额外抽 1 张。"
-resolution_rules = "结算时一次性检查元素库存中不同基础元素的种类数，不消耗元素。"
+description = "连击：你本回合使用过消耗品。抽4张牌。"
+card_text = "连击：你本回合使用过消耗品。抽4张牌。"
+resolution_rules = "饮用或投掷成功均满足条件，条件不消耗。"
 artwork = ExtResource("2")
 rarity = 0
 card_class = 3
 card_type = 1
 target_type = 4
-ap_cost = 1
+ap_cost = 2
 effect = ExtResource("3")
+
+has_combo = true
+combo_conditions = [ExtResource("4")]

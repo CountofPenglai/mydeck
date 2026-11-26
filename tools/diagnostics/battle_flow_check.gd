@@ -612,123 +612,44 @@ func _test_equipment_action_ap_completion() -> void:
 
 
 func _test_stun_rules() -> void:
-	var controller := BattleController.new()
-	controller.setup(null)
-	var source := _create_proxy_unit("stun source")
+	var controller := _create_started_controller()
+	if controller == null:
+		return
+	var unit := _prepare_player_turn(controller)
 	var target := _create_proxy_unit("stun target")
-
-	var incoming_stun := StunStatus.new()
-	incoming_stun.stacks = 1
-	target.add_status(incoming_stun)
-	var incoming_context := DamageContext.create(controller, source, target, 4, "stun incoming")
-	target.modify_incoming_damage(incoming_context)
-	if incoming_context.amount != 6:
-		_fail("FLOW_DIAG: 1 stun stack should add exactly 2 incoming damage, got %d" % incoming_context.amount)
-	incoming_stun.stacks = 5
-	incoming_context = DamageContext.create(controller, source, target, 4, "stun incoming")
-	target.modify_incoming_damage(incoming_context)
-	if incoming_context.amount != 6:
-		_fail("FLOW_DIAG: 5 stun stacks should still add exactly 2 incoming damage, got %d" % incoming_context.amount)
-
-	target.statuses.clear()
-	var outgoing_stun := StunStatus.new()
-	outgoing_stun.stacks = 5
-	source.add_status(outgoing_stun)
-	target.curse_proxy_health = 100
-	var dealt := controller.apply_damage(source, target, 5, "stun outgoing")
-	if dealt != 3:
-		_fail("FLOW_DIAG: stun should reduce non-fixed outgoing damage by 2, got %d" % dealt)
-	target.curse_proxy_health = 100
-	dealt = controller.apply_damage(source, target, 1, "stun outgoing clamp")
-	if dealt != 0:
-		_fail("FLOW_DIAG: stun outgoing penalty should clamp damage to 0, got %d" % dealt)
-	target.curse_proxy_health = 100
-	dealt = controller.apply_damage(source, target, 5, "stun fixed outgoing", {"fixed_damage": true})
-	if dealt != 5:
-		_fail("FLOW_DIAG: fixed damage should ignore stun outgoing penalty, got %d" % dealt)
-	target.curse_proxy_health = 100
-	dealt = controller.apply_damage(source, target, 5, "stun environmental outgoing", {"environmental": true})
-	if dealt != 5:
-		_fail("FLOW_DIAG: environmental damage should ignore stun outgoing penalty, got %d" % dealt)
-
+	var stun := StunStatus.new()
+	stun.stacks = 5
+	unit.statuses.clear()
+	unit.add_status(stun)
+	var damage := DamageContext.create(controller, unit, target, 4, "stun damage")
+	unit.modify_outgoing_damage(damage)
+	if damage.amount != 4:
+		_fail("FLOW_DIAG: stun must not alter outgoing damage")
+	damage = DamageContext.create(controller, target, unit, 4, "stun incoming")
+	unit.modify_incoming_damage(damage)
+	if damage.amount != 4:
+		_fail("FLOW_DIAG: stun must not alter incoming damage")
 	var config := BattleConfig.new()
 	config.base_move_cells_per_ap = 5
-	if source.get_move_distance_per_ap(config) != 3:
-		_fail("FLOW_DIAG: stun should halve move distance per AP with ceiling")
-
-	source.current_ap = 7
-	outgoing_stun.on_turn_start(source, {"controller": controller})
-	if source.current_ap != 7 or outgoing_stun.stacks != 5:
-		_fail("FLOW_DIAG: stun should not consume AP or stacks at turn start")
-	outgoing_stun.on_turn_end(source, {"controller": controller})
-	if outgoing_stun.stacks != 4:
-		_fail("FLOW_DIAG: turn end should remove exactly 1 stun stack")
-
-	var action_controller := _create_started_controller()
-	if action_controller == null:
-		return
-	var action_unit := _prepare_player_turn(action_controller)
-	var action_stun := StunStatus.new()
-	action_stun.stacks = 6
-	action_unit.statuses.clear()
-	action_unit.add_status(action_stun)
-	var extra_cost := PayAPCondition.new()
-	extra_cost.amount = 1
-	var ap_gain_effect := APGainCardEffect.new()
-	ap_gain_effect.extra_ap_condition = extra_cost
-	ap_gain_effect.ap_gain = 4
-	var ap_card := CardData.new()
-	ap_card.card_name = "stun real AP action"
-	ap_card.ap_cost = 2
-	ap_card.effect = ap_gain_effect
-	action_unit.hand.assign([ap_card])
-	action_unit.current_ap = 10
-	if not action_controller.play_card(action_unit, ap_card, []):
-		_fail("FLOW_DIAG: stunned AP gain card was rejected")
-	elif action_unit.current_ap != 11 or action_stun.stacks != 3:
-		_fail("FLOW_DIAG: real 3 AP action should keep gained AP and remove exactly 3 stun")
-	var zero_card := CardData.new()
-	zero_card.card_name = "stun zero AP action"
-	zero_card.ap_cost = 0
-	action_unit.hand.assign([zero_card])
-	if not action_controller.play_card(action_unit, zero_card, []):
-		_fail("FLOW_DIAG: stunned zero AP card was rejected")
-	elif action_stun.stacks != 3:
-		_fail("FLOW_DIAG: real 0 AP action should not remove stun stacks")
-	_assert_runner_idle(action_controller, "stun real action finalization")
-
-	var order_controller := _create_started_controller()
-	if order_controller == null:
-		return
-	var order_unit := _prepare_player_turn(order_controller)
-	var order_stun := StunStatus.new()
-	order_stun.stacks = 1
-	order_unit.statuses.clear()
-	order_unit.add_status(order_stun)
-	var order_effect := OutgoingOrderDiagnosticEquipmentEffect.new()
-	_equip_diagnostic_effect(order_unit, order_effect)
-	var order_context := DamageContext.create(order_controller, order_unit, target, 5, "stun order")
-	order_unit.modify_outgoing_damage(order_context)
-	if order_effect.observed_amount != 3:
-		_fail("FLOW_DIAG: equipment should observe outgoing damage after stun, got %d" % order_effect.observed_amount)
-
-	var lifecycle_controller := TurnEndCleanupDiagnosticController.new()
-	lifecycle_controller.setup(null)
-	var lifecycle_unit := _create_proxy_unit("stun lifecycle")
-	lifecycle_unit.battle_controller = lifecycle_controller
-	var lifecycle_stun := StunStatus.new()
-	lifecycle_stun.stacks = 1
-	lifecycle_unit.add_status(lifecycle_stun)
-	lifecycle_controller.inspected_unit = lifecycle_unit
-	lifecycle_controller.units.assign([lifecycle_unit])
-	lifecycle_controller.turn_order.assign([lifecycle_unit])
-	lifecycle_controller.phase = BattleController.Phase.BATTLE
-	lifecycle_controller.current_unit = lifecycle_unit
-	lifecycle_controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
-	lifecycle_controller.end_current_turn()
-	if lifecycle_controller.status_present_before_advance or lifecycle_unit.has_status("stun"):
-		_fail("FLOW_DIAG: expired stun should be removed before advancing from turn end")
-	_assert_runner_idle(lifecycle_controller, "stun turn-end cleanup")
+	var stunned_move := unit.get_move_distance_per_ap(config)
+	unit.remove_status("stun")
+	var normal_move := unit.get_move_distance_per_ap(config)
+	unit.add_status(stun)
+	if stunned_move != normal_move:
+		_fail("FLOW_DIAG: stun must not reduce movement")
+	stun.on_ap_action_completed(unit, 3)
+	stun.on_turn_end(unit)
+	if stun.stacks != 5:
+		_fail("FLOW_DIAG: stun acquired during a turn must survive action and turn end")
+	BattleTurnPhaseService.resolve_start(controller, unit)
+	if unit.current_ap != maxi(0, unit.get_max_ap(controller.config) - 5) or unit.has_status("stun"):
+		_fail("FLOW_DIAG: turn start must consume all stun after AP refill")
+	var excess := StunStatus.new()
+	excess.stacks = 99
+	unit.add_status(excess)
+	BattleTurnPhaseService.resolve_start(controller, unit)
+	if unit.current_ap != 0 or unit.has_status("stun"):
+		_fail("FLOW_DIAG: excess stun must clamp AP to zero and clear")
 
 
 func _create_proxy_unit(display_name: String) -> BattleUnitState:

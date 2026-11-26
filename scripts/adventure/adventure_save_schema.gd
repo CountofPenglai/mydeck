@@ -3,7 +3,7 @@ class_name AdventureSaveSchema
 
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
-const VERSION := 10
+const VERSION := 11
 
 enum LoadStatus {
 	NONE,
@@ -29,10 +29,10 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 		return PayloadStatus.CORRUPT
 	if int(raw_version) != VERSION:
 		return PayloadStatus.UNSUPPORTED
-	for key in ["adventure_flags", "equipment_reward_offers", "equipment_class_miss_streaks"]:
+	for key in ["adventure_flags", "equipment_reward_offers", "equipment_class_miss_streaks", "item_modifiers"]:
 		if not (payload.get(key, null) is Dictionary):
 			return PayloadStatus.CORRUPT
-	for key in ["party", "equipment_reward_drawn_paths"]:
+	for key in ["party", "equipment_reward_drawn_paths", "shared_inventory"]:
 		if not (payload.get(key, null) is Array):
 			return PayloadStatus.CORRUPT
 	var random_data: Variant = payload.get("random_streams")

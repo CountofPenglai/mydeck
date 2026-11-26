@@ -10,14 +10,12 @@ var stealth_expires_turn_serial: int = -1
 var combo_points: int = 0
 var combo_window_open: bool = false
 var element_inventory: Dictionary = {}
-var prepared_blend: int = BattleSurfaceState.Element.NONE
-var prepared_weapon_slot: String = ""
-var blend_opportunity_available: bool = true
 var discard_debt: int = 0
 var pending_hand_discard_count: int = 0
 var cards_played_this_turn: int = 0
 var melee_struck_this_turn: bool = false
-var elements_collected_this_turn: int = 0
+var ranged_struck_this_turn: bool = false
+var used_consumable_this_turn: bool = false
 var universal_combo_ready: bool = false
 var universal_combo_expires_turn_serial: int = -1
 var no_place_recall_charges: int = 3
@@ -31,14 +29,12 @@ func reset_for_battle() -> void:
 	combo_points = 0
 	combo_window_open = false
 	element_inventory.clear()
-	prepared_blend = BattleSurfaceState.Element.NONE
-	prepared_weapon_slot = ""
-	blend_opportunity_available = true
 	discard_debt = 0
 	pending_hand_discard_count = 0
 	cards_played_this_turn = 0
 	melee_struck_this_turn = false
-	elements_collected_this_turn = 0
+	ranged_struck_this_turn = false
+	used_consumable_this_turn = false
 	universal_combo_ready = false
 	universal_combo_expires_turn_serial = -1
 	no_place_recall_charges = 3
@@ -60,8 +56,8 @@ func start_turn(turn_serial: int) -> void:
 	combo_window_open = false
 	cards_played_this_turn = 0
 	melee_struck_this_turn = false
-	elements_collected_this_turn = 0
-	refresh_blend_opportunity()
+	ranged_struck_this_turn = false
+	used_consumable_this_turn = false
 	if weapon_lock_expires_turn_serial >= 0 and turn_serial >= weapon_lock_expires_turn_serial:
 		active_weapon_lock_slot = ""
 		weapon_lock_expires_turn_serial = -1
@@ -76,33 +72,11 @@ func record_strike(context: Dictionary) -> void:
 	var profile := context.get("strike_profile_object") as StrikeProfile
 	if profile != null and profile.primary_equipment != null and profile.primary_range_type == EquipmentData.WeaponRangeType.MELEE:
 		melee_struck_this_turn = true
-
-
-func refresh_blend_opportunity() -> void:
-	blend_opportunity_available = true
-
-
-func consume_blend_opportunity() -> bool:
-	if not blend_opportunity_available:
-		return false
-	blend_opportunity_available = false
-	return true
+	elif profile != null and profile.primary_equipment != null and profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
+		ranged_struck_this_turn = true
 
 
 func add_element(element: int, amount: int = 1) -> int:
-	if not BattleSurfaceState.BASE_ELEMENTS.has(element) or amount <= 0:
-		return 0
-	var added := 0
-	for _i in range(amount):
-		if get_element_total() >= ELEMENT_LIMIT:
-			break
-		element_inventory[element] = int(element_inventory.get(element, 0)) + 1
-		added += 1
-	elements_collected_this_turn += added
-	return added
-
-
-func store_element_without_collection(element: int, amount: int = 1) -> int:
 	if not BattleSurfaceState.BASE_ELEMENTS.has(element) or amount <= 0:
 		return 0
 	var added := 0

@@ -27,7 +27,7 @@ func _ready() -> void:
 	_test_battle_reward_selection()
 	_test_adventure_instance_modifiers()
 	_test_inventory_loadout_model()
-	_test_ranger_dig_activity()
+	_test_ranger_brewing()
 	_test_repeatable_druid_infusion()
 	_test_event_choices_and_feedback()
 	print("ADVENTURE_DIAG: completed")
@@ -42,10 +42,9 @@ func _test_starter_deck_configuration() -> void:
 			"res://resources/cards/defensive_stance.tres": 1,
 		},
 		"res://resources/characters/battle_ranger_state.tres": {
-			"res://resources/cards/ranger_perilous_assault.tres": 3,
+			"res://resources/cards/ranger_perilous_assault.tres": 5,
 			"res://resources/cards/ranger_followup_shot.tres": 2,
-			"res://resources/cards/ranger_shadow_passage.tres": 2,
-			"res://resources/cards/ranger_overdrawn_inspiration.tres": 1,
+			"res://resources/cards/ranger_shadow_passage.tres": 1,
 		},
 		"res://resources/characters/battle_druid_state.tres": {
 			"res://resources/cards/druid_verdant_strike.tres": 5,
@@ -212,7 +211,7 @@ func _test_reward_card_filtering() -> void:
 		"res://resources/cards/defensive_stance.tres",
 		"res://resources/cards/ranger_perilous_assault.tres",
 		"res://resources/cards/ranger_shadow_passage.tres",
-		"res://resources/cards/ranger_overdrawn_inspiration.tres",
+		"res://resources/cards/ranger_followup_shot.tres",
 		"res://resources/cards/druid_verdant_strike.tres",
 		"res://resources/cards/druid_moonlit_mend.tres",
 		"res://resources/cards/druid_rooted_insight.tres",
@@ -603,18 +602,16 @@ func _test_battle_reward_selection() -> void:
 		_fail("ADVENTURE_DIAG: normal battle room missing for reward test")
 		return
 	run.floor_state.current_room_id = battle_room.room_id
-	run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "reward_diag_battle", {
-		"room_id": battle_room.room_id,
-		"ambush": false,
-		"event_battle": false,
-		"encounter_tier": AdventureEnums.EncounterTier.WEAK,
-	})
+	var payload := AdventureBattleSetupService.create_payload(run, battle_room, AdventureEnums.EncounterTier.WEAK)
+	run.begin_transaction(AdventureEnums.TransactionType.BATTLE, payload.battle_id, payload)
 	var service := AdventureSessionService.new()
 	service.current_run = run
 	service.save_store = AdventureSaveStore.new("battle_reward_diagnostic")
 	service.save_store.delete_save()
 	var result := BattleResult.new()
 	result.victory = true
+	result.battle_id = payload.battle_id
+	result.battle_rng_after = payload.battle_rng_start
 	if not service.resolve_pending_battle_result(result):
 		service.save_store.delete_save()
 		_fail("ADVENTURE_DIAG: victory did not resolve into a reward transaction")
@@ -655,9 +652,9 @@ func _test_battle_reward_selection() -> void:
 				equipment_receiver.adventure_character_id
 			):
 		_fail("ADVENTURE_DIAG: equipment reward did not require an explicit receiver")
-	if run.party[0].get_inventory_item_count() != first_inventory_before \
+	if run.party[0].get_inventory_item_count() != first_inventory_before + 1 \
 			or equipment_receiver.get_inventory_item_count() != receiver_inventory_before + 1:
-		_fail("ADVENTURE_DIAG: equipment reward was assigned to the wrong hero")
+		_fail("ADVENTURE_DIAG: equipment reward was not visible once to both heroes")
 	if not run.equipment_reward_drawn_paths.has("res://resources/items/lion_greatsword.tres"):
 		_fail("ADVENTURE_DIAG: claimed equipment was not removed from the reward pool")
 	var map_scene := AdventureMapScene.new()
@@ -814,7 +811,7 @@ func _test_inventory_loadout_model() -> void:
 	print("ADVENTURE_DIAG: inventory loadout model passed")
 
 
-func _test_ranger_dig_activity() -> void:
+func _test_ranger_brewing() -> void:
 	var heroes: Array[CharacterState] = []
 	for path in [
 		"res://resources/characters/battle_warrior_state.tres",
@@ -836,35 +833,29 @@ func _test_ranger_dig_activity() -> void:
 			shelter = room
 			break
 	if shelter == null:
-		_fail("ADVENTURE_DIAG: shelter missing for ranger dig test")
+		_fail("ADVENTURE_DIAG: shelter missing for ranger brewing test")
 		return
 	run.floor_state.current_room_id = shelter.room_id
 	run.camp_points = 10
 	var service := AdventureSessionService.new()
 	service.current_run = run
-	service.save_store = AdventureSaveStore.new("ranger_dig_diagnostic")
+	service.save_store = AdventureSaveStore.new("ranger_brew_diagnostic")
 	service.save_store.delete_save()
 	var ranger := heroes[1]
-	if not service.use_camp_activity("ranger_dig", ranger.adventure_character_id) \
-			or not service.use_camp_activity("ranger_dig", ranger.adventure_character_id):
-		_fail("ADVENTURE_DIAG: first two ranger digs failed")
-	for element in ranger.ranger_element_inventory:
-		if not BattleSurfaceState.BASE_ELEMENTS.has(int(element)):
-			_fail("ADVENTURE_DIAG: ranger dig granted NONE or an advanced element")
-	if service._get_ranger_element_total(ranger) != 4:
-		_fail("ADVENTURE_DIAG: first two ranger digs did not grant four elements")
-	if not service.use_camp_activity("ranger_dig", ranger.adventure_character_id):
-		_fail("ADVENTURE_DIAG: third ranger dig failed")
-	var reward := service.get_pending_event_reward()
-	if str(reward.get("kind", "")) != "equipment" \
-			or (reward.get("equipment", []) as Array).size() != 3 \
-			or int(run.adventure_flags.get(
-				"ranger_dig_%s" % ranger.adventure_character_id,
-				0
-			)) != 3:
-		_fail("ADVENTURE_DIAG: third ranger dig did not open an equipment choice")
+	ranger.ranger_element_inventory[BattleSurfaceState.Element.EARTH] = 3
+	if not service.brew_potion(ranger.adventure_character_id, &"stone"):
+		_fail("ADVENTURE_DIAG: could not brew in camp")
+	if int(ranger.ranger_element_inventory.get(BattleSurfaceState.Element.EARTH, 0)) != 1 or run.camp_points != 10:
+		_fail("ADVENTURE_DIAG: brewing did not preserve unused materials and camp points")
+	var stack := _find_inventory_stack(heroes[0], AdventurePotionService.find_recipe(&"stone"))
+	if stack == null or not service.change_potion_slot(heroes[0].adventure_character_id, 1, stack.stack_id):
+		_fail("ADVENTURE_DIAG: another hero could not equip the brewed potion")
+	var restored := service.save_store.load_run()
+	if restored == null or restored.party[0].consumable_slots[1] == null or restored.party[0].inventory_capacity != 14:
+		_fail("ADVENTURE_DIAG: potion slots or shared capacity lost on reload")
 	service.save_store.delete_save()
-	print("ADVENTURE_DIAG: ranger dig activity passed")
+	service.free()
+	print("ADVENTURE_DIAG: ranger brewing passed")
 
 
 func _test_repeatable_druid_infusion() -> void:

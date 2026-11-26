@@ -77,7 +77,7 @@ func _test_retreat(kill: bool) -> void:
 	f.user.add_status(observer)
 	_check(f.controller.play_card(f.user, f.card, [f.target], {"landing_cell": Vector2i(2, 4)}), "retreat accepted")
 	_check(f.user.cell == Vector2i(2, 4), "movement starts at post-attack position")
-	_check(observer.seen_stun == 3 and stun.stacks == 1, "stun decays only after whole card")
+	_check(observer.seen_stun == 3 and stun.stacks == 3, "stun remains through card and movement until next turn starts")
 	_check(f.user.current_ap == 6, "movement has no extra AP charge")
 	if kill:
 		_check(not f.target.is_alive(), "target death still allows retreat")

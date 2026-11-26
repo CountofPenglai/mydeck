@@ -14,6 +14,7 @@ enum InputMode {
 	CARD_LANDING,
 	CURSE_TARGET,
 	CURSE_CELL,
+	CONSUMABLE_CELL,
 }
 
 @export var scenario: BattleScenario
@@ -23,6 +24,7 @@ var effect_player: BattleEffectPlayer
 var controller := BattleController.new()
 var selected_deploy_unit: BattleUnitState
 var input_mode: int = InputMode.NONE
+var pending_consumable_slot := -1
 var pending_card: CardData
 var pending_play_mode: int = CardEnums.CardPlayMode.NORMAL
 var pending_equipment_slot: String = ""
@@ -374,6 +376,9 @@ func handle_map_click(position: Vector2) -> void:
 			_resolve_pending_curse_action({"target": clicked_unit})
 		InputMode.CURSE_CELL:
 			_resolve_pending_curse_action({"target_cell": cell})
+		InputMode.CONSUMABLE_CELL:
+			if ConsumableBattleService.use(controller, controller.current_unit, pending_consumable_slot, cell):
+				_clear_input()
 		_:
 			_append_log("请选择移动、攻击或一张手牌。")
 	_refresh()
@@ -431,6 +436,15 @@ func _handle_card_target(
 	if bool(play_context.get("preplay_cell_pending", false)):
 		play_context.erase("preplay_cell_pending")
 		play_context["selected_cell"] = cell
+		if pending_card.effect is RangerWaitingPreyCardEffect:
+			var first_context := play_context.duplicate()
+			first_context.erase("selected_cell")
+			first_context["controller"] = controller
+			first_context["user"] = controller.current_unit
+			if not pending_card.effect.get_area_target_cells(first_context).has(cell):
+				return
+			_continue_card_with_extra_context(pending_card, pending_play_mode, play_context)
+			return
 		if _get_card_target_type(pending_card, pending_play_mode, play_context) == CardEnums.TargetType.AREA:
 			played = controller.play_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode)
 			if played:
@@ -745,13 +759,27 @@ func _begin_card_targeting(card: CardData, play_mode: int = CardEnums.CardPlayMo
 	input_mode = InputMode.CARD_TARGET
 	var target_type := _get_card_target_type(card, play_mode)
 	_append_log("选择%s：%s，请点击%s。" % [CardEnums.play_mode_label(play_mode), card.card_name, "位置" if target_type == CardEnums.TargetType.AREA else "目标"])
-	if card.effect is RangerExoticSamplingCardEffect and controller.current_unit != null \
+	if (card.effect is RangerExoticSamplingCardEffect or card.effect is RangerWaitingPreyCardEffect or card.effect is RangerHuntingGroundLockdownCardEffect) and controller.current_unit != null \
 			and controller.get_active_trap_count(controller.current_unit) >= controller.get_trap_limit(controller.current_unit):
 		_append_log("超限：放置后爆炸")
 
 
+func _on_consumable_pressed(unit: BattleUnitState, slot: int) -> void:
+	if not ConsumableBattleService.can_use(controller, unit, slot):
+		return
+	_clear_input()
+	if unit.character_state.consumable_slots[slot].is_thrown():
+		pending_consumable_slot = slot
+		input_mode = InputMode.CONSUMABLE_CELL
+		_append_log("爆裂瓶：选择范围3内的位置，对周围一圈所有角色造成6点固定伤害。")
+	else:
+		ConsumableBattleService.use(controller, unit, slot)
+	_refresh()
+
+
 func _clear_input() -> void:
 	input_mode = InputMode.NONE
+	pending_consumable_slot = -1
 	_movement_action_unit = null
 	pending_card = null
 	pending_play_mode = CardEnums.CardPlayMode.NORMAL
@@ -1373,7 +1401,7 @@ func _create_ordered_discard_choice_popup() -> void:
 
 func _create_ranger_blend_popup() -> void:
 	_ranger_blend_popup = PopupPanel.new()
-	_ranger_blend_popup.title = "调配特调"
+	_ranger_blend_popup.title = "选择元素"
 	_ranger_blend_popup.exclusive = true
 	_ranger_blend_popup.close_requested.connect(_cancel_ranger_recipe_choice)
 	_ranger_blend_popup.popup_hide.connect(_on_ranger_blend_popup_hidden)
@@ -1393,51 +1421,6 @@ func _create_ranger_blend_popup() -> void:
 	_ranger_blend_list.custom_minimum_size = Vector2(360, 0)
 	_ranger_blend_list.add_theme_constant_override("separation", 8)
 	scroll.add_child(_ranger_blend_list)
-
-
-func _show_ranger_blend_popup(unit: BattleUnitState) -> void:
-	if unit == null or unit != controller.current_unit or not unit.is_ranger() \
-			or not controller.can_prepare_ranger_blend(unit):
-		_append_log("当前不能调配特调：需要自己的自由时间、未装填特调、可用调配机会与至少两种元素。")
-		_refresh()
-		return
-	_ranger_blend_popup.title = "调配特调"
-	_clear_children(_ranger_blend_list)
-	var title := Label.new()
-	title.text = "选择配方与装填武器"
-	_ranger_blend_list.add_child(title)
-	for blend in [
-		BattleSurfaceState.Element.STEAM,
-		BattleSurfaceState.Element.LAVA,
-		BattleSurfaceState.Element.BLAZE,
-		BattleSurfaceState.Element.POISON_BOG,
-		BattleSurfaceState.Element.ICE,
-		BattleSurfaceState.Element.SANDSTORM,
-	]:
-		var ingredients: Array[int] = controller.surface_state.get_component_elements(blend)
-		if not unit.ranger_state.can_pay_elements(ingredients):
-			continue
-		var row := HBoxContainer.new()
-		var recipe_label := Label.new()
-		recipe_label.text = BattleSurfaceState.label(blend)
-		recipe_label.custom_minimum_size.x = 100
-		row.add_child(recipe_label)
-		for slot in ["weapon", "paired"]:
-			var button := Button.new()
-			button.text = "近战" if slot == "weapon" else "远程"
-			button.disabled = not unit.can_use_attack_mode(slot)
-			button.pressed.connect(_on_ranger_blend_selected.bind(unit, blend, slot))
-			row.add_child(button)
-		_ranger_blend_list.add_child(row)
-	_ranger_blend_popup.popup_centered()
-
-
-func _on_ranger_blend_selected(unit: BattleUnitState, blend: int, equipment_slot: String) -> void:
-	var prepared := controller.prepare_ranger_blend(unit, blend, equipment_slot)
-	_ranger_blend_popup.hide()
-	if not prepared:
-		_append_log("调配未完成：当前状态已变化，请在自己的自由时间重新检查调配机会与元素。")
-	_refresh()
 
 
 func _show_ranger_card_recipe_popup(card: CardData, play_mode: int, context: Dictionary) -> void:
@@ -1838,7 +1821,9 @@ func _continue_card_with_extra_context(card: CardData, play_mode: int, extra_con
 		pending_extra_context["preplay_cell_pending"] = true
 		pending_equipment_slot = str(choice_context.get("equipment_slot", ""))
 		input_mode = InputMode.CARD_TARGET
-		_append_log("请先选择要施加元素的格子。")
+		_append_log("请先选择绊索的第一端点。" if card.effect is RangerWaitingPreyCardEffect else "请先选择要施加元素的格子。")
+		if card.effect is RangerWaitingPreyCardEffect and controller.get_active_trap_count(controller.current_unit) >= controller.get_trap_limit(controller.current_unit):
+			_append_log("超限：放置后爆炸")
 		_refresh()
 		return
 

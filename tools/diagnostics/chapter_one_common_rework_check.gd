@@ -105,6 +105,7 @@ func _test_death_water() -> void:
 	var u := c.enemy_units[0]
 	HungryFishAbility.on_battle_started(c, u)
 	c.apply_damage(null, u, 999, "test", {"fixed_damage": true})
+	c.resolve_effect_queue() # 坚韧在本次死亡检查时生效，下一击属于独立结算。
 	_check(u.get_current_health() == 1 and not BattleCombatConditions.on_water(c, u.cell), "tenacity prevents death water")
 	c.apply_damage(null, u, 999, "test", {"fixed_damage": true})
 	c.resolve_effect_queue()

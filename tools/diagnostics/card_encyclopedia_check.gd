@@ -54,6 +54,30 @@ func _exercise_catalog() -> void:
 	page.catalog = catalog
 	add_child(page)
 	await get_tree().process_frame
+	_check(page.class_tabs.get_tab_metadata(page.class_tabs.current_tab) == CardEnums.CardClass.WARRIOR, "encyclopedia opens on warrior category")
+	_check(page.filtered.size() == 1 and page.filtered[0] == dual, "default category only shows matching cards")
+	var basic_index := CardCatalog.RARITY_ORDER.find(CardEnums.Rarity.BASIC) + 1
+	page.rarity_filter.select(basic_index)
+	page.rarity_filter.item_selected.emit(basic_index)
+	_check(page.filtered.is_empty() and page.selected_card == null, "class and rarity filters combine")
+	for index in range(page.class_tabs.tab_count):
+		if page.class_tabs.get_tab_metadata(index) == CardEnums.CardClass.NEUTRAL:
+			page.class_tabs.current_tab = index
+	_check(page.filtered.size() == 1 and page.filtered[0] == basic, "changing category keeps the rarity filter")
+	_check(page.count_label.text.contains("中立") and page.count_label.text.contains("基础"), "summary identifies active filters")
+	page.class_tabs.current_tab = 0
+	page.rarity_filter.select(0)
+	page.rarity_filter.item_selected.emit(0)
+	page.search_edit.text = "逆位"
+	page.search_edit.text_changed.emit(page.search_edit.text)
+	_check(page.filtered.size() == 1 and page.filtered[0] == dual, "reverse-name search combines with category")
+	page.search_edit.text = "不存在"
+	page.search_edit.text_changed.emit(page.search_edit.text)
+	_check(page.filtered.is_empty() and page.artwork.texture == null, "empty search clears stale details")
+	page.search_edit.text = ""
+	page.search_edit.text_changed.emit("")
+	page.class_tabs.current_tab = page.class_tabs.tab_count - 1
+	_check(page.filtered.size() == 2, "all category includes every eligible card")
 	page.show_card(dual, true)
 	var selected_style := page.card_list.get_theme_stylebox("selected") as StyleBoxFlat
 	var panel_style := page.card_list.get_theme_stylebox("panel") as StyleBoxFlat

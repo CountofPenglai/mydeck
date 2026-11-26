@@ -1,15 +1,15 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_shadow_passage.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_shadow_passage_effect.tres" id="3"]
-[ext_resource type="Resource" path="res://resources/cards/ranger_shadow_passage_combo_condition.tres" id="4"]
 [resource]
 script = ExtResource("1")
 card_id = &"ranger_018"
 card_name = "猎影穿行"
-description = "你选择范围 3 内、与至少 1 名敌人相邻的空格，特殊移动至该格并进入潜行。\n\n连击：其他手牌不少于 6 张。你以 0 AP 结算上述效果。"
-card_text = "连击：其他手牌不少于 6 张。选择范围 3 内、与至少 1 名敌人相邻的空格，特殊移动至该格并进入潜行。"
-resolution_rules = "普通模式支付 1 AP。连击模式要求其他手牌不少于 6 张；两种模式均特殊移动至合法格并进入潜行。"
+card_tags = 8
+description = "连击计数低于5时，转移至范围3内与敌人相邻的1个空格，本回合你的下一次武器攻击行动获得+2伤害加值。连击计数不低于5时，转移至范围3内的1个空格，进入潜行，抽1张牌。"
+card_text = "连击计数低于5时，转移至范围3内与敌人相邻的1个空格，本回合你的下一次武器攻击行动获得+2伤害加值。连击计数不低于5时，转移至范围3内的1个空格，进入潜行，抽1张牌。"
+resolution_rules = "按出牌前连击计数选择分支。转移只结算落点，可越过障碍；触发落点地表与陷阱。"
 artwork = ExtResource("2")
 rarity = 4
 card_class = 3
@@ -19,5 +19,3 @@ ap_cost = 1
 override_range = true
 card_range = 3
 effect = ExtResource("3")
-has_combo = true
-combo_conditions = [ExtResource("4")]

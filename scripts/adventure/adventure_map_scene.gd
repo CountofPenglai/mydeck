@@ -327,12 +327,8 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		_append_encounter_preview(lines, room)
 	elif room.room_type == AdventureEnums.RoomType.SHELTER:
 		lines.append("\n[color=#d7c797]扎营活动[/color]")
-		for activity_id in ["bandage", "tactics", "scout", "sharpen", "ranger_dig", "druid_infusion"]:
+		for activity_id in ["bandage", "tactics", "scout", "sharpen", "brew", "druid_infusion"]:
 			lines.append("• %s" % _camp_activity_description(activity_id))
-		var ranger_id := _first_hero_id_for_class(CardEnums.CardClass.RANGER)
-		if not ranger_id.is_empty():
-			var progress := int(run_state.adventure_flags.get("ranger_dig_%s" % ranger_id, 0))
-			lines.append("[color=#b9aa83]挖掘进度[/color]  %d/3" % progress)
 		if room.camp_visit_closed:
 			lines.append("[color=#b9aa83]已离开，休整关闭。[/color]")
 	elif room.room_type == AdventureEnums.RoomType.EVENT:
@@ -381,14 +377,7 @@ func _build_current_room_actions(room: AdventureRoomState) -> void:
 			_add_action("战术推演 (2)", _camp_action.bind("tactics"), false, _camp_activity_description("tactics"))
 			_add_action("侦察 (1)", _show_scout_picker, false, _camp_activity_description("scout"))
 			_add_action("战士：磨砺兵锋 (3)", _camp_action.bind("sharpen"), false, _camp_activity_description("sharpen"))
-			var ranger_id := _first_hero_id_for_class(CardEnums.CardClass.RANGER)
-			var dig_progress := int(run_state.adventure_flags.get("ranger_dig_%s" % ranger_id, 0)) if not ranger_id.is_empty() else 0
-			_add_action(
-				"游侠：挖掘宝藏 (2) · %d/3" % dig_progress,
-				_camp_action.bind("ranger_dig"),
-				ranger_id.is_empty() or dig_progress >= 3,
-				_camp_activity_description("ranger_dig")
-			)
+			_add_action("游侠：调制药水", _show_brewing, _first_hero_id_for_class(CardEnums.CardClass.RANGER).is_empty())
 			_add_action(
 				"德鲁伊：自然灌注 (3)",
 				_show_infusion_cards,
@@ -725,9 +714,16 @@ func _refresh_inventory_modal() -> void:
 	_add_equipment_slot_row(hero, "饰品 2", CharacterEquipmentModel.SLOT_ACCESSORY_2, hero.accessory_equipment_2)
 	modal_body.add_child(HSeparator.new())
 
+	for index in range(hero.consumable_slots.size()):
+		var item := hero.consumable_slots[index]
+		var button := Button.new()
+		button.text = "消耗品栏%d · %s" % [index + 1, item.item_name + "（卸下）" if item != null else "空"]
+		button.disabled = item == null or hero.get_inventory_item_count() >= hero.inventory_capacity
+		button.pressed.connect(_change_potion.bind(hero.adventure_character_id, index, ""))
+		modal_body.add_child(button)
 	var inventory_header := HBoxContainer.new()
 	var inventory_heading := Label.new()
-	inventory_heading.text = "背包  %d/%d" % [hero.get_inventory_item_count(), CharacterState.INVENTORY_LIMIT]
+	inventory_heading.text = "共享背包  %d/%d" % [hero.get_inventory_item_count(), hero.inventory_capacity]
 	inventory_heading.add_theme_font_size_override("font_size", 19)
 	inventory_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inventory_header.add_child(inventory_heading)
@@ -828,31 +824,60 @@ func _add_inventory_item_row(hero: CharacterState, item_stack: InventoryStack) -
 		else:
 			var slot := CharacterEquipmentModel.SLOT_WEAPON if equipment.is_weapon() else CharacterEquipmentModel.SLOT_ARMOR
 			_add_equip_button(row, hero, item_stack, slot, "装备", class_allowed)
-		var transfer_menu := MenuButton.new()
-		transfer_menu.text = "转交"
-		var receivers: Array[String] = []
-		for target in run_state.party:
-			if target == null or target == hero:
-				continue
-			receivers.append(target.adventure_character_id)
-			var receiver_label := "%s（背包 %d/%d）" % [
-				target.get_character_name(),
-				target.get_inventory_item_count(),
-				CharacterState.INVENTORY_LIMIT,
-			]
-			transfer_menu.get_popup().add_item(receiver_label)
-			transfer_menu.get_popup().set_item_disabled(
-				transfer_menu.get_popup().item_count - 1,
-				target.get_inventory_item_count() >= CharacterState.INVENTORY_LIMIT
-			)
-		transfer_menu.disabled = receivers.is_empty()
-		transfer_menu.tooltip_text = "将这件背包装备转交给另一名冒险者；已装备物品需要先卸下。"
-		transfer_menu.get_popup().id_pressed.connect(
-			_transfer_inventory_item.bind(hero.adventure_character_id, item_stack.stack_id, receivers)
-		)
-		row.add_child(transfer_menu)
+	if item_stack.item_data is ConsumableData:
+		for index in range(2):
+			var equip := Button.new()
+			equip.text = "装入栏%d" % (index + 1)
+			equip.pressed.connect(_change_potion.bind(hero.adventure_character_id, index, item_stack.stack_id))
+			row.add_child(equip)
+	var discard := Button.new()
+	discard.text = "丢弃1件"
+	discard.pressed.connect(_discard_item.bind(hero.adventure_character_id, item_stack.stack_id))
+	row.add_child(discard)
 	modal_body.add_child(row)
 	modal_body.add_child(HSeparator.new())
+
+
+func _change_potion(hero_id: String, slot: int, stack_id: String) -> void:
+	if session.change_potion_slot(hero_id, slot, stack_id):
+		_refresh_inventory_modal()
+
+
+func _discard_item(hero_id: String, stack_id: String) -> void:
+	if session.discard_bag_item(hero_id, stack_id):
+		_refresh_inventory_modal()
+
+
+func _show_brewing() -> void:
+	_open_modal(true)
+	modal_title.text = "调制药水"
+	_clear_children(modal_body)
+	for hero in run_state.get_active_party():
+		if hero.character_data.character_class != CardEnums.CardClass.RANGER:
+			continue
+		var stock := PackedStringArray()
+		for element in BattleSurfaceState.BASE_ELEMENTS:
+			stock.append("%s×%d" % [BattleSurfaceState.label(element), int(hero.ranger_element_inventory.get(element, 0))])
+		var label := Label.new()
+		label.text = "%s  %s" % [hero.get_character_name(), "  ".join(stock)]
+		modal_body.add_child(label)
+		for item in AdventurePotionService.CATALOG.consumables:
+			if not item.initially_known and not run_state.adventure_flags.has("recipe_" + str(item.recipe_id)):
+				continue
+			var ingredients := PackedStringArray()
+			for element in item.ingredients:
+				ingredients.append(BattleSurfaceState.label(element))
+			var button := Button.new()
+			button.text = "%s · %s" % [item.item_name, " + ".join(ingredients)]
+			button.tooltip_text = item.description
+			button.disabled = not AdventurePotionService.can_brew(run_state, hero, item)
+			button.pressed.connect(_brew.bind(hero.adventure_character_id, item.recipe_id))
+			modal_body.add_child(button)
+
+
+func _brew(hero_id: String, key: StringName) -> void:
+	if session.brew_potion(hero_id, key):
+		_show_brewing()
 
 
 func _add_equip_button(row: HBoxContainer, hero: CharacterState, item_stack: InventoryStack, slot: String, text: String, allowed: bool) -> void:
@@ -993,6 +1018,11 @@ func _show_pending_state() -> void:
 		_show_simple_modal("战斗待处理", "遭遇已经锁定，继续后不会重新生成敌群。", "进入战斗", session.resume_pending_battle)
 	elif bool(run_state.adventure_flags.get("interfloor_camp", false)):
 		_show_simple_modal("层间营地", "队伍将在离开时休息并获得 4 点扎营点。", "进入下一层", _enter_next_floor)
+		if not _first_hero_id_for_class(CardEnums.CardClass.RANGER).is_empty():
+			var brew := Button.new()
+			brew.text = "调制药水"
+			brew.pressed.connect(_show_brewing)
+			modal_body.add_child(brew)
 
 
 func _show_reward_modal() -> void:
@@ -1004,9 +1034,17 @@ func _open_reward_screen(is_event: bool) -> void:
 	if reward_screen == null:
 		reward_screen = REWARD_SCREEN.new()
 		add_child(reward_screen)
+		reward_screen.inventory_requested.connect(_open_reward_bag)
 		reward_screen.completed.connect(_on_rewards_completed)
 		reward_screen.save_requested.connect(_return_to_main_menu)
 	reward_screen.open(session, is_event)
+
+
+func _open_reward_bag() -> void:
+	if run_state.party.is_empty():
+		return
+	reward_screen.hide()
+	_show_inventory(run_state.party[0].adventure_character_id)
 
 
 func _on_rewards_completed(battle_started: bool) -> void:
@@ -1185,8 +1223,6 @@ func _camp_action(activity_id: String) -> void:
 	var hero_id := run_state.party[0].adventure_character_id if not run_state.party.is_empty() else ""
 	if activity_id == "sharpen":
 		hero_id = _first_hero_id_for_class(CardEnums.CardClass.WARRIOR)
-	elif activity_id == "ranger_dig":
-		hero_id = _first_hero_id_for_class(CardEnums.CardClass.RANGER)
 	if not session.use_camp_activity(activity_id, hero_id):
 		_show_status("当前无法执行该扎营活动：请检查扎营点、次数限制与目标条件。")
 	_refresh()
@@ -1204,8 +1240,8 @@ func _camp_activity_description(activity_id: String) -> String:
 			return "侦察（1）：选择距离 3 内至多两个尚未揭示的图格。"
 		"sharpen":
 			return "磨砺兵锋（3）：战士当前武器在本次冒险永久获得 +1 伤害加值；每次冒险一次。"
-		"ranger_dig":
-			return "挖掘宝藏（2）：前两次各获得 2 枚基础元素；第三次获得当前楼层装备三选一。最多三次。"
+		"brew":
+			return "调制药水：游侠消耗2份元素，将成品收入共享背包。"
 		"druid_infusion":
 			return "自然灌注（3）：为一张非诅咒牌附加基础元素；本次冒险首次打出时施加该元素。"
 	return "未知扎营活动。"
@@ -1619,7 +1655,7 @@ func _layout_modal() -> void:
 
 func _on_modal_footer_pressed() -> void:
 	if _modal_close_to_map:
-		_hide_modal()
+		_close_browser()
 	else:
 		_return_to_main_menu()
 
@@ -1627,8 +1663,13 @@ func _on_modal_footer_pressed() -> void:
 # Modal dismissal must run before GUI controls consume ui_cancel.
 func _input(event: InputEvent) -> void:
 	if modal_layer != null and modal_layer.visible and _modal_close_to_map and event.is_action_pressed("ui_cancel"):
-		_hide_modal()
+		_close_browser()
 		get_viewport().set_input_as_handled()
+
+
+func _close_browser() -> void:
+	_hide_modal()
+	_show_pending_state()
 
 
 func _hide_modal() -> void:

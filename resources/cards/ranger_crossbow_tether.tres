@@ -8,13 +8,14 @@
 script = ExtResource("1_card")
 card_id = &"ranger_002"
 card_name = "弩索牵引"
-description = "使用远程配件进行 1 次武器打击。目标存活时，将其朝你强制移动至多 1 格，然后采集目标最终所在格中的元素。"
-card_text = "使用远程配件进行 1 次武器打击。目标存活时，将其朝你强制移动至多 1 格，然后采集目标最终所在格中的元素。"
-resolution_rules = "使用远程配件的实际、目标相关射程。武器打击及其命中后续结算完成后，若目标存活，强制移动至多 1 格；随后采集最终格。"
+description = "远程。进行1次武器打击。若目标存活，将其向你牵引2格。若你的连击计数不低于3，本次牵引的碰撞伤害+3。"
+card_text = "远程。进行1次武器打击。若目标存活，将其向你牵引2格。若你的连击计数不低于3，本次牵引的碰撞伤害+3。"
+resolution_rules = "使用远程配件的实际射程。打击及其派生效果结算后，若目标存活，将其向你牵引2格。出牌前连击计数不低于3时，仅本次牵引直接造成的碰撞伤害+3。"
 artwork = ExtResource("2_art")
 rarity = 0
 card_class = 3
 card_type = 0
+attack_mode = 2
 card_tags = 1
 damage_type = 3
 target_type = 1

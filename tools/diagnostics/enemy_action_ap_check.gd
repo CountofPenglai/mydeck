@@ -66,7 +66,7 @@ func _test_stale_cost(kind: int) -> void:
 	_check(cost == 2, "fixture has two AP action %d" % kind)
 	_check(behavior._execute_action(c, u, action, 2), "sufficient real AP and budget allow action %d" % kind)
 	_check(u.current_ap == 4 - cost and action.ap_cost == cost, "actual cost paid exactly once %d" % kind)
-	_check(u.get_status("stun").stacks == 1, "paid action decays stun only at settlement %d" % kind)
+	_check(u.get_status("stun").stacks == 3, "paid actions leave stun for the next turn start %d" % kind)
 
 func _test_queued_ap_loss(kind: int) -> void:
 	var c := _fixture()

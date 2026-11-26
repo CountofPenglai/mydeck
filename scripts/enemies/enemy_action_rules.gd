@@ -2,7 +2,7 @@ extends RefCounted
 class_name EnemyActionRules
 
 ## 敌人行动提交前的费用闸门。真实AP只存于单位，意图预算仅限制可支出额度。
-## 这里只读重算费用；实际扣费与眩晕等行动完成效果仍由战斗公共入口和结算栈负责。
+## 这里只读重算费用；实际扣费与行动完成效果由战斗公共入口和结算栈负责。
 static func current_cost(c: BattleController, u: BattleUnitState, action: EnemyIntentAction) -> int:
 	if c == null or u == null or action == null or not action.is_valid():
 		return -1

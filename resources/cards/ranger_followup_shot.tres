@@ -16,6 +16,7 @@ artwork = ExtResource("2")
 rarity = 4
 card_class = 3
 card_type = 0
+attack_mode = 2
 card_tags = 1
 damage_type = 3
 target_type = 1

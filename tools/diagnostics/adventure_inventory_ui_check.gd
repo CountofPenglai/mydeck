@@ -39,7 +39,7 @@ func _ready() -> void:
 				or not _labels_contain(map_scene.modal_body, "基础伤害"):
 			_fail("INVENTORY_UI_DIAG: equipment detail view omitted combat fields")
 	await _test_warrior_reserve_inventory_ui(map_scene)
-	if not map_scene._camp_activity_description("ranger_dig").contains("第三次"):
+	if not map_scene._camp_activity_description("brew").contains("共享背包"):
 		_fail("INVENTORY_UI_DIAG: camp activity description is incomplete")
 	await _test_repeatable_infusion_ui(map_scene)
 	if map_scene.enemy_health_spin_box == null:

@@ -22,7 +22,9 @@ static func from_controller(controller: BattleController, won: bool) -> BattleRe
 		if unit == null or unit.character_state == null:
 			continue
 		var state := unit.character_state
-		result.hero_states.append(state.duplicate(true) as CharacterState)
+		var snapshot := state.duplicate(true) as CharacterState
+		snapshot.consumable_slots = state.consumable_slots.duplicate()
+		result.hero_states.append(snapshot)
 		var hero_id := state.adventure_character_id
 		if hero_id.is_empty():
 			hero_id = state.get_character_name()

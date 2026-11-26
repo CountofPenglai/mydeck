@@ -12,7 +12,7 @@
 script = ExtResource("1_character_state")
 character_data = ExtResource("2_character_data")
 current_health = 37
-deck = [ExtResource("6_perilous"), ExtResource("9_followup"), ExtResource("7_shadow"), ExtResource("8_overdrawn")]
+deck = [ExtResource("6_perilous"), ExtResource("9_followup"), ExtResource("7_shadow")]
 weapon_equipment = ExtResource("5_weapon")
 weapon_face = 0
 extra_ap_bonus = 0

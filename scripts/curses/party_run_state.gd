@@ -56,6 +56,28 @@ func initialize_adventure(seed_value: int, heroes: Array[CharacterState], defini
 			hero.ensure_initialized()
 			hero.ensure_adventure_instance_ids(index)
 
+	bind_party_inventory()
+
+
+## 仅在组队或读档后汇集物品。所有角色引用同一数组，容量按全队计算。
+func bind_party_inventory() -> void:
+	var contents: Array[InventoryStack] = []
+	var modifiers := {}
+	var capacity := 0
+	for hero in party:
+		if hero == null:
+			continue
+		capacity += 6 if hero.character_data != null and hero.character_data.character_class == CardEnums.CardClass.WARRIOR else 4
+		for stack in hero.inventory:
+			if not contents.has(stack):
+				contents.append(stack)
+		modifiers.merge(hero.equipment_adventure_modifiers, true)
+	for hero in party:
+		if hero != null:
+			hero.inventory = contents
+			hero.inventory_capacity = capacity
+			hero.equipment_adventure_modifiers = modifiers
+
 
 func get_active_party() -> Array[CharacterState]:
 	var result: Array[CharacterState] = []

@@ -193,9 +193,18 @@ func _existing_save_has_unsupported_schema() -> bool:
 
 func _serialize_run(run_state: PartyRunState) -> Dictionary:
 	var party_data: Array[Dictionary] = []
+	var bag: Array = []
+	var item_modifiers := {}
 	for hero in run_state.party:
 		if hero != null:
-			party_data.append(_serialize_character(hero))
+			var record := _serialize_character(hero)
+			# 共享物品与装备实例强化只保存一份。
+			if party_data.is_empty():
+				bag = record.inventory
+				item_modifiers = record.equipment_modifiers
+			record.erase("inventory")
+			record.erase("equipment_modifiers")
+			party_data.append(record)
 	return {
 		"version": AdventureSaveSchema.VERSION,
 		"run_seed": str(run_state.run_seed),
@@ -215,6 +224,8 @@ func _serialize_run(run_state: PartyRunState) -> Dictionary:
 		"equipment_reward_offers": run_state.equipment_reward_offers.duplicate(true),
 		"equipment_class_miss_streaks": run_state.equipment_class_miss_streaks.duplicate(true),
 		"party": party_data,
+		"shared_inventory": bag,
+		"item_modifiers": item_modifiers,
 		"floor": run_state.floor_state.to_dict() if run_state.floor_state != null else {},
 		"pending": run_state.pending_transaction.to_dict() if run_state.pending_transaction != null else {},
 	}
@@ -225,6 +236,8 @@ func _deserialize_run(data: Dictionary) -> PartyRunState:
 	if source_version != PartyRunState.SAVE_VERSION or not CardSaveReferences.validate(data):
 		return null
 	data = data.duplicate(true)
+	if not data.get("shared_inventory") is Array or not data.get("item_modifiers") is Dictionary:
+		return null
 	CardSaveReferences.refresh_labels(data)
 	var result := PartyRunState.new()
 	result.save_version = PartyRunState.SAVE_VERSION
@@ -252,10 +265,14 @@ func _deserialize_run(data: Dictionary) -> PartyRunState:
 	)
 	for hero_data in data.get("party", []):
 		if hero_data is Dictionary:
+			if result.party.is_empty():
+				hero_data["inventory"] = data["shared_inventory"]
+				hero_data["equipment_modifiers"] = data["item_modifiers"]
 			var hero := _deserialize_character(hero_data)
 			if hero == null:
 				return null
 			result.party.append(hero)
+	result.bind_party_inventory()
 	var floor_data := data.get("floor", {}) as Dictionary
 	if not floor_data.is_empty():
 		result.floor_state = AdventureFloorState.from_dict(floor_data)
@@ -346,6 +363,7 @@ func _serialize_character(hero: CharacterState) -> Dictionary:
 		"card_modifiers": hero.card_adventure_modifiers.duplicate(true),
 		"deck": deck_data,
 		"inventory": inventory_data,
+		"consumable_slots": [_resource_path(hero.consumable_slots[0]), _resource_path(hero.consumable_slots[1])],
 		"class_resources": pool_values,
 		"ranger_elements": hero.ranger_element_inventory.duplicate(true),
 		"extra_ap_bonus": hero.extra_ap_bonus,
@@ -396,6 +414,18 @@ func _deserialize_character(data: Dictionary) -> CharacterState:
 		stack.count = int(stack_data.get("count", 1))
 		stack.stack_id = str(stack_data.get("id", ""))
 		hero.deck.append(stack)
+	var slot_paths: Array = data.get("consumable_slots", [])
+	if slot_paths.size() != 2:
+		return null
+	hero.consumable_slots = [null, null]
+	for index in range(2):
+		var path := str(slot_paths[index])
+		if path.is_empty():
+			continue
+		var item := load(path) as ConsumableData if ResourceLoader.exists(path) else null
+		if item == null:
+			return null
+		hero.consumable_slots[index] = item
 	hero.inventory.clear()
 	for stack_data in data.get("inventory", []):
 		if not (stack_data is Dictionary):

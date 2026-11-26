@@ -529,7 +529,7 @@ func _test_full_inventory_weapon_switch(controller: BattleController) -> void:
 	source_stack.item_data = new_weapon
 	source_stack.count = 2
 	state.inventory.append(source_stack)
-	for _i in range(CharacterState.INVENTORY_LIMIT - 1):
+	for _i in range(state.inventory_capacity - 1):
 		var filler_stack := InventoryStack.new()
 		filler_stack.item_data = filler
 		filler_stack.count = 1
@@ -539,7 +539,7 @@ func _test_full_inventory_weapon_switch(controller: BattleController) -> void:
 		_fail("WARRIOR_HOOK: full inventory switch did not fail atomically")
 	source_stack.count = 1
 	var switched := CharacterEquipmentModel.switch_equipment_from_inventory(state, new_weapon)
-	if not bool(switched.get("success", false)) or state.weapon_equipment != new_weapon or state.inventory.size() != CharacterState.INVENTORY_LIMIT:
+	if not bool(switched.get("success", false)) or state.weapon_equipment != new_weapon or state.inventory.size() != state.inventory_capacity:
 		_fail("WARRIOR_HOOK: switch should succeed when consuming the source stack frees one slot")
 
 	var mage_state := CharacterState.new()
