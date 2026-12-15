@@ -6,6 +6,7 @@ class_name ChargeCardEffect
 @export_range(0, 12, 1) var target_range_bonus: int = 3
 @export_range(0, 12, 1) var long_charge_threshold: int = 5
 @export_range(0, 99, 1) var long_charge_damage_bonus: int = 3
+@export var strike_bonus := 0
 @export var fixed_target_radius: int = -1
 
 func _init() -> void:
@@ -69,7 +70,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		if not moved.reached or not ChargeMovementRules.can_strike_from(context, target, u.cell):
 			return
 		var bonus := long_charge_damage_bonus if int(moved.steps) > long_charge_threshold else 0
-		c.perform_strike_with_modifier(u, target, context.get("card"), bonus, "冲锋打击", str(context.get("equipment_slot", ""))), [], 0, "冲锋打击", context)
+		c.perform_strike_with_modifier(u, target, context.get("card"), strike_bonus + bonus, "冲锋打击", str(context.get("equipment_slot", ""))), [], 0, "冲锋打击", context)
 
 func _is_momentum(context: Dictionary) -> bool:
 	return int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) == CardEnums.CardPlayMode.MOMENTUM

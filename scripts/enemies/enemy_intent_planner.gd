@@ -13,16 +13,6 @@ static func build_plan(controller: BattleController, unit: BattleUnitState, roun
 		return EnemyMovePlanner.declare(controller, unit, round_number)
 	# 所有敌人统一制定方案；缺失配置由新规划器诊断并观望，不回退旧类别 AI。
 	plan = EnemyDeclarationPlanner.build(controller, unit, round_number)
-	if unit.enemy_state.enemy_data.archetype_id == &"fish_champion" and unit.enemy_state.active_weapon_index == 0:
-		var switch_target := controller.get_nearest_opponent(unit)
-		var switch_preview := FishChampionRules.preview_switch(controller, unit, switch_target, true)
-		plan.forced_steps.push_front({
-			"type": "switch",
-			"label": "切换长枪",
-			"target_id": switch_target.unit_id if switch_target != null else -1,
-			"ap": 0,
-			"projected_bonus": switch_preview.damage_bonus,
-		})
 	ChapterTwoEnemyRules.decorate_intent_plan(controller, unit, plan)
 	_plan_manifestations(unit, plan)
 	return plan

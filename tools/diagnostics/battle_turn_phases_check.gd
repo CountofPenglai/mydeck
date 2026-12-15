@@ -28,6 +28,18 @@ class OpeningObserver extends EquipmentEffect:
 			draw_action = context.controller.get_current_action_id()
 			draw_count += 1
 
+## 把正面效果的优先级与祭司的具体被动分开验证。
+class StartHeal extends StatusEffect:
+	var before := -1
+	func _init() -> void:
+		status_id = "test_start_heal"
+		display_name = "回合开始治疗"
+		trigger_priorities = {"on_turn_start": BattleEffectPriority.BENEFIT}
+	func on_turn_start(unit: BattleUnitState, context: Dictionary = {}) -> void:
+		before = unit.get_current_health()
+		context.controller.heal_unit(unit, unit, 2)
+
+
 class PhaseObserver extends StatusEffect:
 	var events: Array[String] = []
 	var start_id := 0
@@ -126,11 +138,17 @@ func _check_enemy_priority() -> void:
 	var anomaly := DruidDelayedDamageStatus.new()
 	anomaly.stacks = 2
 	u.add_status(anomaly)
-	c.apply_base_surface_element(u.cell, BattleSurfaceState.Element.WATER)
-	c.resolve_effect_queue()
+	var benefit := StartHeal.new()
+	u.add_status(benefit)
+	c.surface_state.clear()
 	c.current_unit = u
 	BattleTurnPhaseService.begin_turn(c, u)
-	_expect(u.get_current_health() == 1 and not u.is_death_confirmed(), "enemy benefit heals before same-batch penalty; not clamped to zero first")
+	_expect(benefit.before == 1 and u.get_current_health() == 1 and not u.is_death_confirmed(), "enemy benefit heals before same-batch penalty")
+	_expect(BattleCombatConditions.on_water(c, u.cell), "priest puts water under itself")
+	u.remove_status("test_start_heal")
+	u.set_current_health(5)
+	BattleTurnPhaseService.begin_turn(c, u)
+	_expect(u.get_current_health() == 5 and u.hand.is_empty(), "standing in water does not restore passive healing or enemy draw")
 
 
 func _check_opening_draw() -> void:

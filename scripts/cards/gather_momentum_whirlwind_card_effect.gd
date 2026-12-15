@@ -77,8 +77,8 @@ func _play_whirlwind(context: Dictionary, controller: BattleController, user: Ba
 	controller.resolution_runner.timing.begin_group()
 	for target in targets:
 		controller.enqueue_effect(
-			Callable(controller, "perform_strike_with_modifier"),
-			[user, target, card, damage_modifier, "回旋斩", equipment_slot],
+			Callable(controller, "perform_strike_with_options"),
+			[user, target, card, damage_modifier, 1.0, "回旋斩", equipment_slot, {"area_strike": true}],
 			effect_priority,
 			"回旋斩：范围打击",
 			{

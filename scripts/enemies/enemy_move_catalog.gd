@@ -3,6 +3,9 @@ class_name EnemyMoveCatalog
 
 ## 出场配置只保存稳定 ID。旧遭遇的牌组和招式配置互斥，重建不再洗牌或消耗敌人序列。
 const CHAPTER_ONE := {
+	&"fish_guard": [&"guard_cover", &"guard_bash", &"guard_stab"],
+	&"fish_priest": [&"priest_tide", &"priest_heal", &"priest_strike"],
+	&"fish_champion": [&"champion_cleave", &"champion_parry", &"champion_thrust", &"champion_charge", &"champion_double", &"champion_recall"],
 	&"sunken_anchor": [&"anchor_hold", &"anchor_double", &"anchor_slam"],
 	&"drowned_hunter": [&"hunter_cover", &"hunter_net", &"hunter_cut"],
 	&"phalanx": [&"phalanx_press", &"phalanx_hammer", &"phalanx_echo"],
@@ -11,7 +14,7 @@ const CHAPTER_ONE := {
 	&"bandit_blade": [&"blade_pursuit", &"blade_charge"],
 	&"bandit_bow": [&"bow_cover", &"bow_retreat"],
 }
-const INTERVAL := [&"anchor_slam", &"phalanx_press", &"phalanx_hammer", &"phalanx_echo", &"blade_charge", &"bow_retreat", &"fish_pounce"]
+const INTERVAL := [&"guard_bash", &"champion_parry", &"priest_heal", &"anchor_slam", &"phalanx_press", &"phalanx_hammer", &"phalanx_echo", &"blade_charge", &"bow_retreat", &"fish_pounce"]
 
 
 static func ids(chapter: int, archetype: StringName) -> Array:

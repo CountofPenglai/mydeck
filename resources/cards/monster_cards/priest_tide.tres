@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/fish_priest_tide_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_slam.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_066"
+card_name = "引潮祷告"
+description = "选择范围3内的1格，向该格及周围一圈施加水元素。"
+card_text = "选择范围3内的1格，向该格及周围一圈施加水元素。"
+resolution_rules = "提前公开中心和整片区域。空格同样铺水，地表变化立即结算。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 1
+attack_mode = 0
+damage_type = 3
+target_type = 3
+ap_cost = 2
+override_range = true
+card_range = 3
+effect = SubResource("Effect")

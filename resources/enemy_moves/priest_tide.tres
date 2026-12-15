@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"priest_tide"
+label = "引潮祷告"
+description = "选择范围3内的1格，向该格及周围一圈施加水元素。"
+action_ids = PackedStringArray("enemy_066")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+allow_opening = false
+warning_kind = 2

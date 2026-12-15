@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"champion_charge"
+label = "跃浪冲锋"
+description = "近战。冲锋至范围3内1名敌人的相邻格，进行1次获得+1伤害加值的武器打击。"
+action_ids = PackedStringArray("enemy_072")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+weapon_index = 1

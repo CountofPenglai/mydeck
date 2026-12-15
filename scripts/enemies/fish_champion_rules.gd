@@ -6,18 +6,20 @@ static func on_turn_started(c: BattleController, unit: BattleUnitState) -> void:
 	if unit.enemy_state.active_weapon_index == 0:
 		WarriorStanceService.enter_stance(c, unit, {"controller": c, "phase": "turn_start"})
 
-static func preview_switch(c: BattleController, unit: BattleUnitState, target: BattleUnitState, after_turn_start: bool = false) -> Dictionary:
+static func preview_switch(c: BattleController, unit: BattleUnitState, target: BattleUnitState, after_turn_start: bool = false, origin: Vector2i = BattleHexGrid.INVALID_CELL) -> Dictionary:
+	if origin == BattleHexGrid.INVALID_CELL:
+		origin = unit.cell
 	var enters_spear := unit.enemy_state.active_weapon_index == 0
 	var finisher := enters_spear and (WarriorStanceService.has_stance(unit) or after_turn_start)
-	var result := {"finisher": finisher, "destination": unit.cell, "damage_bonus": 0, "target_valid": false}
+	var result := {"finisher": finisher, "destination": origin, "damage_bonus": 0, "target_valid": false}
 	if not finisher or target == null or not target.is_alive() or not target.is_deployed or target.faction == unit.faction:
 		return result
 	result.target_valid = true
 	result.damage_bonus = 4
-	var best_distance := unit.cell_distance_to(target)
+	var best_distance := c.map_data.get_distance(origin, target.cell)
 	var best_steps := 0
-	for cell in c.map_data.get_cells_in_range(unit.cell, 2):
-		var path := BattleCardPathMovement.query_path(c, unit, unit.cell, cell, 2)
+	for cell in c.map_data.get_cells_in_range(origin, 2):
+		var path := BattleCardPathMovement.query_path(c, unit, origin, cell, 2)
 		if path.is_empty():
 			continue
 		var distance := c.map_data.get_distance(cell, target.cell)

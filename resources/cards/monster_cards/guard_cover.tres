@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/fish_guard_cover_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_064"
+card_name = "并肩举盾"
+description = "选择1名其他友军，移动至多2格至其相邻格，获得5点护甲。"
+card_text = "选择1名其他友军，移动至多2格至其相邻格，获得5点护甲。"
+resolution_rules = "提前锁定友军。已相邻时原地举盾，途中受阻且未抵达相邻格时不获得护甲。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 1
+attack_mode = 0
+damage_type = 3
+target_type = 1
+ap_cost = 2
+card_tags = 4
+override_range = true
+card_range = 3
+effect = SubResource("Effect")

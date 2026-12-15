@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/fish_priest_heal_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_067"
+card_name = "月光祈愈"
+description = "为范围3内的1名受伤友军恢复4点生命。"
+card_text = "为范围3内的1名受伤友军恢复4点生命。"
+resolution_rules = "可以选择自己。执行时重新确认治疗目标。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 1
+attack_mode = 0
+damage_type = 3
+target_type = 1
+ap_cost = 1
+override_range = true
+card_range = 3
+effect = SubResource("Effect")

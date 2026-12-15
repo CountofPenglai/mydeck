@@ -9,6 +9,8 @@ static func on_battle_started(controller: BattleController) -> void:
 	if controller == null:
 		return
 	for unit in controller.enemy_units:
+		if _id(unit) == &"fish_guard":
+			unit.add_status(GuardStatus.new())
 		if _id(unit) == &"hungry_fish":
 			HungryFishAbility.on_battle_started(controller, unit)
 		if _id(unit) == &"kraken":
@@ -120,10 +122,6 @@ static func modify_agility(unit: BattleUnitState, current: int) -> int:
 
 static func modify_max_ap(unit: BattleUnitState, current: int) -> int:
 	return current
-
-
-static func switch_champion_weapon(controller: BattleController, unit: BattleUnitState, target: BattleUnitState) -> bool:
-	return FishChampionRules.switch_weapon(controller, unit, target)
 
 
 static func _notify_high_priests_of_death(controller: BattleController, source: BattleUnitState, target: BattleUnitState, context: Dictionary) -> void:

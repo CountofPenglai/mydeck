@@ -23,7 +23,7 @@ static func origins(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 
 
 static func options(c: BattleController, u: BattleUnitState, card: CardData, origin: Vector2i, d: EnemyIntentDeclaration = null) -> Array[Dictionary]:
-	var context := {"targeting_origin": origin}
+	var context := {"targeting_origin": origin, "planning_move": d == null}
 	if d != null:
 		context["declaration"] = d
 	return EnemyIntentPlanner.get_target_configurations(c, u, card, context)
@@ -65,6 +65,8 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 				if card.card_id == CardIds.MONSTER_SEWAGE_SPIT:
 					# 只以主目标定朝向，能够命中时不为多喷人或规避落点代价而额外走位。
 					score = EnemyTargetSelectionService.score(c, u, option.targets[0]) - 0.01 * c.map_data.get_distance(u.cell, cell)
+			if card.card_id in [CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_CHAMPION_CLEAVE]:
+				score += EnemyCardPositionRules.score(c, u, card, option.targets, option.context, cell)
 			if score > best_score:
 				best_score = score
 				best = cell
@@ -77,6 +79,8 @@ static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAc
 		return null
 	var target: Variant = EnemyTargetSelectionService.select(c, u, c.get_hostile_target_candidates(u))
 	if target == null:
+		return null
+	if u.enemy_state.intent_plan.move.move_id == &"guard_cover" and BattleCombatConditions.has_adjacent_ally(c, u, u):
 		return null
 	if u.enemy_state.intent_plan.move.move_id == &"harpoon_hide" and BattleCombatConditions.on_water(c, u.cell):
 		return null

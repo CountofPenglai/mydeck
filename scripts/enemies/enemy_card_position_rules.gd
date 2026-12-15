@@ -3,6 +3,10 @@ class_name EnemyCardPositionRules
 
 ## 执行选点收益，与合法性分离；不抽随机、不改单位位置。
 static func score(c: BattleController, u: BattleUnitState, card: CardData, targets: Array, choice: Dictionary, origin: Vector2i) -> float:
+	if card.card_id == CardIds.ENEMY_PRIEST_HEAL:
+		return FishFormationRules.heal_score(targets[0])
+	if card.card_id == CardIds.ENEMY_CHAMPION_CLEAVE:
+		return 10.0 * FishChampionCleaveEffect.victims(c, u, origin, targets[0]).size()
 	var destination: Vector2i = choice.get("landing_cell", origin)
 	if card.card_id == CardIds.ENEMY_STILL_WATER_HIDE and targets.size() == 1 and targets[0] is Vector2i:
 		destination = targets[0]

@@ -2,7 +2,7 @@ extends Node
 
 const ARCHETYPES := [
 	&"hungry_fish", &"harpoon_fish", &"bandit_blade", &"bandit_bow", &"fish_priest", &"phalanx",
-	&"unclean_one", &"fish_champion", &"kraken", &"high_priest", &"abyss_scale",
+	&"unclean_one", &"fish_guard", &"fish_champion", &"kraken", &"high_priest", &"abyss_scale",
 ]
 
 var _exit_code := 0
@@ -100,7 +100,7 @@ func _test_encounter_catalog() -> void:
 		var encounter := ChapterOneEnemyCatalog.pick_encounter(tier, 12345 + tier)
 		if str(encounter.get("id", "")).is_empty() or (encounter.get("enemies", []) as Array).is_empty():
 			_fail("tier %d produced an empty encounter" % tier)
-	for tier_and_count in [[AdventureEnums.EncounterTier.WEAK, 3], [AdventureEnums.EncounterTier.MIXED, 3], [AdventureEnums.EncounterTier.STRONG, 2]]:
+	for tier_and_count in [[AdventureEnums.EncounterTier.WEAK, 3], [AdventureEnums.EncounterTier.MIXED, 3], [AdventureEnums.EncounterTier.STRONG, 3]]:
 		var tier := int(tier_and_count[0])
 		var expected_count := int(tier_and_count[1])
 		var remaining: Array = []
@@ -181,32 +181,22 @@ func _test_champion_weapon_switch() -> void:
 	controller.phase = BattleController.Phase.BATTLE
 	WarriorStanceService.enter_stance(controller, champion)
 	var behavior := champion.enemy_state.enemy_data.behavior as TacticalEnemyBehavior
-	var step := {"type": "switch", "target_id": player.unit_id, "ap": 0}
-	controller.push_action_frame(BattleActionFrame.create(func():
-		if not behavior._execute_step(controller, champion, step):
-			_fail("champion switch intent did not execute")))
-
-	if champion.enemy_state.active_weapon_index != 1:
-		_fail("champion did not switch to reserve spear")
-	if WarriorStanceService.has_stance(champion):
-		_fail("champion finisher did not end stance")
-	if champion.pending_next_strike_damage_bonus != 4:
-		_fail("champion switch did not grant the expected next-strike bonus")
-
-	var charge := load("res://resources/cards/battle_charge.tres") as CardData
-	var effect := charge.effect as ChargeCardEffect
-	var charge_context := {"controller": controller, "user": champion, "card": charge}
-	var charge_targets := effect.get_valid_targets(charge_context)
-	if not charge_targets.has(player):
-		_fail("champion had no valid charge target after switching to spear")
-		return
-	champion.hand.append(charge)
-	champion.current_ap = 10
 	controller.current_unit = champion
 	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
-	var landings := effect.get_landing_target_cells(charge_context, [player])
-	if landings.is_empty() or not controller.play_card(champion, charge, [player], {"landing_cell": landings[0]}):
-		_fail("champion could not resolve a unit-target charge after switching")
+	champion.current_ap = 4
+	champion.enemy_state.enemy_data.move_weights = {&"champion_thrust": 10}
+	controller._lock_enemy_intent(champion)
+	if not behavior.choose_action({"controller": controller}, champion).action_started:
+		_fail("champion thrust did not execute")
+	if champion.enemy_state.active_weapon_index != 1 or WarriorStanceService.has_stance(champion):
+		_fail("champion switch or finisher was not resolved")
+	if champion.pending_next_strike_damage_bonus != 0 or champion.current_ap != 1:
+		_fail("thrust must pay 3 AP and consume its own strike bonus")
+	champion.current_ap = 4
+	champion.enemy_state.enemy_data.move_weights = {&"champion_charge": 10}
+	controller._lock_enemy_intent(champion)
+	if not behavior.choose_action({"controller": controller}, champion).action_started or champion.current_ap != 2:
+		_fail("champion could not resolve its own charge")
 
 
 func _test_abyss_shared_armor() -> void:

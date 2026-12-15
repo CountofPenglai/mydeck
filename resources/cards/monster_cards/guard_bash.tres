@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/fish_guard_bash_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_065"
+card_name = "盾击"
+description = "近战。对1名相邻敌人进行1次获得−2伤害加值的武器打击，然后施加1层眩晕。"
+card_text = "近战。对1名相邻敌人进行1次获得−2伤害加值的武器打击，然后施加1层眩晕。"
+resolution_rules = "完整打击后对仍存活的原目标施加眩晕，护甲完全抵挡也生效。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 1
+damage_type = 3
+target_type = 1
+ap_cost = 3
+override_range = true
+card_range = 1
+effect = SubResource("Effect")

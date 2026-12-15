@@ -32,6 +32,9 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	if not attacker.can_use_attack_mode(equipment_slot, {"controller": controller, "target": target, "source": source}):
 		return 0
 
+	# 先检查原目标的打击权限，再由实际承受者处理闪避和防御。范围内的逐个打击不触发护卫。
+	if not options.get("area_strike", false):
+		target = GuardStatus.receiver(controller, attacker, target)
 	var profile_context := options.duplicate()
 	profile_context["controller"] = controller
 	profile_context["source"] = source

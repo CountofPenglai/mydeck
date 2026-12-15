@@ -13,13 +13,15 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 			var weight := int(data.move_weights.get(move.move_id, 0))
 			if state.last_move_id == move.move_id:
 				weight = int(data.repeat_weights.get(move.move_id, weight))
-			if weight <= 0 or not FishMoveRules.permits(state, move) or not _can_declare(c, u, move):
+			if weight <= 0 or not move.permits_weapon(state) or not FishMoveRules.permits(state, move) or not _can_declare(c, u, move):
 				continue
 			var targets := reachable(c, u, move, costs)
 			if not targets.is_empty():
 				weight += _bonus(c, u, move.move_id, targets)
 				weight = SunkenHuntCoordination.adjust_weight(c, u, move.move_id, targets, weight)
-				root.children.append(EnemyDecisionNode.leaf(move.move_id, weight, {"move": move}))
+				weight = FishFormationRules.adjust_weight(c, u, move.move_id, targets, weight)
+				if weight > 0:
+					root.children.append(EnemyDecisionNode.leaf(move.move_id, weight, {"move": move}))
 		return root)
 
 
@@ -48,6 +50,14 @@ static func reachable(c: BattleController, u: BattleUnitState, move: EnemyMoveDe
 	var targets: Array = []
 	for cell in EnemyMovePosition.origins(c, u, move, budget, costs):
 		for option in EnemyMovePosition.opening_options(c, u, move, card, cell):
+			if move.move_id == &"champion_cleave":
+				# 横斩采用同一落点同一朝向下可同时命中的角色，不能合并不同朝向的人数。
+				var victims := FishChampionCleaveEffect.victims(c, u, cell, option.targets[0])
+				if victims.size() >= 2:
+					return victims
+				if targets.is_empty():
+					targets.assign(victims)
+				continue
 			var target: Variant = option.targets[0] if not option.targets.is_empty() else u
 			if not targets.has(target):
 				targets.append(target)
@@ -99,8 +109,11 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 		step.declaration_serial = state.intent_serial
 		step.card_id = StringName(move.action_ids[i])
 		step.card_label = CardRegistry.get_card(step.card_id).card_name
-		if step.card_id in [CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY]:
+		if step.card_id in [CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_CHAMPION_PARRY, CardIds.ENEMY_GUARD_COVER]:
 			step.category = EnemyIntentCategory.Type.DEFEND
+			plan.primary_intents[i] = step.category
+		elif step.card_id in [CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL]:
+			step.category = EnemyIntentCategory.Type.UTILITY
 			plan.primary_intents[i] = step.category
 		step.inherit_slot = move.inherit_from[i]
 		if step.inherit_slot >= 0:

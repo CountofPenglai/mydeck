@@ -12,7 +12,7 @@ static func authorized(unit: BattleUnitState, card: CardData, context: Dictionar
 	if unit.enemy_state == null or unit.enemy_state.enemy_data.moves.is_empty():
 		return false
 	var plan := unit.enemy_state.intent_plan
-	if plan == null or plan.move == null or plan.is_finished() or plan.move_paid or not plan.turn_started:
+	if plan == null or plan.move == null or not plan.move.permits_weapon(unit.enemy_state) or plan.is_finished() or plan.move_paid or not plan.turn_started:
 		return false
 	if plan.pending_action == null or plan.pending_action.card != card or context.has("ap_cost_override"):
 		return false

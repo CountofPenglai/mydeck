@@ -85,21 +85,8 @@ static func try_handle_lethal(controller: BattleController, source: BattleUnitSt
 
 
 static func execute_intent_step(controller: BattleController, unit: BattleUnitState, step: Dictionary) -> bool:
-	if str(step.get("type", "")) == "switch":
-		return ChapterOneEnemyRules.switch_champion_weapon(
-			controller,
-			unit,
-			_find_unit(controller, int(step.get("target_id", -1)))
-		)
 	return ChapterTwoEnemyRules.execute_intent_step(controller, unit, step)
 
 
 static func can_take_turn(unit: BattleUnitState) -> bool:
 	return not ChapterTwoEnemyRules.is_support_unit(unit)
-
-
-static func _find_unit(controller: BattleController, unit_id: int) -> BattleUnitState:
-	for unit in controller.units:
-		if unit != null and unit.unit_id == unit_id and unit.is_alive():
-			return unit
-	return null

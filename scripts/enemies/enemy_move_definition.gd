@@ -9,9 +9,15 @@ class_name EnemyMoveDefinition
 @export var base_caps: PackedInt32Array
 ## -1 独立选目标，非负数指向前面实际发动的步骤（从 0 开始）。
 @export var inherit_from: PackedInt32Array
+## -1 不限，0 和 1 分别表示初始武器与备战武器。
+@export_range(-1, 1) var weapon_index := -1
 @export var stand_after := false
 @export var allow_opening := true
 @export var warning_kind := EnemyIntentDeclaration.TargetKind.NONE
+
+
+func permits_weapon(state: EnemyState) -> bool:
+	return weapon_index < 0 or state.active_weapon_index == weapon_index
 
 
 func validate() -> String:
