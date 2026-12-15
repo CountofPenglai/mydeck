@@ -3,21 +3,15 @@ class_name CurseCatalog
 
 const ORDINARY_PATHS := [
 	"res://resources/curses/blood.tres",
-	"res://resources/curses/greed.tres",
 	"res://resources/curses/cripple.tres",
-	"res://resources/curses/disease.tres",
-	"res://resources/curses/passing.tres",
 	"res://resources/curses/possession.tres",
 	"res://resources/curses/unrest.tres",
-	"res://resources/curses/counterfeit.tres",
 ]
 const BOSS_PATHS := [
 	"res://resources/curses/universal_love.tres",
 	"res://resources/curses/gluttony.tres",
 	"res://resources/curses/offspring.tres",
 	"res://resources/curses/preservation.tres",
-	"res://resources/curses/unbound.tres",
-	"res://resources/curses/gospel.tres",
 ]
 
 

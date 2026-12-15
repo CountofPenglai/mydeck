@@ -83,12 +83,14 @@ func restart_same_seed() -> void:
 
 
 func equip_inventory_item(hero_id: String, stack_id: String, slot: String) -> Dictionary:
+	if not random_command_active:
+		var result_value: Variant = AdventureRunCommand.execute(self, equip_inventory_item.bind(hero_id, stack_id, slot))
+		return result_value if result_value is Dictionary else _failure("无法创建冒险草稿。")
 	if not _can_manage_inventory():
 		return _failure("战斗期间不能更换装备。")
 	var hero := _get_hero(hero_id)
 	if hero == null:
 		return _failure("没有找到要整理装备的角色。")
-	hero.ensure_adventure_instance_ids()
 	var result := CharacterEquipmentModel.equip_inventory_stack_to_slot(hero, stack_id, slot)
 	if not bool(result.get("success", false)):
 		return _failure(str(result.get("message", "换装失败。")))
@@ -97,12 +99,14 @@ func equip_inventory_item(hero_id: String, stack_id: String, slot: String) -> Di
 
 
 func unequip_item(hero_id: String, slot: String) -> Dictionary:
+	if not random_command_active:
+		var result_value: Variant = AdventureRunCommand.execute(self, unequip_item.bind(hero_id, slot))
+		return result_value if result_value is Dictionary else _failure("无法创建冒险草稿。")
 	if not _can_manage_inventory():
 		return _failure("战斗期间不能更换装备。")
 	var hero := _get_hero(hero_id)
 	if hero == null:
 		return _failure("没有找到要整理装备的角色。")
-	hero.ensure_adventure_instance_ids()
 	var result := CharacterEquipmentModel.unequip_slot_to_inventory(hero, slot)
 	if not bool(result.get("success", false)):
 		return _failure(str(result.get("message", "卸装失败。")))
@@ -111,12 +115,14 @@ func unequip_item(hero_id: String, slot: String) -> Dictionary:
 
 
 func sort_inventory(hero_id: String) -> Dictionary:
+	if not random_command_active:
+		var result_value: Variant = AdventureRunCommand.execute(self, sort_inventory.bind(hero_id))
+		return result_value if result_value is Dictionary else _failure("无法创建冒险草稿。")
 	if not _can_manage_inventory():
 		return _failure("战斗期间不能整理背包。")
 	var hero := _get_hero(hero_id)
 	if hero == null:
 		return _failure("没有找到要整理背包的角色。")
-	hero.ensure_adventure_instance_ids()
 	if not CharacterEquipmentModel.sort_inventory(hero):
 		return _failure("整理背包失败。")
 	_save_and_emit("%s 的背包已按装备位和品质整理。" % hero.get_character_name())
@@ -124,14 +130,15 @@ func sort_inventory(hero_id: String) -> Dictionary:
 
 
 func transfer_inventory_item(source_id: String, stack_id: String, target_id: String) -> Dictionary:
+	if not random_command_active:
+		var result_value: Variant = AdventureRunCommand.execute(self, transfer_inventory_item.bind(source_id, stack_id, target_id))
+		return result_value if result_value is Dictionary else _failure("无法创建冒险草稿。")
 	if not _can_manage_inventory():
 		return _failure("战斗期间不能转交装备。")
 	var source := _get_hero(source_id)
 	var target := _get_hero(target_id)
 	if source == null or target == null:
 		return _failure("没有找到装备的持有者或接收者。")
-	source.ensure_adventure_instance_ids()
-	target.ensure_adventure_instance_ids()
 	var result := CharacterEquipmentModel.transfer_inventory_stack(source, target, stack_id)
 	if not bool(result.get("success", false)):
 		return _failure(str(result.get("message", "转交装备失败。")))
@@ -341,10 +348,6 @@ func _resolve_pending_battle_result(result: BattleResult) -> bool:
 			current_run.floor_state.normal_battle_victories += 1
 		var tier := int(payload.get("encounter_tier", AdventureEnums.EncounterTier.WEAK))
 		var reward := reward_service.create_battle_reward(current_run, room, tier)
-		if str(payload.get("encounter_id", "")) == "corrupt_heart_veil_boss":
-			reward["gospel_offer"] = true
-			reward["gospel_receiver"] = ""
-			reward["gospel_declined"] = false
 		_prepare_resource_rewards(room, reward)
 		current_run.adventure_flags["pending_reward"] = reward
 		current_run.begin_transaction(AdventureEnums.TransactionType.REWARD, "reward_%s" % room.room_id, {"room_id": room.room_id})
@@ -393,7 +396,7 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 		return _failure("请选择奖励接收者。")
 	match action_id:
 		"sealed_reliquary":
-			var result := _grant_event_item(hero, "res://resources/items/sealed_reliquary.tres", "sealed_reliquary")
+			var result := _grant_event_item(hero, "res://resources/items/sealed_reliquary.tres")
 			if not bool(result.get("ok", false)):
 				return result
 			return _finish_pending_event_reward("%s 获得「封印圣匣」：装备后负荷上限 +1，每场首次打出诅咒牌获得 4 护甲。" % hero.get_character_name())
@@ -401,7 +404,7 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 			hero.curse_load_limit_bonus += 2
 			return _finish_pending_event_reward("%s 获得本次冒险负荷上限 +2，当前上限为 %d。" % [hero.get_character_name(), hero.get_curse_load_limit()])
 		"arcanist_pendant":
-			var result := _grant_event_item(hero, "res://resources/items/arcane_pendant.tres", "arcane_pendant")
+			var result := _grant_event_item(hero, "res://resources/items/arcane_pendant.tres")
 			if not bool(result.get("ok", false)):
 				return result
 			return _finish_pending_event_reward("%s 获得「奥能坠饰」：装备后智力 +2。" % hero.get_character_name())
@@ -416,7 +419,7 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 			var candidate := _find_reward_candidate(reward.get("equipment", []) as Array, candidate_id)
 			if candidate.is_empty():
 				return _failure("所选装备不在本次候选中。")
-			var result := _grant_event_item(hero, str(candidate.get("path", "")), "event_equipment_%s" % candidate_id)
+			var result := _grant_event_item(hero, str(candidate.get("path", "")))
 			if not bool(result.get("ok", false)):
 				return result
 			current_run.mark_equipment_reward_drawn(str(candidate.get("path", "")))
@@ -433,7 +436,7 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 				return _failure("该卡牌不属于所选角色的候选。")
 			var stack := reward_service.create_card_stack(
 				StringName(candidate.get("card_id", "")),
-				"%s_event_reward_%s" % [hero_id, candidate_id],
+				hero.allocate_instance_id(),
 				hero.character_data.character_class
 			)
 			if stack == null:
@@ -499,6 +502,8 @@ func claim_reward_resource(resource_key: String) -> bool:
 
 
 func claim_reward_candidate(candidate_id: String, receiver_id: String = "") -> bool:
+	if not random_command_active:
+		return bool(AdventureRunCommand.execute(self, claim_reward_candidate.bind(candidate_id, receiver_id)))
 	if not has_pending_reward():
 		return false
 	var reward := current_run.adventure_flags["pending_reward"] as Dictionary
@@ -513,7 +518,7 @@ func claim_reward_candidate(candidate_id: String, receiver_id: String = "") -> b
 			return false
 		var stack := reward_service.create_card_stack(
 			StringName(card_data.get("card_id", "")),
-			"%s_reward_%s" % [hero.adventure_character_id, candidate_id],
+			hero.allocate_instance_id(),
 			hero.character_data.character_class
 		)
 		if stack == null:
@@ -531,7 +536,7 @@ func claim_reward_candidate(candidate_id: String, receiver_id: String = "") -> b
 		var receiver := _get_hero(receiver_id)
 		if receiver == null or receiver.get_inventory_item_count() >= receiver.inventory_capacity:
 			return false
-		var stack := reward_service.create_item_stack(str(equipment_data.get("path", "")), "%s_reward_%s" % [receiver.adventure_character_id, candidate_id])
+		var stack := reward_service.create_item_stack(str(equipment_data.get("path", "")), receiver.allocate_instance_id())
 		if stack == null:
 			return false
 		receiver.inventory.append(stack)
@@ -542,39 +547,10 @@ func claim_reward_candidate(candidate_id: String, receiver_id: String = "") -> b
 	return false
 
 
-func claim_gospel_reward(hero_id: String) -> bool:
-	if not has_pending_reward():
-		return false
-	var reward := current_run.adventure_flags["pending_reward"] as Dictionary
-	if not bool(reward.get("gospel_offer", false)) or not str(reward.get("gospel_receiver", "")).is_empty() \
-			or bool(reward.get("gospel_declined", false)):
-		return false
-	var hero := _get_hero(hero_id)
-	var definition_resource := load("res://resources/curses/gospel.tres") as CurseDefinition
-	if hero == null or definition_resource == null or hero.acquire_curse(definition_resource) == null:
-		return false
-	reward["gospel_receiver"] = hero_id
-	_save_and_emit("%s 接受了「福音」之业。" % hero.get_character_name())
-	return true
-
-
-func decline_gospel_reward() -> bool:
-	if not has_pending_reward():
-		return false
-	var reward := current_run.adventure_flags["pending_reward"] as Dictionary
-	if not bool(reward.get("gospel_offer", false)) or not str(reward.get("gospel_receiver", "")).is_empty():
-		return false
-	reward["gospel_declined"] = true
-	_save_and_emit("队伍放弃了「福音」之业。")
-	return true
-
-
 func settle_pending_reward() -> void:
 	if not has_pending_reward():
 		return
 	var reward := current_run.adventure_flags["pending_reward"] as Dictionary
-	if bool(reward.get("gospel_offer", false)) and str(reward.get("gospel_receiver", "")).is_empty():
-		reward["gospel_declined"] = true
 	reward["settled"] = true
 	var room := current_run.floor_state.get_room(str(reward.get("room_id", "")))
 	if room != null and str(reward.get("reward_mode", "")) == "cards_only":
@@ -984,7 +960,7 @@ func buy_shop_entry(index: int) -> bool:
 		if hero != null:
 			var stack := reward_service.create_card_stack(
 				StringName(entry.get("card_id", "")),
-				"%s_shop_%s_%d" % [hero.adventure_character_id, room.room_id, index],
+				hero.allocate_instance_id(),
 				hero.character_data.character_class
 			)
 			if stack != null:
@@ -996,7 +972,7 @@ func buy_shop_entry(index: int) -> bool:
 	else:
 		var receiver := _first_inventory_receiver()
 		if receiver != null and receiver.get_inventory_item_count() < receiver.inventory_capacity:
-			var stack := reward_service.create_item_stack(str(entry.get("path", "")), "%s_shop_%s_%d" % [receiver.adventure_character_id, room.room_id, index])
+			var stack := reward_service.create_item_stack(str(entry.get("path", "")), receiver.allocate_instance_id())
 			if stack != null:
 				receiver.inventory.append(stack)
 				success = true
@@ -1020,6 +996,8 @@ func buy_camp_supply() -> bool:
 
 
 func remove_shop_card(hero_id: String, stack_id: String) -> bool:
+	if not random_command_active:
+		return bool(AdventureRunCommand.execute(self, remove_shop_card.bind(hero_id, stack_id)))
 	var room := _current_room_of_type(AdventureEnums.RoomType.SHOP)
 	if room == null or bool(room.runtime_data.get("card_removal_used", false)):
 		return false
@@ -1034,7 +1012,7 @@ func remove_shop_card(hero_id: String, stack_id: String) -> bool:
 	var price := definition.get_economy().get_card_removal_price(current_run.card_removals_used)
 	if selected_stack == null or not current_run.spend_gold(price):
 		return false
-	hero.deck.erase(selected_stack)
+	hero.remove_permanent_card(selected_stack)
 	room.runtime_data["card_removal_used"] = true
 	current_run.card_removals_used += 1
 	_save_and_emit("从 %s 的牌组中移除了 %s。" % [hero.get_character_name(), selected_stack.card_data.card_name])
@@ -1123,7 +1101,7 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 				return _failure("请选择一件候选消耗品及其获得者。")
 			if hero.get_inventory_item_count() >= hero.inventory_capacity:
 				return _failure("%s 的背包已满。" % hero.get_character_name())
-			var stack := reward_service.create_item_stack(item_path, "%s_event_%s" % [hero.adventure_character_id, room.room_id])
+			var stack := reward_service.create_item_stack(item_path, hero.allocate_instance_id())
 			if stack == null:
 				return _failure("所选消耗品资源无效。")
 			hero.inventory.append(stack)
@@ -1151,7 +1129,7 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 				return _failure("请选择遗骨携带者。")
 			if carrier.get_inventory_item_count() >= carrier.inventory_capacity:
 				return _failure("%s 的背包已满。" % carrier.get_character_name())
-			var remains_stack := reward_service.create_item_stack("res://resources/items/adventurer_remains.tres", "%s_remains_%s" % [carrier.adventure_character_id, room.room_id])
+			var remains_stack := reward_service.create_item_stack("res://resources/items/adventurer_remains.tres", carrier.allocate_instance_id())
 			if remains_stack == null:
 				return _failure("冒险者遗骨资源缺失。")
 			carrier.inventory.append(remains_stack)
@@ -1174,7 +1152,7 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			if card != null:
 				var stack := reward_service.create_card_stack(
 					card.card_id,
-					"%s_fall_%s" % [hero.adventure_character_id, room.room_id],
+					hero.allocate_instance_id(),
 					hero.character_data.character_class
 				)
 				if stack != null:
@@ -1199,7 +1177,7 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			if hero == null or hero.get_inventory_item_count() >= hero.inventory_capacity or not _event_candidate_path_is_valid(_get_locked_event_consumables(room, option_id), aid_item_path):
 				current_run.gain_ritual_points(1)
 				return _failure("请选择有背包空间的获得者和候选消耗品。")
-			var aid_stack := reward_service.create_item_stack(aid_item_path, "%s_wanderer_%s" % [hero.adventure_character_id, room.room_id])
+			var aid_stack := reward_service.create_item_stack(aid_item_path, hero.allocate_instance_id())
 			if aid_stack == null:
 				current_run.gain_ritual_points(1)
 				return _failure("所选消耗品资源无效。")
@@ -1472,10 +1450,10 @@ func _find_reward_candidate(candidates: Array, candidate_id: String) -> Dictiona
 	return {}
 
 
-func _grant_event_item(hero: CharacterState, item_path: String, stack_suffix: String) -> Dictionary:
+func _grant_event_item(hero: CharacterState, item_path: String) -> Dictionary:
 	if hero == null or hero.get_inventory_item_count() >= hero.inventory_capacity:
 		return _failure("所选角色的背包已满。")
-	var stack := reward_service.create_item_stack(item_path, "%s_%s" % [hero.adventure_character_id, stack_suffix])
+	var stack := reward_service.create_item_stack(item_path, hero.allocate_instance_id())
 	if stack == null:
 		return _failure("事件奖励物品资源无效。")
 	hero.inventory.append(stack)
@@ -1735,7 +1713,7 @@ func _remove_card_stack(hero: CharacterState, stack_id: String) -> String:
 	for stack in hero.deck:
 		if stack != null and stack.stack_id == stack_id and stack.card_data != null and not stack.card_data.is_curse_card():
 			var card_name := stack.card_data.card_name
-			hero.deck.erase(stack)
+			hero.remove_permanent_card(stack)
 			return card_name
 	return ""
 
@@ -1745,7 +1723,7 @@ func _remove_first_non_curse_card(hero: CharacterState) -> bool:
 		return false
 	for stack in hero.deck:
 		if stack != null and stack.card_data != null and not stack.card_data.is_curse_card():
-			hero.deck.erase(stack)
+			hero.remove_permanent_card(stack)
 			return true
 	return false
 

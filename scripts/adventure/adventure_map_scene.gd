@@ -691,7 +691,6 @@ func _refresh_inventory_modal() -> void:
 	if hero == null:
 		_hide_modal()
 		return
-	hero.ensure_adventure_instance_ids()
 	_open_modal(true)
 	modal_title.text = "%s · 装备与背包" % hero.get_character_name()
 	_clear_children(modal_body)

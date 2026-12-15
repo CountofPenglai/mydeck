@@ -64,8 +64,8 @@ func _test_card_catalog() -> void:
 		if seen_kinds.has(kind):
 			_fail("duplicate monster effect kind %d" % kind)
 		seen_kinds[kind] = true
-	if seen_kinds.size() != 16:
-		_fail("expected 16 monster card kinds, got %d" % seen_kinds.size())
+	if seen_kinds.size() != 12:
+		_fail("expected 12 active monster card kinds, got %d" % seen_kinds.size())
 
 
 func _test_enemy_catalog() -> void:
@@ -97,7 +97,7 @@ func _test_encounter_catalog() -> void:
 		var encounter := ChapterOneEnemyCatalog.pick_encounter(tier, 12345 + tier)
 		if str(encounter.get("id", "")).is_empty() or (encounter.get("enemies", []) as Array).is_empty():
 			_fail("tier %d produced an empty encounter" % tier)
-	for tier_and_count in [[AdventureEnums.EncounterTier.WEAK, 3], [AdventureEnums.EncounterTier.MIXED, 4], [AdventureEnums.EncounterTier.STRONG, 4]]:
+	for tier_and_count in [[AdventureEnums.EncounterTier.WEAK, 3], [AdventureEnums.EncounterTier.MIXED, 3], [AdventureEnums.EncounterTier.STRONG, 2]]:
 		var tier := int(tier_and_count[0])
 		var expected_count := int(tier_and_count[1])
 		var remaining: Array = []

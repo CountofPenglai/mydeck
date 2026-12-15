@@ -79,7 +79,7 @@ func _make_reward() -> Dictionary:
 	reward.gold = 42
 	reward.ritual_points = 1
 	reward.camp_supplies = 2
-	reward.gospel_offer = true
+	_check(not reward.has("gospel_offer"), "archived gospel must not be offered")
 	reward.equipment = []
 	for item in ["lion_greatsword", "sealed_reliquary", "arcane_pendant"]:
 		var path := "res://resources/items/%s.tres" % item
@@ -208,16 +208,14 @@ func _test_ui() -> void:
 	var full_hero := session.current_run.party[0]
 	full_hero.inventory.clear()
 	for index in range(full_hero.inventory_capacity):
-		var item := InventoryStack.new()
-		item.item_data = load("res://resources/items/heavy_greatsword.tres")
-		full_hero.inventory.append(item)
+		var item := load("res://resources/items/heavy_greatsword.tres") as EquipmentData
+		_check(CharacterEquipmentModel.add_inventory_item(full_hero, item), "could not populate shared inventory")
 	screen.show_equipment()
 	await _settle()
 	_check(screen.receiver_buttons[full_hero.adventure_character_id].disabled, "full backpack can receive equipment")
 	_check(not session.claim_reward_candidate("lion_greatsword", full_hero.adventure_character_id), "service accepted a full backpack")
 	var receiver := session.current_run.party[1]
 	_check(screen.receiver_buttons[receiver.adventure_character_id].disabled, "changing hero bypassed shared capacity")
-	full_hero.ensure_adventure_instance_ids()
 	_check(session.discard_bag_item(full_hero.adventure_character_id, full_hero.inventory[0].stack_id), "could not free a slot during reward")
 	screen.show_equipment()
 	await _settle()

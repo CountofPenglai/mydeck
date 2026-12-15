@@ -9,24 +9,20 @@ const BASIC_CARDS := [
 	CardIds.MONSTER_HUNKER_HIDE,
 	CardIds.MONSTER_SEWAGE_SPIT,
 	CardIds.MONSTER_SUBMERGE,
-	CardIds.MONSTER_GUARD_HISS,
-	CardIds.MONSTER_EMPTY_EYE,
 ]
 const MUTATION_CARDS := [
 	CardIds.MONSTER_LASHING_TENTACLE,
 	CardIds.MONSTER_BLOOD_MOUTH,
 	CardIds.MONSTER_EXTRA_LIMBS,
 	CardIds.MONSTER_SCORCH_SAC,
-	CardIds.MONSTER_ENLIGHTENED_TUMOR,
 	CardIds.MONSTER_NIGHT_MEMBRANE,
-	CardIds.MONSTER_IRRADIATED_GLAND,
 	CardIds.MONSTER_STAMPEDING_FEET,
 ]
 const MONSTER_CARD_ART := "res://assets/art/cards/monster_card_basic.svg"
 const FIXED_DECKS := {
 	&"kraken": {CardIds.ENEMY_KRAKEN_AREA: 2, CardIds.ENEMY_KRAKEN_STRANGLE: 2, CardIds.ENEMY_OMEN_MELEE: 1, CardIds.ENEMY_STRIKE_MELEE: 2, CardIds.MONSTER_HUNKER_HIDE: 1},
-	&"drowned_hunter": {CardIds.ENEMY_HUNTER_PULL: 3, CardIds.ENEMY_HUNTER_CUT: 2, CardIds.ENEMY_STRIKE_RANGED: 1, CardIds.ENEMY_OMEN_RANGED: 1, CardIds.ENEMY_PARRY: 1},
-	&"sunken_anchor": {CardIds.ENEMY_ANCHOR_GUARD: 2, CardIds.ENEMY_ANCHOR_SLAM: 3, CardIds.ENEMY_STRIKE_MELEE: 1, CardIds.ENEMY_OMEN_MELEE: 1, CardIds.ENEMY_PARRY: 1},
+	&"drowned_hunter": {CardIds.ENEMY_HUNTER_PULL: 3, CardIds.ENEMY_HUNTER_CUT: 2, CardIds.ENEMY_STRIKE_RANGED: 1, CardIds.ENEMY_PARRY: 1},
+	&"sunken_anchor": {CardIds.ENEMY_ANCHOR_GUARD: 2, CardIds.ENEMY_ANCHOR_SLAM: 3, CardIds.ENEMY_STRIKE_MELEE: 1, CardIds.ENEMY_PARRY: 1},
 	&"bandit_blade": {CardIds.ENEMY_CH1_CHARGE: 2, CardIds.ENEMY_PURSUING_SLASH: 2, CardIds.ENEMY_STRIKE_MELEE: 3, CardIds.ENEMY_PARRY: 1},
 	&"bandit_bow": {CardIds.ENEMY_RETREAT_SHOT: 2, CardIds.ENEMY_COVERING_SHOT: 2, CardIds.ENEMY_STRIKE_RANGED: 3, CardIds.ENEMY_PARRY: 1},
 	&"hungry_fish": {CardIds.MONSTER_SEWAGE_SPIT: 2, CardIds.ENEMY_HUNGRY_BITE: 2, CardIds.MONSTER_APPROACH_BITE: 3, CardIds.MONSTER_HUNKER_HIDE: 1},
@@ -79,15 +75,12 @@ const WEAK_ENCOUNTERS := [
 ]
 const MIXED_ENCOUNTERS := [
 	{"id": "priest_school", "enemies": [&"fish_priest", &"hungry_fish", &"hungry_fish"]},
-	{"id": "unclean_feeder", "enemies": [&"unclean_one", &"hungry_fish"]},
 	{"id": "champion_guard", "enemies": [&"fish_champion", &"hungry_fish"]},
 	{"id": "bandit_school", "enemies": [&"bandit_blade", &"bandit_bow", &"hungry_fish"]},
 ]
 const STRONG_ENCOUNTERS := [
 	{"id": "flooded_rite", "enemies": [&"fish_priest", &"harpoon_fish", &"hungry_fish"]},
-	{"id": "unclean_pack", "enemies": [&"unclean_one", &"hungry_fish", &"hungry_fish"]},
 	{"id": "champion_spearhead", "enemies": [&"fish_champion", &"harpoon_fish"]},
-	{"id": "bandit_corruption", "enemies": [&"bandit_blade", &"bandit_bow", &"unclean_one"]},
 ]
 
 
@@ -276,11 +269,11 @@ static func _get_spec(id: StringName) -> Dictionary:
 		&"harpoon_fish": {"name": "鱼叉鱼人", "base_health": 13, "strength": 2, "agility": 5, "intelligence": 2, "weapon": {"strike_motion": 2, "name": "潮锈鱼叉", "damage": 4, "range": 2, "damage_type": CardEnums.DamageType.AGILITY}, "art_index": 2, "trait": "自身回合开始时，若位于水元素格，获得2 AP，敏捷+3直到本回合结束。离开水域后仍保留加成，回合中途进入水域不触发。"},
 		&"bandit_blade": {"name": "流寇刀手", "base_health": 9, "strength": 3, "agility": 7, "intelligence": 2, "weapon": {"name": "流寇弯刀", "damage": 3, "range": 1}, "basic": 6, "class_profile": CardEnums.CardClass.WARRIOR, "class_cards": [CardIds.ENEMY_CH1_SLAM, CardIds.ENEMY_CH1_CHARGE], "ai_profile": EnemyAIProfile.Preset.LOW_HEALTH_BERSERK, "art_index": 3, "trait": ""},
 		&"bandit_bow": {"name": "流寇弩手", "base_health": 8, "strength": 2, "agility": 8, "intelligence": 2, "weapon": {"name": "流寇轻弩", "damage": 3, "range": 4, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 6, "class_profile": CardEnums.CardClass.RANGER, "class_cards": [CardIds.ENEMY_CH1_PERILOUS_ASSAULT, CardIds.ENEMY_CH1_CROSSBOW_TETHER], "ai_profile": EnemyAIProfile.Preset.RANGED_CONTROL, "art_index": 3, "trait": ""},
-		&"fish_priest": {"name": "鱼人祭司", "base_health": 19, "strength": 2, "agility": 5, "intelligence": 4, "weapon": {"name": "引潮杖", "damage": 2, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 8, "class_profile": CardEnums.CardClass.DRUID, "class_cards": [CardIds.ENEMY_CH1_VERDANT_STRIKE, CardIds.ENEMY_CH1_MOONLIGHT], "ai_profile": EnemyAIProfile.Preset.RANGED_CONTROL, "art_index": 4, "trait": "鱼人祭司的回合开始时，向其所在格施加水元素。只要战场上存在存活的鱼人祭司或大湖主祭，所有位于水元素格的敌方单位获得 +1 伤害加值，并在各自回合开始时回复 2 生命；多个祭司不会叠加该效果。"},
+		&"fish_priest": {"name": "鱼人祭司", "base_health": 19, "strength": 2, "agility": 5, "intelligence": 4, "weapon": {"name": "引潮杖", "damage": 2, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 8, "class_profile": CardEnums.CardClass.DRUID, "class_cards": [CardIds.ENEMY_CH1_MOONLIGHT], "ai_profile": EnemyAIProfile.Preset.RANGED_CONTROL, "art_index": 4, "trait": "鱼人祭司的回合开始时，向其所在格施加水元素。只要战场上存在存活的鱼人祭司或大湖主祭，所有位于水元素格的敌方单位获得 +1 伤害加值，并在各自回合开始时回复 2 生命；多个祭司不会叠加该效果。"},
 		&"unclean_one": {"name": "不洁者", "base_health": 15, "strength": 3, "agility": 4, "intelligence": 3, "weapon": {"strike_motion": 1, "name": "污化肢体", "damage": 2, "range": 1}, "basic": 8, "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "art_index": 5, "trait": "每当不洁者打出诅咒牌后，若污化少于 4 层，获得 1 层污化：本场战斗的生命上限提高 2，永久获得 +1 伤害加值，然后回复 2 生命。污化最多 4 层。"},
 		&"fish_champion": {"name": "鱼人冠军", "base_health": 16, "strength": 4, "agility": 4, "intelligence": 2, "weapon": {"name": "潮痕大剑", "damage": 4, "range": 2}, "reserve": {"strike_motion": 2, "name": "浪脊长枪", "damage": 2, "range": 3}, "basic": 5, "class_profile": CardEnums.CardClass.WARRIOR, "class_cards": [CardIds.ENEMY_CH1_SLAM, CardIds.ENEMY_CH1_CHARGE, CardIds.ENEMY_CH1_DEFENSIVE_STANCE], "ai_profile": EnemyAIProfile.Preset.LOW_HEALTH_BERSERK, "art_index": 6, "trait": "自身回合开始时，若当前使用潮痕大剑，进入架势。切至浪脊长枪时，终势：向当前目标移动至多2步，然后下一次独立武器打击获得+4伤害加值。不额外打击；无合法目标时仍切换并结束架势，但不移动、不获得加值。"},
 		&"kraken": {"name": "克拉肯", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 48, "strength": 3, "agility": 2, "intelligence": 3, "weapon": {"strike_motion": 1, "name": "群腕", "damage": 2, "range": 2}, "basic": 8, "mutation": 2, "art_index": 7, "trait": "出场生成3个腕足，每回合结束生成1个（本体范围4，生命7～9）。回合开始回收到4个，优先回收远离玩家的腕足；每回收1个获得永久+1伤害加值与3护甲。腕足周围一圈扩展武器攻击覆盖，所有者死亡后清理。"},
-		&"high_priest": {"name": "大湖主祭", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 66, "strength": 3, "agility": 5, "intelligence": 4, "weapon": {"name": "大湖权杖", "damage": 2, "range": 4, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 5, "mutation": 1, "class_profile": CardEnums.CardClass.DRUID, "class_cards": [CardIds.ENEMY_CH1_VERDANT_STRIKE, CardIds.ENEMY_CH1_MOONLIGHT, CardIds.ENEMY_CH1_ROOTED_INSIGHT, CardIds.ENEMY_CH1_CANOPY_SHAPE, CardIds.ENEMY_CH1_WILD_SHAPE], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD, CardIds.CURSE_INDUSTRY_UNIVERSAL_LOVE], "art_index": 8, "trait": "大湖主祭的回合开始时，向其所在格施加水元素。只要战场上存在存活的鱼人祭司或大湖主祭，所有位于水元素格的敌方单位获得 +1 伤害加值，并在各自回合开始时回复 2 生命。每当除大湖主祭外的敌方单位最终死亡时，大湖主祭清除全部状态、全部咒波和全部敌人运行时状态，然后失去 5 生命。"},
+		&"high_priest": {"name": "大湖主祭", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 66, "strength": 3, "agility": 5, "intelligence": 4, "weapon": {"name": "大湖权杖", "damage": 2, "range": 4, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 5, "mutation": 1, "class_profile": CardEnums.CardClass.DRUID, "class_cards": [CardIds.ENEMY_CH1_MOONLIGHT], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "art_index": 8, "trait": "大湖主祭的回合开始时，向其所在格施加水元素。只要战场上存在存活的鱼人祭司或大湖主祭，所有位于水元素格的敌方单位获得 +1 伤害加值，并在各自回合开始时回复 2 生命。每当除大湖主祭外的敌方单位最终死亡时，大湖主祭清除全部状态、全部咒波和全部敌人运行时状态，然后失去 5 生命。"},
 		&"abyss_scale": {"name": "渊鳞", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 85, "strength": 5, "agility": 11, "intelligence": 3, "weapon": {"strike_motion": 1, "name": "渊鳞长躯", "damage": 3, "range": 3}, "reserve": {"strike_motion": 2, "name": "深渊利齿", "damage": 4, "range": 1}, "basic": 6, "mutation": 4, "art_index": 9, "trait": "战斗开始时，为所有存活冒险者建立一个共享的 16 点共有护甲池。冒险者受到伤害时，抵挡、伤害减免和个人护甲先结算，共有护甲再吸收剩余伤害；忽略护甲的伤害不消耗该池。护甲池归零时，渊鳞进入第二阶段：切换为深渊利齿，并将战场所有地形改为深渊。渊鳞每个回合结束时先失去 3 生命；若仍存活且处于第二阶段，再获得 3 护甲。"},
 	}
 	return (specs.get(id, {}) as Dictionary).duplicate(true)

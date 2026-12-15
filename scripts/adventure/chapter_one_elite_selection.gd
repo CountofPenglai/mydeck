@@ -1,18 +1,17 @@
 extends RefCounted
 class_name ChapterOneEliteSelection
 
-## 实际入场才抽取；每次重建候选池，先排除上一场，再固定消费一次敌人随机。
+## 实际入场才抽取。有替代组合时排除上一次，单组合期间允许重复。
 ## 即使剩余一个候选也消费一次，与意图树的单候选规则不同。
 const HISTORY_KEY := "chapter_one_last_entered_elite"
 const POOL := [
-	{"id": "kraken_elite", "enemies": ["kraken"]},
 	{"id": "sunken_hunt_elite", "enemies": ["drowned_hunter", "sunken_anchor"]},
 ]
 
 static func pick(pool: Array, last_id: StringName, rng: RandomNumberGenerator) -> Dictionary:
 	var candidates: Array[Dictionary] = []
 	for entry in pool:
-		if str(entry.id) != String(last_id):
+		if pool.size() == 1 or str(entry.id) != String(last_id):
 			candidates.append(entry.duplicate(true))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.id) < str(b.id))
 	if candidates.is_empty() or rng == null:

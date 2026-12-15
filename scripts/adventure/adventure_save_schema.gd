@@ -3,7 +3,8 @@ class_name AdventureSaveSchema
 
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
-const VERSION := 11
+# 旧快照已固化撤下的遭遇、敌人牌组和商品，不能在加载时重新抽选。
+const VERSION := 13
 
 enum LoadStatus {
 	NONE,
@@ -71,7 +72,7 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 			if not battle.get("enemy_archetypes") is Array or battle.enemy_archetypes.is_empty() \
 					or layout.enemy_cells.size() != battle.enemy_archetypes.size():
 				return PayloadStatus.CORRUPT
-	if not CardSaveReferences.validate(payload):
+	if not CardSaveReferences.validate(payload) or not CardSaveReferences.validate_instances(payload):
 		return PayloadStatus.CORRUPT
 	return PayloadStatus.CURRENT
 

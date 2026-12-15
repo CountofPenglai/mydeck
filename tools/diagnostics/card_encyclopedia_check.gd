@@ -47,8 +47,16 @@ func _exercise_catalog() -> void:
 		var hero := load(hero_path) as CharacterState
 		for stack in hero.deck:
 			_check(paths.has(stack.card_data.resource_path), "starter included")
-	for path in ["res://resources/cards/curse_disease.tres", "res://resources/cards/monster_cards/temporary_jinx.tres", "res://resources/cards/curse_industry_gospel.tres"]:
+	for path in ["res://resources/cards/curse_disease.tres", "res://resources/cards/monster_cards/temporary_jinx.tres", "res://resources/cards/curse_industry_blood.tres"]:
 		_check(paths.has(path), "player-generated curse included")
+	var service := AdventureRewardService.new()
+	for id in [CardIds.RANGER_HUNTER_THREE_ACTS, CardIds.RANGER_STEAL_PLAN, CardIds.DRUID_CURSE_PRAYER,
+			CardIds.CURSE_INDUSTRY_DISEASE, CardIds.CURSE_INDUSTRY_GREED, CardIds.CURSE_INDUSTRY_PASSING,
+			CardIds.CURSE_INDUSTRY_UNBOUND, CardIds.CURSE_INDUSTRY_GOSPEL, CardIds.CURSE_INDUSTRY_COUNTERFEIT]:
+		_check(CardRegistry.get_card(id) != null, "archived ID still resolves: " + str(id))
+		_check(not paths.has(CardDefinitionIndex.PATHS[id]) and service.create_card_stack(id, "archive") == null, "archived card unavailable: " + str(id))
+		for definition in CurseCatalog.load_definitions():
+			_check(definition.industry_card.card_id != id, "archived curse not offered: " + str(id))
 	_check(not paths.has("res://resources/cards/monster_cards/approach_bite.tres"), "enemy-only card excluded")
 	var page: Control = load("res://scenes/ui/card_encyclopedia.tscn").instantiate()
 	page.catalog = catalog

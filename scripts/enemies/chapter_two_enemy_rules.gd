@@ -27,7 +27,9 @@ static func on_battle_started(controller: BattleController) -> void:
 				unit.enemy_state.runtime_state["inverted"] = false
 				unit.enemy_state.runtime_state["rebirth_used"] = false
 			&"gray_bastion_paladin":
-				unit.enemy_state.runtime_state["badges"] = PackedStringArray(["cup", "shield", "wing", "sword"])
+				# 旧圣徽依赖可被击破的圣像。正式遭遇撤下圣像后，圣骑与圣骸都没有这组增益。
+				var has_statue := _find_enemy(controller, &"triumph_statue") != null
+				unit.enemy_state.runtime_state["badges"] = PackedStringArray(["cup", "shield", "wing", "sword"]) if has_statue else PackedStringArray()
 			&"triumph_statue":
 				unit.enemy_state.runtime_state["support_no_turn"] = true
 				unit.enemy_state.runtime_state["last_badge_health"] = unit.get_current_health()
@@ -272,7 +274,7 @@ static func try_handle_lethal(controller: BattleController, _source: BattleUnitS
 			Callable(ChapterTwoEnemyRules, "resolve_paladin_merge"),
 			[controller, target],
 			-1000,
-			"灰垒圣骑与凯旋圣像合体"
+			"灰垒圣骑转阶段"
 		)
 		return true
 	return false
@@ -313,7 +315,7 @@ static func resolve_paladin_merge(controller: BattleController, paladin: BattleU
 		controller.units.erase(statue)
 		controller.enemy_units.erase(statue)
 		controller.turn_order.erase(statue)
-	controller._emit_log("灰垒圣骑与圣像合体，化为军神圣骸。")
+	controller._emit_log("灰垒圣骑化为军神圣骸。")
 	controller.state_changed.emit()
 
 

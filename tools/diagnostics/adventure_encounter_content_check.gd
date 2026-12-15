@@ -2,6 +2,7 @@ extends Node
 var failures := 0
 
 func _ready() -> void:
+	_test_active_encounters()
 	var path := "res://scripts/adventure/adventure_encounter_content.gd"
 	if not ResourceLoader.exists(path):
 		printerr("HEX_ENCOUNTER_CONTENT: fixed encounter allocation missing")
@@ -41,6 +42,36 @@ func _ready() -> void:
 	_check(restored.rooms[1].runtime_data == floor.rooms[1].runtime_data, "save/load no reroll")
 	print("HEX_ENCOUNTER_CONTENT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)
+
+func _test_active_encounters() -> void:
+	var excluded := [&"unclean_one", &"kraken", &"creation_shard", &"blood_construct", &"flesh_spawn", &"corrupt_heart_veil", &"triumph_statue"]
+	var cards := [CardIds.ENEMY_OMEN_MELEE, CardIds.ENEMY_OMEN_RANGED, CardIds.MONSTER_GUARD_HISS,
+			CardIds.MONSTER_EMPTY_EYE, CardIds.MONSTER_ENLIGHTENED_TUMOR, CardIds.MONSTER_IRRADIATED_GLAND,
+			CardIds.ENEMY_CH1_VERDANT_STRIKE, CardIds.ENEMY_CH1_ROOTED_INSIGHT, CardIds.ENEMY_CH1_CANOPY_SHAPE,
+			CardIds.ENEMY_CH1_WILD_SHAPE, CardIds.ENEMY_CH2_RALLY_LINE, CardIds.ENEMY_CH2_WATCHFUL_STANCE,
+			CardIds.ENEMY_CH2_DARK_BARGAIN, CardIds.CURSE_INDUSTRY_UNIVERSAL_LOVE]
+	var rng := RunRandomStreams.create(20261215).get_stream(&"enemies")
+	for chapter in [1, 2]:
+		var seen := {}
+		for tier in AdventureEnums.EncounterTier.values():
+			for i in range(32):
+				var entry := EnemyCatalogRouter.pick_with_rng(chapter, tier, rng)
+				_check(not entry.get("enemies", []).is_empty(), "no empty encounter after archiving")
+				for id in entry.get("enemies", []):
+					_check(not excluded.has(StringName(id)), "archived enemy in encounter: " + str(id))
+					seen[id] = true
+		# 验证全部可抽牌位，不能靠某次恰好没有抽到旧牌来断言下架。
+		if chapter == 2:
+			seen[&"military_god_remains"] = true
+		for id in seen:
+			var rule := EnemyCatalogRouter.create_deck_rule(chapter, StringName(id))
+			_check(rule != null and not rule.generate_deck(0, rng).is_empty(), "active deck: " + str(id))
+			for stack in rule.fixed_cards + rule.random_pool:
+				_check(not cards.has(stack.card_data.card_id), "archived fixed card: " + str(id))
+			for slot in rule.category_slots:
+				for candidate in slot.entries:
+					_check(not cards.has(candidate.card.card_id), "archived random card: " + str(id))
+
 
 func _check(value: bool, message: String) -> void:
 	if not value:

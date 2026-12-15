@@ -50,9 +50,8 @@ func _test_all_dual_resources_are_player_catalogued() -> void:
 			continue
 		_expect(not card.card_text.strip_edges().is_empty() and not card.inverted_card_text.strip_edges().is_empty(), "both player-facing faces are present: %s" % card_id)
 		_expect(not card.resolution_rules.strip_edges().is_empty() and not card.inverted_resolution_rules.strip_edges().is_empty(), "both detailed rulings are present: %s" % card_id)
-		_expect(catalog.cards.has(card), "card catalog explicitly contains: %s" % card_id)
-		_expect(rewards.cards.has(card), "reward catalog explicitly contains: %s" % card_id)
-		_expect(catalog.cards.count(card) == 1 and rewards.cards.count(card) == 1, "one entry per card: %s" % card_id)
+		var copies := 0 if card.card_id == CardIds.DRUID_CURSE_PRAYER else 1
+		_expect(catalog.cards.count(card) == copies and rewards.cards.count(card) == copies, "active cards listed once, archived cards absent: %s" % card_id)
 
 
 func _test_final_top_level_pool_and_rarity_distribution() -> void:

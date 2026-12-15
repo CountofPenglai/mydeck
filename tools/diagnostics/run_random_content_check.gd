@@ -18,12 +18,16 @@ func _ready() -> void:
 	var twin := AdventureRunLifecycle.build_run(7441, AdventureDefinition.new())
 	_check(run.floor_state.to_dict() == twin.floor_state.to_dict(), "same seed content")
 	var room: AdventureRoomState
+	var normal: AdventureRoomState
 	for candidate in run.floor_state.rooms:
-		if candidate.room_type == AdventureEnums.RoomType.ELITE_BATTLE:
+		if room == null and candidate.room_type == AdventureEnums.RoomType.ELITE_BATTLE:
 			room = candidate
-			break
-	var fixed := AdventureEncounterContent.get_encounter(room)
-	_check(fixed.has("enemy_configs"), "frozen enemy decks")
+		if normal == null and candidate.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:
+			normal = candidate
+	# 第一章精英在实际入场时抽选。普通遭遇仍须在生成地图时冻结真实牌组。
+	_check(room != null and ChapterOneEliteSelection.is_pending(run, room), "elite identity deferred until entry")
+	var fixed := AdventureEncounterContent.get_encounter(normal)
+	_check(AdventureEnemySnapshot.validate(fixed.get("enemies"), fixed.get("enemy_configs"), 1), "frozen ordinary enemy decks")
 	var before := run.random_streams.to_dict()
 	var service := AdventureRewardService.new()
 	# 额外商店抽取不能改变本次卡牌／装备奖励的实际内容。
@@ -38,6 +42,9 @@ func _ready() -> void:
 	_check(before.streams.shop == after.streams.shop and before.streams.enemies == after.streams.enemies, "reward isolation")
 	var store := AdventureSaveStore.new("rng_content_diagnostic")
 	var encoded := store._serialize_run(run)
+	var retired := encoded.duplicate(true)
+	retired.version = 11
+	_check(AdventureSaveSchema.get_payload_status(retired) == AdventureSaveSchema.PayloadStatus.UNSUPPORTED, "retired content version cannot restore obsolete snapshots")
 	_check(AdventureSaveSchema.get_payload_status(encoded) == AdventureSaveSchema.PayloadStatus.CURRENT, "valid save contract")
 	var restored := store._deserialize_run(JSON.parse_string(JSON.stringify(encoded)))
 	_check(restored != null and restored.random_streams.to_dict() == run.random_streams.to_dict(), "run roundtrip")

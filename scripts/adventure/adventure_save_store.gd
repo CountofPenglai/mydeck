@@ -233,7 +233,7 @@ func _serialize_run(run_state: PartyRunState) -> Dictionary:
 
 func _deserialize_run(data: Dictionary) -> PartyRunState:
 	var source_version := int(data.get("version", 0))
-	if source_version != PartyRunState.SAVE_VERSION or not CardSaveReferences.validate(data):
+	if source_version != PartyRunState.SAVE_VERSION or not CardSaveReferences.validate(data) or not CardSaveReferences.validate_instances(data):
 		return null
 	data = data.duplicate(true)
 	if not data.get("shared_inventory") is Array or not data.get("item_modifiers") is Dictionary:
@@ -349,6 +349,7 @@ func _serialize_character(hero: CharacterState) -> Dictionary:
 	return {
 		"source": hero.adventure_source_path,
 		"id": hero.adventure_character_id,
+		"next_instance_serial": hero.next_instance_serial,
 		"health": hero.current_health,
 		"level": hero.level,
 		"weapon": _resource_path(hero.weapon_equipment),
@@ -391,6 +392,7 @@ func _deserialize_character(data: Dictionary) -> CharacterState:
 	var hero := template.duplicate(true) as CharacterState
 	hero.adventure_source_path = source_path
 	hero.adventure_character_id = str(data.get("id", ""))
+	hero.next_instance_serial = int(data["next_instance_serial"])
 	hero.level = int(data.get("level", 1))
 	hero.weapon_equipment = _load_equipment(str(data.get("weapon", "")))
 	hero.weapon_face = int(data.get("weapon_face", 0))
@@ -399,6 +401,9 @@ func _deserialize_character(data: Dictionary) -> CharacterState:
 	hero.armor_equipment = _load_equipment(str(data.get("armor", "")))
 	hero.accessory_equipment_1 = _load_equipment(str(data.get("accessory_1", "")))
 	hero.accessory_equipment_2 = _load_equipment(str(data.get("accessory_2", "")))
+	for slot in CharacterEquipmentModel.VALID_SLOTS:
+		if not str(data.get(slot, "")).is_empty() and CharacterEquipmentModel.get_slot_equipment(hero, slot) == null:
+			return null
 	hero.equipment_instance_ids = (data.get("equipment_ids", {}) as Dictionary).duplicate(true)
 	hero.equipment_adventure_modifiers = (data.get("equipment_modifiers", {}) as Dictionary).duplicate(true)
 	hero.card_adventure_modifiers = (data.get("card_modifiers", {}) as Dictionary).duplicate(true)
@@ -476,7 +481,6 @@ func _deserialize_character(data: Dictionary) -> CharacterState:
 		if pool != null and pool_values.has(pool.get_resource_name()):
 			pool.current_value = clampi(int(pool_values[pool.get_resource_name()]), 0, pool.get_max_value())
 	hero.current_health = clampi(int(data.get("health", hero.get_max_health())), 0, hero.get_max_health())
-	hero.ensure_adventure_instance_ids()
 	return hero
 
 

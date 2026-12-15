@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardCatalog" load_steps=87 format=3]
+[gd_resource type="Resource" script_class="CardCatalog" load_steps=78 format=3]
 
 [ext_resource type="Script" path="res://scripts/menu/card_catalog.gd" id="catalog"]
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="card"]
@@ -12,17 +12,11 @@
 [ext_resource type="Resource" path="res://resources/cards/breaching_strike.tres" id="c7"]
 [ext_resource type="Resource" path="res://resources/cards/curse_disease.tres" id="c8"]
 [ext_resource type="Resource" path="res://resources/cards/curse_industry_blood.tres" id="c9"]
-[ext_resource type="Resource" path="res://resources/cards/curse_industry_counterfeit.tres" id="c10"]
 [ext_resource type="Resource" path="res://resources/cards/curse_industry_cripple.tres" id="c11"]
-[ext_resource type="Resource" path="res://resources/cards/curse_industry_disease.tres" id="c12"]
 [ext_resource type="Resource" path="res://resources/cards/curse_industry_gluttony.tres" id="c13"]
-[ext_resource type="Resource" path="res://resources/cards/curse_industry_gospel.tres" id="c14"]
-[ext_resource type="Resource" path="res://resources/cards/curse_industry_greed.tres" id="c15"]
 [ext_resource type="Resource" path="res://resources/cards/curse_industry_offspring.tres" id="c16"]
-[ext_resource type="Resource" path="res://resources/cards/curse_industry_passing.tres" id="c17"]
 [ext_resource type="Resource" path="res://resources/cards/curse_industry_possession.tres" id="c18"]
 [ext_resource type="Resource" path="res://resources/cards/curse_industry_preservation.tres" id="c19"]
-[ext_resource type="Resource" path="res://resources/cards/curse_industry_unbound.tres" id="c20"]
 [ext_resource type="Resource" path="res://resources/cards/curse_industry_universal_love.tres" id="c21"]
 [ext_resource type="Resource" path="res://resources/cards/curse_industry_unrest.tres" id="c22"]
 [ext_resource type="Resource" path="res://resources/cards/defensive_stance.tres" id="c23"]
@@ -50,7 +44,6 @@
 [ext_resource type="Resource" path="res://resources/cards/ranger_final_hunt_declaration.tres" id="c45"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_full_flavor.tres" id="c46"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_hunt_moment.tres" id="c47"]
-[ext_resource type="Resource" path="res://resources/cards/ranger_hunter_three_acts.tres" id="c48"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_hunting_ground_lockdown.tres" id="c49"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_no_place_to_hunt.tres" id="c50"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_overdrawn_inspiration.tres" id="c51"]
@@ -58,7 +51,6 @@
 [ext_resource type="Resource" path="res://resources/cards/ranger_relentless_backslash.tres" id="c53"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_seamless_pursuit.tres" id="c54"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_shadow_passage.tres" id="c55"]
-[ext_resource type="Resource" path="res://resources/cards/ranger_steal_plan.tres" id="c56"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_stealth_preparation.tres" id="c57"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_surface_pursuit.tres" id="c58"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_tri_phase_dissection.tres" id="c59"]
@@ -76,7 +68,6 @@
 [ext_resource type="Resource" path="res://resources/cards/wound_forged_bulwark.tres" id="c71"]
 [ext_resource type="Resource" path="res://resources/cards/druid_spirit_pact.tres" id="c72"]
 [ext_resource type="Resource" path="res://resources/cards/druid_element_invocation.tres" id="c73"]
-[ext_resource type="Resource" path="res://resources/cards/druid_curse_prayer.tres" id="c74"]
 [ext_resource type="Resource" path="res://resources/cards/druid_wild_wander.tres" id="c75"]
 [ext_resource type="Resource" path="res://resources/cards/druid_wellspring_return.tres" id="c76"]
 [ext_resource type="Resource" path="res://resources/cards/druid_spirit_whisper.tres" id="c77"]
@@ -91,4 +82,4 @@
 
 [resource]
 script = ExtResource("catalog")
-cards = Array[ExtResource("card")]([ExtResource("c0"), ExtResource("c1"), ExtResource("c2"), ExtResource("c3"), ExtResource("c4"), ExtResource("c5"), ExtResource("c6"), ExtResource("c7"), ExtResource("c8"), ExtResource("c9"), ExtResource("c10"), ExtResource("c11"), ExtResource("c12"), ExtResource("c13"), ExtResource("c14"), ExtResource("c15"), ExtResource("c16"), ExtResource("c17"), ExtResource("c18"), ExtResource("c19"), ExtResource("c20"), ExtResource("c21"), ExtResource("c22"), ExtResource("c23"), ExtResource("c24"), ExtResource("c25"), ExtResource("c26"), ExtResource("c27"), ExtResource("c28"), ExtResource("c29"), ExtResource("c30"), ExtResource("c31"), ExtResource("c32"), ExtResource("c33"), ExtResource("c34"), ExtResource("c35"), ExtResource("c36"), ExtResource("c37"), ExtResource("c38"), ExtResource("c39"), ExtResource("c40"), ExtResource("c41"), ExtResource("c42"), ExtResource("c43"), ExtResource("c44"), ExtResource("c45"), ExtResource("c46"), ExtResource("c47"), ExtResource("c48"), ExtResource("c49"), ExtResource("c50"), ExtResource("c51"), ExtResource("c52"), ExtResource("c53"), ExtResource("c54"), ExtResource("c55"), ExtResource("c56"), ExtResource("c57"), ExtResource("c58"), ExtResource("c59"), ExtResource("c60"), ExtResource("c61"), ExtResource("c62"), ExtResource("c63"), ExtResource("c64"), ExtResource("c65"), ExtResource("c66"), ExtResource("c67"), ExtResource("c68"), ExtResource("c69"), ExtResource("c70"), ExtResource("c71"), ExtResource("c72"), ExtResource("c73"), ExtResource("c74"), ExtResource("c75"), ExtResource("c76"), ExtResource("c77"), ExtResource("c78"), ExtResource("common_0"), ExtResource("common_1"), ExtResource("common_2"), ExtResource("common_3"), ExtResource("ranger_followup")])
+cards = Array[ExtResource("card")]([ExtResource("c0"), ExtResource("c1"), ExtResource("c2"), ExtResource("c3"), ExtResource("c4"), ExtResource("c5"), ExtResource("c6"), ExtResource("c7"), ExtResource("c8"), ExtResource("c9"), ExtResource("c11"), ExtResource("c13"), ExtResource("c16"), ExtResource("c18"), ExtResource("c19"), ExtResource("c21"), ExtResource("c22"), ExtResource("c23"), ExtResource("c24"), ExtResource("c25"), ExtResource("c26"), ExtResource("c27"), ExtResource("c28"), ExtResource("c29"), ExtResource("c30"), ExtResource("c31"), ExtResource("c32"), ExtResource("c33"), ExtResource("c34"), ExtResource("c35"), ExtResource("c36"), ExtResource("c37"), ExtResource("c38"), ExtResource("c39"), ExtResource("c40"), ExtResource("c41"), ExtResource("c42"), ExtResource("c43"), ExtResource("c44"), ExtResource("c45"), ExtResource("c46"), ExtResource("c47"), ExtResource("c49"), ExtResource("c50"), ExtResource("c51"), ExtResource("c52"), ExtResource("c53"), ExtResource("c54"), ExtResource("c55"), ExtResource("c57"), ExtResource("c58"), ExtResource("c59"), ExtResource("c60"), ExtResource("c61"), ExtResource("c62"), ExtResource("c63"), ExtResource("c64"), ExtResource("c65"), ExtResource("c66"), ExtResource("c67"), ExtResource("c68"), ExtResource("c69"), ExtResource("c70"), ExtResource("c71"), ExtResource("c72"), ExtResource("c73"), ExtResource("c75"), ExtResource("c76"), ExtResource("c77"), ExtResource("c78"), ExtResource("common_0"), ExtResource("common_1"), ExtResource("common_2"), ExtResource("common_3"), ExtResource("ranger_followup")])

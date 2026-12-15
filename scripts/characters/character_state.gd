@@ -7,6 +7,7 @@ class_name CharacterState
 @export var deck: Array[CardStack] = []
 @export_group("Adventure Identity")
 @export var adventure_character_id: String = ""
+@export var next_instance_serial: int = 1
 @export var adventure_source_path: String = ""
 @export var equipment_instance_ids: Dictionary = {}
 @export var equipment_adventure_modifiers: Dictionary = {}
@@ -68,41 +69,57 @@ func ensure_initialized() -> void:
 		reset_class_resources()
 
 
+## 角色 ID 标识签发者，装备转交后随原件保留，不消耗游戏随机序列。
+func allocate_instance_id() -> String:
+	var serial := next_instance_serial
+	next_instance_serial += 1
+	return "%s_owned_%d" % [adventure_character_id, serial]
+
+
 func ensure_adventure_instance_ids(character_index: int = 0) -> void:
 	if adventure_character_id.is_empty():
 		adventure_character_id = "hero_%02d" % character_index
-	var used_ids := {}
-	for slot in ["weapon", "reserve_weapon", "armor", "accessory_1", "accessory_2"]:
-		var equipment_id := str(equipment_instance_ids.get(slot, ""))
-		if equipment_id.is_empty() or used_ids.has(equipment_id):
-			equipment_id = _unique_instance_id("%s_equipment_%s" % [adventure_character_id, slot], used_ids)
-			equipment_instance_ids[slot] = equipment_id
-		used_ids[equipment_id] = true
-	for index in range(deck.size()):
-		var stack := deck[index]
-		if stack != null:
-			var stack_id := stack.stack_id
-			if stack_id.is_empty() or used_ids.has(stack_id):
-				stack_id = _unique_instance_id("%s_card_%03d" % [adventure_character_id, index], used_ids)
-				stack.stack_id = stack_id
-			used_ids[stack_id] = true
-	for index in range(inventory.size()):
-		var stack := inventory[index]
-		if stack != null:
-			var stack_id := stack.stack_id
-			if stack_id.is_empty() or used_ids.has(stack_id):
-				stack_id = _unique_instance_id("%s_item_%03d" % [adventure_character_id, index], used_ids)
-				stack.stack_id = stack_id
-			used_ids[stack_id] = true
+	for slot in CharacterEquipmentModel.VALID_SLOTS:
+		if CharacterEquipmentModel.get_slot_equipment(self, slot) == null:
+			equipment_instance_ids.erase(slot)
+		elif str(equipment_instance_ids.get(slot, "")).is_empty():
+			equipment_instance_ids[slot] = allocate_instance_id()
+	# 开局模板可以按数量配牌。每张持有牌独立保存，不能把编号写回模板。
+	var cards: Array[CardStack] = []
+	for stack in deck:
+		if stack == null:
+			continue
+		if stack.count == 1 and not stack.stack_id.is_empty():
+			cards.append(stack)
+			continue
+		for index in range(stack.count):
+			var card := CardStack.new()
+			card.card_data = stack.card_data
+			card.stack_id = stack.stack_id if index == 0 and not stack.stack_id.is_empty() else allocate_instance_id()
+			cards.append(card)
+	deck = cards
+	var items: Array[InventoryStack] = []
+	for stack in inventory:
+		if stack == null:
+			continue
+		var copies := stack.count if stack.item_data is EquipmentData else 1
+		if copies == 1 and not stack.stack_id.is_empty():
+			items.append(stack)
+			continue
+		for index in range(copies):
+			var item := InventoryStack.new()
+			item.item_data = stack.item_data
+			item.count = 1 if stack.item_data is EquipmentData else stack.count
+			item.stack_id = stack.stack_id if index == 0 and not stack.stack_id.is_empty() else allocate_instance_id()
+			items.append(item)
+	inventory.assign(items)
 
 
-func _unique_instance_id(base_id: String, used_ids: Dictionary) -> String:
-	var candidate := base_id
-	var suffix := 2
-	while used_ids.has(candidate):
-		candidate = "%s_%d" % [base_id, suffix]
-		suffix += 1
-	return candidate
+func remove_permanent_card(stack: CardStack) -> void:
+	if stack == null or not deck.has(stack):
+		return
+	card_adventure_modifiers.erase(stack.stack_id)
+	deck.erase(stack)
 
 
 func reset_class_resources() -> void:

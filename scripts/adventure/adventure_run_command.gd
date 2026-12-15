@@ -11,7 +11,8 @@ static func execute(session: AdventureSessionService, operation: Callable) -> Va
 		return operation.call()
 	var draft := session.save_store._deserialize_run(session.save_store._serialize_run(original))
 	if draft == null:
-		return null
+		push_error("冒险命令无法复制当前存档，操作已取消。")
+		return false
 	var old_scenario := session.pending_battle_scenario
 	session.current_run = draft
 	session.random_command_active = true

@@ -304,7 +304,13 @@ func _inventory_bytes(state: CharacterState) -> PackedByteArray:
 func _test_adventure_initialization_assigns_reserve_weapon_id() -> void:
 	var state := _make_state(CardEnums.CardClass.WARRIOR)
 	state.ensure_adventure_instance_ids(7)
-	if str(state.equipment_instance_ids.get("reserve_weapon", "")).is_empty():
+	if state.equipment_instance_ids.has("reserve_weapon"):
+		_fail("WARRIOR_RESERVE_WEAPON_DIAG: empty slot must not own an ID")
+	state.reserve_weapon_equipment = _make_weapon("备用")
+	state.ensure_adventure_instance_ids(7)
+	var assigned := str(state.equipment_instance_ids.get("reserve_weapon", ""))
+	state.ensure_adventure_instance_ids(7)
+	if assigned.is_empty() or assigned != str(state.equipment_instance_ids.get("reserve_weapon", "")):
 		_fail("WARRIOR_RESERVE_WEAPON_DIAG: adventure initialization did not assign a reserve weapon instance id")
 
 

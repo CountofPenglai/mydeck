@@ -37,7 +37,7 @@ func _ready() -> void:
 		for stack in u.enemy_state.deck:
 			count += stack.count
 			counts[stack.card_data.card_id] = int(counts.get(stack.card_data.card_id, 0)) + stack.count
-		_check(count == 8, "eight-card hunt deck")
+		_check(count == 7 and not counts.has(CardIds.ENEMY_OMEN_MELEE) and not counts.has(CardIds.ENEMY_OMEN_RANGED), "hunt deck excludes both retired omens")
 		var core_id := CardIds.ENEMY_HUNTER_PULL if u == hunter else CardIds.ENEMY_ANCHOR_SLAM
 		var strike_id := CardIds.ENEMY_STRIKE_RANGED if u == hunter else CardIds.ENEMY_STRIKE_MELEE
 		_check(counts.get(core_id) == 3 and counts.get(strike_id) == 1, "three core cards replace one generic strike")

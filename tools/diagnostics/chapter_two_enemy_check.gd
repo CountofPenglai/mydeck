@@ -46,9 +46,10 @@ func _ready() -> void:
 	_test_watchful_stance_zone_move()
 	_test_tactical_turn()
 	_test_construct_shared_deck()
+	_test_solo_paladin()
 	_test_paladin_merge()
 	_test_veil_gospel()
-	_test_gospel_reward_and_load()
+	_test_archived_gospel_and_load()
 	print("CHAPTER_TWO_ENEMY_DIAG: completed")
 	get_tree().quit(_exit_code)
 
@@ -145,7 +146,7 @@ func _test_encounters() -> void:
 	for tier_and_count in [
 		[AdventureEnums.EncounterTier.WEAK, 4],
 		[AdventureEnums.EncounterTier.MIXED, 4],
-		[AdventureEnums.EncounterTier.STRONG, 5],
+		[AdventureEnums.EncounterTier.STRONG, 4],
 	]:
 		var tier := int(tier_and_count[0])
 		var expected := int(tier_and_count[1])
@@ -219,11 +220,8 @@ func _test_watchful_stance_zone_move() -> void:
 	if controller == null:
 		return
 	var unit: BattleUnitState = controller.enemy_units[0]
-	var watchful: CardData
-	for card in ChapterTwoEnemyCatalog._military_cards():
-		if card != null and card.card_name == "公开戒备":
-			watchful = card
-			break
+	# 归档行为仍可直接验证，不要求旧牌加入实际军事牌池。
+	var watchful := CardRegistry.get_card(CardIds.ENEMY_CH2_WATCHFUL_STANCE)
 	if watchful == null:
 		_fail("watchful stance card is missing")
 		return
@@ -314,6 +312,24 @@ func _test_construct_shared_deck() -> void:
 	_assert_generic_runtime_plan(controller, spawn)
 
 
+func _test_solo_paladin() -> void:
+	var encounter := ChapterTwoEnemyCatalog.pick_encounter(AdventureEnums.EncounterTier.BOSS, 42)
+	if encounter.enemies != [&"gray_bastion_paladin"]:
+		_fail("the live boss encounter must contain just the paladin")
+		return
+	var controller := _make_controller([&"gray_bastion_paladin"])
+	if controller == null:
+		return
+	ChapterTwoEnemyRules.on_battle_started(controller)
+	var paladin: BattleUnitState = controller.enemy_units[0]
+	if not paladin.enemy_state.runtime_state.badges.is_empty() or ChapterTwoEnemyRules.modify_damage_reduction(paladin, 0) != 0 or ChapterTwoEnemyRules.modify_max_ap(paladin, 4) != 4:
+		_fail("statue-free paladin started with badge bonuses")
+	var origin := paladin.cell
+	ChapterTwoEnemyRules.resolve_paladin_merge(controller, paladin)
+	if paladin.cell != origin or paladin.get_max_health() != 75 or not paladin.enemy_state.runtime_state.badges.is_empty():
+		_fail("statue-free phase change moved, gained health bonus or inherited badges")
+
+
 func _test_paladin_merge() -> void:
 	var controller := _make_controller([&"gray_bastion_paladin", &"triumph_statue"])
 	if controller == null:
@@ -373,7 +389,7 @@ func _test_veil_gospel() -> void:
 		_fail("veil gospel did not switch both phase-two art textures")
 
 
-func _test_gospel_reward_and_load() -> void:
+func _test_archived_gospel_and_load() -> void:
 	var gospel := load("res://resources/curses/gospel.tres") as CurseDefinition
 	if gospel == null or not gospel.is_valid_definition() or not gospel.is_boss_curse:
 		_fail("gospel curse resource is invalid")
@@ -389,15 +405,10 @@ func _test_gospel_reward_and_load() -> void:
 		return
 	var hero := session.current_run.party[0]
 	var base_limit := hero.get_curse_load_limit()
-	session.current_run.adventure_flags["pending_reward"] = {
-		"gospel_offer": true,
-		"gospel_receiver": "",
-		"gospel_declined": false,
-		"settled": false,
-	}
-	if not session.claim_gospel_reward(hero.adventure_character_id):
-		_fail("gospel reward could not be claimed")
-	else:
+	if CurseCatalog.load_definitions().has(gospel):
+		_fail("archived gospel is still in the live curse catalog")
+	# 仅在隔离样本中直接装入归档原稿，保留旧效果的序列化验证。
+	if hero.acquire_curse(gospel) != null and session.save_store.save_run(session.current_run) == OK:
 		var restored := session.save_store.load_run()
 		if restored == null or restored.party.is_empty() or restored.party[0].get_curse("gospel") == null:
 			_fail("gospel reward did not survive save round trip")
@@ -411,6 +422,8 @@ func _test_gospel_reward_and_load() -> void:
 			instance.state = CurseInstance.State.FRUIT
 			if hero.get_curse_load_limit() != base_limit + 2:
 				_fail("gospel fruit did not increase curse load limit")
+	else:
+		_fail("archived gospel fixture failed to load or save")
 	var controller := _make_controller([&"gray_shield_guard"])
 	if controller != null:
 		var owner: BattleUnitState = controller.player_units[0]

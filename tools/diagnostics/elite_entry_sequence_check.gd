@@ -22,18 +22,20 @@ func _test_selector() -> void:
 	rng.seed = 991
 	var twin := RandomNumberGenerator.new()
 	twin.seed = 991
-	var pool: Array = ChapterOneEliteSelection.POOL.duplicate(true)
-	pool.append({"id": "third", "enemies": ["test"]})
+	var pool := [{"id": "first"}, {"id": "second"}, {"id": "third"}]
 	var before := pool.duplicate(true)
-	for last in [&"", &"third", &"kraken_elite"]:
+	for last in [&"", &"third", &"first"]:
 		var chosen := ChapterOneEliteSelection.pick(pool, last, rng)
 		twin.randf()
 		_check(rng.state == twin.state and chosen.id != last and pool == before, "three pool consumes exactly once and excludes only last")
-	var choice := ChapterOneEliteSelection.pick(ChapterOneEliteSelection.POOL, &"kraken_elite", rng)
+	var choice := ChapterOneEliteSelection.pick(pool.slice(0, 2), &"first", rng)
 	twin.randf()
-	_check(choice.id == "sunken_hunt_elite" and rng.state == twin.state, "single remaining still consumes once")
+	_check(choice.id == "second" and rng.state == twin.state, "single remaining still consumes once")
+	choice = ChapterOneEliteSelection.pick([pool[0]], &"first", rng)
+	twin.randf()
+	_check(choice.id == "first" and rng.state == twin.state, "a sole elite may repeat, still consuming one draw")
 	var old := rng.state
-	_check(ChapterOneEliteSelection.pick([pool[0]], StringName(pool[0].id), rng).is_empty() and rng.state == old, "empty after exclusion fails before draw")
+	_check(ChapterOneEliteSelection.pick([], &"", rng).is_empty() and rng.state == old, "empty pool fails before draw")
 
 func _test_entry() -> void:
 	var session := AdventureSessionService.new()
@@ -74,7 +76,12 @@ func _test_entry() -> void:
 		result.battle_id = payload.battle_id
 		result.battle_rng_after = payload.battle_rng_start
 		_check(session.resolve_pending_battle_result(result), "entry finishes through normal battle result")
-	_check(ids.size() == 3 and ids[0] != ids[1] and ids[0] == ids[2], "actual entry order A B A")
+	_check(ids.size() == 3 and not ids.has("kraken_elite"), "three active elite encounters")
+	for i in range(1, ids.size()):
+		if ChapterOneEliteSelection.POOL.size() == 1:
+			_check(ids[i] == ids[i - 1], "sole elite remains playable across rooms")
+		else:
+			_check(ids[i] != ids[i - 1], "multiple elites cannot repeat consecutively")
 	var corrupt := initial.duplicate(true)
 	for room in corrupt.floor.rooms:
 		if int(room.type) == AdventureEnums.RoomType.NORMAL_BATTLE:

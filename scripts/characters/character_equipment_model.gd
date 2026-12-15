@@ -46,7 +46,7 @@ static func equip_inventory_item_at(state: CharacterState, stack_index: int, slo
 	if state.character_data != null and not equipment.is_available_to_class(state.character_data.character_class):
 		return _result(false, "%s无法使用这件装备。" % state.get_character_name())
 
-	var previous := _get_slot_equipment(state, slot)
+	var previous := get_slot_equipment(state, slot)
 	var previous_face := _get_slot_face(state, slot)
 	var previous_id := str(state.equipment_instance_ids.get(slot, ""))
 
@@ -77,7 +77,7 @@ static func unequip_slot_to_inventory(state: CharacterState, slot: String) -> Di
 		return _result(false, "装备槽位无效。")
 	if slot == SLOT_RESERVE_WEAPON and not _is_warrior(state):
 		return _result(false, "只有战士可以卸下备战武器。")
-	var equipment := _get_slot_equipment(state, slot)
+	var equipment := get_slot_equipment(state, slot)
 	if equipment == null:
 		return _result(false, "该槽位没有装备。")
 	var instance_id := str(state.equipment_instance_ids.get(slot, ""))
@@ -186,7 +186,7 @@ static func preview_equipment_switch(state: CharacterState, preferred_equipment:
 		return _result(false, "没有可切换的装备。")
 	if state.character_data != null and not equipment.is_available_to_class(state.character_data.character_class):
 		return _result(false, "%s无法使用这件装备。" % state.get_character_name())
-	var previous := _get_slot_equipment(state, slot)
+	var previous := get_slot_equipment(state, slot)
 	if previous != null and state.get_inventory_item_count() > state.inventory_capacity:
 		return _result(false, "背包已超出容量，无法收起当前装备。")
 	return {
@@ -232,7 +232,7 @@ static func add_inventory_item(state: CharacterState, item: ItemData, instance_i
 
 	if state.get_inventory_item_count() >= state.inventory_capacity:
 		return false
-	if instance_id.is_empty():
+	if instance_id.is_empty() and not item is EquipmentData:
 		for stack in state.inventory:
 			if stack != null and stack.item_data == item and stack.count < item.max_stack:
 				stack.count += 1
@@ -242,7 +242,7 @@ static func add_inventory_item(state: CharacterState, item: ItemData, instance_i
 	new_stack.count = 1
 	new_stack.stack_id = instance_id
 	if new_stack.stack_id.is_empty():
-		new_stack.stack_id = _new_runtime_item_id(state, new_stack)
+		new_stack.stack_id = state.allocate_instance_id()
 	state.inventory.append(new_stack)
 	return true
 
@@ -251,12 +251,12 @@ static func _take_inventory_item_at(state: CharacterState, index: int) -> String
 	var stack := state.inventory[index]
 	var instance_id := stack.stack_id
 	if instance_id.is_empty():
-		instance_id = _new_runtime_item_id(state, stack)
+		instance_id = state.allocate_instance_id()
 	if stack.count <= 1:
 		state.inventory.remove_at(index)
 	else:
 		stack.count -= 1
-		instance_id = "%s_split_%d" % [instance_id, Time.get_ticks_usec()]
+		instance_id = state.allocate_instance_id()
 	return instance_id
 
 
@@ -287,7 +287,7 @@ static func _equipment_fits_slot(equipment: EquipmentData, slot: String) -> bool
 	return false
 
 
-static func _get_slot_equipment(state: CharacterState, slot: String) -> EquipmentData:
+static func get_slot_equipment(state: CharacterState, slot: String) -> EquipmentData:
 	match slot:
 		SLOT_WEAPON:
 			return state.weapon_equipment
@@ -331,11 +331,6 @@ static func _is_warrior(state: CharacterState) -> bool:
 	return state != null \
 		and state.character_data != null \
 		and state.character_data.character_class == CardEnums.CardClass.WARRIOR
-
-
-static func _new_runtime_item_id(state: CharacterState, stack: InventoryStack) -> String:
-	var owner_id := state.adventure_character_id if not state.adventure_character_id.is_empty() else "combatant"
-	return "%s_item_runtime_%d" % [owner_id, stack.get_instance_id()]
 
 
 static func _inventory_stack_before(left: InventoryStack, right: InventoryStack) -> bool:

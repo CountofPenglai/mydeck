@@ -187,11 +187,6 @@ func show_overview() -> void:
 			var equipment_left := _equipment_left()
 			var button := _overview_row(rows, "装备奖励", "已完成  ✓" if equipment_left == 0 else "还可选 %d 件  ›" % equipment_left, equipment_left == 0)
 			button.pressed.connect(show_equipment)
-	if bool(_reward.get("gospel_offer", false)):
-		var resolved := _gospel_resolved()
-		var state := "已放弃" if bool(_reward.get("gospel_declined", false)) else "已接受  ✓"
-		var button := _overview_row(rows, "首领诅咒 · 福音", state if resolved else "选择接收者  ›", resolved)
-		button.pressed.connect(_show_special.bind("gospel"))
 	if event_mode:
 		continue_button.disabled = not _event_ready()
 		continue_button.text = "确认并进入战斗" if bool(_reward.get("starts_battle", false)) else "继续冒险"
@@ -437,7 +432,7 @@ func _special_overview(rows: Control) -> void:
 
 func _show_special(action: String) -> void:
 	_reset("recipient")
-	var labels := {"gospel": "首领诅咒 · 福音", "sealed_reliquary": "封印圣匣", "arcanist_load": "负荷上限 +2", "arcanist_pendant": "奥能坠饰", "remains_curse": "承受普通业"}
+	var labels := {"sealed_reliquary": "封印圣匣", "arcanist_load": "负荷上限 +2", "arcanist_pendant": "奥能坠饰", "remains_curse": "承受普通业"}
 	title.text = str(labels.get(action, "选择奖励"))
 	hint.text = "选择一名冒险者接收奖励；返回列表可保留这次选择机会。"
 	if action in ["sealed_reliquary", "arcanist_pendant"]:
@@ -462,7 +457,6 @@ func _show_special(action: String) -> void:
 	center.add_child(stack)
 	var description := str(_reward.get("instructions", ""))
 	match action:
-		"gospel": description = "获得深度 1「福音」之业。业不占负荷，成功打出后转为报。也可以放弃。"
 		"arcanist_load": description = "所选冒险者在本次冒险中的负荷上限 +2。"
 
 	var label := _label(description)
@@ -470,13 +464,6 @@ func _show_special(action: String) -> void:
 	label.custom_minimum_size.x = 600
 	stack.add_child(label)
 	_build_receivers(stack, action)
-	if action == "gospel":
-		var decline := Button.new()
-		decline.text = "放弃福音"
-		decline.pressed.connect(func() -> void:
-			session.decline_gospel_reward()
-			show_overview())
-		stack.add_child(decline)
 
 
 func _take_potion(id: String) -> void:
@@ -504,10 +491,6 @@ func _claim_card(entry: Dictionary) -> void:
 func _claim_for_hero(action: String, hero_id: String) -> void:
 	if event_mode:
 		_after_event_claim(session.claim_pending_event_reward(action, hero_id, str(_selected.get("id", ""))))
-	elif action == "gospel":
-		if session.claim_gospel_reward(hero_id):
-			feedback.text = "%s 已接受福音。" % _hero_name(hero_id)
-			show_overview()
 	elif session.claim_reward_candidate(str(_selected.get("id", "")), hero_id):
 		feedback.text = "装备已放入 %s 的背包。" % _hero_name(hero_id)
 		show_overview()
@@ -575,17 +558,13 @@ func _equipment_unavailable(entry: Dictionary) -> bool:
 	return _equipment_left() == 0 or (not event_mode and (_reward.get("claimed_equipment", []) as Array).has(str(entry.get("id", ""))))
 
 
-func _gospel_resolved() -> bool:
-	return not str(_reward.get("gospel_receiver", "")).is_empty() or bool(_reward.get("gospel_declined", false))
-
-
 func _has_unclaimed() -> bool:
 	if not (_reward.get("consumables", []) as Array).is_empty() and not _reward.get("potion_taken", false):
 		return true
 	for key: String in RESOURCE_LABELS:
 		if int(_reward.get(key, 0)) > 0 and not (_reward.get("claimed_resources", []) as Array).has(key):
 			return true
-	return _cards_left() > 0 or _equipment_left() > 0 or (bool(_reward.get("gospel_offer", false)) and not _gospel_resolved())
+	return _cards_left() > 0 or _equipment_left() > 0
 
 
 func _hero_name(hero_id: String) -> String:

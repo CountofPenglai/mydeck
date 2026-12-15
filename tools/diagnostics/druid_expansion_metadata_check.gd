@@ -106,7 +106,8 @@ func _test_new_cards_are_cataloged_with_top_level_counts() -> void:
 	if catalog == null or rewards == null: return
 	for id in ["druid_spirit_pact", "druid_element_invocation", "druid_curse_prayer"]:
 		var card := load("res://resources/cards/%s.tres" % id) as CardData
-		_expect(catalog.cards.has(card) and rewards.cards.has(card), "%s appears in both player catalogs" % id)
+		var active: bool = id != "druid_curse_prayer"
+		_expect(card != null and catalog.cards.has(card) == active and rewards.cards.has(card) == active, "%s matches current availability" % id)
 	var top_level := 0
 	var druid_total := 0
 	var basic := 0

@@ -35,3 +35,56 @@ static func refresh_labels(value: Variant) -> void:
 		for item in value.values(): refresh_labels(item)
 	elif value is Array:
 		for item in value: refresh_labels(item)
+
+
+## 永久实例只允许出现一次。比较签发者的序号，避免转交或读档后重发已有 ID。
+static func validate_instances(payload: Dictionary) -> bool:
+	if not payload.get("party") is Array or not payload.get("shared_inventory") is Array:
+		return false
+	var issued := {}
+	var seen := {}
+	for hero in payload.party:
+		if not hero is Dictionary or not hero.get("id") is String or hero.id.is_empty() or issued.has(hero.id):
+			return false
+		var serial: Variant = hero.get("next_instance_serial")
+		if not (serial is int or serial is float) or int(serial) != serial or serial < 1:
+			return false
+		issued[hero.id] = int(serial)
+	for hero in payload.party:
+		if not hero.get("deck") is Array or not hero.get("equipment_ids") is Dictionary:
+			return false
+		for record in hero.deck:
+			if not record is Dictionary or record.get("count") != 1 or not _claim_id(record.get("id"), seen, issued):
+				return false
+		for slot in CharacterEquipmentModel.VALID_SLOTS:
+			var occupied := not str(hero.get(slot, "")).is_empty()
+			if occupied != hero.equipment_ids.has(slot):
+				return false
+			if occupied and not _claim_id(hero.equipment_ids[slot], seen, issued):
+				return false
+		for slot in hero.equipment_ids:
+			if not CharacterEquipmentModel.VALID_SLOTS.has(slot):
+				return false
+	for record in payload.shared_inventory:
+		if not record is Dictionary or not _claim_id(record.get("id"), seen, issued):
+			return false
+		if not record.get("item") is String or not ResourceLoader.exists(record.item):
+			return false
+		var item := load(record.item) as ItemData
+		if item == null or (item is EquipmentData and record.get("count") != 1):
+			return false
+	return true
+
+
+static func _claim_id(value: Variant, seen: Dictionary, issued: Dictionary) -> bool:
+	if not value is String or value.is_empty() or seen.has(value):
+		return false
+	var parts: PackedStringArray = value.rsplit("_owned_", true, 1)
+	if parts.size() == 2:
+		if not issued.has(parts[0]) or not parts[1].is_valid_int():
+			return false
+		var serial := int(parts[1])
+		if serial <= 0 or serial >= int(issued[parts[0]]):
+			return false
+	seen[value] = true
+	return true
