@@ -365,28 +365,12 @@ func start_battle() -> bool:
 		return false
 
 	for unit in units:
-		unit.ensure_initialized(config, rng)
-		var mage_opening_gains := unit.initialize_mage_opening_hand()
-		if not mage_opening_gains.is_empty():
-			_emit_log("%s 根据起手牌获得了四系法术力。" % unit.get_display_name())
-
+		unit.prepare_battle_deck(rng)
 	phase = Phase.BATTLE
 	turn_flow_state = TurnFlowState.IDLE
 	return push_action_frame(BattleActionFrame.create(
-		Callable(self, "_resolve_battle_start_action"), [], 0, "战斗开始"
+		Callable(BattleTurnPhaseService, "collect_opening"), [self], 0, "开战效果"
 	))
-
-
-# 开战触发可能继续生成行动；先完整结算，再由屏障后的回调制定首轮意图。
-func _resolve_battle_start_action() -> void:
-	for unit in units:
-		BattleTurnPhaseService.initialize_current_weapon(self, unit)
-		unit.notify_equipment_battle_started({"controller": self, "phase": "battle_start"})
-		unit.notify_curse_battle_started({"controller": self, "phase": "battle_start"})
-	EnemyRuleDispatcher.on_battle_started(self)
-	push_action_frame(BattleActionFrame.create(
-		Callable(self, "_finish_battle_start_action"), [], 0, "开战效果结算后指定意图"
-	).after_settlement())
 
 
 func _finish_battle_start_action() -> void:
@@ -1915,9 +1899,9 @@ func _get_movement_path_costs(unit: BattleUnitState) -> Dictionary:
 	return result
 
 
-func _get_budgeted_movement_ap_cost(unit: BattleUnitState, movement_cost: int, apply_ap_cost_modifiers: bool, agility_modifier: int = 0) -> int:
+func _get_budgeted_movement_ap_cost(unit: BattleUnitState, movement_cost: int, apply_ap_cost_modifiers: bool, agility_modifier: int = 0, basic_movement: bool = true) -> int:
 	if apply_ap_cost_modifiers:
-		return unit.get_move_ap_cost(movement_cost, config)
+		return unit.get_move_ap_cost(movement_cost, config, basic_movement)
 	var move_distance := maxi(1, unit.get_move_distance_per_ap(config, agility_modifier))
 	return ceili(float(movement_cost) / float(move_distance))
 
@@ -1952,6 +1936,7 @@ func apply_transfer_to_cell(unit: BattleUnitState, cell: Vector2i, label: String
 
 	var start_cell := unit.cell
 	unit.set_hex_cell(cell, map_data)
+	BattleCardPathMovement.reveal_adjacent(self, unit)
 	if not unit.is_flying():
 		process_surface_entry(unit, cell)
 	trap_controller.on_unit_moved(unit, start_cell, cell, false)
@@ -1975,7 +1960,7 @@ func apply_card_path_movement_to_cell(
 	if path.is_empty():
 		return false
 	var movement_cost := _get_path_movement_cost(unit, path)
-	if max_ap >= 0 and _get_budgeted_movement_ap_cost(unit, movement_cost, apply_ap_cost_modifiers) > max_ap:
+	if max_ap >= 0 and _get_budgeted_movement_ap_cost(unit, movement_cost, apply_ap_cost_modifiers, 0, false) > max_ap:
 		return false
 
 	return bool(BattleCardPathMovement.execute(self, unit, path, label).get("started", false))
@@ -2510,12 +2495,19 @@ func enter_ranger_stealth(unit: BattleUnitState, label: String = "潜行") -> bo
 
 
 func consume_ranger_stealth_for_attack(unit: BattleUnitState, override_multiplier: float = 0.0, context: Dictionary = {}) -> float:
-	if unit == null or not unit.is_stealthed():
+	if unit == null:
+		return 1.0
+	var frame := resolution_runner.current_action_frame
+	if frame != null and frame.ambush_multipliers.has(unit.unit_id):
+		return float(frame.ambush_multipliers[unit.unit_id])
+	if not unit.is_stealthed():
 		return 1.0
 	unit.leave_stealth()
-	var multiplier := unit.modify_ranger_ambush_multiplier(1.5, context)
+	var multiplier := unit.modify_ranger_ambush_multiplier(1.5, context) if unit.is_ranger() else 1.5
 	if override_multiplier > 0.0:
 		multiplier = maxf(multiplier, override_multiplier)
+	if frame != null:
+		frame.ambush_multipliers[unit.unit_id] = multiplier
 	_emit_log("%s 主动破隐，本次完整攻击伤害 x%.1f。" % [unit.get_display_name(), multiplier])
 	state_changed.emit()
 	return multiplier
@@ -2554,8 +2546,6 @@ func should_cancel_hostile_effect(source: BattleUnitState, target: BattleUnitSta
 			_emit_log("%s 的守成之果反制了%s。" % [target.get_display_name(), effect_kind])
 		state_changed.emit()
 		return true
-	if not target.is_ranger():
-		return false
 	var action_id := get_current_action_id()
 	var key := "%d:%d" % [action_id, target.unit_id]
 	if is_hostile_action_cancelled(source, target):
@@ -2592,7 +2582,7 @@ func _get_card_attribute_value(source: BattleUnitState, card: CardData) -> int:
 
 
 func is_unit_concealed(unit: BattleUnitState) -> bool:
-	return unit != null and (unit.is_stealthed() or surface_state.is_concealing(unit.cell))
+	return unit != null and surface_state.is_concealing(unit.cell)
 
 
 func gain_ranger_combo(unit: BattleUnitState, amount: int, context: Dictionary = {}) -> int:
@@ -3204,12 +3194,14 @@ func enqueue_after_current_attack(callback: Callable, args: Array = [], label: S
 		resolution_runner.enqueue_after_current_effect_queue(callback, args, label)
 
 
-func _resolve_ranger_turn_end(unit: BattleUnitState) -> void:
-	if unit == null or not unit.is_ranger():
+func _resolve_stealth_and_combo_end(unit: BattleUnitState) -> void:
+	if unit == null:
 		return
-	if unit.ranger_state.stealth_active and unit.turn_serial >= unit.ranger_state.stealth_expires_turn_serial:
+	if unit.is_stealthed() and unit.turn_serial >= unit.stealth_expires_turn_serial:
 		unit.leave_stealth()
 		_emit_log("%s 的潜行自然结束。" % unit.get_display_name())
+	if not unit.is_ranger():
+		return
 	unit.ranger_state.universal_combo_ready = false
 	unit.ranger_state.universal_combo_expires_turn_serial = -1
 
@@ -3593,7 +3585,7 @@ func get_nearest_legal_hostile_attack_target(unit: BattleUnitState):
 	return nearest
 
 
-# origin 仅供只读可达性评估；假想起点同样受攻击权限、潜行、射程与视线约束。
+# origin 仅供只读可达性评估；假想起点同样受攻击权限、地表遮蔽、射程与视线约束。
 func can_basic_attack_target(attacker: BattleUnitState, target, origin: Vector2i = BattleHexGrid.INVALID_CELL) -> bool:
 	if attacker == null or target == null or not attacker.is_alive():
 		return false

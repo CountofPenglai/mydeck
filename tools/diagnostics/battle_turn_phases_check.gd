@@ -6,6 +6,28 @@ class PhaseController extends BattleController:
 		reached_action = unit != null and unit.is_alive()
 		turn_flow_state = TurnFlowState.ACTIVE if reached_action else TurnFlowState.IDLE
 
+class OpeningObserver extends EquipmentEffect:
+	var order: Array[int] = []
+	var initial_size := -1
+	var initial_action := 0
+	var draw_action := 0
+	var draw_count := 0
+	var before_deal := -1
+	func on_battle_started(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
+		var controller: BattleController = context.controller
+		order.append(effect_priority)
+		initial_size = owner.hand.size()
+		initial_action = controller.get_current_action_id()
+		if effect_priority == BattleEffectPriority.DEPLOYMENT:
+			controller.enqueue_trigger(func():
+				owner.move_draw_card_to_hand(owner.draw_pile.back()), [], 300, "额外入手")
+	func on_card_drawn(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _card: CardData, context: Dictionary = {}) -> void:
+		if context.get("phase") == "opening_hand":
+			if draw_count == 0:
+				before_deal = _owner.hand.size() - _owner.get_starting_hand_size(context.controller.config)
+			draw_action = context.controller.get_current_action_id()
+			draw_count += 1
+
 class PhaseObserver extends StatusEffect:
 	var events: Array[String] = []
 	var start_id := 0
@@ -37,6 +59,7 @@ func _ready() -> void:
 	_check_phase(true, true)
 	_check_phase(true, false)
 	_check_opening()
+	_check_opening_draw()
 	_check_enemy_priority()
 	print("BATTLE_TURN_PHASES: %d failures" % failures)
 	get_tree().quit(failures)
@@ -108,3 +131,27 @@ func _check_enemy_priority() -> void:
 	c.current_unit = u
 	BattleTurnPhaseService.begin_turn(c, u)
 	_expect(u.get_current_health() == 1 and not u.is_death_confirmed(), "enemy benefit heals before same-batch penalty; not clamped to zero first")
+
+
+func _check_opening_draw() -> void:
+	var c := PhaseController.new()
+	c.setup(load("res://resources/battle/sample_battle_scenario.tres"))
+	var unit := c.player_units[0]
+	var early := OpeningObserver.new()
+	early.effect_priority = BattleEffectPriority.DEPLOYMENT
+	var late := OpeningObserver.new()
+	late.effect_priority = BattleEffectPriority.BENEFIT
+	late.order = early.order
+	var gear := EquipmentData.new()
+	gear.trigger_effects.assign([late, early])
+	unit.character_state.weapon_equipment = gear
+	unit.prepare_battle_deck(c.rng)
+	_expect(unit.hand.is_empty() and not unit.draw_pile.is_empty(), "prepare deck without drawing")
+	var count := mini(unit.draw_pile.size(), unit.get_starting_hand_size(c.config) + 1)
+	c.phase = BattleController.Phase.BATTLE
+	c.push_action_frame(BattleActionFrame.create(Callable(BattleTurnPhaseService, "collect_opening"), [c]))
+	_expect(early.order == [400, 300] and early.initial_size == 0 and late.initial_size == 0, "deployment precedes benefits in the same batch")
+	_expect(early.before_deal == 1 and early.draw_count == count - 1 and early.draw_action > early.initial_action, "opening cards are additional and initial draw has a separate action")
+	var size := unit.hand.size()
+	unit.draw_opening_hand(c.config, c.rng)
+	_expect(unit.hand.size() == size, "opening hand dealt once")

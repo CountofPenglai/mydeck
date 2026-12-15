@@ -47,7 +47,8 @@ func _test_mage_resources_and_elements() -> void:
 		_fail("MAGE_WARLOCK: mage mana was unexpectedly capped")
 
 	var controller := BattleController.new()
-	controller.setup(null)
+	# 保留敌方存活单位，否则弃牌行动完成时已经判胜，无法继续打出下一张牌。
+	controller.setup(load("res://resources/battle/sample_battle_scenario.tres"))
 	controller.phase = BattleController.Phase.BATTLE
 	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	controller.current_unit = unit

@@ -51,7 +51,7 @@ static func area_warnings(c: BattleController) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for unit in c.enemy_units:
 		var p := unit.enemy_state.intent_plan
-		if not unit.is_alive() or p == null or p.is_finished():
+		if unit.is_stealthed() or not unit.is_alive() or p == null or p.is_finished():
 			continue
 		for d in p.declarations:
 			if d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT or d.target_kind != EnemyIntentDeclaration.TargetKind.AREA or d.status not in [&"pending", &"executing"]:

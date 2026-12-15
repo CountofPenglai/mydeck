@@ -52,6 +52,8 @@
 
 ### 1 · 共用战斗规则
 
+2026-12-16 已接入开战结算与起始抽牌分离、敌我普通移动首格抵扣、潜行闪避及相邻识破。特定天赋的开战取牌随天赋接入。敌人潜行时隐藏意图，延迟锁定和预警重建随新招式系统接入。护卫、借机攻击和协攻在首个实际使用者接入时验证。
+
 - [ ] 沿 `scripts/battle/battle_turn_phase_service.gd`、`battle_trigger_tree.gd`、`battle_effect_priority.gd` 核对开战和回合边界，加入开战召唤与部署 400，保留增益 300、负面 200、地表 100。独立抽牌阶段不参与这组排序。
 - [ ] 将 `battle_unit_state.gd` 的战斗牌库准备与起始抽牌拆开。开战效果及其派生、死亡检查完成后，再按[开战顺序](../../card_lists/warrior_stance_rework.md#opening-hand)抽取起始手牌。验证神启和猎场大师不挤占起始抽牌数，指定牌已在手时不重复发牌，首个自身回合的抽牌阶段仍独立执行。
 - [ ] 从 `battle_unit_state.gd`、`battle_pathfinder.gd`、`battle_card_path_movement.gd`、`battle_forced_movement.gd` 统一首格免费、实际步数、两类冲锋、撞开、转移、换位和潜行识破。六向直线和宽线复用同一套逐线遮挡，供鱼人、德鲁伊和首领使用。

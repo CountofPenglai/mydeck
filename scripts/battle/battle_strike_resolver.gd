@@ -52,25 +52,16 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	profile_context["druid_element"] = druid_element
 	profile_context["druid_extra_earth"] = bool(profile_context.get("druid_extra_earth", false)) or controller.druid_element_rules.has_extra_earth(attacker)
 	var resolved_multiplier := damage_multiplier
-	if options.has("ranger_attack_multiplier"):
-		if bool(options.get("skip_ranger_ambush", false)):
-			resolved_multiplier *= float(options.get("ranger_attack_multiplier", 1.0))
-		elif not attacker.is_stealthed():
-			resolved_multiplier *= float(options.get("ranger_attack_multiplier", 1.0))
-		else:
-			resolved_multiplier *= controller.consume_ranger_stealth_for_attack(
-				attacker,
-				float(options.get("ranger_attack_multiplier", 1.0)),
-				profile_context
-			)
-	elif bool(options.get("equipment_automatic", false)) and attacker.is_stealthed():
+	var specified := float(options.get("ranger_attack_multiplier", 1.0))
+	if bool(options.get("equipment_automatic", false)):
 		attacker.leave_stealth()
-	elif not bool(options.get("skip_ranger_ambush", false)):
-		resolved_multiplier *= controller.consume_ranger_stealth_for_attack(
-			attacker,
-			float(options.get("ranger_ambush_override", 0.0)),
-			profile_context
-		)
+		resolved_multiplier *= specified
+	elif bool(options.get("skip_ranger_ambush", false)):
+		resolved_multiplier *= specified
+	else:
+		var bonus := controller.consume_ranger_stealth_for_attack(attacker,
+			maxf(specified, float(options.get("ranger_ambush_override", 0.0))), profile_context)
+		resolved_multiplier *= maxf(bonus, specified)
 	resolved_multiplier *= float(profile_context.get("strike_damage_multiplier", 1.0))
 	var primary_weapon_damage := int(options.get("primary_base_damage_override", profile.primary_base_damage))
 	var primary_base_damage := maxi(0, primary_weapon_damage + profile.primary_damage_bonus + damage_modifier + spirit_whisper_bonus)

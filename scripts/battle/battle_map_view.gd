@@ -834,7 +834,7 @@ func _draw_screen_space_unit_labels() -> void:
 func _enemy_intent_presentation(unit: BattleUnitState, font: Font) -> Dictionary:
 	if unit.faction != BattleUnitState.Faction.ENEMY or unit.enemy_state == null or unit.enemy_state.intent_plan == null:
 		return {}
-	var text := unit.enemy_state.intent_plan.get_compact_execution_display()
+	var text := "潜行中" if unit.is_stealthed() else unit.enemy_state.intent_plan.get_compact_execution_display()
 	while font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 118 and text.length() > 2:
 		text = text.left(text.length() - 2) + "…"
 	var panel_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 12) + Vector2(14.0, 7.0)

@@ -34,7 +34,7 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	elif tags.has("wounded_guard") and EnemyTendencyRules.health_ratio(u) <= 0.35:
 		style += "，当前残血时更注重自保"
 	style += "。"
-	var p := u.enemy_state.intent_plan
+	var p := u.enemy_state.intent_plan if not u.is_stealthed() else null
 	var intent_rows := EnemyIntentPresentation.rows(p)
 	var no_turn := data.archetype_id == &"triumph_statue"
 	if no_turn:
@@ -55,6 +55,8 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		elif d != null and d.target_source == EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL:
 			row.target = "沿用第 %d 项的实际目标" % (d.inherit_slot + 1)
 	var scheme := EnemyIntentSchemeRules.label(p.scheme_id) if p != null else "自由方案"
+	if u.is_stealthed():
+		scheme = "潜行中"
 	if data.archetype_id == &"kraken" and c != null:
 		stats.append({"label": "存活腕足", "value": str(BattleAttackCoverage.arms(c, u).size())})
 	var lines := PackedStringArray(["基础数值"])
@@ -78,5 +80,5 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		for step in p.forced_steps:
 			specials.append(str(step.get("label", "特性行动")))
 	return {"title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
-		"compact_text": "无主动意图" if no_turn else EnemyIntentPresentation.compact(p), "traits_text": traits, "plain_text": "\n".join(lines),
+		"compact_text": "潜行中" if u.is_stealthed() else ("无主动意图" if no_turn else EnemyIntentPresentation.compact(p)), "traits_text": traits, "plain_text": "\n".join(lines),
 		"scheme": scheme, "specials": specials, "unallocated": p != null and not p.execution_prepared}

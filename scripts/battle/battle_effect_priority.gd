@@ -2,6 +2,7 @@ extends RefCounted
 class_name BattleEffectPriority
 
 ## 同一触发时点内的默认顺序；阶段边界、正文步骤与死亡检查不靠提高优先级表达。
+const DEPLOYMENT := 400
 const BENEFIT := 300
 const PENALTY := 200
 const SURFACE := 100

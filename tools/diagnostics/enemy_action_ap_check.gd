@@ -9,6 +9,7 @@ func _ready() -> void:
 		_test_insufficient(kind)
 		_test_stale_cost(kind)
 		_test_queued_ap_loss(kind)
+	_test_free_step()
 	_test_plan_actual_ap()
 	_test_zero_cost()
 	_test_forced_steps()
@@ -21,6 +22,8 @@ func _fixture() -> BattleController:
 	c.player_units[0].set_hex_cell(Vector2i(4, 4), c.map_data)
 	c.player_units.assign([c.player_units[0]])
 	c.units.assign([u, c.player_units[0]])
+	# 费用重验样例检查首次减免已用完时的两步移动。
+	u.first_step_available = false
 	c.config.base_move_cells_per_ap = 1
 	c.config.agility_per_move_cell = 0
 	u.hand.assign([CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)])
@@ -43,6 +46,21 @@ func _action(c: BattleController, kind: int) -> EnemyIntentAction:
 func _snapshot(c: BattleController) -> Array:
 	var u := c.enemy_units[0]
 	return [u.current_ap, u.cell, u.hand.duplicate(), u.discard_pile.duplicate(), c.player_units[0].get_current_health(), c.player_units[0].get_armor_stacks(), c.rng.state, u.get_status("stun").stacks]
+
+func _test_free_step() -> void:
+	var c := _fixture()
+	var u := c.enemy_units[0]
+	u.first_step_available = true
+	u.current_ap = 0
+	var move := EnemyIntentAction.new()
+	move.kind = EnemyIntentAction.Kind.MOVE
+	move.cell = Vector2i(2, 4)
+	move.path = c.get_movement_path(u, move.cell)
+	var costs := EnemyMovementCosts.new(c, u)
+	_check(costs.get_ap_cost(move.cell) == 0 and u.first_step_available, "enemy free move forecast is read-only")
+	_check(behavior._execute_action(c, u, move, 0) and u.cell == move.cell, "enemy can walk with zero AP")
+	_check(not u.first_step_available and u.current_ap == 0, "opening and ending share one free step")
+
 
 func _test_insufficient(kind: int) -> void:
 	var c := _fixture()

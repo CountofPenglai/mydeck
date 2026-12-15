@@ -103,8 +103,19 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 	# 飞越不能落脚的格子是一次原子跨越，不在空隙／被占格触发站立地表。
 	var previous := unit.cell
 	unit.set_hex_cell(path[end], c.map_data)
+	reveal_adjacent(c, unit)
 	result.steps += end - index + 1
 	state.index = end + 1
 	state.stopped = c.process_surface_entry(unit, unit.cell)
 	if c.trap_controller.on_unit_moved(unit, previous, unit.cell):
 		state.stopped = true
+
+
+## 只检查真实落脚的移动者周围。潜行者自己靠近敌方时不会暴露自己。
+static func reveal_adjacent(c: BattleController, mover: BattleUnitState) -> void:
+	for other in c.units:
+		if other.faction == mover.faction or not other.is_stealthed() or not other.is_alive() or not other.is_deployed:
+			continue
+		if mover.cell_distance_to(other) == 1 and other.leave_stealth():
+			c._emit_log("%s 识破了 %s 的潜行。" % [mover.get_display_name(), other.get_display_name()])
+			c.state_changed.emit()

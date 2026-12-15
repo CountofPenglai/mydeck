@@ -52,6 +52,9 @@ var pending_wolf_action_bonus := 0
 var reserved_weapon_action_bonuses: Dictionary = {}
 var active_attack_lifesteal_cards: Dictionary = {}
 var turn_serial: int = 0
+var first_step_available := true
+var opening_hand_pending := false
+var stealth_expires_turn_serial := -1
 var block_lost_rounds: Dictionary = {}
 var druid_transformed: bool = false
 var druid_prepare_used: bool = false
@@ -78,7 +81,7 @@ func get_threat_level() -> int:
 	var modifier := threat_level_modifier
 	for entry in _get_equipment_effect_entries():
 		modifier += entry.effect.get_threat_level_bonus(self, entry.root, entry.component, entry.runtime)
-	if is_ranger() and ranger_state.stealth_active:
+	if is_stealthed():
 		modifier -= 1
 	return maxi(0, 1 + modifier)
 
@@ -109,6 +112,9 @@ func setup_player(id: int, state: CharacterState, default_token_radius: float) -
 	reserved_weapon_action_bonuses.clear()
 	active_attack_lifesteal_cards.clear()
 	turn_serial = 0
+	stealth_expires_turn_serial = -1
+	first_step_available = true
+	opening_hand_pending = false
 	block_lost_rounds.clear()
 	curse_wave = 0
 	curse_runtime_states.clear()
@@ -146,6 +152,9 @@ func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> voi
 	reserved_weapon_action_bonuses.clear()
 	active_attack_lifesteal_cards.clear()
 	turn_serial = 0
+	stealth_expires_turn_serial = -1
+	first_step_available = true
+	opening_hand_pending = false
 	block_lost_rounds.clear()
 	curse_wave = 0
 	curse_runtime_states.clear()
@@ -162,18 +171,38 @@ func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> voi
 			distortion_state.danger_fields = enemy_state.danger_mutation_fields.duplicate()
 
 
+## 中途加入的单位独立初始化。正式开战由阶段服务在两次结算之间发起始手牌。
 func ensure_initialized(config: BattleConfig, rng: RandomNumberGenerator) -> void:
+	prepare_battle_deck(rng)
+	draw_opening_hand(config, rng)
+
+
+func prepare_battle_deck(rng: RandomNumberGenerator) -> void:
+	if opening_hand_pending or has_used_battle_action("opening_hand"):
+		return
 	if character_state != null:
 		character_state.ensure_initialized()
-		_prepare_deck(character_state.deck, rng, get_starting_hand_size(config))
+		_prepare_deck(character_state.deck, rng)
 		_setup_curses_from_character_state(rng)
 	elif enemy_state != null:
 		enemy_state.ensure_initialized()
-		_prepare_deck(enemy_state.deck, rng, get_starting_hand_size(config))
+		_prepare_deck(enemy_state.deck, rng)
+
+
+func draw_opening_hand(config: BattleConfig, rng: RandomNumberGenerator) -> void:
+	if not opening_hand_pending:
+		return
+	opening_hand_pending = false
+	mark_battle_action_used("opening_hand")
+	if is_alive():
+		draw_cards(get_starting_hand_size(config), rng, {
+			"controller": battle_controller, "phase": "opening_hand", "draw_source": "opening_hand",
+		})
 
 
 func start_turn(config: BattleConfig) -> void:
 	turn_serial += 1
+	first_step_available = true
 	current_ap = get_max_ap(config)
 	druid_prepare_used = false
 	druid_max_health_loss = 0
@@ -345,30 +374,31 @@ func setup_curse_proxy(id: int, owner: BattleUnitState, display_name: String, ma
 	battle_controller = owner.battle_controller
 
 
+## 潜行按持有者自身回合计时。重复进入不会延长持续时间或再触发入潜效果。
 func enter_stealth() -> bool:
-	if not is_ranger() or not is_alive() or ranger_state.stealth_active:
+	if not is_alive() or is_stealthed():
 		return false
-	ranger_state.stealth_active = true
-	ranger_state.stealth_expires_turn_serial = turn_serial + 1
-	_notify_all_equipment_runtime_effects("on_ranger_stealth_entered", [], _with_unit_context({
-		"controller": battle_controller,
-	}))
+	stealth_expires_turn_serial = turn_serial + 1
+	if is_ranger():
+		_notify_all_equipment_runtime_effects("on_ranger_stealth_entered", [], _with_unit_context({
+			"controller": battle_controller,
+		}))
 	return true
 
 
 func leave_stealth() -> bool:
-	if not ranger_state.stealth_active:
+	if not is_stealthed():
 		return false
-	ranger_state.stealth_active = false
-	_notify_status_effects("on_ranger_stealth_ended", [], {
-		"controller": battle_controller,
-		"unit": self,
-	})
+	stealth_expires_turn_serial = -1
+	if is_ranger():
+		_notify_status_effects("on_ranger_stealth_ended", [], {
+			"controller": battle_controller, "unit": self,
+		})
 	return true
 
 
 func is_stealthed() -> bool:
-	return ranger_state.stealth_active
+	return stealth_expires_turn_serial >= 0
 
 
 func sync_ranger_element_inventory() -> void:
@@ -1152,12 +1182,14 @@ func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0) -
 	return maxi(1, distance)
 
 
-func get_move_ap_cost(distance: int, config: BattleConfig) -> int:
+func get_move_ap_cost(distance: int, config: BattleConfig, basic_movement: bool = true) -> int:
+	# 仅普通移动按路径费用抵扣。深渊格消耗 2 点，余下的 1 点仍需支付。
+	var remaining := maxi(0, distance - int(basic_movement and first_step_available))
+	if remaining == 0:
+		return 0
 	var move_per_ap := get_move_distance_per_ap(config)
 	var bonus := get_next_move_distance_bonus({"config": config, "distance": distance})
-	var cost := ceili(float(maxi(0, distance - bonus)) / float(move_per_ap))
-	if distance > 0:
-		cost = maxi(1, cost)
+	var cost := maxi(1, ceili(float(remaining - bonus) / float(move_per_ap)))
 	var context := {
 		"config": config,
 		"distance": distance,
@@ -1190,6 +1222,8 @@ func can_start_voluntary_movement() -> bool:
 
 
 func notify_move_ap_cost_paid(context: Dictionary = {}) -> void:
+	# 仅在路径和费用重验通过后占用机会。预览、卡牌移动和强制位移均不经过此入口。
+	first_step_available = false
 	_notify_status_effects("on_move_ap_cost_paid", [], _with_unit_context(context))
 	notify_action_category_used(CardEnums.ActionCategory.MOVE, context)
 
@@ -2805,7 +2839,7 @@ func _with_unit_context(context: Dictionary = {}) -> Dictionary:
 	return event_context
 
 
-func _prepare_deck(stacks: Array[CardStack], rng: RandomNumberGenerator, starting_hand_size: int) -> void:
+func _prepare_deck(stacks: Array[CardStack], rng: RandomNumberGenerator) -> void:
 	if not draw_pile.is_empty() or not hand.is_empty() or not discard_pile.is_empty():
 		return
 
@@ -2828,7 +2862,7 @@ func _prepare_deck(stacks: Array[CardStack], rng: RandomNumberGenerator, startin
 			draw_pile.append(industry_card)
 
 	_shuffle_cards(draw_pile, rng)
-	draw_cards(starting_hand_size, rng)
+	opening_hand_pending = true
 
 
 func _setup_curses_from_character_state(_rng: RandomNumberGenerator) -> void:

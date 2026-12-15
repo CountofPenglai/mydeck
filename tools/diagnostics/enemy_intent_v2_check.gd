@@ -42,11 +42,15 @@ class DiscardAfterHeal extends StatusEffect:
 		var c := context.get("controller") as BattleController
 		c.enqueue_effect(func(): unit.hand.clear(), [], 0, "diagnostic healing descendant")
 
-class DiscardOnBattleStart extends EquipmentEffect:
-	func on_battle_started(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
+class ClearDeckOnBattleStart extends EquipmentEffect:
+	var before_draw := false
+	func on_battle_started(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
 		var c := context.get("controller") as BattleController
 		c.push_action_frame(BattleActionFrame.create(func():
-			c.push_action_frame(BattleActionFrame.create(func(): c.enemy_units[0].hand.clear()))))
+			c.push_action_frame(BattleActionFrame.create(func():
+				var enemy := c.enemy_units[0]
+				before_draw = enemy.hand.is_empty() and not enemy.draw_pile.is_empty()
+				enemy.draw_pile.clear()))))
 
 
 func _ready() -> void:
@@ -324,7 +328,8 @@ func _test_lock_after_turn_end_descendants() -> void:
 	enemy.hand = [_card("must_disappear_before_lock", 1)]
 	enemy.statuses.append(DiscardAfterHeal.new())
 	c.current_unit = null # Do not advance another unit after this isolated real frame.
-	c.push_action_frame(BattleActionFrame.create(func(): pass, [], 0, "turn-end fixture", null,
+	c.phase = BattleController.Phase.BATTLE
+	c.push_action_frame(BattleActionFrame.create(Callable(BattleTurnPhaseService, "collect_end"), [c, enemy], 0, "turn-end fixture", null,
 		Callable(c, "_finish_turn_end_action"), [enemy]))
 	_check(enemy.hand.is_empty(), "turn-end heal descendant discarded hand")
 	_check(enemy.enemy_state.intent_plan.primary_intents == PackedInt32Array([-1, -1]), "new plan sees completed turn-end descendant, not stale hand")
@@ -356,9 +361,10 @@ func _test_initial_lock_after_opening_effects() -> void:
 	enemy.enemy_state.enemy_data.behavior_pool = PackedStringArray(["cards"])
 	var player: BattleUnitState = c.player_units[0]
 	player.character_state.weapon_equipment = player.character_state.weapon_equipment.duplicate(true)
-	player.character_state.weapon_equipment.trigger_effects.append(DiscardOnBattleStart.new())
+	var observer := ClearDeckOnBattleStart.new()
+	player.character_state.weapon_equipment.trigger_effects.append(observer)
 	_check(c.start_battle(), "real battle can start")
-	_check(enemy.hand.is_empty(), "opening equipment descendant completed")
+	_check(observer.before_draw and enemy.draw_pile.is_empty() and enemy.hand.is_empty(), "opening descendant resolved before initial draw")
 	_check(enemy.enemy_state.intent_plan.primary_intents == PackedInt32Array([-1, -1]), "initial declaration follows complete opening effects")
 
 

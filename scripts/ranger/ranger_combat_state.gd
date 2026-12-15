@@ -5,8 +5,6 @@ const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd
 
 const ELEMENT_LIMIT := 5
 
-var stealth_active: bool = false
-var stealth_expires_turn_serial: int = -1
 var combo_points: int = 0
 var combo_window_open: bool = false
 var element_inventory: Dictionary = {}
@@ -24,8 +22,6 @@ var weapon_lock_expires_turn_serial: int = -1
 
 
 func reset_for_battle() -> void:
-	stealth_active = false
-	stealth_expires_turn_serial = -1
 	combo_points = 0
 	combo_window_open = false
 	element_inventory.clear()

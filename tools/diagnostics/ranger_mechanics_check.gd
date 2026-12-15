@@ -138,10 +138,10 @@ func _test_turn_end_collection(controller: BattleController, ranger: BattleUnitS
 		"diagnostic:ranger_turn_end",
 		"diagnostic"
 	)
-	controller._resolve_ranger_turn_end(ranger)
+	controller._resolve_stealth_and_combo_end(ranger)
 	if int(ranger.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) != 0:
 		_fail("RANGER_DIAG: retired end-turn collection granted an element")
-	controller._resolve_ranger_turn_end(ranger)
+	controller._resolve_stealth_and_combo_end(ranger)
 	if int(ranger.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) != 0:
 		_fail("RANGER_DIAG: repeated turn end granted an element")
 

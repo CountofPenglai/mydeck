@@ -10,6 +10,8 @@ var context = null
 var after_callback: Callable
 var after_args: Array = []
 var ap_spend_entries: Dictionary = {}
+# 以本次行动和攻击者为边界，多目标、多击共用，派生的独立行动不继承。
+var ambush_multipliers: Dictionary = {}
 var wait_for_settlement: bool = false
 var is_trigger := false
 var action_id := 0

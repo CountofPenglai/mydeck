@@ -68,6 +68,21 @@ func _ready() -> void:
 		expect(battle.input_mode == BattleScene.InputMode.NONE, "disabled movement enters MOVE")
 		c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 		u.current_ap = 0
+		# 首格减免按地面费用计算。0 AP 普通地面可走，深渊不能走。
+		expect(u.get_move_ap_cost(1,c.config) == 0 and u.get_move_ap_cost(2,c.config) == 1, "first step offsets one movement point")
+		var initial := c.get_movement_ap_costs(u)
+		expect(not initial.is_empty() and u.first_step_available, "first step preview")
+		if not initial.is_empty():
+			var cell: Vector2i = initial.keys()[0]
+			var original_terrain := c.surface_state.get_terrain(cell)
+			c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
+			expect(not c.get_movement_ap_costs(u).has(cell), "abyss still costs movement")
+			c.surface_state.set_terrain(cell, original_terrain)
+			expect(c.move_unit_to_cell(u, cell) and u.cell == cell and not u.first_step_available, "free step consumed once")
+			expect(c.get_movement_ap_costs(u).is_empty(), "no second free step")
+			u.start_turn(c.config)
+			expect(u.first_step_available, "free step refreshes on own turn")
+			u.current_ap = 0
 		var status := NextMoveApDiscountStatus.new()
 		status.stacks = 1
 		u.add_status(status)

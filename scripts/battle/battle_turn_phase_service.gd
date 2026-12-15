@@ -2,6 +2,35 @@ extends RefCounted
 class_name BattleTurnPhaseService
 
 ## 回合阶段编排。开始触发与抽牌是两个独立行动，所有职业共享完成／死亡屏障。
+## 开战触发共享一次收集，死亡检查完成后再抽起始手牌。召唤物不重复领牌。
+static func collect_opening(c: BattleController) -> void:
+	var starters := c.units.duplicate()
+	c.resolution_runner.begin_trigger_event(&"battle_start")
+	for unit in c.units:
+		initialize_current_weapon(c, unit)
+		unit.notify_equipment_battle_started({"controller": c, "phase": "battle_start"})
+		unit.notify_curse_battle_started({"controller": c, "phase": "battle_start"})
+	EnemyRuleDispatcher.on_battle_started(c)
+	c.resolution_runner.end_trigger_event()
+	c.push_action_frame(BattleActionFrame.create(
+		Callable(BattleTurnPhaseService, "draw_opening"), [c, starters], 0, "起始抽牌"
+	).after_settlement())
+
+
+static func draw_opening(c: BattleController, starters: Array) -> void:
+	if c.phase != BattleController.Phase.BATTLE:
+		return
+	for unit: BattleUnitState in starters:
+		if unit == null or not c.units.has(unit) or not unit.is_alive():
+			continue
+		unit.draw_opening_hand(c.config, c.rng)
+		if not unit.initialize_mage_opening_hand().is_empty():
+			c._emit_log("%s 根据起手牌获得了四系法术力。" % unit.get_display_name())
+	c.push_action_frame(BattleActionFrame.create(
+		Callable(c, "_finish_battle_start_action"), [], 0, "起始抽牌结算后指定意图"
+	).after_settlement())
+
+
 static func begin_turn(controller: BattleController, unit: BattleUnitState) -> bool:
 	return controller.push_action_frame(BattleActionFrame.create(
 		Callable(BattleTurnPhaseService, "resolve_start"), [controller, unit], 0,
@@ -74,7 +103,7 @@ static func collect_end(c: BattleController, unit: BattleUnitState) -> void:
 	c._queue_global_effects("on_turn_end", unit)
 	unit.notify_zone_turn_end({"controller": c, "unit": unit, "phase": "turn_end"})
 	unit.notify_equipment_turn_end({"controller": c, "phase": "turn_end"})
-	c.enqueue_trigger(Callable(c, "_resolve_ranger_turn_end"), [unit], BattleEffectPriority.BENEFIT, "游侠回合结束")
+	c.enqueue_trigger(Callable(c, "_resolve_stealth_and_combo_end"), [unit], BattleEffectPriority.BENEFIT, "潜行与连击到期")
 	EnemyRuleDispatcher.on_turn_ended(c, unit)
 	c.enqueue_trigger(Callable(unit, "exile_expiring_temporary_cards"), [c], BattleEffectPriority.PENALTY, "临时牌到期", {"controller": c, "unit": unit, "phase": "turn_end"})
 	c.resolution_runner.end_trigger_event()

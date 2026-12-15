@@ -152,7 +152,7 @@ func _test_starter() -> void:
 	var counts := {}
 	var unit := BattleUnitState.new()
 	unit.setup_player(1, starter, 16)
-	unit._prepare_deck(starter.deck, RandomNumberGenerator.new(), 0)
+	unit._prepare_deck(starter.deck, RandomNumberGenerator.new())
 	for card in unit.draw_pile:
 		counts[card.card_id] = int(counts.get(card.card_id, 0)) + 1
 	_expect(counts == {&"ranger_015": 5, &"ranger_024": 2, &"ranger_018": 1}, "starter expands to 5 melee, 2 ranged, 1 shadow")

@@ -66,6 +66,7 @@ func preview_movement(unit: BattleUnitState, controller: BattleController) -> vo
 	var body := "点击移动卡进入选点，不立即移动或支付 AP。地图边界显示各档 AP 可达区域；悬停落点查看实际路线与费用，点击合法落点后结算。\n\n路线费用遵循地形、障碍与占格、进入后停止、飞行，以及当前敏捷、装备和状态修正。"
 	if unit != null and controller != null:
 		body += "\n\n当前 AP：%d\n每 AP 基础可移动距离：%d 格（实际落点以路径费用为准）" % [unit.current_ap,unit.get_move_distance_per_ap(controller.config)]
+		body += "\n每回合首次普通移动抵扣 1 点移动距离（%s）。" % ("可用" if unit.first_step_available else "已用")
 		var bonus := unit.get_next_move_distance_bonus({"controller":controller,"config":controller.config})
 		if bonus > 0: body += "\n下次移动距离加值：%d" % bonus
 	body += "\n\n" + ("当前可移动。若修正允许免费移动，0 AP 也可选择对应落点。" if reason.is_empty() else "不可用：" + reason)
