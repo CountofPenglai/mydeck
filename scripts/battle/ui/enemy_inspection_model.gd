@@ -55,6 +55,8 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		elif d != null and d.target_source == EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL:
 			row.target = "沿用第 %d 项的实际目标" % (d.inherit_slot + 1)
 	var scheme := EnemyIntentSchemeRules.label(p.scheme_id) if p != null else "自由方案"
+	if p != null and p.move != null:
+		scheme = p.move.label
 	if u.is_stealthed():
 		scheme = "潜行中"
 	if data.archetype_id == &"kraken" and c != null:
@@ -64,6 +66,9 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		lines.append("%s：%s" % [stat.label, stat.value])
 	lines.append("战斗风格\n" + style)
 	lines.append("实时意图 · " + scheme)
+	var summary := p.get_summary() if p != null and p.move != null else ""
+	if not summary.is_empty():
+		lines.append(summary)
 	for row in intent_rows:
 		lines.append(EnemyIntentPresentation.slot_text(row))
 	# 完整武器、永久畸变与牌组规则保留在折叠区，避免精简首页时丢失可检查信息。
@@ -74,11 +79,12 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		traits += "\n显化：" + "、".join(p.planned_manifest_fields)
 	if p != null and p.expected_decay_life > 0:
 		traits += "\n预计衰退：失去%d生命" % p.expected_decay_life
-	traits += "\n牌区：牌库 %d · 手牌 %d · 弃牌 %d · 显化 %d · 放逐 %d" % [u.draw_pile.size(), u.hand.size(), u.discard_pile.size(), u.enchant_zone.size(), u.exiled_pile.size()]
+	if data.moves.is_empty():
+		traits += "\n牌区：牌库 %d · 手牌 %d · 弃牌 %d · 显化 %d · 放逐 %d" % [u.draw_pile.size(), u.hand.size(), u.discard_pile.size(), u.enchant_zone.size(), u.exiled_pile.size()]
 	var specials := PackedStringArray()
 	if p != null:
 		for step in p.forced_steps:
 			specials.append(str(step.get("label", "特性行动")))
 	return {"title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
 		"compact_text": "潜行中" if u.is_stealthed() else ("无主动意图" if no_turn else EnemyIntentPresentation.compact(p)), "traits_text": traits, "plain_text": "\n".join(lines),
-		"scheme": scheme, "specials": specials, "unallocated": p != null and not p.execution_prepared}
+		"move_summary": summary, "uses_moves": not data.moves.is_empty(), "scheme": scheme, "specials": specials, "unallocated": p != null and p.move == null and not p.execution_prepared}

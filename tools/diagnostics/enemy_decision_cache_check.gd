@@ -143,12 +143,13 @@ func _test_decisions() -> void:
 				c.planning_queries = RawQueries.new()
 			var plan := EnemyIntentPlanner.build_plan(c, u, 1)
 			u.enemy_state.intent_plan = plan
-			var signature: Array = [plan.scheme_id, plan.primary_intents, plan.primary_budget_caps, _declaration(plan.fallback_declaration)]
+			var signature: Array = [plan.scheme_id, plan.primary_intents, plan.primary_budget_caps, plan.fallback_declaration == null]
 			for d in plan.declarations:
 				signature.append(_declaration(d))
 			var rng_after_plan := c.rng.state
-			var movement := EnemyOpeningMovementPlanner.choose(c, u, plan)
-			var action: EnemyIntentAction = EnemyBehaviorRules.resolve(c, u, plan.declarations[0], 2).action
+			var movement := BattlePlanningQueries.evaluate(c, func() -> EnemyIntentAction:
+				return EnemyMovePosition.opening(c, u, plan.move)) as EnemyIntentAction
+			var action := EnemyMoveExecutor._select_action(c, u, plan.declarations[0])
 			results.append([signature, _action(u, movement), _action(u, action), rng_after_plan, c.rng.state])
 			_check(c.rng.state == rng_after_plan, "opening/action query does not consume RNG")
 			if not raw:
@@ -162,7 +163,7 @@ func _declaration(d: EnemyIntentDeclaration) -> Array:
 func _action(u: BattleUnitState, a: EnemyIntentAction) -> Array:
 	if a == null:
 		return []
-	return [a.kind, u.hand.find(a.card), _choices([{"targets": a.targets, "context": a.play_context}]), a.cell, a.path, a.ap_cost, a.score, a.evaluation_origin, a.provided_tags]
+	return [a.kind, a.card.card_id if a.card != null else &"", u.hand.find(a.card), _choices([{"targets": a.targets, "context": a.play_context}]), a.cell, a.path, a.ap_cost, a.score, a.evaluation_origin, a.provided_tags]
 
 func _charge_candidates(c: BattleController) -> Array:
 	var u := c.enemy_units[0]

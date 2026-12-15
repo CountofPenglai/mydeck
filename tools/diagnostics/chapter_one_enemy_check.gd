@@ -84,7 +84,10 @@ func _test_enemy_catalog() -> void:
 			for texture in [state.enemy_data.portrait, state.enemy_data.battle_sprite]:
 				if not FileAccess.file_exists(texture.resource_path + ".import"):
 					_fail("archetype %s art was not imported: %s" % [ARCHETYPES[index], texture.resource_path])
-		if state.deck.is_empty():
+		if not state.enemy_data.moves.is_empty():
+			if not state.deck.is_empty() or state.enemy_data.deck_rule != null or state.enemy_data.action_limits.is_empty():
+				_fail("move enemy still has a deck or lacks action permissions: %s" % ARCHETYPES[index])
+		elif state.deck.is_empty():
 			_fail("archetype %s generated an empty deck" % ARCHETYPES[index])
 		if state.current_health != state.get_max_health():
 			_fail("archetype %s did not start at full health" % ARCHETYPES[index])

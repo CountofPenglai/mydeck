@@ -46,7 +46,7 @@ func _ready() -> void:
 		var legacy := payload.duplicate(true)
 		legacy.erase("battlefield_layout")
 		legacy.battlefield_generation_version = 1
-		check(AdventureBattleScenarioBuilder.build(run, legacy).map_data.layout_rows.is_empty(), "version one keeps rectangle")
+		check(AdventureBattleScenarioBuilder.build(run, legacy) == null, "adventure rejects obsolete battlefield without a snapshot")
 		var bad := payload.duplicate(true)
 		bad.battlefield_layout.version = 99
 		check(AdventureBattleScenarioBuilder.build(run, bad) == null, "invalid saved battle never rerolls")
@@ -63,6 +63,8 @@ func _ready() -> void:
 
 func _test_roster_recovery(run: PartyRunState, payload: Dictionary) -> void:
 	var pending := run.pending_transaction
+	# 本用例不应改写调用方用于模拟保存失败的原事务。
+	run.pending_transaction = PendingAdventureTransaction.new()
 	run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "template_save_check", payload)
 	var store := AdventureSaveStore.new("battle_template_save_check")
 	var valid := store._serialize_run(run)

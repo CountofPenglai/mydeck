@@ -450,6 +450,8 @@ func _resolve_turn_start_action(unit: BattleUnitState) -> void:
 	BattleTurnPhaseService.resolve_start(self, unit)
 
 func _resolve_draw_phase(unit: BattleUnitState) -> void:
+	if unit != null and unit.uses_enemy_moves():
+		return
 	if phase != Phase.BATTLE or unit == null or current_unit != unit or not unit.is_alive():
 		return
 	var draw_count := unit.get_distortion_draw_count()
@@ -614,7 +616,7 @@ func _resolve_turn_end_action(unit: BattleUnitState) -> void:
 		return
 
 	var draw_count := 0
-	if config.ap_per_end_turn_draw > 0:
+	if not unit.uses_enemy_moves() and config.ap_per_end_turn_draw > 0:
 		draw_count = floori(float(unit.current_ap) / float(config.ap_per_end_turn_draw))
 
 	if draw_count > 0:
@@ -974,6 +976,9 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 			return
 		frame.user.hand.append(frame.card)
 
+	if frame.user.uses_enemy_moves():
+		EnemyMoveAuthority.paid(frame.user, frame.card)
+		frame.discard_after_play = false
 	WarriorStanceService.lock_card_mode(refreshed_context)
 	context_dict = refreshed_context.to_dict()
 	_record_action_ap_spent(
@@ -1008,7 +1013,7 @@ func _resolve_paid_card_effect(frame: BattleCardFrame, context_dict: Dictionary)
 	if not frame.user.is_alive():
 		_emit_log("%s 在支付触发结算后已无法行动，%s 的效果未执行。" % [frame.user.get_display_name(), frame.card.card_name])
 		return
-	var source_is_valid := frame.user.has_card_in_hand(frame.card)
+	var source_is_valid := frame.user.has_card_in_hand(frame.card) or EnemyMoveAuthority.is_paid_source(frame.user, frame.card)
 	if frame.context.play_mode == CardEnums.CardPlayMode.MOMENTUM:
 		source_is_valid = frame.user.has_card_in_exile(frame.card)
 	if not source_is_valid:
@@ -1055,7 +1060,7 @@ func _execute_paid_card_effect(frame: BattleCardFrame, context_dict: Dictionary)
 	if not frame.user.is_alive():
 		_emit_log("%s 在目标响应后已无法行动，%s 的效果未执行。" % [frame.user.get_display_name(), frame.card.card_name])
 		return
-	var source_is_valid := frame.user.has_card_in_hand(frame.card)
+	var source_is_valid := frame.user.has_card_in_hand(frame.card) or EnemyMoveAuthority.is_paid_source(frame.user, frame.card)
 	if frame.context.play_mode == CardEnums.CardPlayMode.MOMENTUM:
 		source_is_valid = frame.user.has_card_in_exile(frame.card)
 	if not source_is_valid:
@@ -1755,6 +1760,8 @@ func _resolve_ranger_no_place_recall(unit: BattleUnitState) -> void:
 
 
 func _card_source_is_valid(user: BattleUnitState, card: CardData, play_mode: int, write_log: bool, source_context: Dictionary = {}) -> bool:
+	if user.uses_enemy_moves():
+		return play_mode == CardEnums.CardPlayMode.NORMAL and EnemyMoveAuthority.authorized(user, card, source_context)
 	if bool(source_context.get("mage_primordial", false)) \
 			and int(source_context.get("source_zone", CardEnums.CardZone.NONE)) == CardEnums.CardZone.DRAW:
 		if user.draw_pile.has(card):

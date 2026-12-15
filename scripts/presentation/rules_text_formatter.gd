@@ -128,6 +128,8 @@ static func format_enemy_data(data: EnemyData) -> String:
 			fields.append(str(CardData.MUTATION_FIELD_LABELS.get(field_id, field_id)))
 		lines.append("永久畸变：%s" % "、".join(fields))
 	_append_enemy_deck_summary(lines, data.deck_rule)
+	for move in data.moves:
+		lines.append(move.label + "　" + move.description + ("\n【收尾·驻足】" if move.stand_after else ""))
 	if not data.trait_summary.strip_edges().is_empty():
 		lines.append("")
 		lines.append(data.trait_summary.strip_edges())
@@ -159,6 +161,8 @@ static func format_enemy_unit(unit: BattleUnitState) -> String:
 			fields.append(str(CardData.MUTATION_FIELD_LABELS.get(field_id, field_id)))
 		lines.append("永久畸变：%s" % "、".join(fields))
 	_append_enemy_deck_summary(lines, data.deck_rule)
+	for move in data.moves:
+		lines.append(move.label + "　" + move.description + ("\n【收尾·驻足】" if move.stand_after else ""))
 	if not data.trait_summary.strip_edges().is_empty():
 		lines.append("")
 		lines.append(data.trait_summary.strip_edges())

@@ -25,6 +25,8 @@ func choose_action(context: Dictionary = {}, enemy_state = null) -> Dictionary:
 	if controller == null or unit == null or unit.enemy_state == null:
 		return {"action_started": false}
 	var plan := unit.enemy_state.intent_plan
+	if plan != null and plan.move != null:
+		return EnemyMoveExecutor.choose(controller, unit, self)
 	while plan != null and not plan.forced_steps.is_empty():
 		var step: Dictionary = plan.forced_steps.pop_front()
 		var started := _execute_step(controller, unit, step)
@@ -49,10 +51,10 @@ func _execute_action(controller: BattleController, unit: BattleUnitState, action
 		return false
 	match action.kind:
 		EnemyIntentAction.Kind.CARD:
-			if not unit.hand.has(action.card) or not controller._targets_are_valid(unit, action.card, action.targets, false, "", CardEnums.CardPlayMode.NORMAL, action.play_context):
+			if not controller._targets_are_valid(unit, action.card, action.targets, false, "", CardEnums.CardPlayMode.NORMAL, action.play_context):
 				return false
 			var started := controller.play_card(unit, action.card, action.targets, action.play_context)
-			if started:
+			if started and unit.enemy_state.enemy_data.moves.is_empty():
 				unit.enemy_state.remember_seen_card(action.card)
 			return started
 		EnemyIntentAction.Kind.BASIC_ATTACK:

@@ -1,0 +1,63 @@
+extends RefCounted
+class_name EnemyMoveExecutor
+
+## 每次只提交一个独立行动。下一次调用由控制器的 after_settlement 屏障触发，
+## 此时上一张牌的派生效果和死亡检查均已完成，才能重新判断后续步骤。
+static func choose(c: BattleController, u: BattleUnitState, behavior: TacticalEnemyBehavior) -> Dictionary:
+	var plan := u.enemy_state.intent_plan
+	EnemyIntentExecutor.complete_pending(u)
+	if plan.is_finished():
+		return {"action_started": false}
+	EnemyIntentExecutor.begin_turn(u)
+	if not plan.opening_movement_started:
+		plan.opening_movement_started = true
+		var opening := BattlePlanningQueries.evaluate(c, func() -> EnemyIntentAction:
+			return EnemyMovePosition.opening(c, u, plan.move)) as EnemyIntentAction
+		if opening != null and behavior._execute_action(c, u, opening):
+			return {"action_started": true}
+	while plan.move_step < plan.declarations.size():
+		var step := plan.declarations[plan.move_step]
+		var action := _select_action(c, u, step)
+		if action == null:
+			_fail_step(plan, step, &"no_legal_target")
+			continue
+		# 设置本次唯一授权，不用向手牌塞一张临时牌。基本费用受步骤预算限制，额外费用只看真实 AP。
+		plan.pending_action = action
+		plan.pending_declaration = step
+		step.status = &"executing"
+		if not EnemyActionRules.prepare(c, u, action):
+			_fail_step(plan, step, &"unpayable")
+			continue
+		if behavior._execute_action(c, u, action):
+			return {"action_started": true}
+		_fail_step(plan, step, &"submission_failed")
+	if not plan.closing_started and not plan.move.stand_after:
+		plan.closing_started = true
+		var closing := EnemyMovePosition.reposition(c, u)
+		if closing != null and behavior._execute_action(c, u, closing):
+			return {"action_started": true}
+	plan.finish()
+	return {"action_started": false}
+
+
+static func _select_action(c: BattleController, u: BattleUnitState, step: EnemyIntentDeclaration) -> EnemyIntentAction:
+	if not EnemyMoveAuthority.available(u, step.card_id):
+		return null
+	var card := CardRegistry.get_card(step.card_id)
+	var actions: Array[EnemyIntentAction] = []
+	for choice in EnemyMovePosition.options(c, u, card, u.cell, step):
+		var action := EnemyIntentAction.new()
+		action.card = card
+		action.targets = choice.targets
+		action.play_context = choice.context
+		action.score = EnemyCardPositionRules.score(c, u, card, action.targets, action.play_context, u.cell)
+		actions.append(action)
+	return EnemyTargetSelectionService.select_action(c, u, actions)
+
+
+static func _fail_step(plan: EnemyIntentPlan, step: EnemyIntentDeclaration, reason: StringName) -> void:
+	step.status = &"failed"
+	step.failure_reason = reason
+	plan.pending_action = null
+	plan.pending_declaration = null
+	plan.move_step += 1

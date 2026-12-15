@@ -73,7 +73,7 @@ func _ready() -> void:
 			_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing danger encounter rejected: %s/%d" % [event_id, danger])
 	broken = encoded.duplicate(true)
 	for value in broken.floor.rooms:
-		if value.runtime_data.has("encounter"):
+		if value.runtime_data.has("encounter") and not value.runtime_data.encounter.enemy_configs[0].get("cards", []).is_empty():
 			value.runtime_data.encounter.enemy_configs[0].cards[0].count = 1.5
 			break
 	_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "fractional deck count rejected")

@@ -19,6 +19,8 @@ func _ready() -> void:
 func _fixture() -> BattleController:
 	var c := EnemyReworkFixture.create([&"bandit_blade"])
 	var u := c.enemy_units[0]
+	# 这里手工构造持牌者检查通用费用闸门。无手牌路径由 enemy_move_cycle_check 覆盖。
+	u.enemy_state.enemy_data.moves.clear()
 	c.player_units[0].set_hex_cell(Vector2i(4, 4), c.map_data)
 	c.player_units.assign([c.player_units[0]])
 	c.units.assign([u, c.player_units[0]])

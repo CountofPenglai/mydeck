@@ -9,7 +9,7 @@ static func rows(p: EnemyIntentPlan) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if p == null:
 		return result
-	for i in range(p.primary_intents.size() + 1):
+	for i in range(p.primary_intents.size() + int(p.move == null)):
 		var fallback := i == p.primary_intents.size()
 		var d := p.fallback_declaration if fallback else (p.declarations[i] if i < p.declarations.size() else null)
 		var group := p._find_fallback_execution_group() if fallback else p._find_primary_execution_group(i)
@@ -22,7 +22,7 @@ static func rows(p: EnemyIntentPlan) -> Array[Dictionary]:
 		var label := d.card_label if d != null and d.mode == EnemyIntentDeclaration.Mode.CORE else EnemyIntentCategory.get_label(category)
 		if d != null and d.any_card:
 			label = "任意牌"
-		result.append({"index": 0 if fallback else i, "fallback": fallback, "label": label, "category": category,
+		result.append({"move": p.move != null, "index": 0 if fallback else i, "fallback": fallback, "label": label, "category": category,
 			"base_cap": base, "cap": maxi(0, base - reduction), "allocated": group != null,
 			"allocation": group.allocated_ap if group != null else 0, "remaining": group.remaining_ap if group != null else 0,
 			"status": STATUS.get(status, "待执行"), "reason": REASONS.get(d.failure_reason, "行动条件未满足") if d != null and status == &"failed" else "",
@@ -31,11 +31,15 @@ static func rows(p: EnemyIntentPlan) -> Array[Dictionary]:
 
 static func slot_text(row: Dictionary) -> String:
 	var budget := "%d/%d AP" % [row.remaining, row.allocation] if row.allocated else "上限 %d AP" % row.cap
+	if row.get("move", false):
+		budget = "基础 %d AP" % row.cap
 	if row.fallback and not row.allocated:
 		budget = "最多 %d AP（取剩余）" % row.cap
 	return "%s · %s · %s%s" % [row.label, budget, row.status, "：" + row.reason if not row.reason.is_empty() else ""]
 
 static func compact(p: EnemyIntentPlan) -> String:
+	if p != null and p.move != null:
+		return "意图已结束" if p.is_finished() else p.move.label
 	if p == null or p.primary_intents.is_empty():
 		return "无主动意图"
 	if p.is_finished():

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"bow_retreat"
+label = "射击撤离"
+description = "分别选敌进行两次远程打击，第二击后沿可通行路径移动至多 2 格。"
+action_ids = PackedStringArray("enemy_044", "enemy_047")
+base_caps = PackedInt32Array(2, 2)
+inherit_from = PackedInt32Array(-1, -1)
+stand_after = true

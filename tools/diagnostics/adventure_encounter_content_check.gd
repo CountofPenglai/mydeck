@@ -65,6 +65,13 @@ func _test_active_encounters() -> void:
 			seen[&"military_god_remains"] = true
 		for id in seen:
 			var rule := EnemyCatalogRouter.create_deck_rule(chapter, StringName(id))
+			if not EnemyMoveCatalog.ids(chapter, StringName(id)).is_empty():
+				var data := EnemyCatalogRouter.create_enemy(chapter, StringName(id), 0).enemy_data
+				_check(rule == null and not data.moves.is_empty(), "move pool instead of deck: " + str(id))
+				for move in data.moves:
+					for action in move.action_ids:
+						_check(not cards.has(StringName(action)) and data.action_limits.has(StringName(action)), "available action: " + action)
+				continue
 			_check(rule != null and not rule.generate_deck(0, rng).is_empty(), "active deck: " + str(id))
 			for stack in rule.fixed_cards + rule.random_pool:
 				_check(not cards.has(stack.card_data.card_id), "archived fixed card: " + str(id))

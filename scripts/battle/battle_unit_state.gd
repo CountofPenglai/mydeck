@@ -186,7 +186,8 @@ func prepare_battle_deck(rng: RandomNumberGenerator) -> void:
 		_setup_curses_from_character_state(rng)
 	elif enemy_state != null:
 		enemy_state.ensure_initialized()
-		_prepare_deck(enemy_state.deck, rng)
+		if enemy_state.enemy_data.moves.is_empty():
+			_prepare_deck(enemy_state.deck, rng)
 
 
 func draw_opening_hand(config: BattleConfig, rng: RandomNumberGenerator) -> void:
@@ -1182,9 +1183,9 @@ func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0) -
 	return maxi(1, distance)
 
 
-func get_move_ap_cost(distance: int, config: BattleConfig, basic_movement: bool = true) -> int:
+func get_move_ap_cost(distance: int, config: BattleConfig, basic_movement: bool = true, next_turn: bool = false) -> int:
 	# 仅普通移动按路径费用抵扣。深渊格消耗 2 点，余下的 1 点仍需支付。
-	var remaining := maxi(0, distance - int(basic_movement and first_step_available))
+	var remaining := maxi(0, distance - int(basic_movement and (next_turn or first_step_available)))
 	if remaining == 0:
 		return 0
 	var move_per_ap := get_move_distance_per_ap(config)
@@ -1318,7 +1319,13 @@ func shuffle_draw_pile(rng: RandomNumberGenerator) -> void:
 	_shuffle_cards(draw_pile, rng)
 
 
+func uses_enemy_moves() -> bool:
+	return enemy_state != null and enemy_state.enemy_data != null and not enemy_state.enemy_data.moves.is_empty()
+
+
 func draw_cards_detailed(count: int, rng: RandomNumberGenerator, context: Dictionary = {}) -> Array[CardData]:
+	if uses_enemy_moves():
+		return []
 	var drawn_cards: Array[CardData] = []
 	for _i in range(maxi(0, count)):
 		if draw_pile.is_empty() and not discard_pile.is_empty():

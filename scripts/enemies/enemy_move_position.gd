@@ -1,0 +1,91 @@
+extends RefCounted
+class_name EnemyMovePosition
+
+## 制定时只证明存在合法出手位置。执行时重新取实时 AP、地形和目标，不复用上回合的路径。
+static func reserve(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, total: int) -> int:
+	var cost := 0
+	for id in move.action_ids:
+		var card := CardRegistry.get_card(StringName(id))
+		var next := c.get_card_ap_cost(u, card)
+		if cost + next > total:
+			break
+		cost += next
+	return cost
+
+
+static func origins(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, budget: int, costs: EnemyMovementCosts) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = [u.cell]
+	if move.allow_opening and u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
+		for cell in costs.reachable_cells(budget):
+			if cell != u.cell and BattlePathfinder.can_land(c, u, cell):
+				cells.append(cell)
+	return cells
+
+
+static func options(c: BattleController, u: BattleUnitState, card: CardData, origin: Vector2i, d: EnemyIntentDeclaration = null) -> Array[Dictionary]:
+	var context := {"targeting_origin": origin}
+	if d != null:
+		context["declaration"] = d
+	return EnemyIntentPlanner.get_target_configurations(c, u, card, context)
+
+
+static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition) -> EnemyIntentAction:
+	if not move.allow_opening or move.action_ids.is_empty():
+		return null
+	var card := CardRegistry.get_card(StringName(move.action_ids[0]))
+	if c.get_card_ap_cost(u, card) > u.current_ap:
+		return null
+	var free := u.current_ap - reserve(c, u, move, u.current_ap)
+	var costs := EnemyMovementCosts.new(c, u)
+	var best := u.cell
+	var best_score := -INF
+	var d := u.enemy_state.intent_plan.declarations[0]
+	for cell in origins(c, u, move, free, costs):
+		for option in options(c, u, card, cell, d):
+			# 起点能打到同一目标时优先省下步数，位移牌自行决定其落点。
+			var score := -0.1 * c.map_data.get_distance(u.cell, cell) - 3.0 * EnemyOpeningMovementPlanner.landing_damage(c, u, cell)
+			if option.targets.size() == 1 and EnemyTargetSelectionService.is_hostile(u, option.targets[0]):
+				score += EnemyTargetSelectionService.score(c, u, option.targets[0])
+			if score > best_score:
+				best_score = score
+				best = cell
+	return _walk(c, u, best, costs)
+
+
+## 游荡与自主收尾共用风格目标。远程单位在射程外会逼近，在射程内优先维持射界。
+static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAction:
+	if not u.can_start_voluntary_movement() or not u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
+		return null
+	var target: Variant = EnemyTargetSelectionService.select(c, u, c.get_hostile_target_candidates(u))
+	if target == null:
+		return null
+	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
+	var ideal := u.get_attack_range() if ranged else 1
+	var costs := EnemyMovementCosts.new(c, u)
+	var cells := costs.reachable_cells(u.current_ap)
+	cells.push_front(u.cell)
+	var best := u.cell
+	var best_score := -INF
+	for cell in cells:
+		if cell != u.cell and not BattlePathfinder.can_land(c, u, cell):
+			continue
+		var distance := c.map_data.get_distance(cell, target.cell)
+		var score := -float(absi(distance - ideal)) - 3.0 * EnemyOpeningMovementPlanner.landing_damage(c, u, cell)
+		if ranged and distance <= ideal:
+			var shot := CardRegistry.get_card(CardIds.ENEMY_STRIKE_RANGED)
+			if not c._targets_are_valid(u, shot, [target], false, "", CardEnums.CardPlayMode.NORMAL, {"targeting_origin": cell}):
+				score -= 5.0
+		score -= c.map_data.get_distance(cell, u.cell) * 0.01
+		if score > best_score:
+			best = cell
+			best_score = score
+	return _walk(c, u, best, costs)
+
+
+static func _walk(c: BattleController, u: BattleUnitState, cell: Vector2i, costs: EnemyMovementCosts) -> EnemyIntentAction:
+	if cell == u.cell:
+		return null
+	var path := c.get_movement_path(u, cell)
+	if path.is_empty():
+		return null
+	return EnemyOpeningMovementPlanner._move(cell, costs.get_ap_cost(cell), path)

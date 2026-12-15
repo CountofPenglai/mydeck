@@ -1,0 +1,142 @@
+extends Node
+
+var failures := 0
+var behavior := TacticalEnemyBehavior.new()
+
+
+func _ready() -> void:
+	_test_snapshot()
+	_test_combo()
+	_test_scheduled_turn()
+	_test_denial()
+	_test_bow()
+	_test_wander()
+	print("ENEMY_MOVE_CYCLE: %d failures" % failures)
+	get_tree().quit(failures)
+
+
+func _fixture(id: StringName) -> BattleController:
+	var c := EnemyReworkFixture.create([id])
+	var u := c.enemy_units[0]
+	var t := c.player_units[0]
+	c.player_units.assign([t])
+	c.units.assign([u, t])
+	u.prepare_battle_deck(c.rng)
+	u.draw_opening_hand(c.config, c.rng)
+	_check(u.hand.is_empty() and u.draw_pile.is_empty() and u.enemy_state.deck.is_empty(), "no hidden deck")
+	return c
+
+
+func _test_snapshot() -> void:
+	var rng := RandomNumberGenerator.new()
+	var before := rng.state
+	var records := AdventureEnemySnapshot.generate(1, ["bandit_blade", "bandit_bow"], rng)
+	_check(before == rng.state and records.size() == 2 and not records[0].has("cards"), "no draw to generate move pool")
+	var restored := AdventureEnemySnapshot.restore(1, JSON.parse_string(JSON.stringify(records[0])))
+	_check(restored != null and restored.enemy_data.moves.size() == 2 and restored.deck.is_empty(), "restore moves")
+	records[0].moves.reverse()
+	_check(AdventureEnemySnapshot.restore(1, records[0]) == null, "wrong move list rejected")
+	var m := restored.enemy_data.moves[1]
+	_check(not EnemyMoveCatalog.validate_entry(m, {m.move_id: true}).is_empty(), "duplicate ID")
+	var copy := m.duplicate(true) as EnemyMoveDefinition
+	copy.inherit_from = m.inherit_from.duplicate()
+	copy.action_ids = m.action_ids.duplicate()
+	copy.inherit_from[0] = 1
+	_check(not copy.validate().is_empty() and m.validate().is_empty(), "no forward inheritance")
+	copy.action_ids[0] = "unknown"
+	_check("未注册" in copy.validate(), "missing action")
+
+
+func _declare(c: BattleController, id: StringName) -> EnemyIntentPlan:
+	var u := c.enemy_units[0]
+	var data := u.enemy_state.enemy_data
+	var weights := data.move_weights
+	data.move_weights = {id: 10}
+	var before := c.rng.state
+	behavior.lock_intent({"controller": c}, u)
+	data.move_weights = weights
+	var plan := u.enemy_state.intent_plan
+	_check(plan.scheme_id == id and plan.fallback_declaration == null, "declare " + str(id) + " got " + str(plan.scheme_id))
+	_check(c.rng.state == before, "single choice keeps random state")
+	behavior.on_turn_start({"controller": c}, u)
+	return plan
+
+
+func _next(c: BattleController) -> bool:
+	return behavior.choose_action({"controller": c}, c.enemy_units[0]).action_started
+
+
+func _test_combo() -> void:
+	var c := _fixture(&"bandit_blade")
+	var u := c.enemy_units[0]
+	var t := c.player_units[0]
+	var before := c.rng.state
+	var choices := EnemyMovePlanner.candidates(c, u)
+	_check(choices.children.size() == 2 and choices.children[1].base_weight == 20, "blade pressure")
+	_check(c.rng.state == before and u.enemy_state.intent_serial == 0, "preview does not declare")
+	var p := _declare(c, &"blade_charge")
+	var model := EnemyInspectionModel.build(u, c)
+	_check(model.intent_rows.size() == 2 and "驻足" in model.plain_text and "备用" not in model.plain_text, "published actions")
+	var hp := t.get_current_health()
+	_check(not c.play_card(u, CardRegistry.get_card(CardIds.ENEMY_CH1_CHARGE), [t], {"landing_cell": Vector2i(5, 4)}), "unissued card blocked")
+	_check(_next(c) and t.get_current_health() < hp and u.current_ap == 2, "first card paid from real AP")
+	hp = t.get_current_health()
+	_check(_next(c) and t.get_current_health() < hp and u.current_ap == 0, "independent second play")
+	_check(not _next(c) and p.is_finished() and u.discard_pile.is_empty() and u.hand.is_empty(), "no fallback or discard")
+	_check(p.declarations.size() == 2 and p.declarations[1].actual_target_ids == PackedInt64Array([t.unit_id]), "inherits actual target")
+
+
+func _test_scheduled_turn() -> void:
+	var c := _fixture(&"bandit_blade")
+	var u := c.enemy_units[0]
+	var target := c.player_units[0]
+	var p := _declare(c, &"blade_charge")
+	c.turn_order.assign([u, target])
+	c.current_turn_index = 0
+	c._begin_enemy_turn(u)
+	c.resolve_effect_queue()
+	_check(c.current_unit == target and not c.is_resolving_actions(), "scheduled turn drains to player")
+	_check(p.is_finished() and p.declarations.size() == 2 and p.declarations[1].completed_action_count == 1, "scheduled second step after payment")
+	_check(u.enemy_state.action_uses.size() == 2 and u.enemy_state.last_move_id != &"blade_charge", "no immediate repeat")
+
+
+func _test_denial() -> void:
+	var c := _fixture(&"bandit_blade")
+	var u := c.enemy_units[0]
+	var data := u.enemy_state.enemy_data
+	data.action_limits[CardIds.ENEMY_CH1_CHARGE] = 1
+	var plan := _declare(c, &"blade_charge")
+	u.current_ap = 1
+	_check(not _next(c) and plan.is_finished() and u.enemy_state.action_uses.is_empty(), "underfunded, no use spent")
+	var after := EnemyMovePlanner.candidates(c, u)
+	_check(after.children.size() == 1 and after.children[0].node_id == &"blade_pursuit", "interrupted still on cooldown")
+	u.current_ap = 4
+	u.enemy_state.last_move_id = &"wander"
+	_declare(c, &"blade_charge")
+	_check(_next(c) and not EnemyMoveAuthority.available(u, CardIds.ENEMY_CH1_CHARGE), "limited action spent")
+	c.player_units[0].set_hex_cell(Vector2i(9, 4), c.map_data)
+	_check(not _next(c) and u.current_ap == 2, "inherited target out of reach")
+
+
+func _test_bow() -> void:
+	var c := _fixture(&"bandit_bow")
+	var u := c.enemy_units[0]
+	var plan := _declare(c, &"bow_retreat")
+	_check(_next(c) and _next(c) and not _next(c), "bow retreat plays twice then stops")
+	_check(plan.declarations.size() == 2 and plan.declarations[1].inherit_slot == -1 and u.current_ap == 0, "bow independently aims")
+
+
+func _test_wander() -> void:
+	var c := _fixture(&"bandit_blade")
+	var u := c.enemy_units[0]
+	u.enemy_state.enemy_data.move_weights.clear()
+	var before := u.cell
+	behavior.lock_intent({"controller": c}, u)
+	_check(u.enemy_state.intent_plan.get_headline() == "游荡", "zero candidates")
+	_check(_next(c) and u.cell != before and not _next(c) and u.enemy_state.action_uses.is_empty(), "walking only even if now adjacent")
+
+
+func _check(ok: bool, label: String) -> void:
+	if not ok:
+		push_error("FAIL " + label)
+		failures += 1

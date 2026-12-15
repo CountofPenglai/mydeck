@@ -1,0 +1,38 @@
+extends RefCounted
+class_name EnemyMoveCatalog
+
+## 出场配置只保存稳定 ID。旧遭遇的牌组和招式配置互斥，重建不再洗牌或消耗敌人序列。
+const CHAPTER_ONE := {
+	&"bandit_blade": [&"blade_pursuit", &"blade_charge"],
+	&"bandit_bow": [&"bow_cover", &"bow_retreat"],
+}
+const INTERVAL := [&"blade_charge", &"bow_retreat"]
+
+
+static func ids(chapter: int, archetype: StringName) -> Array:
+	return CHAPTER_ONE.get(archetype, []) if chapter == 1 else []
+
+
+static func configure(data: EnemyData, chapter: int) -> void:
+	var seen := {}
+	for id in ids(chapter, data.archetype_id):
+		var move := load("res://resources/enemy_moves/%s.tres" % id) as EnemyMoveDefinition
+		var error := validate_entry(move, seen)
+		if not error.is_empty() or move.move_id != id:
+			push_error("招式配置无效 %s %s" % [id, error])
+			return
+		seen[id] = true
+		data.moves.append(move)
+		data.move_weights[id] = 10
+		if id in INTERVAL:
+			data.repeat_weights[id] = 0
+		for card_id in move.action_ids:
+			data.action_limits[StringName(card_id)] = -1
+
+
+static func validate_entry(move: EnemyMoveDefinition, seen: Dictionary) -> String:
+	if move == null:
+		return "缺失招式"
+	if seen.has(move.move_id):
+		return "重复的招式 ID"
+	return move.validate()

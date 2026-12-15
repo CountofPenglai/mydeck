@@ -23,8 +23,6 @@ const FIXED_DECKS := {
 	&"kraken": {CardIds.ENEMY_KRAKEN_AREA: 2, CardIds.ENEMY_KRAKEN_STRANGLE: 2, CardIds.ENEMY_OMEN_MELEE: 1, CardIds.ENEMY_STRIKE_MELEE: 2, CardIds.MONSTER_HUNKER_HIDE: 1},
 	&"drowned_hunter": {CardIds.ENEMY_HUNTER_PULL: 3, CardIds.ENEMY_HUNTER_CUT: 2, CardIds.ENEMY_STRIKE_RANGED: 1, CardIds.ENEMY_PARRY: 1},
 	&"sunken_anchor": {CardIds.ENEMY_ANCHOR_GUARD: 2, CardIds.ENEMY_ANCHOR_SLAM: 3, CardIds.ENEMY_STRIKE_MELEE: 1, CardIds.ENEMY_PARRY: 1},
-	&"bandit_blade": {CardIds.ENEMY_CH1_CHARGE: 2, CardIds.ENEMY_PURSUING_SLASH: 2, CardIds.ENEMY_STRIKE_MELEE: 3, CardIds.ENEMY_PARRY: 1},
-	&"bandit_bow": {CardIds.ENEMY_RETREAT_SHOT: 2, CardIds.ENEMY_COVERING_SHOT: 2, CardIds.ENEMY_STRIKE_RANGED: 3, CardIds.ENEMY_PARRY: 1},
 	&"hungry_fish": {CardIds.MONSTER_SEWAGE_SPIT: 2, CardIds.ENEMY_HUNGRY_BITE: 2, CardIds.MONSTER_APPROACH_BITE: 3, CardIds.MONSTER_HUNKER_HIDE: 1},
 	&"harpoon_fish": {CardIds.ENEMY_HOOK_THRUST: 2, CardIds.ENEMY_STILL_WATER_HIDE: 2, CardIds.ENEMY_STRIKE_MELEE: 3, CardIds.MONSTER_SEWAGE_SPIT: 1},
 }
@@ -108,6 +106,7 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 	data.innate_base_damage = data.weapon_equipment.base_damage
 	data.innate_damage_type = data.weapon_equipment.damage_type
 	data.base_attack_range = data.weapon_equipment.attack_range
+	EnemyMoveCatalog.configure(data, 1)
 	data.deck_rule = create_deck_rule(archetype)
 	data.unique_card_ids = PackedStringArray(UNIQUE_CARDS.get(archetype, []))
 	data.ai_profile = EnemyTacticalCardCatalog.create_profile(int(spec.get("ai_profile", EnemyAIProfile.Preset.BALANCED)))
@@ -119,6 +118,9 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 		data.intent_scheme_ids.clear()
 		for definition in ChapterOneIntentSchemeCatalog.for_archetype(archetype):
 			data.intent_scheme_ids.append(String(definition.scheme_id))
+	if not data.moves.is_empty():
+		data.intent_scheme_ids.clear()
+		data.behavior_pool.clear()
 	data.distance_style = "ranged" if archetype in RANGED_INTENTS else "melee"
 	data.intent_category_modifiers = CATEGORY_BIASES.get(archetype, {}).duplicate()
 	data.behavior = TacticalEnemyBehavior.new()
@@ -135,6 +137,8 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 
 ## 仅构建规则资源，不创建单位或加载立绘，供冒险阶段冻结真实牌组。
 static func create_deck_rule(archetype: StringName) -> EnemyDeckRule:
+	if not EnemyMoveCatalog.ids(1, archetype).is_empty():
+		return null
 	if FIXED_DECKS.has(archetype):
 		return _make_fixed_deck(archetype)
 	var spec := _get_spec(archetype)

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"bow_cover"
+label = "协同压制"
+description = "远程打击。目标与弩手的另一名友军相邻时伤害 +2。"
+action_ids = PackedStringArray("enemy_048")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+stand_after = false

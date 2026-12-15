@@ -27,6 +27,12 @@ const MAX_ACTIONS_PER_GROUP := 8
 @export var planned_manifest_fields: PackedStringArray = []
 @export var expected_decay_life: int = 0
 
+# 新招式复用公开步骤和行动完成记录。进度仅属于当前敌人的本次声明。
+var move: EnemyMoveDefinition
+var move_step := 0
+var move_paid := false
+var closing_started := false
+
 var primary_allocations: PackedInt32Array = []
 var execution_groups: Array[EnemyIntentExecutionGroup] = []
 var current_group_index: int = 0
@@ -176,6 +182,10 @@ func reduce_public_intent_budget(
 
 
 func clear() -> void:
+	move = null
+	move_step = 0
+	move_paid = false
+	closing_started = false
 	settled_combo_tags.clear()
 	declarations.clear()
 	fallback_declaration = null
@@ -318,6 +328,8 @@ func finish() -> void:
 
 
 func get_headline() -> String:
+	if move != null:
+		return move.label
 	if primary_intents.is_empty():
 		return "观望"
 	var labels := PackedStringArray()
@@ -331,10 +343,14 @@ func get_primary_slot_display(index: int) -> String:
 	return EnemyIntentPresentation.slot_text(rows[index]) if index >= 0 and index < primary_intents.size() else ""
 
 func get_fallback_display() -> String:
+	if move != null:
+		return ""
 	var rows := EnemyIntentPresentation.rows(self)
 	return EnemyIntentPresentation.slot_text(rows.back()) if not rows.is_empty() else "观望"
 
 func get_execution_display() -> String:
+	if move != null:
+		return get_headline() + "\n" + get_summary()
 	var primary_parts := PackedStringArray()
 	for index in range(primary_intents.size()):
 		primary_parts.append(get_primary_slot_display(index))
@@ -346,6 +362,8 @@ func get_compact_execution_display() -> String:
 	return EnemyIntentPresentation.compact(self)
 
 func get_summary() -> String:
+	if move != null:
+		return move.description + ("\n【收尾·驻足】" if move.stand_after else "")
 	var parts := PackedStringArray(["备 %s" % EnemyIntentCategory.get_label(fallback_intent)])
 	if not planned_manifest_fields.is_empty():
 		parts.append("显化 %s" % "、".join(planned_manifest_fields))

@@ -1,0 +1,102 @@
+extends RefCounted
+class_name EnemyMovePlanner
+
+## 只读评估与正式声明分离。只有 declare 推进随机序列并登记间隔，不依赖招式是否最终发动。
+static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecisionNode:
+	return BattlePlanningQueries.evaluate(c, func() -> EnemyDecisionNode:
+		var root := EnemyDecisionNode.new()
+		root.node_id = &"moves"
+		var state := u.enemy_state
+		var data := state.enemy_data
+		var costs := EnemyMovementCosts.new(c, u, true, true)
+		for move in data.moves:
+			var weight := int(data.move_weights.get(move.move_id, 0))
+			if state.last_move_id == move.move_id:
+				weight = int(data.repeat_weights.get(move.move_id, weight))
+			if weight <= 0 or not _can_declare(c, u, move):
+				continue
+			var targets := reachable(c, u, move, costs)
+			if not targets.is_empty():
+				weight += _bonus(c, u, move.move_id, targets)
+				root.children.append(EnemyDecisionNode.leaf(move.move_id, weight, {"move": move}))
+		return root)
+
+
+static func _can_declare(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition) -> bool:
+	var cost := 0
+	var uses := {}
+	for key in move.action_ids:
+		var id := StringName(key)
+		var card := CardRegistry.get_card(id)
+		if not EnemyMoveAuthority.available(u, id) or card == null or card.is_movement_blocked_for(u):
+			return false
+		var limit := int(u.enemy_state.enemy_data.action_limits[id])
+		uses[id] = int(uses.get(id, 0)) + 1
+		if limit >= 0 and int(u.enemy_state.action_uses.get(id, 0)) + int(uses[id]) > limit:
+			return false
+		cost += card.ap_cost
+	return cost <= u.get_max_ap(c.config)
+
+
+static func reachable(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, costs: EnemyMovementCosts) -> Array:
+	var total := u.get_max_ap(c.config)
+	var budget := total - EnemyMovePosition.reserve(c, u, move, total)
+	var card := CardRegistry.get_card(StringName(move.action_ids[0]))
+	var targets: Array = []
+	for cell in EnemyMovePosition.origins(c, u, move, budget, costs):
+		for option in EnemyMovePosition.options(c, u, card, cell):
+			var target: Variant = option.targets[0] if not option.targets.is_empty() else u
+			if not targets.has(target):
+				targets.append(target)
+	return targets
+
+
+static func _bonus(c: BattleController, u: BattleUnitState, id: StringName, targets: Array) -> int:
+	var bonus := 0
+	for target in targets:
+		match id:
+			&"blade_pursuit":
+				var ratio := EnemyTendencyRules.health_ratio(target)
+				bonus = maxi(bonus, 20 if ratio <= 0.25 else (10 if ratio <= 0.5 else 0))
+			&"blade_charge":
+				if c.map_data.get_distance(u.cell, target.cell) > u.get_attack_range():
+					return 10
+			&"bow_cover":
+				if BattleCombatConditions.has_adjacent_ally(c, u, target):
+					return 10
+			&"bow_retreat":
+				if EnemyTendencyRules.nearest_distance(c, u, u.cell) <= 2:
+					return 10
+	return bonus
+
+
+static func declare(c: BattleController, u: BattleUnitState, round_number: int) -> EnemyIntentPlan:
+	var chosen := EnemyDecisionTree.choose(candidates(c, u), {}, c.rng)
+	var move := chosen.payload.get("move") as EnemyMoveDefinition
+	if move == null:
+		move = EnemyMoveDefinition.new()
+		move.move_id = &"wander"
+		move.label = "游荡"
+		move.description = "本回合仅按战斗风格调整位置。"
+	var state := u.enemy_state
+	state.intent_serial += 1
+	state.last_move_id = move.move_id
+	var plan := EnemyIntentPlan.new()
+	var types := PackedInt32Array()
+	types.resize(move.action_ids.size())
+	types.fill(EnemyIntentCategory.Type.ATTACK)
+	plan.configure_scheme(types, move.base_caps, EnemyIntentCategory.Type.DEFEND, round_number, move.move_id)
+	plan.move = move
+	plan.fallback_declaration = null
+	for i in move.action_ids.size():
+		var step := plan.declarations[i]
+		step.mode = EnemyIntentDeclaration.Mode.CORE
+		step.planned_action_count = 1
+		step.declaration_serial = state.intent_serial
+		step.card_id = StringName(move.action_ids[i])
+		step.card_label = CardRegistry.get_card(step.card_id).card_name
+		step.inherit_slot = move.inherit_from[i]
+		if step.inherit_slot >= 0:
+			step.target_source = EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL
+			step.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
+	return plan

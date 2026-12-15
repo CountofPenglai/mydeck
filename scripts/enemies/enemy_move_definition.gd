@@ -1,0 +1,31 @@
+extends Resource
+class_name EnemyMoveDefinition
+
+## 一份公开招式可供多名敌人使用。资源只描述动作约束，不保存该场战斗的进度。
+@export var move_id: StringName
+@export var label: String
+@export_multiline var description: String
+@export var action_ids: PackedStringArray
+@export var base_caps: PackedInt32Array
+## -1 独立选目标，非负数指向前面实际发动的步骤（从 0 开始）。
+@export var inherit_from: PackedInt32Array
+@export var stand_after := false
+@export var allow_opening := true
+@export var warning_kind := EnemyIntentDeclaration.TargetKind.NONE
+
+
+func validate() -> String:
+	if move_id.is_empty() or label.is_empty() or action_ids.is_empty():
+		return "招式缺少标识、名称或步骤"
+	if base_caps.size() != action_ids.size() or inherit_from.size() != action_ids.size():
+		return "步骤、预算与目标来源的数量不符"
+	for i in action_ids.size():
+		var id := StringName(action_ids[i])
+		if not CardDefinitionIndex.PATHS.has(id) and not CardDefinitionIndex.DYNAMIC_IDS.has(id):
+			return "未注册的行动 " + action_ids[i]
+		var card := CardRegistry.get_card(id)
+		if card == null or base_caps[i] < card.ap_cost or base_caps[i] > 4:
+			return "行动超出基础预算 " + action_ids[i]
+		if inherit_from[i] < -1 or inherit_from[i] >= i:
+			return "目标来源必须是先前的步骤"
+	return ""

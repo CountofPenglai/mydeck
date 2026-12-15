@@ -1,10 +1,14 @@
 extends RefCounted
 class_name AdventureEnemySnapshot
 
-## 保存真实出场牌组，不在预览或重建场景时重新抽取。
+## 数组顺序对应出场位置。招式敌人冻结招式 ID，其余敌人暂时冻结牌组。
 static func generate(chapter: int, archetypes: Array, rng: RandomNumberGenerator) -> Array:
 	var result: Array = []
 	for archetype in archetypes:
+		var moves := EnemyMoveCatalog.ids(chapter, StringName(archetype))
+		if not moves.is_empty():
+			result.append({"archetype": str(archetype), "moves": Array(PackedStringArray(moves))})
+			continue
 		var rule := EnemyCatalogRouter.create_deck_rule(chapter, StringName(archetype))
 		if rule == null:
 			return []
@@ -18,6 +22,9 @@ static func restore(chapter: int, record: Dictionary) -> EnemyState:
 	if not validate([record.get("archetype")], [record], chapter):
 		return null
 	var enemy := EnemyCatalogRouter.create_enemy(chapter, StringName(record.get("archetype", "")), 0, null, false)
+	if enemy != null and record.has("moves"):
+		enemy.adventure_deck_locked = true
+		return enemy
 	if enemy == null or not record.get("cards") is Array:
 		return null
 	for value in record.cards:
@@ -41,6 +48,13 @@ static func validate(archetypes: Variant, records: Variant, chapter: int) -> boo
 	for i in range(records.size()):
 		var record: Variant = records[i]
 		if not record is Dictionary or not (archetypes[i] is String or archetypes[i] is StringName) or record.get("archetype") != archetypes[i]:
+			return false
+		var moves := EnemyMoveCatalog.ids(chapter, StringName(archetypes[i]))
+		if not moves.is_empty():
+			if record.has("cards") or not record.get("moves") is Array or record.moves != Array(PackedStringArray(moves)):
+				return false
+			continue
+		if record.has("moves"):
 			return false
 		var spec := ChapterTwoEnemyCatalog._get_spec(StringName(archetypes[i])) if chapter == 2 else ChapterOneEnemyCatalog._get_spec(StringName(archetypes[i]))
 		# 被动单位（如凯旋雕像）可以合法拥有空牌组；空快照也必须保持锁定。

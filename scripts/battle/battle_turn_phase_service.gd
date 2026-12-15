@@ -80,7 +80,7 @@ static func _after_start(controller: BattleController, unit: BattleUnitState) ->
 		Callable(controller, "_finish_turn_start_action"), [unit]).after_settlement())
 
 static func resolve_draw(controller: BattleController, unit: BattleUnitState) -> void:
-	if not unit.is_alive() or controller.current_unit != unit:
+	if unit.uses_enemy_moves() or not unit.is_alive() or controller.current_unit != unit:
 		return
 	controller.enqueue_effect(Callable(unit, "notify_draw_phase_before"), [{"controller": controller, "phase": "draw_phase_before", "draw_source": "draw_phase"}], 0, "抽牌前", null, 0.0)
 	controller.enqueue_effect(Callable(controller, "_resolve_draw_phase"), [unit], 0, "阶段抽牌", null, 0.0)

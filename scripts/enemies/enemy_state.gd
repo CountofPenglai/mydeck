@@ -24,6 +24,8 @@ var runtime_state: Dictionary = {}
 var behavior_state_id: StringName = &"normal"
 # 每次制定递增，供协作引用某次具体声明；不能用全局轮数替代不同敌人的行动版本。
 var intent_serial: int = 0
+var last_move_id: StringName
+var action_uses := {}
 var intent_plan := EnemyIntentPlan.new()
 var seen_card_ids: PackedStringArray = []
 const MAX_HEALTH_PER_STRENGTH := 3
@@ -36,7 +38,7 @@ func ensure_initialized(seed: int = -1, source_rng: RandomNumberGenerator = null
 	if current_health < 0:
 		current_health = get_max_health()
 
-	if deck.is_empty() and not adventure_deck_locked:
+	if enemy_data.moves.is_empty() and deck.is_empty() and not adventure_deck_locked:
 		generate_deck(seed, source_rng)
 	if intent_plan == null:
 		intent_plan = EnemyIntentPlan.new()
@@ -228,6 +230,8 @@ func remember_seen_card(card: CardData) -> void:
 func reset_battle_runtime() -> void:
 	behavior_state_id = &"normal"
 	intent_serial = 0
+	last_move_id = &""
+	action_uses.clear()
 	active_weapon_index = 0
 	runtime_state.clear()
 	seen_card_ids.clear()

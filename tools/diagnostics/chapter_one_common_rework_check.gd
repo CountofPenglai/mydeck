@@ -5,6 +5,9 @@ var failures := 0
 func _ready() -> void:
 	for archetype in [&"bandit_blade", &"bandit_bow", &"hungry_fish", &"harpoon_fish"]:
 		var enemy := ChapterOneEnemyCatalog.create_enemy(archetype, 81)
+		if archetype in [&"bandit_blade", &"bandit_bow"]:
+			_check(enemy.deck.is_empty() and enemy.enemy_data.moves.size() == 2 and enemy.enemy_data.intent_scheme_ids.is_empty(), "two moves and no deck " + archetype)
+			continue
 		var counts := {}
 		for card in enemy.deck:
 			counts[card.card_data.card_id] = int(counts.get(card.card_data.card_id, 0)) + card.count
@@ -43,6 +46,8 @@ func _test_damage_baselines() -> void:
 		target.set_hex_cell(Vector2i(4, 4), c.map_data)
 		c.enemy_units[1].set_hex_cell(Vector2i(5, 4), c.map_data)
 		var card := CardRegistry.get_card(row[1])
+		# 此处只测单张牌的伤害基线，隔离招式的前置步骤和次数权限。
+		u.enemy_state.enemy_data.moves.clear()
 		u.hand.assign([card])
 		var before := target.get_current_health()
 		_check(c.play_card(u, card, [target]), "damage case plays " + String(row[1]))

@@ -36,6 +36,13 @@ class_name EnemyData
 @export var behavior: EnemyBehavior
 @export var ai_profile: EnemyAIProfile
 
+@export_group("招式与行动权限")
+@export var moves: Array[EnemyMoveDefinition] = []
+@export var move_weights: Dictionary = {}
+@export var repeat_weights: Dictionary = {}
+## 缺失表示没有权限，-1 为不限次。每场使用次数放在 EnemyState 中。
+@export var action_limits: Dictionary = {}
+
 @export_group("Intent Configuration (provisional tuning)")
 # 标签决定偏好，行为池决定可枚举的行动；选项按稳定卡牌 key 配置，状态表按顺序匹配。
 @export var intent_tags: PackedStringArray = []

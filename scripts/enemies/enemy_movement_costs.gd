@@ -6,13 +6,13 @@ class_name EnemyMovementCosts
 # 不保存到意图计划、单位或静态缓存；开场移动必须创建新快照。
 var _ap_costs: Dictionary = {}
 
-func _init(controller: BattleController, unit: BattleUnitState, populate: bool = true) -> void:
+func _init(controller: BattleController, unit: BattleUnitState, populate: bool = true, next_turn: bool = false) -> void:
 	if populate:
-		include_settled_costs(unit, controller.config, controller._get_movement_path_costs(unit))
+		include_settled_costs(unit, controller.config, controller._get_movement_path_costs(unit), next_turn)
 
-func include_settled_costs(unit: BattleUnitState, config: BattleConfig, path_costs: Dictionary) -> void:
+func include_settled_costs(unit: BattleUnitState, config: BattleConfig, path_costs: Dictionary, next_turn: bool = false) -> void:
 	for cell in path_costs:
-		_ap_costs[cell] = unit.get_move_ap_cost(int(path_costs[cell]), config)
+		_ap_costs[cell] = unit.get_move_ap_cost(int(path_costs[cell]), config, true, next_turn)
 
 func reachable_cells(ap_budget: int) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []

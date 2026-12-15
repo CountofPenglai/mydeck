@@ -207,7 +207,10 @@ func _test_runtime_budget() -> void:
 func _test_catalog_configuration() -> void:
 	for state in [ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 9), ChapterTwoEnemyCatalog.create_enemy(&"gray_shield_guard", 9)]:
 		_check(not state.enemy_data.get("intent_tags").is_empty(), "enemy file declares tags")
-		_check(not state.enemy_data.get("behavior_pool").is_empty(), "enemy file declares behavior pool")
+		if state.enemy_data.archetype_id == &"bandit_bow":
+			_check(state.enemy_data.moves.size() == 2 and state.enemy_data.behavior_pool.is_empty(), "bow uses only configured moves")
+		else:
+			_check(not state.enemy_data.get("behavior_pool").is_empty(), "enemy file declares behavior pool")
 		for stack in state.deck:
 			_check(not StringName(stack.card_data.get("card_id")).is_empty(), "all generated enemy cards have stable keys")
 

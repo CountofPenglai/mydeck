@@ -18,6 +18,16 @@ static func complete_pending(unit: BattleUnitState) -> void:
 	if plan == null or plan.pending_declaration == null:
 		return
 	var declaration := plan.pending_declaration
+	if plan.move != null:
+		# 行动入栈成功仍可能在真正支付前失效。没有付款就不能为后续步骤提供目标。
+		plan.move_step += 1
+		if not plan.move_paid:
+			declaration.status = &"failed"
+			declaration.failure_reason = &"submission_failed"
+			plan.pending_action = null
+			plan.pending_declaration = null
+			return
+		plan.move_paid = false
 	declaration.completed_action_count += 1
 	if declaration.completed_action_count >= declaration.planned_action_count:
 		declaration.status = &"completed"

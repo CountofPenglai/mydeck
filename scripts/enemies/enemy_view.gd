@@ -70,6 +70,10 @@ func _show_empty_state() -> void:
 
 
 func _refresh_deck_summary(data: EnemyData) -> void:
+	if not data.moves.is_empty():
+		rule_summary_label.text = "按已公开的招式行动"
+		deck_summary_label.text = "常规招式 %d 种" % data.moves.size()
+		return
 	if data.deck_rule == null:
 		rule_summary_label.text = "卡组规则：未配置"
 	else:
@@ -88,6 +92,11 @@ func _refresh_deck_summary(data: EnemyData) -> void:
 func _refresh_deck_list() -> void:
 	_clear_deck_list()
 
+	for move in _enemy_state.enemy_data.moves:
+		var row := Label.new()
+		row.text = move.label + "　" + move.description + ("\n【收尾·驻足】" if move.stand_after else "")
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		deck_list.add_child(row)
 	for stack in _enemy_state.deck:
 		if stack == null:
 			continue

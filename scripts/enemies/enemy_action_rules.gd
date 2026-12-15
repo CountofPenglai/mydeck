@@ -8,7 +8,7 @@ static func current_cost(c: BattleController, u: BattleUnitState, action: EnemyI
 		return -1
 	match action.kind:
 		EnemyIntentAction.Kind.CARD:
-			if not u.hand.has(action.card):
+			if not u.hand.has(action.card) and not EnemyMoveAuthority.authorized(u, action.card, action.play_context):
 				return -1
 			var context := action.play_context.duplicate()
 			context["equipment_slot"] = action.card.resolve_equipment_slot(context.merged({"controller": c, "user": u, "card": action.card}, true))
