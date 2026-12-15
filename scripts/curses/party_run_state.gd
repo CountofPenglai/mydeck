@@ -15,6 +15,7 @@ var random_streams: RunRandomStreams
 @export var gold: int = 40
 @export var camp_points: int = 0
 @export var camp_supplies: int = 0
+@export var scrap: int = 0
 @export var card_removals_used: int = 0
 @export_range(1, 1000, 1) var enemy_health_percent: int = 100
 @export var run_complete: bool = false
@@ -39,6 +40,7 @@ func initialize_adventure(seed_value: int, heroes: Array[CharacterState], defini
 	gold = economy.starting_gold
 	camp_points = 0
 	camp_supplies = 0
+	scrap = 0
 	ritual_points = STARTING_RITUAL_POINTS
 	card_removals_used = 0
 	enemy_health_percent = 100

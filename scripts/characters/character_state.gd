@@ -206,7 +206,6 @@ func get_strength() -> int:
 func get_damage_bonus(context: Dictionary = {}) -> int:
 	var bonus := _get_attribute_damage_bonus(context)
 	bonus += flat_damage_bonus + adventure_damage_bonus + _get_equipment_damage_bonus()
-	bonus += _get_equipment_instance_damage_bonus(context)
 	var unit = context.get("unit")
 	if unit != null and unit.has_method("get_status_damage_bonus"):
 		bonus += unit.get_status_damage_bonus(context)
@@ -234,13 +233,21 @@ func get_equipment_instance_id(equipment: EquipmentData) -> String:
 	return ""
 
 
-func _get_equipment_instance_damage_bonus(context: Dictionary) -> int:
-	var equipment := context.get("equipment") as EquipmentData
-	var instance_id := get_equipment_instance_id(equipment)
-	if instance_id.is_empty():
-		return 0
-	var modifiers := equipment_adventure_modifiers.get(instance_id, {}) as Dictionary
-	return int(modifiers.get("damage_bonus", 0))
+## 仅在创建战斗副本时应用。每件同名武器独立复制，切换或换形时不再叠加。
+func prepare_battle_weapons() -> void:
+	weapon_equipment = _battle_weapon(str(equipment_instance_ids.get("weapon", "")), weapon_equipment)
+	reserve_weapon_equipment = _battle_weapon(str(equipment_instance_ids.get("reserve_weapon", "")), reserve_weapon_equipment)
+	for stack in inventory:
+		if stack.item_data is EquipmentData and (stack.item_data as EquipmentData).is_weapon():
+			var item := stack.item_data as EquipmentData
+			stack.item_data = _battle_weapon(stack.stack_id, item)
+
+
+func _battle_weapon(id: String, item: EquipmentData) -> EquipmentData:
+	if item == null:
+		return null
+	var panel := item.with_adventure_modifiers(equipment_adventure_modifiers.get(id, {}))
+	return item.duplicate(false) as EquipmentData if panel == item else panel
 
 
 func get_agility() -> int:

@@ -660,22 +660,18 @@ func _use_camp_activity(activity_id: String, hero_id: String) -> bool:
 			if bool(current_run.adventure_flags.get("tactical_rehearsal", false)) or not current_run.spend_camp_points(2):
 				return false
 			current_run.adventure_flags["tactical_rehearsal"] = true
-		"sharpen":
-			if hero == null or hero.character_data == null or hero.character_data.character_class != CardEnums.CardClass.WARRIOR \
-				or bool(current_run.adventure_flags.get("sharpen_%s" % hero.adventure_character_id, false)) \
-				or not current_run.spend_camp_points(3):
-				return false
-			var weapon_instance_id := hero.get_equipment_instance_id(hero.weapon_equipment)
-			if weapon_instance_id.is_empty():
-				current_run.add_camp_points(3, definition.get_economy().camp_point_cap)
-				return false
-			var modifiers := hero.equipment_adventure_modifiers.get(weapon_instance_id, {}) as Dictionary
-			modifiers["damage_bonus"] = int(modifiers.get("damage_bonus", 0)) + 1
-			hero.equipment_adventure_modifiers[weapon_instance_id] = modifiers
-			current_run.adventure_flags["sharpen_%s" % hero.adventure_character_id] = true
 		_:
 			return false
 	_save_and_emit("扎营活动已结算。")
+	return true
+
+
+func use_workbench(operation: StringName, instance_id: String = "") -> bool:
+	if not random_command_active:
+		return bool(AdventureRunCommand.execute(self, use_workbench.bind(operation, instance_id)))
+	if not _camp_is_available() or not AdventureSalvageService.perform(current_run, operation, instance_id):
+		return false
+	_save_and_emit("营地加工完成。剩余 %d 份废料。" % current_run.scrap)
 	return true
 
 

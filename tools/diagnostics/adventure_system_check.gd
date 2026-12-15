@@ -382,27 +382,25 @@ func _test_save_round_trip() -> void:
 			JSON.stringify(run.equipment_class_miss_streaks),
 		])
 		return
-	var legacy_backpack_weapon := load("res://resources/items/lion_greatsword.tres") as EquipmentData
-	if legacy_backpack_weapon == null:
-		_fail("ADVENTURE_DIAG: legacy inventory fixture is missing")
+	# 正常卸下后备战栏为空，原件和它的打磨记录进入背包。缺少装备却残留 ID 属于损坏。
+	var malformed := store._serialize_run(run)
+	malformed.party[0].erase("reserve_weapon")
+	if store._deserialize_run(malformed) != null:
+		_fail("ADVENTURE_DIAG: accepted a missing weapon with an occupied reserve ID")
 		return
-	var legacy_stack := InventoryStack.new()
-	legacy_stack.item_data = legacy_backpack_weapon
-	legacy_stack.count = 1
-	legacy_stack.stack_id = "diag_legacy_backpack_weapon"
-	run.party[0].inventory.append(legacy_stack)
-	var legacy_payload := store._serialize_run(run)
-	var legacy_hero_data := legacy_payload.get("party", [])[0] as Dictionary
-	legacy_hero_data.erase("reserve_weapon")
-	legacy_hero_data.erase("reserve_weapon_face")
-	var legacy_loaded := store._deserialize_run(legacy_payload)
-	if legacy_loaded == null or legacy_loaded.party.is_empty() \
-			or legacy_loaded.party[0].reserve_weapon_equipment != null \
-			or legacy_loaded.party[0].reserve_weapon_face != 0 \
-			or legacy_loaded.party[0].inventory.size() != 1 \
-			or legacy_loaded.party[0].inventory[0].item_data != legacy_backpack_weapon \
-			or legacy_loaded.party[0].inventory[0].stack_id != "diag_legacy_backpack_weapon":
-		_fail("ADVENTURE_DIAG: legacy save did not preserve an empty reserve slot and unchanged inventory")
+	var reserve := loaded.party[0].reserve_weapon_equipment
+	loaded.party[0].equipment_adventure_modifiers["diag_reserve_weapon"] = {"polished": true}
+	if not CharacterEquipmentModel.unequip_slot_to_inventory(loaded.party[0], "reserve_weapon").success:
+		_fail("ADVENTURE_DIAG: could not unequip reserve")
+		return
+	var empty_slot := store._deserialize_run(store._serialize_run(loaded))
+	if empty_slot == null or empty_slot.party[0].reserve_weapon_equipment != null \
+			or empty_slot.party[0].reserve_weapon_face != 0 \
+			or empty_slot.party[0].inventory.size() != 1 \
+			or empty_slot.party[0].inventory[0].item_data != reserve \
+			or empty_slot.party[0].inventory[0].stack_id != "diag_reserve_weapon" \
+			or empty_slot.party[0].equipment_adventure_modifiers.get("diag_reserve_weapon") != {"polished": true}:
+		_fail("ADVENTURE_DIAG: unequipped reserve or polish changed during round trip")
 		return
 	var clamped_payload := store._serialize_run(run)
 	var clamped_hero_data := clamped_payload.get("party", [])[0] as Dictionary
@@ -411,30 +409,7 @@ func _test_save_round_trip() -> void:
 	if clamped_loaded == null or clamped_loaded.party.is_empty() or clamped_loaded.party[0].reserve_weapon_face != 1:
 		_fail("ADVENTURE_DIAG: loaded reserve weapon face was not clamped")
 		return
-	var v3_heroes: Array[CharacterState] = []
-	for v3_path in paths:
-		var v3_template := load(v3_path) as CharacterState
-		if v3_template == null:
-			_fail("ADVENTURE_DIAG: missing v3 migration hero template %s" % v3_path)
-			return
-		var v3_hero := v3_template.duplicate(true) as CharacterState
-		v3_hero.adventure_source_path = v3_path
-		v3_hero.ensure_initialized()
-		v3_heroes.append(v3_hero)
-	var v3_run := PartyRunState.new()
-	v3_run.initialize_adventure(424242, v3_heroes, definition)
-	var v3_payload := store._serialize_run(v3_run)
-	var v3_inventory_payloads: Array = []
-	for v3_hero_data_value in v3_payload.get("party", []):
-		if not (v3_hero_data_value is Dictionary):
-			continue
-		var v3_hero_data := v3_hero_data_value as Dictionary
-		v3_inventory_payloads.append((v3_hero_data.get("inventory", []) as Array).duplicate(true))
-		for v3_inventory_value in v3_hero_data.get("inventory", []):
-			if v3_inventory_value is Dictionary \
-					and str((v3_inventory_value as Dictionary).get("id", "")) == "diag_legacy_backpack_weapon":
-				_fail("ADVENTURE_DIAG: v3 fixture inherited the legacy inventory mutation")
-				return
+	var v3_payload := store._serialize_run(run)
 	v3_payload["version"] = 3
 	v3_payload.erase("equipment_reward_drawn_paths")
 	v3_payload.erase("equipment_reward_offers")
@@ -684,11 +659,12 @@ func _test_adventure_instance_modifiers() -> void:
 	if weapon_id.is_empty():
 		_fail("ADVENTURE_DIAG: weapon instance id missing")
 		return
-	var before_bonus := hero.get_damage_bonus({"equipment": hero.get_active_weapon_equipment()})
-	hero.equipment_adventure_modifiers[weapon_id] = {"damage_bonus": 1}
-	var after_bonus := hero.get_damage_bonus({"equipment": hero.get_active_weapon_equipment()})
-	if after_bonus != before_bonus + 1:
-		_fail("ADVENTURE_DIAG: sharpen modifier did not stay on its equipment instance")
+	var before := hero.build_strike_profile_object()
+	hero.equipment_adventure_modifiers[weapon_id] = {"polished": true}
+	var preview := BattleController.new()._create_runtime_character_state(hero)
+	var after := preview.build_strike_profile_object()
+	if after.primary_base_damage != before.primary_base_damage + 1 or after.primary_damage_bonus != before.primary_damage_bonus:
+		_fail("ADVENTURE_DIAG: polish only raises weapon base damage")
 		return
 	if hero.deck.is_empty():
 		_fail("ADVENTURE_DIAG: druid deck missing")

@@ -214,6 +214,7 @@ func _serialize_run(run_state: PartyRunState) -> Dictionary:
 		"gold": run_state.gold,
 		"camp_points": run_state.camp_points,
 		"camp_supplies": run_state.camp_supplies,
+		"scrap": run_state.scrap,
 		"ritual_points": run_state.ritual_points,
 		"card_removals_used": run_state.card_removals_used,
 		"enemy_health_percent": run_state.enemy_health_percent,
@@ -250,6 +251,9 @@ func _deserialize_run(data: Dictionary) -> PartyRunState:
 	result.gold = int(data.get("gold", 40))
 	result.camp_points = int(data.get("camp_points", 0))
 	result.camp_supplies = int(data.get("camp_supplies", 0))
+	result.scrap = int(data.get("scrap", 0))
+	if result.scrap < 0:
+		return null
 	result.ritual_points = int(data.get("ritual_points", PartyRunState.STARTING_RITUAL_POINTS))
 	result.card_removals_used = int(data.get("card_removals_used", 0))
 	result.enemy_health_percent = clampi(int(data.get("enemy_health_percent", 100)), 1, 1000)

@@ -29,11 +29,20 @@ static func on_confirmed_death(controller: BattleController, target: BattleUnitS
 		return
 	var selected := candidates[controller.rng.randi_range(0, candidates.size() - 1)]
 	var weapon := metadata.get("strike_equipment") as EquipmentData
-	var doubled := weapon != null and weapon.resource_path == "res://resources/items/ranger_sacred_tree_pair.tres" and component == "weapon" and bool(metadata.get("strike", false))
+	var doubled := component == "weapon" and bool(metadata.get("strike", false)) and _doubles_drop(weapon)
 	var amount := ranger.ranger_state.add_element(selected, 2 if doubled else 1)
 	ranger.sync_ranger_element_inventory()
 	if amount > 0:
 		controller._emit_log("%s 获得%s元素 ×%d。" % [ranger.get_display_name(), BattleSurfaceState.label(selected), amount])
+
+## 打磨与战斗副本都可能没有资源路径，按打击当时武器的被动能力判断。
+static func _doubles_drop(weapon: EquipmentData) -> bool:
+	if weapon != null:
+		for effect in weapon.trigger_effects:
+			if effect is RangerPairedWeaponEffect and effect.weapon_kind == RangerPairedWeaponEffect.WeaponKind.SACRED_TREE:
+				return true
+	return false
+
 
 ## 同一次掉落只交给一人。优先击杀者，其次按队伍顺序找有空间的游侠。
 static func _party_ranger(controller: BattleController, source: BattleUnitState) -> BattleUnitState:

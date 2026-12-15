@@ -298,6 +298,7 @@ func _create_runtime_character_state(template: CharacterState) -> CharacterState
 
 	state.ensure_initialized()
 	state.reset_class_resources()
+	state.prepare_battle_weapons()
 	state.consumable_slots = template.consumable_slots.duplicate()
 	state.current_health = clampi(template.current_health, 0, state.get_max_health())
 	return state

@@ -222,3 +222,15 @@ func queue_trigger_effects(_context: Dictionary = {}) -> void:
 
 func activate_effect(_context: Dictionary = {}) -> bool:
 	return false
+
+
+## 冒险保存原始资源路径和实例记录。面板与战斗都从原件生成独立视图，副手不受打磨影响。
+func with_adventure_modifiers(modifiers: Dictionary) -> EquipmentData:
+	if not is_weapon() or not modifiers.get("polished", false):
+		return self
+	var result := duplicate(false) as EquipmentData
+	result.base_damage = base_damage + 1
+	if back_face != null:
+		result.back_face = back_face.duplicate(false) as EquipmentData
+		result.back_face.base_damage = back_face.base_damage + 1
+	return result

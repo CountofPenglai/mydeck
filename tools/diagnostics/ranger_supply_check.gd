@@ -29,7 +29,7 @@ func check_drops() -> void:
 	c.resolve_effect_queue()
 	check(ranger.ranger_state.get_element_total() == 1, "队友击杀掉落一份")
 	var damage := DamageContext.create(c, ranger, enemy, 1)
-	damage.metadata = {"strike": true, "equipment_slot": "weapon", "strike_equipment": load("res://resources/items/ranger_sacred_tree_pair.tres")}
+	damage.metadata = {"strike": true, "equipment_slot": "weapon", "strike_equipment": (load("res://resources/items/ranger_sacred_tree_pair.tres") as EquipmentData).with_adventure_modifiers({"polished": true})}
 	# 死亡确认只认致命打击记录的武器，即使此时角色已切换武器。
 	RangerKillRules.on_confirmed_death(c, enemy, {"source": ranger, "damage_context": damage})
 	check(ranger.ranger_state.get_element_total() == 3, "圣树近战双份相同元素")

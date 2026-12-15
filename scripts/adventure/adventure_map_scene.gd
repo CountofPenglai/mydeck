@@ -327,7 +327,7 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		_append_encounter_preview(lines, room)
 	elif room.room_type == AdventureEnums.RoomType.SHELTER:
 		lines.append("\n[color=#d7c797]扎营活动[/color]")
-		for activity_id in ["bandage", "tactics", "scout", "sharpen", "brew", "druid_infusion"]:
+		for activity_id in ["bandage", "tactics", "scout", "workbench", "brew", "druid_infusion"]:
 			lines.append("• %s" % _camp_activity_description(activity_id))
 		if room.camp_visit_closed:
 			lines.append("[color=#b9aa83]已离开，休整关闭。[/color]")
@@ -376,7 +376,7 @@ func _build_current_room_actions(room: AdventureRoomState) -> void:
 			_add_action("包扎选中角色 (2)", _camp_action.bind("bandage"), false, _camp_activity_description("bandage"))
 			_add_action("战术推演 (2)", _camp_action.bind("tactics"), false, _camp_activity_description("tactics"))
 			_add_action("侦察 (1)", _show_scout_picker, false, _camp_activity_description("scout"))
-			_add_action("战士：磨砺兵锋 (3)", _camp_action.bind("sharpen"), false, _camp_activity_description("sharpen"))
+			_add_action("战士 · 废料加工（%d）" % run_state.scrap, _show_workbench, AdventureSalvageService.warrior(run_state) == null, _camp_activity_description("workbench"))
 			_add_action("游侠：调制药水", _show_brewing, _first_hero_id_for_class(CardEnums.CardClass.RANGER).is_empty())
 			_add_action(
 				"德鲁伊：自然灌注 (3)",
@@ -847,6 +847,15 @@ func _discard_item(hero_id: String, stack_id: String) -> void:
 		_refresh_inventory_modal()
 
 
+func _show_workbench() -> void:
+	_open_modal(true)
+	modal_title.text = "废料加工"
+	_clear_children(modal_body)
+	var view := AdventureWorkbenchView.new()
+	modal_body.add_child(view)
+	view.configure(session)
+
+
 func _show_brewing() -> void:
 	_open_modal(true)
 	modal_title.text = "调制药水"
@@ -890,21 +899,19 @@ func _add_equip_button(row: HBoxContainer, hero: CharacterState, item_stack: Inv
 func _equipment_summary(equipment: EquipmentData, adventure_modifiers: Dictionary = {}) -> String:
 	if equipment == null:
 		return "空"
-	var adventure_bonus := int(adventure_modifiers.get("damage_bonus", 0))
+	equipment = equipment.with_adventure_modifiers(adventure_modifiers)
 	if equipment.is_weapon():
 		var weapon_summary := "%s · 基础伤害 %d · 范围 %d · %s" % [
 			equipment.item_name, equipment.base_damage, equipment.attack_range, equipment.get_damage_type_label(),
 		]
-		if adventure_bonus != 0:
-			weapon_summary += " · 冒险伤害 %+d" % adventure_bonus
+		if adventure_modifiers.get("polished", false):
+			weapon_summary += " · 已打磨"
 		return weapon_summary
 	var bonuses := PackedStringArray()
 	if equipment.damage_bonus != 0:
 		bonuses.append("伤害加值 %+d" % equipment.damage_bonus)
 	if equipment.damage_reduction != 0:
 		bonuses.append("伤害减免 %+d" % equipment.damage_reduction)
-	if adventure_bonus != 0:
-		bonuses.append("冒险伤害 %+d" % adventure_bonus)
 	var suffix := " · %s" % " · ".join(bonuses) if not bonuses.is_empty() else ""
 	return "%s%s" % [equipment.item_name, suffix]
 
@@ -917,9 +924,9 @@ func _inventory_item_summary(hero: CharacterState, item_stack: InventoryStack) -
 		return "%s%s\n%s" % [item.item_name, count_text, RulesTextFormatter.format_item(item)]
 	var modifier_text := ""
 	var modifiers := hero.equipment_adventure_modifiers.get(item_stack.stack_id, {}) as Dictionary
-	var adventure_bonus := int(modifiers.get("damage_bonus", 0))
-	if adventure_bonus != 0:
-		modifier_text = " · 冒险伤害 %+d" % adventure_bonus
+	equipment = equipment.with_adventure_modifiers(modifiers)
+	if modifiers.get("polished", false):
+		modifier_text = " · 已打磨"
 	return "%s%s\n%s%s" % [
 		equipment.item_name, count_text, RulesTextFormatter.format_equipment_summary(equipment), modifier_text,
 	]
@@ -997,10 +1004,10 @@ func _equipment_detail_text(
 	equipment: EquipmentData,
 	adventure_modifiers: Dictionary = {}
 ) -> String:
-	var lines := PackedStringArray([RulesTextFormatter.format_equipment(equipment)])
-	var adventure_bonus := int(adventure_modifiers.get("damage_bonus", 0))
-	if adventure_bonus != 0:
-		lines.append("\n本次冒险伤害加值 %+d" % adventure_bonus)
+	var panel := equipment.with_adventure_modifiers(adventure_modifiers)
+	var lines := PackedStringArray([RulesTextFormatter.format_equipment(panel)])
+	if adventure_modifiers.get("polished", false):
+		lines.append("已打磨，主手基础伤害已计入加值。")
 	return "\n".join(lines)
 
 
@@ -1017,6 +1024,11 @@ func _show_pending_state() -> void:
 		_show_simple_modal("战斗待处理", "遭遇已经锁定，继续后不会重新生成敌群。", "进入战斗", session.resume_pending_battle)
 	elif bool(run_state.adventure_flags.get("interfloor_camp", false)):
 		_show_simple_modal("层间营地", "队伍将在离开时休息并获得 4 点扎营点。", "进入下一层", _enter_next_floor)
+		if AdventureSalvageService.warrior(run_state) != null:
+			var bench := Button.new()
+			bench.text = "废料加工（%d）" % run_state.scrap
+			bench.pressed.connect(_show_workbench)
+			modal_body.add_child(bench)
 		if not _first_hero_id_for_class(CardEnums.CardClass.RANGER).is_empty():
 			var brew := Button.new()
 			brew.text = "调制药水"
@@ -1220,8 +1232,6 @@ func _append_encounter_preview(lines: PackedStringArray, room: AdventureRoomStat
 
 func _camp_action(activity_id: String) -> void:
 	var hero_id := run_state.party[0].adventure_character_id if not run_state.party.is_empty() else ""
-	if activity_id == "sharpen":
-		hero_id = _first_hero_id_for_class(CardEnums.CardClass.WARRIOR)
 	if not session.use_camp_activity(activity_id, hero_id):
 		_show_status("当前无法执行该扎营活动：请检查扎营点、次数限制与目标条件。")
 	_refresh()
@@ -1237,8 +1247,8 @@ func _camp_activity_description(activity_id: String) -> String:
 			return "战术推演（2）：全队下一场战斗起始手牌 +1。"
 		"scout":
 			return "侦察（1）：选择距离 3 内至多两个尚未揭示的图格。"
-		"sharpen":
-			return "磨砺兵锋（3）：战士当前武器在本次冒险永久获得 +1 伤害加值；每次冒险一次。"
+		"workbench":
+			return "废料加工（免费）　回收武器与饰品。3 废料整理物资，4 废料打磨一件武器。"
 		"brew":
 			return "调制药水：游侠消耗2份元素，将成品收入共享背包。"
 		"druid_infusion":
