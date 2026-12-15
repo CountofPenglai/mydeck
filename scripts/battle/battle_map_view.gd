@@ -518,24 +518,7 @@ func _movement_label_layout(font: Font) -> Array[Dictionary]:
 
 
 func _movement_label_occluders(font: Font) -> Array[Rect2]:
-	var occupied: Array[Rect2] = []
-	var viewport := Rect2(Vector2.ZERO, size)
-	for unit in controller.units:
-		if not unit.is_deployed or not unit.is_alive():
-			continue
-		var center := map_to_screen(unit.position)
-		var radius := _display_token_radius(unit) * view_zoom + 9.0
-		var rects: Array[Rect2] = [Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2), _unit_label_rect(unit, font).grow(3)]
-		for cell in unit.get_occupied_cells():
-			if cell != unit.cell:
-				rects.append(Rect2(map_to_screen(controller.map_data.cell_to_map(cell)) - Vector2(7, 7), Vector2(14, 14)))
-		var intent := _enemy_intent_presentation(unit, font)
-		if not intent.is_empty():
-			rects.append((intent.rect as Rect2).grow(3))
-		for rect in rects:
-			if viewport.intersects(rect):
-				occupied.append(rect)
-	return occupied
+	return BattleTokenLabels.new(self, font).occupied
 
 
 func _movement_label_size(font: Font, text: String) -> Vector2:
@@ -850,12 +833,21 @@ func _draw_screen_space_unit_labels() -> void:
 	if font == null:
 		return
 
-	for unit in controller.units:
-		if not unit.is_deployed or not unit.is_alive():
+	var layout := BattleTokenLabels.new(self, font)
+	for entry in layout.labels:
+		if not entry.shifted:
 			continue
-		_draw_unit_label(unit, font)
-		if unit.faction == BattleUnitState.Faction.ENEMY:
-			_draw_enemy_intent_badge(unit, font)
+		var origin: Vector2 = entry.origin
+		var rect: Rect2 = entry.rect
+		var end := origin.clamp(rect.position, rect.end)
+		var start := origin + origin.direction_to(end) * float(entry.radius)
+		draw_line(start, end, Color("141a1d"), 3.0, true)
+		draw_line(start, end, Color("ebd9a3"), 1.0, true)
+	for entry in layout.labels:
+		if entry.intent.is_empty():
+			_draw_unit_label(entry.unit, font, entry.rect)
+		else:
+			_draw_enemy_intent_badge(entry.intent, font, entry.rect)
 
 
 func _enemy_intent_presentation(unit: BattleUnitState, font: Font) -> Dictionary:
@@ -878,11 +870,7 @@ func _enemy_intent_presentation(unit: BattleUnitState, font: Font) -> Dictionary
 	return {"text": text, "threat": threat, "rect": Rect2(center, panel_size)}
 
 
-func _draw_enemy_intent_badge(unit: BattleUnitState, font: Font) -> void:
-	var presentation := _enemy_intent_presentation(unit, font)
-	if presentation.is_empty():
-		return
-	var rect: Rect2 = presentation.rect
+func _draw_enemy_intent_badge(presentation: Dictionary, font: Font, rect: Rect2) -> void:
 	draw_rect(rect, Color(0.1, 0.12, 0.13, 0.94), true)
 	draw_rect(rect, Color(0.58, 0.43, 0.32, 0.85), false, 1.0)
 	if not presentation.threat.is_empty():
@@ -903,9 +891,8 @@ func _unit_label_rect(unit: BattleUnitState, font: Font) -> Rect2:
 	return Rect2(label_position - Vector2(panel_size.x * 0.5, 0.0), panel_size)
 
 
-func _draw_unit_label(unit: BattleUnitState, font: Font) -> void:
+func _draw_unit_label(unit: BattleUnitState, font: Font, panel_rect: Rect2) -> void:
 	var text := _unit_label_text(unit)
-	var panel_rect := _unit_label_rect(unit, font)
 	var hp_ratio := 0.0
 	if unit.get_max_health() > 0:
 		hp_ratio = clampf(float(unit.get_current_health()) / float(unit.get_max_health()), 0.0, 1.0)

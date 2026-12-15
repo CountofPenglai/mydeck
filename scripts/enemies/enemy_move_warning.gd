@@ -19,6 +19,13 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 		var selected: Variant = EnemyTargetSelectionService.select(c, u, targets)
 		if selected is BattleUnitState:
 			d.target_ids = PackedInt64Array([selected.unit_id])
+	elif d.card_id == CardIds.ENEMY_ANCHOR_SLAM:
+		var centers := EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, false))
+		var area := SunkenHuntCoordination.preview(c, u, centers)
+		if area.center != BattleHexGrid.INVALID_CELL:
+			d.target_cells = [area.center]
+			d.warning_origin = area.center
+			d.warning_cells = c.map_data.get_cells_in_range(area.center, 1)
 	elif d.card_id == CardIds.ENEMY_PHALANX_ECHO:
 		d.warning_origin = u.cell
 		d.warning_cells = PhalanxAttackEffect.rings(c.map_data, u.cell)

@@ -31,7 +31,12 @@ static func options(c: BattleController, u: BattleUnitState, card: CardData, ori
 
 static func opening_options(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, card: CardData, cell: Vector2i, d: EnemyIntentDeclaration = null) -> Array[Dictionary]:
 	var result := options(c, u, card, cell, d)
-	if move.move_id == &"harpoon_hide":
+	if move.move_id in [&"hunter_cut", &"hunter_net"]:
+		var projected := result.filter(func(choice): return SunkenHuntCoordination.permits(c, u, move.move_id, cell, choice.targets[0]))
+		# 切割只在制定时要求连招可行。执行时仍能出钩，第二步重验原目标。
+		if move.move_id == &"hunter_net" or d == null or not projected.is_empty():
+			return projected
+	elif move.move_id == &"harpoon_hide":
 		result = result.filter(func(choice): return FishMoveRules.can_hide(c, u, cell, choice.targets[0]))
 	elif move.move_id == &"fish_pounce":
 		result = result.filter(func(choice): return FishMoveRules.can_bite(c, u, cell, choice.targets[0]))
@@ -55,6 +60,8 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 			var score := -0.1 * c.map_data.get_distance(u.cell, cell) - 3.0 * EnemyOpeningMovementPlanner.landing_damage(c, u, cell)
 			if option.targets.size() == 1 and EnemyTargetSelectionService.is_hostile(u, option.targets[0]):
 				score += EnemyTargetSelectionService.score(c, u, option.targets[0])
+				if move.move_id == &"hunter_cut" and SunkenHuntCoordination.permits(c, u, move.move_id, cell, option.targets[0]):
+					score += 1000.0
 				if card.card_id == CardIds.MONSTER_SEWAGE_SPIT:
 					# 只以主目标定朝向，能够命中时不为多喷人或规避落点代价而额外走位。
 					score = EnemyTargetSelectionService.score(c, u, option.targets[0]) - 0.01 * c.map_data.get_distance(u.cell, cell)

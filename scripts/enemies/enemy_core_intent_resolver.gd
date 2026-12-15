@@ -51,7 +51,6 @@ static func resolve(controller: BattleController, unit: BattleUnitState, declara
 			action.provided_tags = rating.provided_tags.duplicate()
 			action.score = EnemyIntentPlanner._score_card_action(controller, unit, entry, rating, targets, declaration.category, combo_tags)
 			action.score += EnemyCardPositionRules.score(controller, unit, card, targets, choice.context, unit.cell)
-			action.score += SunkenHuntCoordination.action_score(controller, unit, action, unit.cell)
 			actions.append(action)
 	var selected := EnemyTargetSelectionService.select_action(controller, unit, actions)
 	return {"action": selected, "failure_reason": &"" if selected != null else (&"no_legal_target" if affordable else &"unpayable")}

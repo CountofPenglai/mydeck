@@ -118,6 +118,16 @@ func on_unit_moved(unit: BattleUnitState, from_cell: Vector2i, to_cell: Vector2i
 	return interrupted
 
 
+## AI 预判路径只查询绊索，不消耗陷阱。
+func crosses_hostile_tripwire(unit: BattleUnitState, from_cell: Vector2i, to_cell: Vector2i) -> bool:
+	for trap: BattleObjectState in controller.battle_objects:
+		if trap == null or not trap.is_active() or not trap.is_trap or trap.owner_faction == unit.faction:
+			continue
+		if trap.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP and _crosses_tripwire(from_cell, to_cell, trap):
+			return true
+	return false
+
+
 func _crosses_tripwire(from_cell: Vector2i, to_cell: Vector2i, trap: BattleObjectState) -> bool:
 	var start := controller.map_data.cell_to_map(from_cell)
 	var end := controller.map_data.cell_to_map(to_cell)

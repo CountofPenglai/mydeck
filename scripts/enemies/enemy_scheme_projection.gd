@@ -34,22 +34,4 @@ static func advance(c: BattleController, u: BattleUnitState, action: EnemyIntent
 		context.projected_target_cells = cells
 
 static func pull_endpoint(c: BattleController, target: BattleUnitState, origin: Vector2i, steps: int, moving_source: BattleUnitState = null) -> Vector2i:
-	var cell := target.cell
-	var path := c.map_data.get_line(cell, origin)
-	for i in range(1, mini(path.size(), steps + 1)):
-		var next: Vector2i = path[i]
-		var blocked := next == origin or not c.map_data.is_valid_cell(next)
-		for occupant in c.units:
-			if occupant == target or not occupant.is_alive() or not occupant.is_deployed:
-				continue
-			if occupant == moving_source and origin != moving_source.cell:
-				continue # 仅移除该单位旧身体，其余单位与物件仍检查。
-			blocked = blocked or occupant.get_occupied_cells().has(next)
-		var object := c.get_battle_object_at_cell(next)
-		blocked = blocked or (object != null and object.blocks_movement())
-		if blocked:
-			break
-		cell = next
-		if c.surface_state.stops_movement_on_entry(cell) and not target.is_flying() and not c.druid_element_rules.is_surface_protected(target):
-			break
-	return cell
+	return BattleForcedMovement.projected_pull(c, target, origin, steps, moving_source)

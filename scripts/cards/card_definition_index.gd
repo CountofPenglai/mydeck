@@ -8,6 +8,7 @@ const PATHS := {
 	CardIds.ENEMY_PHALANX_ECHO: "res://resources/cards/monster_cards/phalanx_echo.tres",
 	CardIds.ENEMY_KRAKEN_STRANGLE: "res://resources/cards/monster_cards/kraken_strangle.tres",
 	CardIds.ENEMY_KRAKEN_AREA: "res://resources/cards/monster_cards/kraken_area.tres",
+	CardIds.ENEMY_ANCHOR_SWEEP: "res://resources/cards/monster_cards/anchor_sweep.tres",
 	CardIds.ENEMY_ANCHOR_SLAM: "res://resources/cards/monster_cards/anchor_slam.tres",
 	CardIds.ENEMY_ANCHOR_GUARD: "res://resources/cards/monster_cards/anchor_guard.tres",
 	CardIds.ENEMY_HUNTER_CUT: "res://resources/cards/monster_cards/hunter_cut.tres",

@@ -1,126 +1,197 @@
 extends Node
 
+## 以实际声明和支付路径覆盖猎团合作，含玩家拆掉配合后的独立步骤。
 var failures := 0
+var behavior := TacticalEnemyBehavior.new()
+
 
 func _ready() -> void:
-	_test_flexible_followups()
-	_test_projected_pull_target()
-	var c := EnemyReworkFixture.create([&"drowned_hunter", &"sunken_anchor"])
-	var hunter := c.enemy_units[0]
-	var anchor := c.enemy_units[1]
-	_check(hunter.get_max_health() == 24 and anchor.get_max_health() == 42 and anchor.get_strength() == 6, "elite stats")
-	_check(anchor.enemy_state.enemy_data.intent_scheme_ids == PackedStringArray(["anchor_slam_followup"]), "anchor has only slam plus any-card scheme")
-	_check(ChapterOneIntentSchemeCatalog.find(&"anchor_slam") == null, "independent slam scheme removed")
-	_check(hunter.get_attack_range() == 4 and hunter.get_attack_range("weapon") == 1, "dual weapon default ranged")
-	_check(SunkenHuntCoordination.declaration_order(c.enemy_units)[0] == anchor, "anchor declares first")
-	var slam := CardRegistry.get_card(CardIds.ENEMY_ANCHOR_SLAM)
-	anchor.hand.assign([slam, CardRegistry.get_card(CardIds.ENEMY_ANCHOR_GUARD)])
-	var proof := EnemySpecialSchemeProof.prove(c, anchor, ChapterOneIntentSchemeCatalog.find(&"anchor_slam_followup"), 4)
-	_check(not proof.is_empty(), "three plus one scheme proves")
-	var p := EnemyIntentPlan.new()
-	p.configure_scheme([2, 3], [3, 1], 1, 1, &"anchor_slam_followup")
-	if not proof.is_empty():
-		p.declarations.assign(proof.declarations)
-		anchor.enemy_state.intent_plan = p
-		_check(not SunkenHuntCoordination.get_pending_area(c, hunter).is_empty(), "public pending area visible")
-		var center: Vector2i = p.declarations[0].target_cells[0]
-		_check(SunkenHuntCoordination.score_pull_endpoint(c, hunter, c.player_units[0], center) >= 1000, "area cooperation dominates cut")
-		p.declarations[0].status = &"completed"
-		_check(SunkenHuntCoordination.get_pending_area(c, hunter).is_empty(), "settled area is not reused")
-	c.current_unit = anchor
-	anchor.current_ap = 4
-	_check(c.play_card(anchor, slam, [Vector2i(2, 5)]), "empty slam can resolve")
-	_check(anchor.current_ap == 1, "slam pays three AP")
-	for u in [hunter, anchor]:
-		var count := 0
-		var counts := {}
-		for stack in u.enemy_state.deck:
-			count += stack.count
-			counts[stack.card_data.card_id] = int(counts.get(stack.card_data.card_id, 0)) + stack.count
-		_check(count == 7 and not counts.has(CardIds.ENEMY_OMEN_MELEE) and not counts.has(CardIds.ENEMY_OMEN_RANGED), "hunt deck excludes both retired omens")
-		var core_id := CardIds.ENEMY_HUNTER_PULL if u == hunter else CardIds.ENEMY_ANCHOR_SLAM
-		var strike_id := CardIds.ENEMY_STRIKE_RANGED if u == hunter else CardIds.ENEMY_STRIKE_MELEE
-		_check(counts.get(core_id) == 3 and counts.get(strike_id) == 1, "three core cards replace one generic strike")
-	print("SUNKEN_HUNT: %s" % ("PASS" if failures == 0 else "FAIL"))
+	_test_guard()
+	_test_combo()
+	_test_slam()
+	_test_net()
+	_test_projection()
+	_test_slam_bonus()
+	print("SUNKEN_HUNT: %d failures" % failures)
 	get_tree().quit(failures)
 
-func _test_flexible_followups() -> void:
-	for id in [&"drowned_hunter", &"sunken_anchor"]:
-		var c := EnemyReworkFixture.create([id])
-		var u := c.enemy_units[0]
-		var core_id := CardIds.ENEMY_HUNTER_PULL if id == &"drowned_hunter" else CardIds.ENEMY_ANCHOR_SLAM
-		var scheme_id := &"hunter_pull_followup" if id == &"drowned_hunter" else &"anchor_slam_followup"
-		var definition := ChapterOneIntentSchemeCatalog.find(scheme_id)
-		var core := CardRegistry.get_card(core_id)
-		var parry := CardRegistry.get_card(CardIds.ENEMY_PARRY)
-		u.hand.assign([core, parry])
-		var before := c.rng.state
-		var proof := EnemySpecialSchemeProof.prove(c, u, definition, 4)
-		_check(not proof.is_empty(), "core plus generic defense proves without old partner card")
-		_check(c.rng.state == before and u.hand.size() == 2, "proof leaves random and hand unchanged")
-		if proof.is_empty():
-			continue
-		var p := EnemyIntentPlan.new()
-		p.configure_scheme([2, 3], [2, 2] if id == &"drowned_hunter" else [3, 1], -1, 1, scheme_id)
-		p.declarations.assign(proof.declarations)
-		u.enemy_state.intent_plan = p
-		_check(proof.actions[0].card == core and proof.actions[1].card == parry, "first step fixed and second step accepts nonattack")
-		_check(p.declarations[1].any_card and p.declarations[1].target_source == EnemyIntentDeclaration.TargetSource.EXECUTION, "any card chooses own target at execution")
-		_check(EnemyIntentPresentation.rows(p)[1].label == "任意牌", "public display says any card")
-		u.hand.erase(core)
-		var followup: EnemyIntentAction = EnemyBehaviorRules.resolve(c, u, p.declarations[1], definition.steps[1].budget).action
-		_check(followup != null and followup.card == parry, "defensive followup executes without inherited enemy target")
-		u.hand.assign([core])
-		_check(EnemySpecialSchemeProof.prove(c, u, definition, 4).is_empty(), "one core entity cannot fill both steps")
-		u.hand.assign([parry, CardRegistry.get_card(CardIds.ENEMY_PARRY)])
-		_check(EnemySpecialSchemeProof.prove(c, u, definition, 4).is_empty(), "missing specific card still prevents combo")
-		if id == &"sunken_anchor":
-			u.hand.assign([core, CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)])
-			_check(EnemySpecialSchemeProof.prove(c, u, definition, 4).is_empty(), "one AP followup cannot borrow slam budget for two AP card")
-			u.hand.assign([core])
-			var single_card_plan := EnemyIntentSchemePlanner.build(c, u, 1)
-			_check(single_card_plan.scheme_id.is_empty(), "slam alone cannot select a fixed scheme")
-			var options := EnemyGenericIntentRules.actions(c, u, p.declarations[1], 4, u.cell)
-			for action in options:
-				_check(action.card != core, "any card never bypasses area warning")
+
+func _fixture(two_players: bool = false) -> BattleController:
+	var c := EnemyReworkFixture.create([&"drowned_hunter", &"sunken_anchor"])
+	var h := c.enemy_units[0]
+	var a := c.enemy_units[1]
+	var t := c.player_units[0]
+	if two_players:
+		var other := c.player_units[1]
+		other.is_deployed = true
+		other.set_hex_cell(Vector2i(3, 6), c.map_data)
+		c.player_units.assign([t, other])
+		c.units.assign([a, h, t, other])
+	else:
+		c.player_units.assign([t])
+		c.units.assign([a, h, t])
+	a.set_hex_cell(Vector2i(4, 6), c.map_data)
+	h.set_hex_cell(Vector2i(2, 4), c.map_data)
+	t.set_hex_cell(Vector2i(5, 4), c.map_data)
+	return c
+
+
+func _choose(c: BattleController, u: BattleUnitState, id: StringName) -> void:
+	c.current_unit = u
+	var weights := u.enemy_state.enemy_data.move_weights
+	u.enemy_state.enemy_data.move_weights = {id: 10}
+	c._lock_enemy_intent(u)
+	u.enemy_state.enemy_data.move_weights = weights
+	_check(u.enemy_state.last_move_id == id, "declares " + id)
+
+
+func _step(c: BattleController, u: BattleUnitState) -> bool:
+	c.current_unit = u
+	return behavior.choose_action({"controller": c}, u).action_started
+
+
+func _weights(c: BattleController, u: BattleUnitState) -> Dictionary:
+	var before := c.rng.state
+	var result := {}
+	for node in EnemyMovePlanner.candidates(c, u).children:
+		result[node.node_id] = node.base_weight
+	_check(before == c.rng.state, "preview consumes no randomness")
+	return result
+
+
+func _test_guard() -> void:
+	var c := _fixture()
+	var h := c.enemy_units[0]
+	var a := c.enemy_units[1]
+	var t := c.player_units[0]
+	_check(h.get_max_health() == 24 and a.get_max_health() == 42 and a.get_strength() == 6, "elite stats")
+	_check(h.get_attack_range() == 4 and h.get_attack_range("weapon") == 1, "paired modes")
+	for u in c.enemy_units:
+		_check(u.uses_enemy_moves() and u.hand.is_empty() and u.enemy_state.deck.is_empty() and u.enemy_state.enemy_data.moves.size() == 3, "three moves without a deck")
+	t.set_hex_cell(Vector2i(5, 6), c.map_data)
+	var w := _weights(c, a)
+	_check(w.get(&"anchor_hold") == 10 and w.get(&"anchor_double") == 20, "one adjacent target")
+	a.enemy_state.last_move_id = &"anchor_double"
+	_check(_weights(c, a).get(&"anchor_double") == 10, "half after bonus")
+	_choose(c, a, &"anchor_hold")
+	_check(_weights(c, a).get(&"anchor_hold") == 5, "guard half")
+	var before := t.get_current_health()
+	_check(_step(c, a) and a.get_armor_stacks() == 5 and a.current_ap == 3, "guard 1 AP")
+	_check(_step(c, a) and a.current_ap == 2 and t.get_current_health() == before - 4, "sweep 1 AP and four damage")
+	c = _fixture()
+	a = c.enemy_units[1]
+	_choose(c, a, &"anchor_hold")
+	_check(_step(c, a) and _step(c, a) and a.current_ap == 2 and a.get_armor_stacks() == 5, "guard and sweep with no one adjacent")
+
+
+func _test_combo() -> void:
+	var c := _fixture()
+	var h := c.enemy_units[0]
+	var t := c.player_units[0]
+	var w := _weights(c, h)
+	_check(w.get(&"hunter_cut") == 20 and w.get(&"hunter_cover") == 10 and not w.has(&"hunter_net"), "only cut and cover")
+	_choose(c, h, &"hunter_cut")
+	t.gain_armor(20)
+	_check(_step(c, h) and t.cell == Vector2i(3, 4) and h.current_ap == 2, "pull even through armor")
+	_check(_step(c, h) and h.current_ap == 0 and h.enemy_state.action_uses.get(CardIds.ENEMY_HUNTER_CUT) == 1, "inherits and cuts")
+	c = _fixture()
+	h = c.enemy_units[0]
+	t = c.player_units[0]
+	_choose(c, h, &"hunter_cut")
+	_step(c, h)
+	t.set_hex_cell(Vector2i(6, 4), c.map_data)
+	_step(c, h)
+	_check(not h.enemy_state.action_uses.has(CardIds.ENEMY_HUNTER_CUT), "missed follow-up cannot retarget")
+	c = _fixture()
+	var a := c.enemy_units[1]
+	t = c.player_units[0]
+	t.set_hex_cell(Vector2i(5, 6), c.map_data)
+	_choose(c, a, &"anchor_double")
+	_check(_step(c, a) and _step(c, a) and a.current_ap == 0 and a.enemy_state.action_uses.get(CardIds.ENEMY_STRIKE_MELEE) == 2, "two separately paid swings")
+
+
+func _test_slam() -> void:
+	var c := _fixture()
+	var h := c.enemy_units[0]
+	var a := c.enemy_units[1]
+	var t := c.player_units[0]
+	_check(SunkenHuntCoordination.declaration_order(c.enemy_units)[0] == a, "anchor declares first")
+	_choose(c, a, &"anchor_slam")
+	var area := SunkenHuntCoordination.get_pending_area(c, h)
+	_check(not area.is_empty() and area.cells.has(t.cell), "aim at current target")
+	if area.is_empty():
+		return
+	_check(not _weights(c, a).has(&"anchor_slam"), "no immediate repeat")
+	t.set_hex_cell(Vector2i(10, 4), c.map_data)
+	var hp := t.get_current_health()
+	_check(EnemyIntentPresentation.area_warnings(c)[0].center == area.center, "announced area fixed")
+	_check(_step(c, a) and a.current_ap == 1 and t.get_current_health() == hp, "empty slam still costs three")
+	_check(SunkenHuntCoordination.get_pending_area(c, h).is_empty(), "no cooperation with resolved area")
+	_check(_step(c, a) and a.current_ap == 0 and a.get_armor_stacks() == 5, "independent guard")
+	_check(not _step(c, a) and a.cell == Vector2i(4, 6), "stand after slam")
+
+
+func _test_net() -> void:
+	var c := _fixture()
+	var h := c.enemy_units[0]
+	var a := c.enemy_units[1]
+	var t := c.player_units[0]
+	t.set_hex_cell(Vector2i(4, 4), c.map_data)
+	_choose(c, a, &"anchor_slam")
+	t.set_hex_cell(Vector2i(6, 4), c.map_data)
+	# 制定时按下一回合恢复的免费首格估计。不能走位时才只剩射击和入围。
+	h.first_step_available = false
+	var mobile := _weights(c, h)
+	_check(mobile.get(&"hunter_cut") == 20 and mobile.get(&"hunter_net") == 30 and mobile.get(&"hunter_cover") == 10, "one free step enables all three")
+	h.add_status(RangerRootedStatus.new())
+	var w := _weights(c, h)
+	_check(w.get(&"hunter_net") == 30 and w.get(&"hunter_cover") == 10 and not w.has(&"hunter_cut"), "four cells while rooted yields one-quarter shot")
+	_choose(c, h, &"hunter_net")
+	_check(_step(c, h) and t.cell == Vector2i(4, 4), "drag outsider into public area")
+	_check(_step(c, h) and h.get_armor_stacks() == 5 and h.current_ap == 1, "parry follows net")
+	_check(not _weights(c, h).has(&"hunter_net"), "inside target not an outsider")
+	c = _fixture()
+	h = c.enemy_units[0]
+	a = c.enemy_units[1]
+	t = c.player_units[0]
+	t.set_hex_cell(Vector2i(4, 4), c.map_data)
+	_choose(c, a, &"anchor_slam")
+	t.set_hex_cell(Vector2i(6, 4), c.map_data)
+	_choose(c, h, &"hunter_net")
+	a.set_current_health(0)
+	_check(_step(c, h) and not h.enemy_state.action_uses.has(CardIds.ENEMY_HUNTER_PULL) and h.get_armor_stacks() == 5, "partner gone, skip hook and keep independent parry")
+
+
+func _test_slam_bonus() -> void:
+	var c := _fixture()
+	var h := c.enemy_units[0]
+	var a := c.enemy_units[1]
+	var t := c.player_units[0]
+	# 猎手可将圈外目标送入中心附近，但不能把自己的站位提前平移。
+	t.set_hex_cell(Vector2i(6, 4), c.map_data)
+	var center := Vector2i(4, 4)
+	_check(SunkenHuntCoordination.preview(c, a, [center]).bonus == 10, "ally can pull outsider")
+	h.set_hex_cell(Vector2i(1, 4), c.map_data)
+	_check(SunkenHuntCoordination.preview(c, a, [center]).bonus == 0, "no credit for prospective hunter movement")
+	c = _fixture(true)
+	a = c.enemy_units[1]
+	c.enemy_units[0].set_current_health(0)
+	c.player_units[0].set_hex_cell(Vector2i(5, 6), c.map_data)
+	var weights := _weights(c, a)
+	_check(weights.get(&"anchor_hold") == 20 and weights.get(&"anchor_slam") == 20, "two adjacent opponents without a partner")
+
+
+func _test_projection() -> void:
+	var c := _fixture()
+	var h := c.enemy_units[0]
+	var t := c.player_units[0]
+	t.set_hex_cell(Vector2i(5, 3), c.map_data)
+	var predicted := BattleForcedMovement.projected_pull(c, t, h.cell, 2, h)
+	c.force_move_toward(t, h.cell, 2, h)
+	_check(t.cell == predicted, "off-axis pull matches real steps")
+
 
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("SUNKEN_HUNT: FAIL " + label)
-
-# 从移动后的起点预演牵引，必须保留真正能把目标拉入伙伴预警区的候选。
-func _test_projected_pull_target() -> void:
-	var c := EnemyReworkFixture.create([&"drowned_hunter", &"sunken_anchor"])
-	var hunter := c.enemy_units[0]
-	var anchor := c.enemy_units[1]
-	var a := c.player_units[0]
-	var b := c.player_units[1]
-	hunter.set_hex_cell(Vector2i(1, 4), c.map_data)
-	anchor.set_hex_cell(Vector2i(4, 6), c.map_data)
-	a.set_hex_cell(Vector2i(7, 4), c.map_data)
-	b.is_deployed = true
-	b.set_hex_cell(Vector2i(3, 4), c.map_data)
-	c.player_units.assign([a, b])
-	c.units.assign([hunter, anchor, a, b])
-	var p := EnemyIntentPlan.new()
-	p.configure_scheme([2, 3], [3, 1], 1, 1, &"anchor_slam_followup")
-	p.declarations.clear()
-	for step in ChapterOneIntentSchemeCatalog.find(&"anchor_slam_followup").steps:
-		p.declarations.append(EnemySpecialSchemeProof.declaration(step))
-	p.declarations[0].target_cells = [Vector2i(4, 4)]
-	anchor.enemy_state.intent_plan = p
-	var d := EnemySpecialSchemeProof.declaration(ChapterOneIntentSchemeCatalog.find(&"hunter_pull_followup").steps[0])
-	hunter.hand.assign([CardRegistry.get_card(CardIds.ENEMY_HUNTER_PULL)])
-	var before := [hunter.cell, hunter.current_ap, c.rng.state]
-	var actions := EnemyGenericIntentRules.actions(c, hunter, d, 2, Vector2i(5, 4))
-	var selected := EnemyTargetSelectionService.select_action(c, hunter, actions)
-	_check(selected != null and selected.targets[0] == b, "projected pull chooses target landing inside slam area")
-	_check(before == [hunter.cell, hunter.current_ap, c.rng.state], "projected target selection remains read-only")
-	# 没有协同加值的普通攻击，也必须按预演起点比较目标距离。
-	for action in actions:
-		action.card = null
-		action.kind = EnemyIntentAction.Kind.BASIC_ATTACK
-		action.evaluation_origin = Vector2i(6, 4)
-	selected = EnemyTargetSelectionService.select_action(c, hunter, actions)
-	_check(selected != null and selected.targets[0] == a, "ordinary attack target distance uses projected origin")

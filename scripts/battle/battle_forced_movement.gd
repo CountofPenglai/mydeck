@@ -7,12 +7,10 @@ static func start(c: BattleController, unit: BattleUnitState, reference: Vector2
 		return 0
 	if c.should_cancel_hostile_effect(source, unit, "强制移动"):
 		return 0
-	var direction := BattleHexGrid.direction_index(unit.cell, reference)
-	if direction < 0:
+	var direction := direction_to(unit.cell, reference, away)
+	if direction == Vector2i.ZERO:
 		return 0
-	if away:
-		direction = (direction + 3) % 6
-	var state := {"unit": unit, "source": source, "direction": BattleHexGrid.AXIAL_DIRECTIONS[direction], "remaining": steps, "moved": 0, "start": unit.cell, "bonus": collision_bonus}
+	var state := {"unit": unit, "source": source, "direction": direction, "remaining": steps, "moved": 0, "start": unit.cell, "bonus": collision_bonus}
 	var run := func(): _step(c, state)
 	if c.resolution_runner.action_active:
 		run.call()
@@ -21,12 +19,50 @@ static func start(c: BattleController, unit: BattleUnitState, reference: Vector2
 	return int(state.moved)
 
 
+## 牵引和击退只在起点选一次方向。斜线不会中途转弯追逐施力者。
+static func direction_to(cell: Vector2i, reference: Vector2i, away: bool) -> Vector2i:
+	var index := BattleHexGrid.direction_index(cell, reference)
+	if cell == reference or index < 0:
+		return Vector2i.ZERO
+	return BattleHexGrid.AXIAL_DIRECTIONS[(index + 3) % 6 if away else index]
+
+
+static func next_cell(cell: Vector2i, direction: Vector2i) -> Vector2i:
+	return BattleHexGrid.axial_to_offset(BattleHexGrid.offset_to_axial(cell) + direction)
+
+
+## 只投影路径，不提交伤害或触发器。可击碎的障碍会先被撞毁，正式执行时仍逐步重验。
+static func projected_pull(c: BattleController, target: BattleUnitState, origin: Vector2i, steps: int, source: BattleUnitState = null) -> Vector2i:
+	var cell := target.cell
+	var direction := direction_to(cell, origin, false)
+	for i in steps:
+		var next := next_cell(cell, direction)
+		if next == origin or not c.map_data.is_valid_cell(next):
+			break
+		var object := c.get_battle_object_at_cell(next)
+		if object != null and object.blocks_movement() and not object.can_be_damaged():
+			break
+		for occupant in c.units:
+			if occupant == target or not occupant.is_deployed or not occupant.can_receive_pending_effects():
+				continue
+			if occupant == source and origin != source.cell:
+				continue
+			if occupant.get_occupied_cells().has(next):
+				return cell
+		if c.trap_controller.crosses_hostile_tripwire(target, cell, next):
+			return next
+		cell = next
+		if c.surface_state.stops_movement_on_entry(cell) and not target.is_flying() and not c.druid_element_rules.is_surface_protected(target):
+			break
+	return cell
+
+
 static func _step(c: BattleController, state: Dictionary) -> void:
 	var unit: BattleUnitState = state.unit
 	if unit == null or not unit.is_alive() or not unit.is_deployed or int(state.remaining) <= 0:
 		_finish(c, state)
 		return
-	var next := BattleHexGrid.axial_to_offset(BattleHexGrid.offset_to_axial(unit.cell) + (state.direction as Vector2i))
+	var next := next_cell(unit.cell, state.direction)
 	var object := c.get_battle_object_at_cell(next)
 	if object != null and object.blocks_movement() and object.can_be_damaged():
 		c.apply_damage(state.source, unit, 4 + int(state.bonus), "碰撞", {"fixed_damage": true, "collision_damage": true})

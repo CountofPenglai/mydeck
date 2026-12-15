@@ -10,6 +10,8 @@ var failures := 0
 func _ready() -> void:
 	var c := EnemyReworkFixture.create([&"drowned_hunter"])
 	var u := c.enemy_units[0]
+	# 旧版预兆留作独立效果测试，正式猎手没有手牌或预兆权限。
+	u.enemy_state.enemy_data.moves.clear()
 	var target := c.player_units[0]
 	var pull := CardRegistry.get_card(CardIds.ENEMY_HUNTER_PULL)
 	var cut := CardRegistry.get_card(CardIds.ENEMY_HUNTER_CUT)

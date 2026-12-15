@@ -5,6 +5,7 @@ const ENEMY_PHALANX_HAMMER: StringName = &"enemy_061" # 铺轨重槌
 const ENEMY_PHALANX_ECHO: StringName = &"enemy_062" # 沉钟回响
 const ENEMY_KRAKEN_STRANGLE: StringName = &"enemy_059" # 绞杀
 const ENEMY_KRAKEN_AREA: StringName = &"enemy_058" # 腕潮拍落
+const ENEMY_ANCHOR_SWEEP: StringName = &"enemy_063" # 锚链横扫
 const ENEMY_ANCHOR_SLAM: StringName = &"enemy_057" # 沉锚轰落
 const ENEMY_ANCHOR_GUARD: StringName = &"enemy_056" # 锚定
 const ENEMY_HUNTER_CUT: StringName = &"enemy_055" # 近战切割

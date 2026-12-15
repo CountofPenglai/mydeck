@@ -92,16 +92,12 @@ func _test_partial_movement() -> void:
 	var target := c.player_units[0]
 	u.set_hex_cell(Vector2i(2, 4), c.map_data)
 	target.set_hex_cell(Vector2i(7, 4), c.map_data)
-	u.hand.assign([CardRegistry.get_card(CardIds.ENEMY_HUNTER_PULL), CardRegistry.get_card(CardIds.ENEMY_HUNTER_CUT)])
+	u.enemy_state.enemy_data.move_weights = {&"hunter_cut": 10}
+	target.set_hex_cell(Vector2i(5, 4), c.map_data)
+	c._lock_enemy_intent(u)
+	target.set_hex_cell(Vector2i(7, 4), c.map_data)
 	u.current_ap = 3
-	var plan := EnemyIntentPlan.new()
-	plan.configure_scheme([2, 2], [2, 2], -1, 1, &"hunter_pull_followup")
-	for step in ChapterOneIntentSchemeCatalog.find(&"hunter_pull_followup").steps:
-		plan.declarations.append(EnemySpecialSchemeProof.declaration(step))
-	# configure_scheme already installs generic declarations; replace them explicitly.
-	plan.declarations = plan.declarations.slice(plan.declarations.size() - 2)
-	u.enemy_state.intent_plan = plan
-	var move := EnemyOpeningMovementPlanner.choose(c, u, plan)
+	var move := EnemyMovePosition.opening(c, u, u.enemy_state.intent_plan.move)
 	_check(move != null and move.ap_cost <= 1 and c.map_data.get_distance(move.cell, target.cell) <= 4, "reduced AP still moves to execute first step")
 
 func _test_projected_pull() -> void:
@@ -114,7 +110,7 @@ func _test_projected_pull() -> void:
 	_check(EnemySchemeProjection.pull_endpoint(c, target, origin, 2, u) == Vector2i(3, 4), "projection vacates old hunter cell")
 	var object := BattleObjectState.create(99, BattleObjectDefinition.Kind.EXPLOSIVE_BARREL, u.cell)
 	c.battle_objects.append(object)
-	_check(EnemySchemeProjection.pull_endpoint(c, target, origin, 2, u) == target.cell, "vacated source still checks overlapping object")
+	_check(EnemySchemeProjection.pull_endpoint(c, target, origin, 2, u) == Vector2i(3, 4) and object.is_active(), "breakable obstacle allows follow-through without changing it during preview")
 
 func _test_pounce_weight() -> void:
 	var c := EnemyReworkFixture.create([&"hungry_fish"])

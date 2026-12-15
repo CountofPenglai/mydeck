@@ -3,13 +3,15 @@ class_name EnemyMoveCatalog
 
 ## 出场配置只保存稳定 ID。旧遭遇的牌组和招式配置互斥，重建不再洗牌或消耗敌人序列。
 const CHAPTER_ONE := {
+	&"sunken_anchor": [&"anchor_hold", &"anchor_double", &"anchor_slam"],
+	&"drowned_hunter": [&"hunter_cover", &"hunter_net", &"hunter_cut"],
 	&"phalanx": [&"phalanx_press", &"phalanx_hammer", &"phalanx_echo"],
 	&"hungry_fish": [&"fish_spray", &"fish_pounce"],
 	&"harpoon_fish": [&"harpoon_hide", &"harpoon_pursuit"],
 	&"bandit_blade": [&"blade_pursuit", &"blade_charge"],
 	&"bandit_bow": [&"bow_cover", &"bow_retreat"],
 }
-const INTERVAL := [&"phalanx_press", &"phalanx_hammer", &"phalanx_echo", &"blade_charge", &"bow_retreat", &"fish_pounce"]
+const INTERVAL := [&"anchor_slam", &"phalanx_press", &"phalanx_hammer", &"phalanx_echo", &"blade_charge", &"bow_retreat", &"fish_pounce"]
 
 
 static func ids(chapter: int, archetype: StringName) -> Array:
@@ -26,7 +28,7 @@ static func configure(data: EnemyData, chapter: int) -> void:
 			return
 		seen[id] = true
 		data.moves.append(move)
-		data.move_weights[id] = 10
+		data.move_weights[id] = 30 if id == &"hunter_net" else 10
 		if id in INTERVAL:
 			data.repeat_weights[id] = 0
 		for card_id in move.action_ids:

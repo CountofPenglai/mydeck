@@ -34,6 +34,8 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var damage := base_damage + u.get_damage_bonus({"controller": c, "damage_type": CardEnums.DamageType.STRENGTH, "card": card})
 	c.resolution_runner.begin_attack_scope()
 	for target in c.get_hostile_target_candidates(u):
+		if target is BattleUnitState and not target.is_deployed:
+			continue
 		if c.map_data.get_distance(center, target.cell) > 1:
 			continue
 		if target is BattleUnitState:
@@ -42,6 +44,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			c.apply_object_damage(u, target, damage, card.card_name, {"source_card": card, "attack": true})
 	# 原中心在攻击后代完成后重验，不另选位置补生。
 	c.resolution_runner.end_attack_scope()
-	c.enqueue_effect(func():
-		if spawn_arm and u.is_alive():
-			KrakenAbility.spawn_at(c, u, center), [], 0, "轰落：攻击后检查中心", context)
+	if spawn_arm:
+		c.enqueue_effect(func():
+			if u.is_alive():
+				KrakenAbility.spawn_at(c, u, center), [], 0, "轰落：攻击后检查中心", context)

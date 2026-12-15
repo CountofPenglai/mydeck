@@ -21,13 +21,11 @@ const MUTATION_CARDS := [
 const MONSTER_CARD_ART := "res://assets/art/cards/monster_card_basic.svg"
 const FIXED_DECKS := {
 	&"kraken": {CardIds.ENEMY_KRAKEN_AREA: 2, CardIds.ENEMY_KRAKEN_STRANGLE: 2, CardIds.ENEMY_OMEN_MELEE: 1, CardIds.ENEMY_STRIKE_MELEE: 2, CardIds.MONSTER_HUNKER_HIDE: 1},
-	&"drowned_hunter": {CardIds.ENEMY_HUNTER_PULL: 3, CardIds.ENEMY_HUNTER_CUT: 2, CardIds.ENEMY_STRIKE_RANGED: 1, CardIds.ENEMY_PARRY: 1},
-	&"sunken_anchor": {CardIds.ENEMY_ANCHOR_GUARD: 2, CardIds.ENEMY_ANCHOR_SLAM: 3, CardIds.ENEMY_STRIKE_MELEE: 1, CardIds.ENEMY_PARRY: 1},
 }
 const UNIQUE_CARDS := {
 	&"kraken": [CardIds.ENEMY_KRAKEN_AREA, CardIds.ENEMY_KRAKEN_STRANGLE],
 	&"drowned_hunter": [CardIds.ENEMY_HUNTER_PULL, CardIds.ENEMY_HUNTER_CUT],
-	&"sunken_anchor": [CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_ANCHOR_SLAM],
+	&"sunken_anchor": [CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_ANCHOR_SLAM, CardIds.ENEMY_ANCHOR_SWEEP],
 	&"bandit_blade": [CardIds.ENEMY_CH1_CHARGE, CardIds.ENEMY_PURSUING_SLASH],
 	&"bandit_bow": [CardIds.ENEMY_RETREAT_SHOT, CardIds.ENEMY_COVERING_SHOT],
 	&"hungry_fish": [CardIds.ENEMY_HUNGRY_BITE],
@@ -270,8 +268,8 @@ static func _load_enemy_art(archetype: StringName, art_kind: String) -> Texture2
 static func _get_spec(id: StringName) -> Dictionary:
 	var specs := {
 		&"phalanx": {"name": "法拉克斯", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 48, "strength": 6, "agility": 2, "intelligence": 0, "weapon": {"name": "沉钟", "damage": 6, "range": 1}, "trait": "每回合最多主动移动3格。点名随目标改变朝向，沉钟回响锁定地格。"},
-		&"drowned_hunter": {"name": "持钩猎手", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 18, "strength": 2, "agility": 7, "intelligence": 2, "weapon": {"name": "钩刃弩", "damage": 3, "range": 1}, "trait": "以远程钩索牵引猎物，再根据手牌追击或防御。优先把猎物送入伙伴已公开的重击区。备用意图使用远程组件。"},
-		&"sunken_anchor": {"name": "沉锚者", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 24, "strength": 6, "agility": 3, "intelligence": 2, "weapon": {"strike_motion": 1, "name": "沉湖重锚", "damage": 4, "range": 1}, "trait": "向提前公开的区域轰落重锚，再使用剩余预算打出任意合法牌。公开区域不随目标移动。"},
+		&"drowned_hunter": {"name": "持钩猎手", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 18, "strength": 2, "agility": 7, "intelligence": 2, "weapon": {"name": "钩刃弩", "damage": 3, "range": 1}, "trait": "用钩索将猎物拉近后切割，或拖入沉锚者已公开的轰落区。"},
+		&"sunken_anchor": {"name": "沉锚者", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 24, "strength": 6, "agility": 3, "intelligence": 2, "weapon": {"strike_motion": 1, "name": "沉湖重锚", "damage": 4, "range": 1}, "trait": "近身时连锤或横扫。轰落区提前公开，不随目标移动。"},
 		&"hungry_fish": {"name": "饥饿鱼人", "base_health": 9, "strength": 2, "agility": 4, "intelligence": 2, "weapon": {"name": "裂口爪", "damage": 3, "range": 2}, "art_index": 0, "trait": "出场时获得1层坚韧。最终死亡后，在自身格及周围一圈生成水域。"},
 		&"harpoon_fish": {"name": "鱼叉鱼人", "base_health": 13, "strength": 2, "agility": 5, "intelligence": 2, "weapon": {"strike_motion": 2, "name": "潮锈鱼叉", "damage": 4, "range": 2, "damage_type": CardEnums.DamageType.AGILITY}, "art_index": 2, "trait": "交替使用攻后潜伏和钩拽追击。"},
 		&"bandit_blade": {"name": "流寇刀手", "base_health": 9, "strength": 3, "agility": 7, "intelligence": 2, "weapon": {"name": "流寇弯刀", "damage": 3, "range": 1}, "basic": 6, "class_profile": CardEnums.CardClass.WARRIOR, "class_cards": [CardIds.ENEMY_CH1_SLAM, CardIds.ENEMY_CH1_CHARGE], "ai_profile": EnemyAIProfile.Preset.LOW_HEALTH_BERSERK, "art_index": 3, "trait": ""},

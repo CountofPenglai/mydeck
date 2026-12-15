@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"hunter_net"
+label = "拖网入围"
+description = "远程。以−2伤害打击圈外敌人，将其拉向轰落区至多2格。随后获得5点护甲。"
+action_ids = PackedStringArray("enemy_054", "enemy_045")
+base_caps = PackedInt32Array(2, 1)
+inherit_from = PackedInt32Array(-1, -1)

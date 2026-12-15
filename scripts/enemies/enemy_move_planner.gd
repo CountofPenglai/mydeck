@@ -18,6 +18,7 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 			var targets := reachable(c, u, move, costs)
 			if not targets.is_empty():
 				weight += _bonus(c, u, move.move_id, targets)
+				weight = SunkenHuntCoordination.adjust_weight(c, u, move.move_id, targets, weight)
 				root.children.append(EnemyDecisionNode.leaf(move.move_id, weight, {"move": move}))
 		return root)
 
@@ -98,7 +99,7 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 		step.declaration_serial = state.intent_serial
 		step.card_id = StringName(move.action_ids[i])
 		step.card_label = CardRegistry.get_card(step.card_id).card_name
-		if step.card_id == CardIds.ENEMY_STILL_WATER_HIDE:
+		if step.card_id in [CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY]:
 			step.category = EnemyIntentCategory.Type.DEFEND
 			plan.primary_intents[i] = step.category
 		step.inherit_slot = move.inherit_from[i]

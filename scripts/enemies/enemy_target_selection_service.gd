@@ -88,9 +88,7 @@ static func select_action(controller: BattleController, unit: BattleUnitState, a
 		# 移动预演必须从行动的假想起点计算牵引终点及距离；执行候选才使用真实位置。
 		var origin := action.evaluation_origin if action.evaluation_origin != BattleHexGrid.INVALID_CELL else unit.cell
 		var old_origin := old.evaluation_origin if old != null and old.evaluation_origin != BattleHexGrid.INVALID_CELL else unit.cell
-		var coordination := SunkenHuntCoordination.action_score(controller, unit, action, origin)
-		var old_coordination := SunkenHuntCoordination.action_score(controller, unit, old, old_origin) if old != null else -INF
-		if old == null or coordination > old_coordination or (coordination == old_coordination and (precedes(controller, unit, action.targets[0], old.targets[0], origin, old_origin) or (action.targets[0] == old.targets[0] and action.score > old.score))):
+		if old == null or precedes(controller, unit, action.targets[0], old.targets[0], origin, old_origin) or (action.targets[0] == old.targets[0] and action.score > old.score):
 			per_card[key] = action
 	for action in per_card.values():
 		candidates.append(action)

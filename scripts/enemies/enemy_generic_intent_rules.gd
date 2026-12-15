@@ -114,7 +114,6 @@ static func actions(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 			a.score = EnemyIntentPlanner._score_card_action(c, u, entry, rating, targets, d.category, tags)
 			a.score += EnemyCardRetentionRules.score_modifier(u, card, {"committed_step": d.mode == EnemyIntentDeclaration.Mode.CORE})
 			a.score += EnemyCardPositionRules.score(c, u, card, targets, choice.context, origin)
-			a.score += SunkenHuntCoordination.action_score(c, u, a, origin)
 			result.append(a)
 	if d.mode == EnemyIntentDeclaration.Mode.NORMAL and d.category in [2, 6] and pool.has("basic_attack") and c.config.basic_attack_ap_cost <= budget:
 		for target in c.get_hostile_target_candidates(u):
@@ -133,7 +132,6 @@ static func actions(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 			a.targets = [target]
 			a.ap_cost = c.config.basic_attack_ap_cost
 			a.score = 8.0 + u.get_attack()
-			a.score += SunkenHuntCoordination.action_score(c, u, a, origin)
 			result.append(a)
 	return result
 

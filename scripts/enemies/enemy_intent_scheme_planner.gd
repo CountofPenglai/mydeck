@@ -118,21 +118,7 @@ static func _build(c: BattleController, u: BattleUnitState, round_number: int) -
 	# 备用可接收退回的 AP，但不会重复预占主意图已经作为证据使用的牌。
 	var fallback_ctx := ctx.duplicate(true)
 	fallback_ctx.projected_ap = mini(2, total)
-	var fallback_candidates := candidates.duplicate()
-	if u.enemy_state.enemy_data.archetype_id == &"drowned_hunter":
-		fallback_candidates.clear()
-		var ranged := EnemyIntentDeclaration.new()
-		ranged.mode = EnemyIntentDeclaration.Mode.NORMAL
-		ranged.category = EnemyIntentCategory.Type.ATTACK
-		ranged.attack_mode = CardEnums.AttackMode.RANGED
-		ranged.planned_action_count = 8
-		fallback_candidates.append(ranged)
-	var fallback_choices := _choices(c, u, fallback_candidates, 2, fallback_ctx, occurrences)
-	if u.enemy_state.enemy_data.archetype_id == &"sunken_anchor":
-		for choice in fallback_choices:
-			if choice.declaration.category == EnemyIntentCategory.Type.DEFEND:
-				fallback_choices = [choice]
-				break
+	var fallback_choices := _choices(c, u, candidates.duplicate(), 2, fallback_ctx, occurrences)
 	var fallback := _select(c, fallback_choices)
 	var fallback_d: EnemyIntentDeclaration = fallback.get("declaration", EnemyIntentDeclaration.new())
 	var primary := PackedInt32Array()

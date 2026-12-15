@@ -79,15 +79,6 @@ static func _choose_special(c: BattleController, u: BattleUnitState, plan: Enemy
 	origins.append_array(movement.reachable_cells(u.current_ap))
 	for origin in origins:
 		var cost := 0 if origin == u.cell else movement.get_ap_cost(origin)
-		if definition.scheme_id == &"hunter_pull_followup" and not SunkenHuntCoordination.get_pending_area(c, u).is_empty():
-			var actions := EnemyGenericIntentRules.actions(c, u, plan.declarations[0], mini(definition.steps[0].budget, u.current_ap - cost), origin)
-			for action in actions:
-				var score := action.score - cost * 10.0 - landing_damage(c, u, origin) * 3.0
-				if score > best_score:
-					best_cell = origin
-					best_cost = cost
-					best_score = score
-			continue
 		var proof := EnemySpecialSchemeProof.prove(c, u, definition, u.current_ap - cost, movement, origin, plan.declarations)
 		# 回合中资源／手牌变化不应让可执行的前段也被放弃；只评估，不改公开声明。
 		var quality := EnemySpecialSchemeProof.partial_score(c, u, plan, u.current_ap - cost, origin) if proof.is_empty() else 100000.0 + float(proof.quality)
