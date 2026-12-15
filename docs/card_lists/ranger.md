@@ -4,7 +4,7 @@
 
 > 2026-11-20 已更新游侠的 11 张卡牌、配套武器和连击机制。[卡牌正文、武器与裁定](ranger_combat_rework.md)
 
-- 当前收录：25 张
+- 原稿 25 张，正式图鉴 23 张。标有「废案」的牌已于 2026-12-15 [下架](pending_rulings.md)，保留原文。
 - 初始卡组为险步突袭×5、衔尾射击×2、猎影穿行×1（共 8 张）。
 - “武器射程”表示实际射程还会受角色、装备、状态和地表效果影响。
 - 卡面说明使用资源的有效显示文本：优先 `card_text`，旧资源缺失时回退 `description`；`resolution_rules` 可在详情中单独查看。
@@ -39,7 +39,7 @@
 | 无缝追击 | 攻击 | 1 | 单体；武器射程 | 连击 | 连击：选择并弃置 2 张其他手牌。选择近战或远程组件进行 1 次武器打击。若以连击模式打出，本回合下一张手牌可以忽略自身连击条件并作为连击牌打出。 | [ranger_seamless_pursuit.tres](../../resources/cards/ranger_seamless_pursuit.tres) |
 | 猎场封锁 | 技能 | 2 | 指定空格；范围 3 | — | 在范围3内的1个空格放置1个【震荡陷阱】。 | [ranger_hunting_ground_lockdown.tres](../../resources/cards/ranger_hunting_ground_lockdown.tres) |
 | 透支灵感 | 技能 | 1 | 自身 | 连击 | 连击：本回合结束时弃置2张牌。抽3张牌。 | [ranger_overdrawn_inspiration.tres](../../resources/cards/ranger_overdrawn_inspiration.tres) |
-| 窃取预案 | 攻击 | 2 | 单体；武器射程 | — | 武器打击并检视目标手牌。匕首复制 1 张可复制牌加入手牌，本回合费用 -1 且打出后或回合结束时放逐；弩弃置目标 1 张手牌，然后抽 1 张。 | [ranger_steal_plan.tres](../../resources/cards/ranger_steal_plan.tres) |
+| 窃取预案（废案） | 攻击 | 2 | 单体；武器射程 | — | 武器打击并检视目标手牌。匕首复制 1 张可复制牌加入手牌，本回合费用 -1 且打出后或回合结束时放逐；弩弃置目标 1 张手牌，然后抽 1 张。 | [ranger_steal_plan.tres](../../resources/cards/ranger_steal_plan.tres) |
 | 绝处续弦 | 攻击 | 1 | 单体；武器射程 | 连击 | 连击：本牌是唯一手牌。进行 1 次武器打击，然后抽 3 张牌；若抽牌后你有其他手牌，结算完成后选择并弃置 1 张。 | [ranger_desperate_string.tres](../../resources/cards/ranger_desperate_string.tres) |
 | 藏锋再起 | 攻击 | 2 | 单体；武器射程 | 余势、连击、共享：战士/游侠 | 连击：弃置 1 张手牌。进行 1 次武器打击。余势：从弃牌堆放逐 1 张牌。该次武器打击获得 +2 伤害加值。 | [hidden_blade_again.tres](../../resources/cards/hidden_blade_again.tres) |
 
@@ -51,7 +51,7 @@
 | 双相猎影 | 附魔 | 2 | 自身 | — | 进入潜行，分别获得一次进攻续接和一次防御续接：主动攻击破隐或敌方行动被潜行抵消后，可各重新进入潜行一次。两次耗尽或下回合结束时弃置。 | [ranger_dual_phase_hunt.tres](../../resources/cards/ranger_dual_phase_hunt.tres) |
 | 异域爆瓶 | 攻击 | 2 | 指定范围；远程配件射程 | 投掷 | 投掷。选择远程配件射程内的1格。你可以消耗至多2种不同的库存基础元素，各1份。对中心格造成10加智力伤害加值的伤害，对相邻格造成6加智力伤害加值的伤害。每消耗1份元素，上述伤害均+2。若消耗了元素，依次向中心格施加这些元素，再将最终地表扩散至相邻格。 | [ranger_exotic_bottle.tres](../../resources/cards/ranger_exotic_bottle.tres) |
 | 无处不猎 | 攻击 | 1 | 单体；武器射程 | — | 武器打击。每场3次：本牌在弃牌堆且手牌变空，或在牌库且本回合打出第3张牌时，自动移回手牌。 | [ranger_no_place_to_hunt.tres](../../resources/cards/ranger_no_place_to_hunt.tres) |
-| 猎手三幕 | 附魔 | 2 | 单体；武器射程 | — | 附魔：你预选 1 名敌人与 1 种武器模式，并将本牌移入你的附魔区。你此后打出的第 1 张其他牌令目标随机弃置 1 张手牌；第 2 张使你在目标仍存活且位于所选武器范围内时自动打击目标；第 3 张使你进入潜行，然后将本牌移入弃牌堆。本牌最晚在本回合结束时移入弃牌堆。 | [ranger_hunter_three_acts.tres](../../resources/cards/ranger_hunter_three_acts.tres) |
+| 猎手三幕（废案） | 附魔 | 2 | 单体；武器射程 | — | 附魔：你预选 1 名敌人与 1 种武器模式，并将本牌移入你的附魔区。你此后打出的第 1 张其他牌令目标随机弃置 1 张手牌；第 2 张使你在目标仍存活且位于所选武器范围内时自动打击目标；第 3 张使你进入潜行，然后将本牌移入弃牌堆。本牌最晚在本回合结束时移入弃牌堆。 | [ranger_hunter_three_acts.tres](../../resources/cards/ranger_hunter_three_acts.tres) |
 | 终猎宣告 | 攻击 | 3 | 单体；武器射程 | — | 仅潜行时可用。选择武器组件进行1次破隐打击。匕首的破隐伤害倍率至少为3，未击杀目标时锁定匕首至你的下回合开始。弩的破隐伤害倍率至少为2，击杀目标后重新进入潜行。 | [ranger_final_hunt_declaration.tres](../../resources/cards/ranger_final_hunt_declaration.tres) |
 
 ## 传说

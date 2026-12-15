@@ -2,7 +2,9 @@
 
 初次记录：2026-10-07；本次汇总更新：2026-10-31。
 
-状态：克拉肯、沉湖猎团、险恶预兆及共享规则已实施，相关诊断与多智能体审查完成。数值仍需完整冒险试玩；不改变玩家牌池统计，未提交／推送。证据见[验收记录](../superpowers/reviews/2026-10-31-chapter-one-enemy-rework-verification.md)。
+2026-12-09 设计状态：沉湖猎团的新框架以[六套招式、协作与强化战规则](enemy_intent_moves.md#sunken-hunt-intents)为准。克拉肯暂列[保留废案](#kraken-archive)，暂停后续设计。原有设定、资源和实现留作存档。
+
+2026-10-31 实施记录：克拉肯、沉湖猎团、险恶预兆及共享规则已实施，相关诊断与多智能体审查完成。数值仍需完整冒险试玩；不改变玩家牌池统计，未提交／推送。证据见[验收记录](../superpowers/reviews/2026-10-31-chapter-one-enemy-rework-verification.md)。
 
 相关记录：[卡牌更新日志](CHANGELOG.md)、[意图系统更新](../superpowers/plans/2026-10-01-enemy-intent-state-update.md)、[意图方案设计](../superpowers/specs/2026-10-02-enemy-intent-schemes-design.md)、[通用意图与详情设计](../superpowers/specs/2026-10-04-generic-enemy-intents-and-inspection-design.md)。旧记录中的“沉湖猎团尚未定稿”由本文已确认部分补充；克拉肯旧 AP 倍率设计由第十一节替代，运行时代码已更新。未确认的配置见末节。
 
@@ -250,7 +252,11 @@
 - 统一先解析本次使用组件，再让目标预览、AI 判断、射程、伤害、视线和实际结算共享该结果。
 - 沉锚轰落是直接区域伤害而非武器打击；未标注为默认不限，但不因此改造成武器打击或套用武器射程。已确认它与克拉肯区域生腕牌均不检查远程视线，合法中心的公开区域不因墙体裁切。
 
+<a id="kraken-archive"></a>
+
 ## 11. 克拉肯重做：腕足与回收成长
+
+> 2026-12-09 暂列废案，保留以下完整设计及对应实现。
 
 ### 11.1 原机制与替换范围
 

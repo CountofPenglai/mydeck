@@ -1,6 +1,8 @@
 # 卡牌固定 ID 对照表
 
-ID 标识种类，所有副本/双面共享；不标识手牌实体。新增只追加，删除不复用；显示名和路径不参与规则判断。
+本表的 `card_id` 标识卡牌种类，同种牌的副本和双面牌的两个牌面共用。新增只追加，删除不复用。显示名和路径不参与规则判断。
+
+**2026-12-16 确认，待实现。** 每张冒险永久牌从获得时起另有独立的[实例 ID](../superpowers/plans/2026-12-15-two-chapter-update.md#instance-identity)。例如 5 张险步突袭共用一个 `card_id`，各有自己的实例 ID。图鉴按种类查询，神启和永久删牌按具体实例处理。
 
 ```gdscript
 var card := CardRegistry.get_card(CardIds.BATTLE_CHARGE)
