@@ -46,6 +46,35 @@ static func select(controller: BattleController, unit: BattleUnitState, legal_ta
 	return best
 
 
+## 显示通用仇恨，不读取当前招式或其锁定对象。只估算能否触及，不为单位预先选择走位路径。
+static func first_threat(c: BattleController, u: BattleUnitState) -> Variant:
+	if c == null or u == null or not u.is_alive() or u.enemy_state == null:
+		return null
+	var current := c.current_unit == u
+	var ap := u.current_ap if current else u.get_max_ap(c.config)
+	var steps := 0
+	if u.can_start_voluntary_movement():
+		steps = maxi(0, ap - 2) * u.get_move_distance_per_ap(c.config, 0, not current) + int(not current or u.first_step_available)
+		var limit := u.enemy_state.enemy_data.voluntary_step_limit
+		if limit >= 0:
+			steps = mini(steps, maxi(0, limit - (u.voluntary_steps if current else 0)))
+	var reach := u.get_attack_range()
+	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
+	var candidates: Array = []
+	var close: Array = []
+	for target in c.get_hostile_target_candidates(u):
+		if target is BattleUnitState and (not target.is_deployed or c.is_unit_concealed(target)):
+			continue
+		candidates.append(target)
+		var distance := c.map_data.get_distance(u.cell, target.cell)
+		if distance > steps + reach:
+			continue
+		if ranged and steps == 0 and not c.targeting.has_line_of_sight(u.cell, target.cell):
+			continue
+		close.append(target)
+	return select(c, u, candidates if close.is_empty() else close)
+
+
 static func select_action(controller: BattleController, unit: BattleUnitState, actions: Array[EnemyIntentAction]) -> EnemyIntentAction:
 	# 先为每张实体牌选敌对目标，再比较卡牌收益；友方／自身行动保留原有收益评分。
 	var per_card: Dictionary = {}

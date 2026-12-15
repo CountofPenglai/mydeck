@@ -3,12 +3,13 @@ class_name EnemyMoveCatalog
 
 ## 出场配置只保存稳定 ID。旧遭遇的牌组和招式配置互斥，重建不再洗牌或消耗敌人序列。
 const CHAPTER_ONE := {
+	&"phalanx": [&"phalanx_press", &"phalanx_hammer", &"phalanx_echo"],
 	&"hungry_fish": [&"fish_spray", &"fish_pounce"],
 	&"harpoon_fish": [&"harpoon_hide", &"harpoon_pursuit"],
 	&"bandit_blade": [&"blade_pursuit", &"blade_charge"],
 	&"bandit_bow": [&"bow_cover", &"bow_retreat"],
 }
-const INTERVAL := [&"blade_charge", &"bow_retreat", &"fish_pounce"]
+const INTERVAL := [&"phalanx_press", &"phalanx_hammer", &"phalanx_echo", &"blade_charge", &"bow_retreat", &"fish_pounce"]
 
 
 static func ids(chapter: int, archetype: StringName) -> Array:

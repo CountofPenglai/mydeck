@@ -13,6 +13,9 @@ enum TargetSource { EXECUTION, DECLARATION, PREVIOUS_ACTUAL }
 @export var target_kind: int = TargetKind.NONE
 @export var target_source: int = TargetSource.EXECUTION
 @export var inherit_slot: int = -1
+# 预警快照独立于卡牌选点。锁格保存整片地格，锁人只记 ID 并在读取时重算。
+var warning_cells: Array[Vector2i] = []
+var warning_origin := BattleHexGrid.INVALID_CELL
 var actual_target_ids: PackedInt64Array = []
 var actual_target_cells: Array[Vector2i] = []
 

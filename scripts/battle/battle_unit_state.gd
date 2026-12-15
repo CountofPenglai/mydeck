@@ -52,6 +52,7 @@ var pending_wolf_action_bonus := 0
 var reserved_weapon_action_bonuses: Dictionary = {}
 var active_attack_lifesteal_cards: Dictionary = {}
 var turn_serial: int = 0
+var voluntary_steps := 0
 var first_step_available := true
 var opening_hand_pending := false
 var stealth_expires_turn_serial := -1
@@ -91,6 +92,7 @@ func get_trap_limit() -> int:
 
 func setup_player(id: int, state: CharacterState, default_token_radius: float) -> void:
 	unit_id = id
+	voluntary_steps = 0
 	turn_order_index = id
 	faction = Faction.PLAYER
 	character_state = state
@@ -130,6 +132,7 @@ func setup_player(id: int, state: CharacterState, default_token_radius: float) -
 
 func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> void:
 	unit_id = id
+	voluntary_steps = 0
 	turn_order_index = id
 	faction = Faction.ENEMY
 	character_state = null
@@ -203,6 +206,7 @@ func draw_opening_hand(config: BattleConfig, rng: RandomNumberGenerator) -> void
 
 func start_turn(config: BattleConfig) -> void:
 	turn_serial += 1
+	voluntary_steps = 0
 	first_step_available = true
 	current_ap = get_max_ap(config)
 	druid_prepare_used = false
@@ -361,6 +365,7 @@ func is_warlock_adventurer() -> bool:
 
 func setup_curse_proxy(id: int, owner: BattleUnitState, display_name: String, max_health: int, hostile: bool, mirrors_damage: bool, depth: int) -> void:
 	unit_id = id
+	voluntary_steps = 0
 	turn_order_index = id
 	is_curse_proxy = true
 	curse_proxy_owner = owner
@@ -391,6 +396,8 @@ func leave_stealth() -> bool:
 	if not is_stealthed():
 		return false
 	stealth_expires_turn_serial = -1
+	if uses_enemy_moves():
+		EnemyMoveWarning.publish(battle_controller, self, enemy_state.intent_plan)
 	if is_ranger():
 		_notify_status_effects("on_ranger_stealth_ended", [], {
 			"controller": battle_controller, "unit": self,
@@ -1182,6 +1189,14 @@ func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0, n
 		distance = EnemyRuleDispatcher.modify_move_distance(self, distance)
 
 	return maxi(1, distance)
+
+
+## 限制实际主动行经的步数。地表的额外移动消耗、第一格免费均不改变所走步数。
+func permits_steps(steps: int, next_turn: bool = false) -> bool:
+	if enemy_state == null or enemy_state.enemy_data == null:
+		return true
+	var limit := enemy_state.enemy_data.voluntary_step_limit
+	return limit < 0 or (0 if next_turn else voluntary_steps) + steps <= limit
 
 
 func get_move_ap_cost(distance: int, config: BattleConfig, basic_movement: bool = true, next_turn: bool = false) -> int:

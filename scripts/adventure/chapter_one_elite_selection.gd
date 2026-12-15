@@ -5,6 +5,7 @@ class_name ChapterOneEliteSelection
 ## 即使剩余一个候选也消费一次，与意图树的单候选规则不同。
 const HISTORY_KEY := "chapter_one_last_entered_elite"
 const POOL := [
+	{"id": "phalanx_elite", "enemies": ["phalanx"]},
 	{"id": "sunken_hunt_elite", "enemies": ["drowned_hunter", "sunken_anchor"]},
 ]
 

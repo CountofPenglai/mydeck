@@ -109,14 +109,15 @@ func _test_cache_state_changes() -> void:
 		return
 	view.call("_ensure_movement_preview")
 	var initial: Dictionary = view.get("_move_preview_costs").duplicate()
+	_expect(initial.get(Vector2i(3, 2)) == 0 and initial.get(Vector2i(4, 2)) == 1, "first step free, second step paid before discount")
 	var discount := NextMoveApDiscountStatus.new()
 	c.current_unit.add_status(discount)
 	view.call("_ensure_movement_preview")
 	var discounted: Dictionary = view.get("_move_preview_costs").duplicate()
-	_expect(discounted.get(Vector2i(3, 2)) < initial.get(Vector2i(3, 2)), "status change refreshes cache without AP or position change")
+	_expect(discounted.get(Vector2i(4, 2)) < initial.get(Vector2i(4, 2)), "status change refreshes cache without AP or position change")
 	discount.discount_amount = 0
 	view.call("_ensure_movement_preview")
-	_expect(view.get("_move_preview_costs").get(Vector2i(3, 2)) == initial.get(Vector2i(3, 2)), "mutation inside an existing status invalidates cache")
+	_expect(view.get("_move_preview_costs").get(Vector2i(4, 2)) == initial.get(Vector2i(4, 2)), "mutation inside an existing status invalidates cache")
 	c.enemy_units[0].is_deployed = true
 	c.enemy_units[0].set_hex_cell(Vector2i(3, 2), c.map_data)
 	view.call("_ensure_movement_preview")
@@ -124,7 +125,7 @@ func _test_cache_state_changes() -> void:
 	c.enemy_units[0].is_deployed = false
 	c.surface_state.set_terrain(Vector2i(3, 2), BattleSurfaceState.Terrain.SHALLOW_WATER)
 	view.call("_ensure_movement_preview")
-	_expect(view.get("_move_preview_costs").get(Vector2i(3, 2)) == 2, "terrain change invalidates cache")
+	_expect(view.get("_move_preview_costs").get(Vector2i(3, 2)) == 1, "first step waives only one point of shallow water cost")
 	view.invalidate_preview_cache()
 	_expect((view.get("_move_preview_costs") as Dictionary).is_empty() and (view.get("_move_contour_layers") as Array).is_empty(), "mode cleanup clears contours and costs")
 	view.free()
@@ -137,11 +138,11 @@ func _test_terrain_stop_flight_and_equipment() -> void:
 	u.set_hex_cell(Vector2i(0, 0), c.map_data)
 	c.surface_state.create_advanced_surface(Vector2i(1, 0), BattleSurfaceState.Element.ICE, 1)
 	var costs := c.get_movement_ap_costs(u)
-	_expect(costs.get(Vector2i(1, 0), -1) == 1 and not costs.has(Vector2i(2, 0)), "stopping surface allows entry but prevents traversal")
+	_expect(costs.get(Vector2i(1, 0), -1) == 0 and not costs.has(Vector2i(2, 0)), "stopping surface allows entry but prevents traversal")
 	c.surface_state.clear()
 	c.surface_state.set_terrain(Vector2i(1, 0), BattleSurfaceState.Terrain.SHALLOW_WATER)
 	costs = c.get_movement_ap_costs(u)
-	_expect(costs.get(Vector2i(2, 0), -1) == 3, "cumulative route includes intermediate terrain surcharge")
+	_expect(costs.get(Vector2i(2, 0), -1) == 2, "cumulative route includes intermediate terrain surcharge")
 	c.enemy_units[0].is_deployed = true
 	c.enemy_units[0].set_hex_cell(Vector2i(1, 0), c.map_data)
 	_expect(not c.get_movement_ap_costs(u).has(Vector2i(2, 0)), "occupied corridor cannot invent a route")
@@ -156,9 +157,9 @@ func _test_terrain_stop_flight_and_equipment() -> void:
 	c.current_unit = druid
 	_expect(druid.is_flying(), "real eagle fixture flies")
 	costs = c.get_movement_ap_costs(druid)
-	_expect(not costs.has(Vector2i(1, 0)) and costs.get(Vector2i(2, 0), -1) == 2, "flight skips intermediate occupancy and terrain but not occupied landing")
+	_expect(not costs.has(Vector2i(1, 0)) and costs.get(Vector2i(2, 0), -1) == 1, "flight skips intermediate occupancy and terrain but not occupied landing")
 	var before := druid.current_ap
-	_expect(c.move_unit_to_cell(druid, Vector2i(2, 0)) and before - druid.current_ap == 2, "flight contour agrees with committed AP")
+	_expect(c.move_unit_to_cell(druid, Vector2i(2, 0)) and before - druid.current_ap == 1, "flight contour agrees with committed AP")
 
 	c = _fixture()
 	c.current_unit.is_deployed = false
@@ -178,13 +179,13 @@ func _test_terrain_stop_flight_and_equipment() -> void:
 	view.controller = c
 	var snapshot := ranger.snapshot_equipment_runtime_states()
 	view._ensure_movement_preview()
-	var bonus_cost: int = view._move_preview_costs.get(Vector2i(4, 2), -1)
+	var bonus_cost: int = view._move_preview_costs.get(Vector2i(5, 2), -1)
 	for _i in range(10):
 		_expect(not view._ensure_movement_preview(), "unchanged movement rules reuse search and geometry")
 	_expect(ranger.snapshot_equipment_runtime_states() == snapshot, "cache signature and frame preview preserve equipment one-shot state")
 	runtime.set_flag("next_move_bonus", false)
 	view._ensure_movement_preview()
-	_expect(view._move_preview_costs.get(Vector2i(4, 2), -1) == bonus_cost + 1, "mutable equipment runtime bonus invalidates cache")
+	_expect(view._move_preview_costs.get(Vector2i(5, 2), -1) == bonus_cost + 1, "mutable equipment runtime bonus invalidates cache")
 	view.view_zoom = 0.5
 	view.view_offset = Vector2(180, 20)
 	_expect(not view._ensure_movement_preview(), "camera change does not recompute path distribution")

@@ -16,6 +16,7 @@ class_name EnemyData
 @export var base_agility: int = 4
 @export var base_intelligence: int = 0
 @export_range(0, 12, 1) var base_attack_range: int = 1
+@export var voluntary_step_limit := -1
 @export var battle_token_radius: float = 24.0
 
 @export_group("Weapons")

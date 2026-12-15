@@ -250,8 +250,12 @@ func _draw() -> void:
 
 	terrain_renderer.set_view(size, view_offset, view_zoom)
 	_draw_full_bleed_background()
-	_draw_map_space()
+	var warnings: Array[Dictionary] = []
+	if controller.phase == BattleController.Phase.BATTLE:
+		warnings = EnemyIntentPresentation.area_warnings(controller)
+	_draw_map_space(warnings)
 	_draw_screen_space_units()
+	_draw_locked_targets(warnings)
 	_draw_battle_objects()
 	if effect_player != null:
 		effect_player.draw_effects(self)
@@ -259,7 +263,7 @@ func _draw() -> void:
 	_draw_movement_labels()
 
 
-func _draw_map_space() -> void:
+func _draw_map_space(warnings: Array[Dictionary]) -> void:
 	draw_set_transform_matrix(TerrainRenderer.ground_transform(view_offset, view_zoom))
 	_draw_background()
 	_draw_ground_effects()
@@ -267,7 +271,7 @@ func _draw_map_space() -> void:
 	_draw_element_markers()
 	_draw_static_zones()
 	_draw_template_structures()
-	_draw_enemy_area_warnings()
+	_draw_enemy_area_warnings(warnings)
 	_draw_target_preview()
 	_draw_units()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -748,17 +752,40 @@ func _draw_battle_objects() -> void:
 		draw_rect(Rect2(bar_rect.position, Vector2(width * battle_object.get_health_ratio(), 4.0)), Color(0.48, 0.73, 0.50))
 
 
-func _draw_enemy_area_warnings() -> void:
-	if controller.phase != BattleController.Phase.BATTLE:
-		return
-	for warning in EnemyIntentPresentation.area_warnings(controller):
-		for cell in warning.cells:
-			_draw_hex_cell(cell, Color(0.72, 0.31, 0.22, 0.12), Color(0.80, 0.39, 0.27, 0.75))
-		var center := controller.map_data.cell_to_map(warning.center)
-		# 十字与环形共同标出固定中心，避免只靠颜色表达威胁。
-		draw_arc(center, 10.0, 0, TAU, 20, Color(0.96, 0.69, 0.46), 2.0)
-		draw_line(center - Vector2(15, 0), center + Vector2(15, 0), Color(0.96, 0.69, 0.46), 2.0)
-		draw_line(center - Vector2(0, 15), center + Vector2(0, 15), Color(0.96, 0.69, 0.46), 2.0)
+func _draw_enemy_area_warnings(warnings: Array[Dictionary]) -> void:
+	# 固定区域先画实线，再叠黄色虚线。边界重合时，虚线间隙仍能看见红线。
+	for tracking in [false, true]:
+		for warning in warnings:
+			if warning.get("tracking", false) != tracking:
+				continue
+			var color := Color("ffda59") if tracking else Color("f2564b")
+			var cells: Array[Vector2i] = warning.cells
+			for cell in cells:
+				draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color(color, 0.14))
+			for edge in MovementContours.boundary_segments(controller.map_data, cells):
+				if tracking:
+					for i in range(1, edge.size()):
+						draw_dashed_line(edge[i - 1], edge[i], color, 2.5 / view_zoom, 6.0 / view_zoom)
+				else:
+					draw_polyline(edge, color, 3.0 / view_zoom, true)
+			if not tracking and cells.has(warning.center):
+				var center := controller.map_data.cell_to_map(warning.center)
+				draw_line(center - Vector2(12, 0), center + Vector2(12, 0), color, 2.0)
+				draw_line(center - Vector2(0, 12), center + Vector2(0, 12), color, 2.0)
+
+
+## 覆盖区在头像下，点名标记在头像上，两者共享同一次读取的公开预警。
+func _draw_locked_targets(warnings: Array[Dictionary]) -> void:
+	var gold := Color("ffda59")
+	for warning in warnings:
+		var target := warning.get("target") as BattleUnitState
+		if target == null:
+			continue
+		var center := map_to_screen(target.position)
+		var radius := _display_token_radius(target) * view_zoom + 4.0
+		draw_arc(center, radius, 0.0, TAU, 48, gold, 2.0, true)
+		var tip := center - Vector2(0, radius + 2)
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-6, -8), tip + Vector2(6, -8)]), gold)
 
 
 func _draw_units() -> void:
@@ -838,8 +865,17 @@ func _enemy_intent_presentation(unit: BattleUnitState, font: Font) -> Dictionary
 	while font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 118 and text.length() > 2:
 		text = text.left(text.length() - 2) + "…"
 	var panel_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 12) + Vector2(14.0, 7.0)
-	var center := map_to_screen(unit.position) + Vector2(_display_token_radius(unit) * view_zoom + 8.0, -panel_size.y * 0.5)
-	return {"text": text, "rect": Rect2(center, panel_size)}
+	var target: Variant = EnemyTargetSelectionService.first_threat(controller, unit)
+	var threat := ""
+	if target != null:
+		threat = "仇恨  " + str(target.get_display_name())
+		panel_size.x = maxf(panel_size.x, font.get_string_size(threat, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14)
+		panel_size.y += 16
+	var offset := _display_token_radius(unit) * view_zoom + 8.0
+	var center := map_to_screen(unit.position) + Vector2(offset, -panel_size.y * 0.5)
+	if center.x + panel_size.x > size.x:
+		center.x -= 2.0 * offset + panel_size.x
+	return {"text": text, "threat": threat, "rect": Rect2(center, panel_size)}
 
 
 func _draw_enemy_intent_badge(unit: BattleUnitState, font: Font) -> void:
@@ -849,18 +885,26 @@ func _draw_enemy_intent_badge(unit: BattleUnitState, font: Font) -> void:
 	var rect: Rect2 = presentation.rect
 	draw_rect(rect, Color(0.1, 0.12, 0.13, 0.94), true)
 	draw_rect(rect, Color(0.58, 0.43, 0.32, 0.85), false, 1.0)
-	draw_string(font, rect.position + Vector2(7.0, rect.size.y - 4.0), presentation.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Color(0.98, 0.89, 0.72, 1.0))
+	if not presentation.threat.is_empty():
+		draw_string(font, rect.position + Vector2(7, rect.size.y - 5), presentation.threat, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("a9d6ec"))
+	var first_line := rect.size.y - 4.0 - (16.0 if not presentation.threat.is_empty() else 0.0)
+	draw_string(font, rect.position + Vector2(7.0, first_line), presentation.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Color(0.98, 0.89, 0.72, 1.0))
+
+
+func _unit_label_text(unit: BattleUnitState) -> String:
+	var hp := "%d/%d" % [unit.get_current_health(), unit.get_max_health()]
+	return hp if unit.uses_enemy_moves() else hp + " · %d牌" % unit.hand.size()
 
 
 func _unit_label_rect(unit: BattleUnitState, font: Font) -> Rect2:
 	var label_position := map_to_screen(unit.position) + Vector2(0.0, _display_token_radius(unit) * view_zoom + 8.0)
-	var text := "%d/%d · %d牌" % [unit.get_current_health(), unit.get_max_health(), unit.hand.size()]
+	var text := _unit_label_text(unit)
 	var panel_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, 12) + Vector2(14.0, 8.0)
 	return Rect2(label_position - Vector2(panel_size.x * 0.5, 0.0), panel_size)
 
 
 func _draw_unit_label(unit: BattleUnitState, font: Font) -> void:
-	var text := "%d/%d · %d牌" % [unit.get_current_health(), unit.get_max_health(), unit.hand.size()]
+	var text := _unit_label_text(unit)
 	var panel_rect := _unit_label_rect(unit, font)
 	var hp_ratio := 0.0
 	if unit.get_max_health() > 0:

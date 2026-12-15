@@ -58,7 +58,13 @@ static func area_warnings(c: BattleController) -> Array[Dictionary]:
 		if unit.is_stealthed() or not unit.is_alive() or p == null or p.is_finished():
 			continue
 		for d in p.declarations:
-			if d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT or d.target_kind != EnemyIntentDeclaration.TargetKind.AREA or d.status not in [&"pending", &"executing"]:
+			if d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT or d.status not in [&"pending", &"executing"]:
+				continue
+			var warning := EnemyMoveWarning.cells(c, unit, d)
+			if not warning.is_empty():
+				result.append(warning)
+				continue
+			if d.target_kind != EnemyIntentDeclaration.TargetKind.AREA:
 				continue
 			for center in d.target_cells:
 				result.append({"owner": unit, "center": center, "cells": c.map_data.get_cells_in_range(center, 1), "label": d.card_label})

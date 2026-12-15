@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/phalanx_attack_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_slam.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+base_damage = 5
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_062"
+card_name = "沉钟回响"
+description = "锁定距本体2至3格的区域。对区域内所有敌人造成5点力量伤害。"
+card_text = "锁定距本体2至3格的区域。对区域内所有敌人造成5点力量伤害。"
+resolution_rules = "锁定原有地格，移动和仇恨变化不改变范围。区域为空仍发动。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+damage_type = 0
+target_type = 4
+override_range = true
+card_range = 3
+ap_cost = 3
+effect = SubResource("Effect")

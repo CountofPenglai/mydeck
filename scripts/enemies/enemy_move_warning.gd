@@ -1,0 +1,35 @@
+extends RefCounted
+class_name EnemyMoveWarning
+
+## 显式目标只在公开的一刻写入，界面刷新只读。潜行期间连目标本身也不提前锁定。
+static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan) -> void:
+	if c == null or plan == null or plan.move == null or u.is_stealthed() or plan.declarations.is_empty():
+		return
+	var d := plan.declarations[0]
+	if d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
+		return
+	var kind := plan.move.warning_kind
+	if kind == EnemyIntentDeclaration.TargetKind.NONE:
+		return
+	d.target_kind = kind
+	d.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
+	d.target_source = EnemyIntentDeclaration.TargetSource.DECLARATION
+	if kind == EnemyIntentDeclaration.TargetKind.UNIT:
+		var targets := EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true))
+		var selected: Variant = EnemyTargetSelectionService.select(c, u, targets)
+		if selected is BattleUnitState:
+			d.target_ids = PackedInt64Array([selected.unit_id])
+	elif d.card_id == CardIds.ENEMY_PHALANX_ECHO:
+		d.warning_origin = u.cell
+		d.warning_cells = PhalanxAttackEffect.rings(c.map_data, u.cell)
+
+
+static func cells(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration) -> Dictionary:
+	if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA and not d.warning_cells.is_empty():
+		return {"owner": u, "center": d.warning_origin, "cells": d.warning_cells.duplicate(), "label": d.card_label, "tracking": false}
+	if d.target_kind == EnemyIntentDeclaration.TargetKind.UNIT and d.card_id in [CardIds.ENEMY_PHALANX_PRESS, CardIds.ENEMY_PHALANX_HAMMER]:
+		for target in c.units:
+			if target.is_alive() and target.is_deployed and d.target_ids.has(target.unit_id):
+				var area := PhalanxAttackEffect.aimed(c.map_data, u.cell, target.cell, d.card_id)
+				return {"owner": u, "center": target.cell, "target": target, "cells": area, "label": d.card_label, "tracking": true}
+	return {}

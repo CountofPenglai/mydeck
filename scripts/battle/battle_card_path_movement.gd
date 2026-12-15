@@ -52,7 +52,7 @@ static func execute(controller: BattleController, unit: BattleUnitState, path: A
 
 
 static func is_path_valid(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i]) -> bool:
-	if controller == null or unit == null or path.is_empty() or path[0] != unit.cell \
+	if controller == null or unit == null or path.is_empty() or path[0] != unit.cell or not unit.permits_steps(path.size() - 1) \
 			or not BattlePathfinder.can_land(controller, unit, path.back()):
 		return false
 	for index in range(1, path.size()):
@@ -104,6 +104,7 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 	var previous := unit.cell
 	unit.set_hex_cell(path[end], c.map_data)
 	reveal_adjacent(c, unit)
+	unit.voluntary_steps += end - index + 1
 	result.steps += end - index + 1
 	state.index = end + 1
 	state.stopped = c.process_surface_entry(unit, unit.cell)

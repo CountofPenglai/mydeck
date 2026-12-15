@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/phalanx_attack_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_slam.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+base_damage = 6
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_060"
+card_name = "压舷"
+description = "点名1名敌人，朝其当前方向对正面相邻的连续3格造成6点力量伤害。"
+card_text = "点名1名敌人，朝其当前方向对正面相邻的连续3格造成6点力量伤害。"
+resolution_rules = "仅选择存活角色。点名后不改选，按出手时双方所在格确定朝向，未被实际覆盖的目标不受伤害。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+damage_type = 0
+target_type = 1
+override_range = true
+card_range = 1
+ap_cost = 2
+effect = SubResource("Effect")

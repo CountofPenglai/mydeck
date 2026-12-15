@@ -9,6 +9,15 @@ var _ap_costs: Dictionary = {}
 func _init(controller: BattleController, unit: BattleUnitState, populate: bool = true, next_turn: bool = false) -> void:
 	if populate:
 		include_settled_costs(unit, controller.config, controller._get_movement_path_costs(unit), next_turn)
+		if unit.enemy_state != null and unit.enemy_state.enemy_data.voluntary_step_limit >= 0:
+			for cell in _ap_costs.keys():
+				var distance := controller.map_data.get_distance(unit.cell, cell)
+				if not unit.permits_steps(distance, next_turn):
+					_ap_costs.erase(cell)
+					continue
+				var path := controller.get_movement_path(unit, cell)
+				if cell != unit.cell and (path.is_empty() or not unit.permits_steps(path.size() - 1, next_turn)):
+					_ap_costs.erase(cell)
 
 func include_settled_costs(unit: BattleUnitState, config: BattleConfig, path_costs: Dictionary, next_turn: bool = false) -> void:
 	for cell in path_costs:

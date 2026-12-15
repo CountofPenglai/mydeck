@@ -52,6 +52,8 @@ const INTENT_CONFIG := {
 	&"abyss_scale": [["aggressive", "finisher"], GENERIC_BEHAVIORS],
 }
 const ENEMY_ART := {
+	# 首版沿用现有占位图，战斗数值和招式独立。
+	&"phalanx": {"portrait": "res://assets/art/cards/sketches/anchor_slam.webp", "battle": "res://assets/art/battle_units/chapter_one/unclean_one_battle.png"},
 	&"hungry_fish": {"portrait": "res://assets/art/portraits/chapter_one/hungry_fish_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/hungry_fish_battle.png"},
 	&"harpoon_fish": {"portrait": "res://assets/art/portraits/chapter_one/harpoon_fish_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/harpoon_fish_battle.png"},
 	&"bandit_blade": {"portrait": "res://assets/art/portraits/chapter_one/bandit_blade_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/bandit_blade_battle.png"},
@@ -104,6 +106,8 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 	data.innate_base_damage = data.weapon_equipment.base_damage
 	data.innate_damage_type = data.weapon_equipment.damage_type
 	data.base_attack_range = data.weapon_equipment.attack_range
+	if archetype == &"phalanx":
+		data.voluntary_step_limit = 3
 	EnemyMoveCatalog.configure(data, 1)
 	data.deck_rule = create_deck_rule(archetype)
 	data.unique_card_ids = PackedStringArray(UNIQUE_CARDS.get(archetype, []))
@@ -265,6 +269,7 @@ static func _load_enemy_art(archetype: StringName, art_kind: String) -> Texture2
 
 static func _get_spec(id: StringName) -> Dictionary:
 	var specs := {
+		&"phalanx": {"name": "法拉克斯", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 48, "strength": 6, "agility": 2, "intelligence": 0, "weapon": {"name": "沉钟", "damage": 6, "range": 1}, "trait": "每回合最多主动移动3格。点名随目标改变朝向，沉钟回响锁定地格。"},
 		&"drowned_hunter": {"name": "持钩猎手", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 18, "strength": 2, "agility": 7, "intelligence": 2, "weapon": {"name": "钩刃弩", "damage": 3, "range": 1}, "trait": "以远程钩索牵引猎物，再根据手牌追击或防御。优先把猎物送入伙伴已公开的重击区。备用意图使用远程组件。"},
 		&"sunken_anchor": {"name": "沉锚者", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 24, "strength": 6, "agility": 3, "intelligence": 2, "weapon": {"strike_motion": 1, "name": "沉湖重锚", "damage": 4, "range": 1}, "trait": "向提前公开的区域轰落重锚，再使用剩余预算打出任意合法牌。公开区域不随目标移动。"},
 		&"hungry_fish": {"name": "饥饿鱼人", "base_health": 9, "strength": 2, "agility": 4, "intelligence": 2, "weapon": {"name": "裂口爪", "damage": 3, "range": 2}, "art_index": 0, "trait": "出场时获得1层坚韧。最终死亡后，在自身格及周围一圈生成水域。"},

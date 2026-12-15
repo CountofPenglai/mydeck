@@ -19,6 +19,9 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		stats.append({"label": "全队共有护甲", "value": str(u.get_shared_armor_stacks())})
 	var damage_type := weapon.damage_type if weapon != null else data.innate_damage_type
 	stats.append({"label": "伤害属性", "value": ["力量", "敏捷", "智力"][clampi(damage_type, 0, 2)]})
+	var threat: Variant = EnemyTargetSelectionService.first_threat(c, u)
+	if threat != null:
+		stats.append({"label": "第一仇恨", "value": threat.get_display_name()})
 	var tags := EnemyTendencyRules.tags(u)
 	var style := "倾向贴近并在武器有效范围内作战。" if EnemyTendencyRules.distance_style(u) == &"melee" else "倾向保持有效射程，减少无必要的贴身。"
 	if tags.has("aggressive"):
@@ -44,7 +47,7 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		var d := row.declaration as EnemyIntentDeclaration
 		if d != null and d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 			if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
-				row.target = "锁定区域 %s" % str(d.target_cells)
+				row.target = "锁定区域 · %d 格" % d.warning_cells.size() if not d.warning_cells.is_empty() else "锁定区域 %s" % str(d.target_cells)
 			else:
 				var names := PackedStringArray()
 				if c != null:

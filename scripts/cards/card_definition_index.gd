@@ -3,6 +3,9 @@ class_name CardDefinitionIndex
 
 # 加载位置不参与业务身份。新增/移动资源只维护此表及定义中的固定 ID。
 const PATHS := {
+	CardIds.ENEMY_PHALANX_PRESS: "res://resources/cards/monster_cards/phalanx_press.tres",
+	CardIds.ENEMY_PHALANX_HAMMER: "res://resources/cards/monster_cards/phalanx_hammer.tres",
+	CardIds.ENEMY_PHALANX_ECHO: "res://resources/cards/monster_cards/phalanx_echo.tres",
 	CardIds.ENEMY_KRAKEN_STRANGLE: "res://resources/cards/monster_cards/kraken_strangle.tres",
 	CardIds.ENEMY_KRAKEN_AREA: "res://resources/cards/monster_cards/kraken_area.tres",
 	CardIds.ENEMY_ANCHOR_SLAM: "res://resources/cards/monster_cards/anchor_slam.tres",

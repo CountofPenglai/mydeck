@@ -23,6 +23,8 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 
 
 static func _can_declare(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition) -> bool:
+	if move.move_id == &"phalanx_echo" and BattleHexLines.opponents(c, u, PhalanxAttackEffect.rings(c.map_data, u.cell)).is_empty():
+		return false
 	var cost := 0
 	var uses := {}
 	for key in move.action_ids:
@@ -103,4 +105,5 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 		if step.inherit_slot >= 0:
 			step.target_source = EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL
 			step.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
+	EnemyMoveWarning.publish(c, u, plan)
 	return plan

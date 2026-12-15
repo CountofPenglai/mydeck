@@ -63,12 +63,12 @@
 
 ### 2 · 敌人招式与流寇样例
 
-2026-12-16 两种流寇已使用独立招式资源和无手牌出招。编队按顺序保存招式 ID。声明间隔、游荡、开场预留费用、继承目标、独立选敌、支付后计次和驻足由 `enemy_move_cycle_check` 验证。未迁移敌人暂用原执行器。实时第一仇恨和点名、锁区的颜色预告另行接入。
+2026-12-16 两种流寇已使用独立招式资源和无手牌出招。编队按顺序保存招式 ID。声明间隔、游荡、开场预留费用、继承目标、独立选敌、支付后计次和驻足由 `enemy_move_cycle_check` 验证。未迁移敌人暂用原执行器。已接入实时第一仇恨，锁定单位用黄色虚线和头像标记，固定区域用红色实线。由 phalanx_check 和 enemy_warning_visual_check 验证。
 
 - [ ] 沿 `scripts/adventure/adventure_enemy_snapshot.gd`、`adventure_encounter_content.gd` 和 `adventure_battle_setup_service.gd` 更新出场记录、校验及还原。存编队位置、敌人类型、招式配置和已抽定的内容。移除已迁移敌人的随机牌组生成、洗抽和留牌。
 - [ ] 接入[独立招式资源](../../card_lists/enemy_intent_moves.md#move-resources)。用流寇刀手的「突进连斩」验证有序步骤、目标继承、基础预算和驻足。检查两个敌人共用同一招式时，各自的权重、可用条件和运行状态互不影响。检查重复招式 ID、缺失的行动引用和无效的步骤依赖。
 - [ ] 在 `scripts/enemies/enemy_intent_scheme_planner.gd`、`enemy_decision_tree.gd`、`enemy_intent_plan.gd` 分开候选评估、正式声明和执行记录。声明更新权重、招式版本、显式目标与预警。隐式参考目标只影响评分。执行时重新选普通目标，明示继承的后步保留目标关系。
-- [ ] 由 `scripts/enemies/enemy_target_selection_service.gd` 提供每名敌人的实时第一仇恨目标，`enemy_intent_presentation.gd` 分开提供已公开的锁定信息，`scripts/battle/battle_map_view.gd` 按规则绘制。锁定单位的范围技按原对象当前站位动态标黄，锁定区域用已声明的固定格标红。界面不修改意图或推进随机序列。
+- [x] 由 `scripts/enemies/enemy_target_selection_service.gd` 提供每名敌人的实时第一仇恨目标，`enemy_intent_presentation.gd` 分开提供已公开的锁定信息，`scripts/battle/battle_map_view.gd` 按规则绘制。锁定单位的范围技按原对象当前站位动态标黄，锁定区域用已声明的固定格标红。界面不修改意图或推进随机序列。
 - [ ] 扩展 `enemy_inspection_check` 和 `enemy_inspection_visual_check`。点名 A 后让 B 成为第一仇恨，仇恨提示转向 B，黄区仍随 A 移动。再换一种锁格招式，成员走出后红区不漂移。检查隐式选敌、潜行未揭示、交叠范围与行动结束清除。
 - [ ] 修改 `enemy_action_rules.gd`、`tactical_enemy_behavior.gd`、`enemy_intent_executor.gd` 与战斗出牌入口。动作按稳定 ID 取定义，校验来源权限、实际 AP、次数、目标和路径，再进既有行动栈。玩家按普通打出、余势等方式分别校验合法来源区。敌人不得临时塞牌来通过持牌校验。
 - [ ] 按[出牌与行动裁定](../../card_lists/pending_rulings.md#action-kinds)验证「突进连斩」。两张牌都发动时触发两次出牌，第二步 AP 不足或继承目标失效时只触发一次。第一张的派生效果与死亡检查完成后再推进。检查武器启动、基础移动与纯粹的反击不会误报出牌。
@@ -94,6 +94,8 @@
 ### 4 · 第一章
 
 2026-12-16 第一章全体敌人已接入回合末【得水】，移除鱼叉鱼人的踏水收益和两名祭司的旧光环。饥饿鱼人、鱼叉鱼人改用固定招式，喷吐共用六向直线范围。
+
+法拉克斯已接入第一章精英轮换，常规三招、三步上限和预警采用新规则。美术暂用现有素材，送葬钟声随强化战接入。
 
 - [ ] 复用流寇样例迁移饥饿鱼人、鱼叉鱼人。全章接入【得水】，移除重复的旧水域被动。先完成沉湖猎团配合与法拉克斯，再将法拉克斯加入 `scripts/adventure/chapter_one_elite_selection.gd` 的真实候选池。
 - [ ] 在 `scripts/enemies/chapter_one_enemy_catalog.gd` 将强怪池替换为三种鱼人配对。强化位置固定为两组冠军、另一组祭司。单独处理剑枪切换、引潮预警和护卫。复用冠军与护卫进入大湖主祭战。

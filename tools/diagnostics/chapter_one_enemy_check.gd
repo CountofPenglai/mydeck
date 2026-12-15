@@ -1,7 +1,7 @@
 extends Node
 
 const ARCHETYPES := [
-	&"hungry_fish", &"harpoon_fish", &"bandit_blade", &"bandit_bow", &"fish_priest",
+	&"hungry_fish", &"harpoon_fish", &"bandit_blade", &"bandit_bow", &"fish_priest", &"phalanx",
 	&"unclean_one", &"fish_champion", &"kraken", &"high_priest", &"abyss_scale",
 ]
 
