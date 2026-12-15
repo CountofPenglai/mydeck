@@ -96,9 +96,12 @@ func get_attack() -> int:
 
 func get_damage_bonus(context: Dictionary = {}) -> int:
 	var bonus := flat_damage_bonus
+	# 武器面板和直接伤害都走此入口，与角色共用同一套状态加值。
+	var unit := context.get("unit") as BattleUnitState
+	if unit != null:
+		bonus += unit.get_status_damage_bonus(context)
 	match _resolve_damage_type(context):
 		CardEnums.DamageType.AGILITY:
-			var unit := context.get("unit") as BattleUnitState
 			bonus += CharacterAttributeRules.get_damage_bonus(unit.get_agility() if unit != null else get_agility())
 		CardEnums.DamageType.INTELLIGENCE:
 			bonus += CharacterAttributeRules.get_damage_bonus(get_intelligence())

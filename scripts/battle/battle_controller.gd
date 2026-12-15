@@ -644,6 +644,7 @@ func _advance_after_turn_end_action(unit: BattleUnitState) -> void:
 	if unit != null:
 		unit.pending_turn_weapon_action_bonus = 0
 	if unit != null and unit.faction == BattleUnitState.Faction.ENEMY:
+		RiverBlessingStatus.settle(self, unit)
 		_lock_enemy_intent(unit)
 	if current_unit == unit:
 		turn_flow_state = TurnFlowState.IDLE

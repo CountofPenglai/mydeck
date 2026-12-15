@@ -42,6 +42,10 @@ func is_unit_target_allowed(context: Dictionary = {}, target: BattleUnitState = 
 	return target.faction != user.faction
 
 
+func validates_target_geometry(_context: Dictionary = {}) -> bool:
+	return kind in [Kind.APPROACH_BITE, Kind.SEWAGE_SPIT]
+
+
 func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log: bool = true) -> bool:
 	var controller := context.get("controller") as BattleController
 	var user := context.get("user") as BattleUnitState
@@ -59,6 +63,8 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log
 		return false
 	var card := context.get("card") as CardData
 	var allowed_range := card.get_effective_range(user, str(context.get("equipment_slot", ""))) if card != null else user.get_attack_range()
+	if kind == Kind.SEWAGE_SPIT:
+		return not BattleHexLines.through(controller.map_data, origin, target.cell, 3).is_empty()
 	if kind == Kind.APPROACH_BITE:
 		allowed_range += 1
 	return BattleTargetProjection.distance(controller, user, target, origin, context) <= allowed_range
@@ -69,6 +75,9 @@ func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Ar
 	var user := context.get("user") as BattleUnitState
 	if controller == null or user == null:
 		return super.get_target_declaration(context, targets)
+	if kind == Kind.SEWAGE_SPIT and targets.size() == 1 and targets[0] is BattleUnitState:
+		var area := BattleHexLines.through(controller.map_data, user.cell, targets[0].cell, 3)
+		return BattleHexLines.opponents(controller, user, area)
 	if kind == Kind.EXTRA_LIMBS:
 		return _get_even_segment_targets(controller, user, 3)
 	if kind == Kind.STAMPEDING_FEET:
@@ -119,7 +128,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		Kind.HUNKER_HIDE:
 			user.gain_armor(5, {"controller": controller, "source_card": card})
 		Kind.SEWAGE_SPIT:
-			_queue_damage_then_surface(controller, user, target, card, 2, BattleSurfaceState.Element.WATER, "污水喷吐", context)
+			_spray(controller, user, target, card, context)
 		Kind.SUBMERGE:
 			if targets.size() == 1 and targets[0] is Vector2i:
 				controller.apply_transfer_to_cell(user, targets[0], "潜泥")
@@ -166,6 +175,21 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 
 ## “然后”是正文步骤边界：伤害的全部派生与死亡检查结束后才铺设地表。
 ## 伤害为0或目标已死也不取消后一步，仍向目标所在格施加元素。
+func _spray(c: BattleController, u: BattleUnitState, target: BattleUnitState, card: CardData, context: Dictionary) -> void:
+	if target == null:
+		return
+	var area := BattleHexLines.through(c.map_data, u.cell, target.cell, 3)
+	var steps: Array[Callable] = []
+	for other in BattleHexLines.opponents(c, u, area):
+		steps.append(_deal_typed_damage.bind(c, u, other, card, 3, CardEnums.DamageType.INTELLIGENCE, "污水喷吐"))
+	# 先结算所有伤害，再逐格施水。空格也能成为下一步静水潜伏的合法落点。
+	for cell in area:
+		if c.map_data.is_valid_cell(cell):
+			steps.append(c.apply_base_surface_element.bind(cell, BattleSurfaceState.Element.WATER))
+	if not steps.is_empty():
+		c.resolution_runner.enqueue_inline_steps(steps, "污水喷吐", context)
+
+
 func _queue_damage_then_surface(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, base: int, element: int, label: String, context: Dictionary) -> void:
 	controller.resolution_runner.enqueue_inline_steps([
 		func(): _deal_typed_damage(controller, user, target, card, base, CardEnums.DamageType.INTELLIGENCE, label),

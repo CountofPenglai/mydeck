@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"fish_spray"
+label = "浸湿猎物"
+description = "沿直线喷吐，对3格内所有敌人造成3点智力伤害，随后向这些格施水。"
+action_ids = PackedStringArray("enemy_014")
+base_caps = PackedInt32Array(1)
+inherit_from = PackedInt32Array(-1)

@@ -1160,7 +1160,7 @@ func get_max_ap(config: BattleConfig) -> int:
 	return config.base_ap
 
 
-func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0) -> int:
+func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0, next_turn: bool = false) -> int:
 	var effective_agility := maxi(0, get_agility() + agility_modifier)
 	var distance := config.base_move_cells_per_ap
 	if config.agility_per_move_cell > 0:
@@ -1168,6 +1168,7 @@ func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0) -
 	var context := {
 		"config": config,
 		"agility_modifier": agility_modifier,
+		"next_turn": next_turn,
 		"effective_agility": effective_agility,
 	}
 	for status in statuses:
@@ -1188,7 +1189,7 @@ func get_move_ap_cost(distance: int, config: BattleConfig, basic_movement: bool 
 	var remaining := maxi(0, distance - int(basic_movement and (next_turn or first_step_available)))
 	if remaining == 0:
 		return 0
-	var move_per_ap := get_move_distance_per_ap(config)
+	var move_per_ap := get_move_distance_per_ap(config, 0, next_turn)
 	var bonus := get_next_move_distance_bonus({"config": config, "distance": distance})
 	var cost := maxi(1, ceili(float(remaining - bonus) / float(move_per_ap)))
 	var context := {

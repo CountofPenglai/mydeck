@@ -30,11 +30,7 @@ static func on_battle_started(controller: BattleController) -> void:
 static func on_turn_started(controller: BattleController, unit: BattleUnitState) -> void:
 	if controller == null or unit == null or not unit.is_alive():
 		return
-	if unit.faction == BattleUnitState.Faction.ENEMY and _has_living_priest(controller) and _is_on_water(controller, unit):
-		controller.heal_unit(unit, unit, 2, "引潮光环")
 	match _id(unit):
-		&"harpoon_fish":
-			HarpoonFishAbility.on_turn_started(controller, unit)
 		&"fish_priest", &"high_priest":
 			controller.apply_base_surface_element(unit.cell, BattleSurfaceState.Element.WATER)
 		&"fish_champion":
@@ -119,16 +115,6 @@ static func modify_agility(unit: BattleUnitState, current: int) -> int:
 		return current
 	if unit.enemy_state.runtime_state.has("agility_override"):
 		current = int(unit.enemy_state.runtime_state.agility_override)
-	var bonus := unit.get_status("enemy_turn_agility_bonus") as EnemyTurnAgilityBonusStatus
-	if bonus != null:
-		current += bonus.stacks
-	return current
-
-
-static func modify_damage_bonus(unit: BattleUnitState, current: int) -> int:
-	if unit != null and unit.faction == BattleUnitState.Faction.ENEMY and unit.battle_controller != null \
-			and _has_living_priest(unit.battle_controller) and _is_on_water(unit.battle_controller, unit):
-		return current + 1
 	return current
 
 
@@ -152,21 +138,6 @@ static func _notify_high_priests_of_death(controller: BattleController, source: 
 		controller.lose_life(source, priest, 5, "护卫死亡反噬", context)
 
 
-static func _has_living_priest(controller: BattleController) -> bool:
-	for unit in controller.enemy_units:
-		if unit != null and unit.is_alive() and _id(unit) in [&"fish_priest", &"high_priest"]:
-			return true
-	return false
-
-
-static func _is_on_water(controller: BattleController, unit: BattleUnitState) -> bool:
-	return controller != null and unit != null and _cell_has_water(controller, unit.cell)
-
-
-static func _cell_has_water(controller: BattleController, cell: Vector2i) -> bool:
-	return controller.surface_state.get_readable_elements(cell).has(BattleSurfaceState.Element.WATER)
-
-
 static func _id(unit: BattleUnitState) -> StringName:
 	if unit == null or unit.enemy_state == null or unit.enemy_state.enemy_data == null:
 		return &""
@@ -177,11 +148,7 @@ static func _id(unit: BattleUnitState) -> StringName:
 static func collect_turn_started(c: BattleController, unit: BattleUnitState) -> void:
 	if unit == null:
 		return
-	if unit.faction == BattleUnitState.Faction.ENEMY and _has_living_priest(c) and _is_on_water(c, unit):
-		c.enqueue_trigger(Callable(c, "heal_unit"), [unit, unit, 2, "引潮光环"], BattleEffectPriority.BENEFIT, "引潮光环")
 	match _id(unit):
-		&"harpoon_fish":
-			c.enqueue_trigger(Callable(HarpoonFishAbility, "on_turn_started"), [c, unit], BattleEffectPriority.BENEFIT, "踏浪")
 		&"fish_priest", &"high_priest":
 			c.enqueue_trigger(Callable(c, "apply_base_surface_element"), [unit.cell, BattleSurfaceState.Element.WATER], BattleEffectPriority.SURFACE, "引潮地表")
 		&"fish_champion":

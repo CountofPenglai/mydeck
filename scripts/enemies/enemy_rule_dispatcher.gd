@@ -53,11 +53,7 @@ static func modify_agility(unit: BattleUnitState, current: int) -> int:
 
 
 static func modify_damage_bonus(unit: BattleUnitState, current: int, context: Dictionary = {}) -> int:
-	return ChapterTwoEnemyRules.modify_damage_bonus(
-		unit,
-		ChapterOneEnemyRules.modify_damage_bonus(unit, current),
-		context
-	)
+	return ChapterTwoEnemyRules.modify_damage_bonus(unit, current, context)
 
 
 static func modify_damage_reduction(unit: BattleUnitState, current: int, context: Dictionary = {}) -> int:

@@ -5,14 +5,7 @@ var failures := 0
 func _ready() -> void:
 	for archetype in [&"bandit_blade", &"bandit_bow", &"hungry_fish", &"harpoon_fish"]:
 		var enemy := ChapterOneEnemyCatalog.create_enemy(archetype, 81)
-		if archetype in [&"bandit_blade", &"bandit_bow"]:
-			_check(enemy.deck.is_empty() and enemy.enemy_data.moves.size() == 2 and enemy.enemy_data.intent_scheme_ids.is_empty(), "two moves and no deck " + archetype)
-			continue
-		var counts := {}
-		for card in enemy.deck:
-			counts[card.card_data.card_id] = int(counts.get(card.card_data.card_id, 0)) + card.count
-		_check(counts.values().reduce(func(a, b): return a + b, 0) == 8 and counts == ChapterOneEnemyCatalog.FIXED_DECKS[archetype], "fixed deck " + archetype)
-		_check(enemy.enemy_data.intent_scheme_ids.size() == 2 and not enemy.enemy_data.intent_scheme_ids.has("double_attack"), "exclusive special schemes " + archetype)
+		_check(enemy.deck.is_empty() and enemy.enemy_data.moves.size() == 2 and enemy.enemy_data.intent_scheme_ids.is_empty(), "two moves and no deck " + archetype)
 	_test_water_turn()
 	_test_death_water()
 	_test_bite_zero_damage()
@@ -56,8 +49,8 @@ func _test_damage_baselines() -> void:
 			u.hand.assign([CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)])
 			u.current_ap = 4
 			c.apply_base_surface_element(u.cell, BattleSurfaceState.Element.WATER)
-			u.turn_serial += 1
-			HarpoonFishAbility.on_turn_started(c, u)
+			RiverBlessingStatus.settle(c, u)
+			u.start_turn(c.config)
 			before = target.get_current_health()
 			_check(c.play_card(u, u.hand[0], [target]) and before - target.get_current_health() == 8, "water snapshot raises actual strike to eight")
 
@@ -86,24 +79,30 @@ func _fixture(archetype: StringName) -> BattleController:
 	return c
 
 func _test_water_turn() -> void:
-	var c := _fixture(&"harpoon_fish")
-	var u := c.enemy_units[0]
-	_check(u.get_agility() == 5, "harpoon base agility")
-	HarpoonFishAbility.on_turn_started(c, u)
-	_check(u.current_ap == 4 and u.get_agility() == 5, "dry turn gets no reward")
-	c.apply_base_surface_element(u.cell, BattleSurfaceState.Element.WATER)
-	ChapterOneEnemyRules.on_movement_completed(c, u, {})
-	_check(u.current_ap == 4 and u.get_agility() == 5, "entering water grants nothing")
-	u.turn_serial += 1
-	HarpoonFishAbility.on_turn_started(c, u)
-	HarpoonFishAbility.on_turn_started(c, u)
-	_check(u.current_ap == 6 and u.get_agility() == 8, "water turn grants once")
-	u.set_hex_cell(Vector2i(3, 4), c.map_data)
-	_check(u.get_agility() == 8, "leaving water retains bonus")
-	var bonus := u.get_status("enemy_turn_agility_bonus")
-	bonus.on_turn_end(u, {"controller": c})
-	u.remove_expired_statuses()
-	_check(u.get_agility() == 5, "bonus ends on own turn end")
+	for id in [&"harpoon_fish", &"bandit_blade"]:
+		var c := _fixture(id)
+		var u := c.enemy_units[0]
+		var agility := u.get_agility()
+		var movement := u.get_move_distance_per_ap(c.config)
+		var strike := u.build_strike_profile_object().primary_damage_bonus
+		var damage := u.get_damage_bonus()
+		c.apply_base_surface_element(u.cell, BattleSurfaceState.Element.WATER)
+		ChapterOneEnemyRules.on_turn_started(c, u)
+		_check(not u.has_status("river_blessing") and u.get_agility() == agility and u.current_ap == 4, "no water bonus on entry")
+		RiverBlessingStatus.settle(c, u)
+		_check(u.has_status("river_blessing") and u.get_damage_bonus() == damage, "bonus visible early but not active")
+		u.start_turn(c.config)
+		u.set_hex_cell(Vector2i(3, 4), c.map_data)
+		_check(u.current_ap == 4 and u.get_agility() == agility, "no AP or agility bonus")
+		_check(u.build_strike_profile_object().primary_damage_bonus == strike + 2, "strike profile uses water status")
+		_check(u.get_damage_bonus() == damage + 2 and u.get_move_distance_per_ap(c.config) == movement + 1, "keeps water bonus after leaving")
+		RiverBlessingStatus.settle(c, u)
+		_check(not u.has_status("river_blessing") and u.get_damage_bonus() == damage, "expires after own turn")
+		c.scenario.feature_chapter = 2
+		c.apply_base_surface_element(u.cell, BattleSurfaceState.Element.WATER)
+		RiverBlessingStatus.settle(c, u)
+		_check(not u.has_status("river_blessing"), "chapter two does not grant water")
+
 
 func _test_death_water() -> void:
 	var c := _fixture(&"hungry_fish")
@@ -124,6 +123,7 @@ func _test_bite_zero_damage() -> void:
 	c.apply_base_surface_element(target.cell, BattleSurfaceState.Element.WATER)
 	target.gain_armor(100, {"controller": c})
 	var card := CardRegistry.get_card(CardIds.ENEMY_HUNGRY_BITE)
+	u.enemy_state.enemy_data.moves.clear()
 	u.hand.assign([card])
 	var health := target.get_current_health()
 	_check(c.play_card(u, card, [target]), "bite resolves")

@@ -1,0 +1,38 @@
+extends RefCounted
+class_name BattleHexLines
+
+## 六向直线按轴坐标推进。宽线从前方三格分别起算，每一条只在自身遇到永久墙体或地图边界时停止。
+static func cells(map: BattleMapData, origin: Vector2i, direction: int, length: int, width: int = 1) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if direction < 0 or direction >= 6 or length < 1 or width not in [1, 3]:
+		return result
+	var start := BattleHexGrid.offset_to_axial(origin)
+	var forward := BattleHexGrid.AXIAL_DIRECTIONS[direction]
+	for lane in ([0, -1, 1] if width == 3 else [0]):
+		var first := start + BattleHexGrid.AXIAL_DIRECTIONS[posmod(direction + lane, 6)]
+		for i in length:
+			var cell := BattleHexGrid.axial_to_offset(first + forward * i)
+			if map.blocks_static_sight(cell):
+				break
+			result.append(cell)
+	return result
+
+
+## 直线喷吐只能选六条轴线上的主目标。锁人后取最近方向的攻击则允许偏轴。
+static func through(map: BattleMapData, origin: Vector2i, target: Vector2i, length: int) -> Array[Vector2i]:
+	var line := cells(map, origin, BattleHexGrid.direction_index(origin, target), length)
+	if not line.has(target):
+		line.clear()
+	return line
+
+
+static func opponents(c: BattleController, u: BattleUnitState, area: Array[Vector2i]) -> Array[BattleUnitState]:
+	var result: Array[BattleUnitState] = []
+	for other in c.get_opposing_units(u):
+		if not other.is_deployed:
+			continue
+		for cell in other.get_occupied_cells():
+			if area.has(cell):
+				result.append(other)
+				break
+	return result

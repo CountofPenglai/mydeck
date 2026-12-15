@@ -45,7 +45,9 @@ static func _select_action(c: BattleController, u: BattleUnitState, step: EnemyI
 		return null
 	var card := CardRegistry.get_card(step.card_id)
 	var actions: Array[EnemyIntentAction] = []
-	for choice in EnemyMovePosition.options(c, u, card, u.cell, step):
+	var plan := u.enemy_state.intent_plan
+	var choices := EnemyMovePosition.opening_options(c, u, plan.move, card, u.cell, step) if plan.move_step == 0 else EnemyMovePosition.options(c, u, card, u.cell, step)
+	for choice in choices:
 		var action := EnemyIntentAction.new()
 		action.card = card
 		action.targets = choice.targets

@@ -29,6 +29,15 @@ static func options(c: BattleController, u: BattleUnitState, card: CardData, ori
 	return EnemyIntentPlanner.get_target_configurations(c, u, card, context)
 
 
+static func opening_options(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, card: CardData, cell: Vector2i, d: EnemyIntentDeclaration = null) -> Array[Dictionary]:
+	var result := options(c, u, card, cell, d)
+	if move.move_id == &"harpoon_hide":
+		result = result.filter(func(choice): return FishMoveRules.can_hide(c, u, cell, choice.targets[0]))
+	elif move.move_id == &"fish_pounce":
+		result = result.filter(func(choice): return FishMoveRules.can_bite(c, u, cell, choice.targets[0]))
+	return result
+
+
 static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition) -> EnemyIntentAction:
 	if not move.allow_opening or move.action_ids.is_empty():
 		return null
@@ -41,11 +50,14 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 	var best_score := -INF
 	var d := u.enemy_state.intent_plan.declarations[0]
 	for cell in origins(c, u, move, free, costs):
-		for option in options(c, u, card, cell, d):
+		for option in opening_options(c, u, move, card, cell, d):
 			# 起点能打到同一目标时优先省下步数，位移牌自行决定其落点。
 			var score := -0.1 * c.map_data.get_distance(u.cell, cell) - 3.0 * EnemyOpeningMovementPlanner.landing_damage(c, u, cell)
 			if option.targets.size() == 1 and EnemyTargetSelectionService.is_hostile(u, option.targets[0]):
 				score += EnemyTargetSelectionService.score(c, u, option.targets[0])
+				if card.card_id == CardIds.MONSTER_SEWAGE_SPIT:
+					# 只以主目标定朝向，能够命中时不为多喷人或规避落点代价而额外走位。
+					score = EnemyTargetSelectionService.score(c, u, option.targets[0]) - 0.01 * c.map_data.get_distance(u.cell, cell)
 			if score > best_score:
 				best_score = score
 				best = cell
@@ -58,6 +70,8 @@ static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAc
 		return null
 	var target: Variant = EnemyTargetSelectionService.select(c, u, c.get_hostile_target_candidates(u))
 	if target == null:
+		return null
+	if u.enemy_state.intent_plan.move.move_id == &"harpoon_hide" and BattleCombatConditions.on_water(c, u.cell):
 		return null
 	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
 	var ideal := u.get_attack_range() if ranged else 1

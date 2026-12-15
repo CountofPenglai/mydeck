@@ -286,7 +286,6 @@ func _test_tactical_turn() -> void:
 		if cell != player.cell and controller.targeting.is_unit_cell_clear(enemy, cell, false):
 			enemy.set_hex_cell(cell, controller.map_data)
 			break
-	enemy.hand.assign([CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE), CardRegistry.get_card(CardIds.ENEMY_HOOK_THRUST)])
 	var enemy_start_cell := enemy.cell
 	if not controller.start_battle():
 		_fail("could not start tactical-turn battle")
@@ -298,7 +297,7 @@ func _test_tactical_turn() -> void:
 		controller.end_current_turn()
 	if controller.phase == BattleController.Phase.BATTLE and controller.current_unit != player:
 		_fail("enemy tactical turn did not return control to player")
-	if enemy.enemy_state.seen_card_ids.is_empty() and enemy.cell == enemy_start_cell:
+	if enemy.enemy_state.action_uses.is_empty() and enemy.cell == enemy_start_cell:
 		_fail("enemy tactical turn produced no public or movement state")
 
 
