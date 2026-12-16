@@ -33,6 +33,7 @@ func _ready() -> void:
 	AdventureShopService.initialize_map(session.current_run)
 	var floor := session.current_run.floor_state
 	floor.danger = 17
+	floor.curse_countdowns = PackedInt32Array([1])
 	for room in floor.rooms:
 		if room.room_type == AdventureEnums.RoomType.EVENT and room.content_id == "hermit_house":
 			room.content_revealed = true
@@ -40,7 +41,10 @@ func _ready() -> void:
 			break
 	scene._refresh()
 	_check(scene.detail_body.text.contains("预计进入时危险 18") and scene.detail_body.text.contains("HP"), "scouted danger18 event exposes its battle forecast")
+	_check(scene.danger_label.text.contains("下一场战斗受到诅咒强化"), "public countdown")
+	_check(scene.detail_body.text.contains("受咒"), "preview names empowered enemy")
 	await _capture("map_chapter2_scout.png", Vector2i(1280, 720), scene)
+	_check(not scene.detail_body.text.contains("可选行动"), "danger battle replaces event choices")
 	floor.danger = 11
 	for room in floor.rooms:
 		if room.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:

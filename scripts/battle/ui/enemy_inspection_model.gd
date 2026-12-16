@@ -17,6 +17,8 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	stats.append({"label": "每 AP 基础移动", "value": "%d 格" % u.get_move_distance_per_ap(config)})
 	var damage_type := weapon.damage_type if weapon != null else data.innate_damage_type
 	stats.append({"label": "伤害属性", "value": ["力量", "敏捷", "智力"][clampi(damage_type, 0, 2)]})
+	if not u.enemy_state.battle_curse_id.is_empty():
+		stats.append({"label": "受咒", "value": "生命+%d  伤害+%d" % [u.enemy_state.curse_health_bonus, u.enemy_state.curse_damage_bonus]})
 	var threat: Variant = EnemyTargetSelectionService.first_threat(c, u)
 	if threat != null:
 		stats.append({"label": "第一仇恨", "value": threat.get_display_name()})

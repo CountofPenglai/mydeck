@@ -5,8 +5,8 @@ class_name ChapterOneEliteSelection
 ## 即使剩余一个候选也消费一次，与意图树的单候选规则不同。
 const HISTORY_KEY := "chapter_one_last_entered_elite"
 const POOL := [
-	{"id": "phalanx_elite", "enemies": ["phalanx"]},
-	{"id": "sunken_hunt_elite", "enemies": ["drowned_hunter", "sunken_anchor"]},
+	{"id": "phalanx_elite", "empowered_slot": 0, "enemies": ["phalanx"]},
+	{"id": "sunken_hunt_elite", "empowered_slot": 1, "enemies": ["drowned_hunter", "sunken_anchor"]},
 ]
 
 static func pick(pool: Array, last_id: StringName, rng: RandomNumberGenerator) -> Dictionary:

@@ -125,12 +125,9 @@ func _assert_preview_matches_pending_payload(preview: Dictionary, pending: Pendi
 	var payload: Dictionary = pending.payload
 	var snapshot: Dictionary = payload.get("danger_snapshot", {}) as Dictionary
 	_check(pending.transaction_type == AdventureEnums.TransactionType.BATTLE, "%s creates a battle transaction" % label)
-	_check((preview.get("danger_snapshot", {}) as Dictionary).get("initial_assignments", []).is_empty(), "%s unlocked preview must not predict random mutations" % label)
-	_check(not snapshot.get("initial_assignments", []).is_empty(), "%s entry locks actual mutations" % label)
+	_check(not snapshot.has("initial_assignments") and snapshot.source == "", "%s first battle after crossing has no mutation or forced curse" % label)
 	_check(int(preview.get("damage_bonus_percent", -1)) == int(snapshot.get("bonus_percent", -2)), "%s preview exposes the locked damage bonus" % label)
-	var unmutated := payload.duplicate(true)
-	unmutated.danger_snapshot.initial_assignments = []
-	_check(_preview_healths(preview) == _runtime_healths(null, unmutated), "%s preview health shows guaranteed danger scaling before unknown mutations" % label)
+	_check(_preview_healths(preview) == _runtime_healths(null, payload), "%s preview health matches actual battle" % label)
 
 
 func _runtime_healths(run: PartyRunState, payload: Dictionary) -> Array[int]:

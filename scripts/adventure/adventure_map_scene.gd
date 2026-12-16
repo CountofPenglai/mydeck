@@ -291,6 +291,9 @@ func _refresh() -> void:
 	camp_label.text = "扎营 %d" % run_state.camp_points
 	ritual_label.text = "仪式 %d" % run_state.ritual_points
 	danger_label.text = "危险 %d" % run_state.floor_state.danger
+	var countdown := AdventureDangerService.countdown_text(run_state.floor_state)
+	if not countdown.is_empty():
+		danger_label.text += " · " + countdown
 	seed_edit.text = str(run_state.run_seed)
 	if enemy_health_spin_box != null:
 		syncing_enemy_health_control = true
@@ -335,8 +338,9 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		var event := session.get_event_definition(room)
 		lines.append("[color=#b9aa83]风险[/color]  %s" % str(event.get("risk", "未知")))
 		lines.append("[color=#b9aa83]回报[/color]  %s" % str(event.get("reward", "未知")))
-		lines.append("\n%s" % str(event.get("summary", "")))
-		var rules := str(event.get("rules", ""))
+		if not event.get("auto_battle", false):
+			lines.append("\n%s" % str(event.get("summary", "")))
+		var rules := str(event.get("danger_text", "")) if event.get("auto_battle", false) else str(event.get("rules", ""))
 		if not rules.is_empty():
 			lines.append("\n[color=#d7c797]结算规则[/color]\n%s" % rules)
 		_append_encounter_preview(lines, room)
@@ -1223,10 +1227,7 @@ func _append_encounter_preview(lines: PackedStringArray, room: AdventureRoomStat
 		if not enemy_data is Dictionary:
 			continue
 		var enemy := enemy_data as Dictionary
-		var mutations := PackedStringArray(enemy.get("mutations", PackedStringArray()))
-		var suffix := ""
-		if not mutations.is_empty():
-			suffix = " · " + "、".join(mutations)
+		var suffix := " · 受咒 伤害+%d" % int(enemy.curse_damage_bonus) if enemy.empowered else ""
 		lines.append("• %s  HP %d%s" % [str(enemy.get("name", "敌人")), int(enemy.get("max_health", 0)), suffix])
 
 

@@ -9,8 +9,9 @@ class_name EnemyState
 @export var fixed_max_health_override: int = -1
 @export var danger_bonus_percent: int = 0
 @export var danger_damage_bonus_percent: int = 0
-@export var danger_snapshot_seed: int = 0
-@export var danger_mutation_fields: PackedStringArray = []
+@export var curse_health_bonus := 0
+@export var curse_damage_bonus := 0
+@export var battle_curse_id := ""
 @export var deck: Array[CardStack] = []
 @export var adventure_deck_locked: bool = false
 @export var extra_ap_bonus: int = 0
@@ -86,7 +87,7 @@ func get_max_health_with_danger(bonus_percent: int) -> int:
 		base_health = enemy_data.base_max_health + get_strength() * MAX_HEALTH_PER_STRENGTH + level_growth \
 			+ int(runtime_state.get("max_health_bonus", 0))
 	var scaled := ceili(float(base_health) * float(max_health_percent) * float(100 + bonus_percent) / 10000.0)
-	return maxi(1, scaled + int(runtime_state.get("danger_unscaled_health_bonus", 0)))
+	return maxi(1, scaled + curse_health_bonus + int(runtime_state.get("danger_unscaled_health_bonus", 0)))
 
 
 func get_attack() -> int:

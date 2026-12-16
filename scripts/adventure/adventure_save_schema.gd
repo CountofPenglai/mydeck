@@ -4,7 +4,7 @@ class_name AdventureSaveSchema
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
 # 旧快照已固化撤下的遭遇、敌人牌组和商品，不能在加载时重新抽选。
-const VERSION := 13
+const VERSION := 14
 
 enum LoadStatus {
 	NONE,
@@ -56,6 +56,8 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 			return PayloadStatus.CORRUPT
 		if not _is_integer(battle.get("enemy_chapter")) or not AdventureEnemySnapshot.validate(battle.get("enemy_archetypes"), battle.get("enemy_configs"), int(battle.enemy_chapter)):
 			return PayloadStatus.CORRUPT
+		if not AdventureBattleDangerService.valid_snapshot(battle):
+			return PayloadStatus.CORRUPT
 		var generation: Variant = battle.get("battlefield_generation_version")
 		if not _is_integer(generation):
 			return PayloadStatus.CORRUPT
@@ -106,6 +108,14 @@ static func _is_valid_floor(value: Variant) -> bool:
 			return false
 	if not _is_integer(floor["floor_index"]) or not _is_integer(floor["floor_seed"]) or not _is_integer(floor["danger"]):
 		return false
+	var queue: Variant = floor.get("curse_countdowns")
+	if not queue is Array or queue.size() > AdventureDangerService.THRESHOLDS.size() or int(floor.danger) < 0:
+		return false
+	var previous := 0
+	for remaining in queue:
+		if not _is_integer(remaining) or remaining < previous or remaining > 2:
+			return false
+		previous = int(remaining)
 	if not _is_integer(floor["normal_battle_victories"]):
 		return false
 	if not (floor["grid_size"] is Array) or (floor["grid_size"] as Array).size() != 2:
@@ -140,6 +150,8 @@ static func _is_valid_floor(value: Variant) -> bool:
 				continue
 			var encounter: Variant = room_value.runtime_data[key]
 			if not encounter is Dictionary or not AdventureEnemySnapshot.validate(encounter.get("enemies"), encounter.get("enemy_configs"), EnemyCatalogRouter.chapter_for_floor(int(floor.floor_index))):
+				return false
+			if not _is_integer(encounter.get("tier")) or not AdventureBattleDangerService.valid_lineup(encounter, int(encounter.tier)):
 				return false
 	return room_ids.has(floor["current_room_id"])
 

@@ -46,7 +46,7 @@
 2026-12-16 第一阶段。开局展开同名牌和装备，按签发角色和递增序号分配实例 ID。读档拒绝重复编号、序号回退和合并存储的永久牌。奖励领取、换装和商店删牌经冒险草稿提交。神启、净化及打磨在各自功能接入时补做联动验收。
 
 - [x] 按[实例身份与存档](#instance-identity)更新 `scripts/cards/card_stack.gd`、`scripts/items/inventory_stack.gd`、`scripts/characters/character_state.gd` 和 `scripts/battle/battle_unit_state.gd`。开局按初始配比生成独立实例，获得卡牌和装备时逐张、逐件分配 ID。冒险牌组取消按数量堆叠。界面合并显示后，指定单张的操作仍须能选中具体实例。
-- [ ] 对照 `scripts/curses/party_run_state.gd`、`scripts/adventure/adventure_floor_state.gd`、`adventure_save_schema.gd`、`adventure_save_store.gd` 统一列出角色、本局、地图、遭遇、单场和临时选择各自保存什么。新格式整体切换，不做旧档迁移。当前工作区的开发版存档格式已为 13。
+- [ ] 对照 `scripts/curses/party_run_state.gd`、`scripts/adventure/adventure_floor_state.gd`、`adventure_save_schema.gd`、`adventure_save_store.gd` 统一列出角色、本局、地图、遭遇、单场和临时选择各自保存什么。新格式整体切换，不做旧档迁移。开发版存档格式已升至 14，新增地图强化倒计时与战斗受咒记录。
 - [ ] 以 `card_identity_save_check`、`adventure_hex_save_check`、`run_random_transaction_check` 覆盖单张绑定、同名多份、存读续接和提交失败。每条工作线新增字段时同步更新保存、读取、校验、草稿复制与结果发布。
 - [ ] 验证初始 5 张同名牌各有不同实例 ID，神启只绑定选中的那张。移除其中另一张、读档和重新排序均不改变绑定。两张同名诅咒分别打出和净化时只处理各自实例。同名武器只打磨一件，转交与读档后只有原件带加值。战斗重开不重复生成永久实例，保存失败不得留下半次改动。
 
@@ -77,10 +77,12 @@
 
 ### 3 · 诅咒、危险度与强化战
 
+已按实际进战结算每档第二战，冻结受咒成员、来源和诅咒种类。地图共用倒计时和战斗预览，读档和失败重试不重抽。当前仅实现固定强化和抽取记录，施咒行动及战后领取分阶段接入。13 项模块诊断及地图渲染通过。
+
 - [ ] **先核定逐牌表**。每行写明 ID、投放章节、玩家和敌人各自的费用与目标、业、报、持续时间、同名叠加方式、可否作为普通施咒及首领专属来源。按[新版池](../../card_lists/neutral_and_curse.md#curse-pools)配置通用池与章节池各 50%，与精英是否携咒的判定分开。
 - [ ] 按[同名报规则](../../card_lists/neutral_and_curse.md#report-stacking)移除深度合并、成熟度、果、负荷禁战、封印与转移。通用诅咒、战斗界面、敌人和装备移除咒波依赖，术士另议。核对旧万花筒和混沌皿的投放与替换。验证同名两份数值相加、机制类按各自牌面执行、新打出的牌在本图后续战斗生效、换图后只保留牌和未用进度。
 - [ ] 改造 `scripts/characters/character_state.gd`、`scripts/curses/curse_instance.gd`、`curse_catalog.gd`、`core_curse_effect.gd`。同名逐张保存，分清未打出、已打出永久入区、本图后续效果和可清空的天赋进度。清理旧果、畸变和已经取消的成长入口，核对所有事件、奖励、商店、图鉴及角色详情。
-- [ ] `scripts/adventure/adventure_danger_service.gd` 统一接收探索、用咒、净化等危险增量。基础成长仍为 6／12／18／24 对应 10%／20%／40%／60%。独立维护高价值标记、危险 18 事件和强化战计数，避免复用只处理 6、12 的标记记录。
+- [x] `scripts/adventure/adventure_danger_service.gd` 统一接收探索、用咒、净化等危险增量。基础成长仍为 6／12／18／24 对应 10%／20%／40%／60%。独立维护高价值标记、危险 18 事件和强化战计数，避免复用只处理 6、12 的标记记录。
 - [ ] `adventure_battle_danger_service.gd` 删除按生命或全员抽畸变的规则。按[强化战计数](../../card_lists/pending_rulings.md#danger-casting)在每次升档后第 2 场符合条件的战斗强化编队指定成员。先算基础成长，再按[受咒表](../../card_lists/pending_rulings.md#curse-baseline)增加最大生命和伤害（第一章 +6／+1，第二章 +10／+2），入场抽取并保存一张合法诅咒。用 `battle_result.gd`、`adventure_battle_party_commit.gd` 和 `adventure_run_command.gd` 一次提交本战结果、进度、危险变化及随机游标。
 - [ ] 接入已确认的首版供应量。未受危险强化的精英战用敌人序列按整场判定一次，50% 概率携咒。命中时复用指定施咒者和章节固定加值。已是危险强化战时跳过这次判定，不重复强化。检查重开与预览不重抽。地图事件序列在每图分配 5 个可获诅咒的事件，至少 1 个距起点不超过 3 格。
 - [ ] 按[诅咒事件的公开时点](../../card_lists/altars_and_druid_purification.md#scout-curses)接入图格详情和事件结算。建议生成地图事件时使用地图事件序列，按格和选项保存有序诅咒 ID。侦查和直接入格都会设置 `content_revealed`，另存该格是否已侦查。图格、交易选项及确认界面共用可见性判断。已侦查可预览具体诅咒，未侦查只显示数量，接受交易后才揭晓。
@@ -102,7 +104,7 @@
 - [x] 复用流寇样例迁移饥饿鱼人、鱼叉鱼人。全章接入【得水】，移除重复的旧水域被动。先完成沉湖猎团配合与法拉克斯，再将法拉克斯加入 `scripts/adventure/chapter_one_elite_selection.gd` 的真实候选池。
 - [x] 强怪池为冠军、祭司、护卫三选二，强化位置固定为两组冠军、另一组祭司。剑枪换招、引潮预警和按轮代受由 fish_formation_check 验证。护卫暂用生命25、力量3、敏捷3、智力2及冠军占位图。
 - [x] 大湖主祭、冠军和护卫固定出场。开战灵魂链接、随从死亡反噬、祝潮、舍身祈愈、涌泉与每四回合锁区的大潮已由 `chapter_one_boss_moves_check` 和死亡批次测试验证。
-- [ ] 强化战读取固定位置。
+- [x] 强化战读取固定位置。
 - [x] 渊鳞已接入六向冲锋、咬碎沉没、独立追咬、潜渊与一次性饕餮。现有战场以部署区作为甲板，其余可站立格为深渊，永久阻挡视为礁石。专属布局留到下一轮。
 - [x] `abyss_scale_moves_check` 验证撞礁、边界、深渊费用、破隐倍率、甲板耗尽和饕餮未发动、发动后反噬与坚韧。
 - [x] 验收用 `chapter_one_enemy_check`、`sunken_hunt_check`、`elite_entry_sequence_check`、`battle_template_save_check` 及新增 `chapter_one_boss_moves_check`。两组精英按实际进入顺序不重复。链接三人承受 10 点时为 6＋2＋2。随从确认死亡时主祭失去 5 生命且不分摊，主祭先死解除链接与增伤。大潮被打断不顺延，渊鳞撞礁取消追咬，饕餮未发动无反噬。

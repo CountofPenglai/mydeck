@@ -49,16 +49,9 @@ static func _create_legacy_payload(run: PartyRunState, room: AdventureRoomState,
 	}, true)
 	payload["force_abyss_features"] = roll_chapter_one_abyss(run, chapter, tier, int(payload.battlefield_seed))
 	run.adventure_flags.erase("tactical_rehearsal")
-	var scenario := AdventureBattleScenarioBuilder.build(run, payload)
-	if scenario != null:
-		var danger := run.floor_state.danger if run.floor_state != null else 0
-		var enemies: Array[EnemyState] = []
-		for resource in scenario.enemies:
-			if resource is EnemyState:
-				enemies.append(resource)
-		payload["danger_snapshot"] = AdventureBattleDangerService.create_snapshot(
-			danger, chapter, enemies, AdventureMapGenerator.derive_seed(seed, "danger", 0), run.random_streams.get_stream(&"enemies")
-		)
+	if not AdventureBattleDangerService.valid_lineup(encounter, tier):
+		return {}
+	payload["danger_snapshot"] = AdventureBattleDangerService.lock_entry(run.floor_state, chapter, tier, encounter, run.random_streams.get_stream(&"enemies"))
 	return payload
 
 static func roll_chapter_one_abyss(run: PartyRunState, chapter: int, tier: int, _battlefield_seed: int) -> bool:
@@ -117,6 +110,8 @@ static func try_create_payload(run: PartyRunState, room: AdventureRoomState, tie
 				payload["battlefield_generation_version"] = 2
 				payload["battlefield_layout"] = BattleLayoutSnapshot.encode(map, &"fixed_boss" if is_boss else template.template_id, 1 if is_boss else template.version, spawn.cells)
 				payload["generate_battlefield_features"] = false
+				if not is_boss:
+					AdventureDangerService.enter_battle(run.floor_state)
 				_finish_random_snapshot(run, payload)
 				return {"ok": true, "payload": payload, "errors": PackedStringArray()}
 	room.runtime_data = original_room

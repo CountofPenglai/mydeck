@@ -7,6 +7,8 @@ class_name AdventureFloorState
 @export var rooms: Array[AdventureRoomState] = []
 @export var current_room_id: String = ""
 @export var danger: int = 0
+## 按升档先后保存离强化还差几场，0 表示已到期、排队等待下一场。
+@export var curse_countdowns: PackedInt32Array = []
 @export var triggered_thresholds: PackedInt32Array = []
 
 @export var normal_battle_victories: int = 0
@@ -81,6 +83,7 @@ func to_dict() -> Dictionary:
 		"current_room_id": current_room_id,
 		"danger": danger,
 		"triggered_thresholds": Array(triggered_thresholds),
+		"curse_countdowns": Array(curse_countdowns),
 		"normal_battle_victories": normal_battle_victories,
 	}
 
@@ -97,6 +100,7 @@ static func from_dict(data: Dictionary) -> AdventureFloorState:
 			result.rooms.append(AdventureRoomState.from_dict(room_data))
 	result.current_room_id = str(data.get("current_room_id", ""))
 	result.danger = int(data.get("danger", 0))
+	result.curse_countdowns = PackedInt32Array(data.get("curse_countdowns", []))
 	result.triggered_thresholds = PackedInt32Array(data.get("triggered_thresholds", []))
 	result.normal_battle_victories = int(data.get("normal_battle_victories", 0))
 	return result

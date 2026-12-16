@@ -66,14 +66,14 @@ const ENEMY_ART := {
 }
 
 const WEAK_ENCOUNTERS := [
-	{"id": "double_hungry", "enemies": [&"hungry_fish", &"hungry_fish"]},
-	{"id": "harpoon_patrol", "enemies": [&"hungry_fish", &"harpoon_fish"]},
-	{"id": "bandit_pair", "enemies": [&"bandit_blade", &"bandit_bow"]},
+	{"id": "double_hungry", "empowered_slot": 0, "enemies": [&"hungry_fish", &"hungry_fish"]},
+	{"id": "harpoon_patrol", "empowered_slot": 1, "enemies": [&"hungry_fish", &"harpoon_fish"]},
+	{"id": "bandit_pair", "empowered_slot": 0, "enemies": [&"bandit_blade", &"bandit_bow"]},
 ]
 const MIXED_ENCOUNTERS := [
-	{"id": "priest_school", "enemies": [&"fish_priest", &"hungry_fish", &"hungry_fish"]},
-	{"id": "champion_guard", "enemies": [&"fish_champion", &"hungry_fish"]},
-	{"id": "bandit_school", "enemies": [&"bandit_blade", &"bandit_bow", &"hungry_fish"]},
+	{"id": "priest_school", "empowered_slot": 0, "enemies": [&"fish_priest", &"hungry_fish", &"hungry_fish"]},
+	{"id": "champion_guard", "empowered_slot": 0, "enemies": [&"fish_champion", &"hungry_fish"]},
+	{"id": "bandit_school", "empowered_slot": 0, "enemies": [&"bandit_blade", &"bandit_bow", &"hungry_fish"]},
 ]
 const STRONG_ENCOUNTERS := [
 	{"id": "champion_priest", "enemies": [&"fish_champion", &"fish_priest"], "empowered_slot": 0},

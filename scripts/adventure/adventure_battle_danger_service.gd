@@ -1,141 +1,99 @@
 extends RefCounted
 class_name AdventureBattleDangerService
 
-const MutationPool := preload("res://scripts/adventure/adventure_battle_danger_mutation_pool.gd")
+## 本场受咒者由编队槽位决定，进战事务一次性冻结种类。预览只显示确定的增强，不推进任何序列。
+const HEALTH := {1: 6, 2: 10}
+const DAMAGE := {1: 1, 2: 2}
 
 
-static func create_snapshot(danger: int, chapter: int, enemies: Array[EnemyState], seed: int, source_rng: RandomNumberGenerator = null) -> Dictionary:
-	var bonus := AdventureDangerService.bonus_percent(danger)
+static func forecast(danger: int, chapter: int, tier: int, encounter: Dictionary, due: bool) -> Dictionary:
 	var snapshot := {
-		"danger": danger,
-		"bonus_percent": bonus,
-		"seed": seed,
-		"chapter": chapter,
-		"initial_assignments": [],
-		"reinforcement_assignments": [],
-		"spawn_serial": 0,
+		"danger": danger, "bonus_percent": AdventureDangerService.bonus_percent(danger), "chapter": chapter,
+		"empowered_slot": -1, "curse_id": "", "source": "",
 	}
-	if bonus <= 0 or enemies.is_empty():
-		return snapshot
-	var slots: Array[int] = []
-	if danger < 12:
-		var highest := -1
-		for slot in range(enemies.size()):
-			var state := enemies[slot]
-			if state == null:
-				continue
-			var health := state.get_max_health_with_danger(bonus)
-			if health > highest:
-				highest = health
-				slots = [slot]
-			elif health == highest:
-				slots.append(slot)
-		if slots.size() > 1:
-			var rng := source_rng
-			if rng == null:
-				rng = RandomNumberGenerator.new()
-				rng.seed = seed
-			slots = [slots[rng.randi_range(0, slots.size() - 1)]]
-	else:
-		for slot in range(enemies.size()):
-			if enemies[slot] != null:
-				slots.append(slot)
-	var assignments: Array[Dictionary] = []
-	for slot in slots:
-		var assignment := _assignment(chapter, enemies[slot], seed, slot, source_rng)
-		if assignment.is_empty():
-			push_error("Danger mutation pool has no valid candidate for initial enemy slot %d." % slot)
-			continue
-		assignment["slot"] = slot
-		assignments.append(assignment)
-	snapshot["initial_assignments"] = assignments
+	if tier == AdventureEnums.EncounterTier.BOSS:
+		snapshot.source = "boss"
+		snapshot.curse_id = AdventureCursePool.BOSSES.get(str(encounter.enemies[0]), "")
+	elif due:
+		snapshot.source = "danger"
+		snapshot.empowered_slot = int(encounter.empowered_slot)
 	return snapshot
 
 
-static func apply_enemy(state: EnemyState, snapshot: Dictionary, slot: int, reinforcement: bool = false) -> void:
+static func lock_entry(floor: AdventureFloorState, chapter: int, tier: int, encounter: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var snapshot := forecast(floor.danger if floor != null else 0, chapter, tier, encounter, AdventureDangerService.due(floor))
+	if tier == AdventureEnums.EncounterTier.BOSS:
+		return snapshot
+	# 已到期的强化优先，携咒精英不再额外掷一次概率。
+	if snapshot.source == "" and tier == AdventureEnums.EncounterTier.ELITE and rng.randi_range(0, 1) == 1:
+		snapshot.source = "elite"
+		snapshot.empowered_slot = int(encounter.empowered_slot)
+	if snapshot.empowered_slot >= 0:
+		snapshot.curse_id = AdventureCursePool.draw(chapter, rng)
+	return snapshot
+
+
+static func apply_enemy(state: EnemyState, snapshot: Dictionary, slot: int, reinforcement := false) -> void:
 	if state == null:
 		return
-	var bonus := int(snapshot.get("bonus_percent", 0))
-	var seed := int(snapshot.get("seed", 0))
-	if state.danger_snapshot_seed == seed and state.danger_bonus_percent == bonus:
-		return
-	state.danger_snapshot_seed = seed
-	state.danger_bonus_percent = bonus
-	state.danger_damage_bonus_percent = bonus
-	state.danger_mutation_fields.clear()
-	if bonus <= 0:
-		return
-	var assignment := _find_assignment(snapshot.get("initial_assignments", []) as Array, slot)
-	if reinforcement:
-		if int(snapshot.get("danger", 0)) < 12:
-			return
-		var serial := int(snapshot.get("spawn_serial", 0))
-		snapshot["spawn_serial"] = serial + 1
-		var history: Array = snapshot.get("reinforcement_assignments", []) as Array
-		assignment = _find_reinforcement_assignment(history, serial)
-		if assignment.is_empty():
-			assignment = _assignment(int(snapshot.get("chapter", 1)), state, seed, serial + 100000)
-			if assignment.is_empty():
-				push_error("Danger mutation pool has no valid candidate for reinforcement %d." % serial)
-				return
-			assignment["serial"] = serial
-			history.append(assignment.duplicate(true))
-			snapshot["reinforcement_assignments"] = history
-	if assignment.is_empty():
-		return
-	var field_id := str(assignment.get("field_id", ""))
-	if not field_id.is_empty():
-		state.danger_mutation_fields.append(field_id)
+	state.danger_bonus_percent = int(snapshot.get("bonus_percent", 0))
+	state.danger_damage_bonus_percent = state.danger_bonus_percent
+	var empowered := not reinforcement and slot >= 0 and int(snapshot.get("empowered_slot", -1)) == slot
+	state.curse_health_bonus = HEALTH[int(snapshot.chapter)] if empowered else 0
+	state.curse_damage_bonus = DAMAGE[int(snapshot.chapter)] if empowered else 0
+	state.battle_curse_id = str(snapshot.curse_id) if empowered else ""
 
 
 static func scale_damage(amount: int, source: BattleUnitState, metadata: Dictionary = {}) -> int:
 	if amount <= 0 or source == null or source.enemy_state == null or source == metadata.get("target"):
 		return amount
-	if bool(metadata.get("fixed_damage", false)) or bool(metadata.get("environmental", false)) or bool(metadata.get("life_loss", false)) or bool(metadata.get("danger_scaled", false)):
-		return amount
-	var bonus := source.enemy_state.danger_damage_bonus_percent
-	if bonus <= 0:
-		return amount
-	return maxi(1, roundi(float(amount) * float(100 + bonus) / 100.0))
+	for key in ["fixed_damage", "environmental", "life_loss", "danger_scaled"]:
+		if metadata.get(key, false):
+			return amount
+	var state := source.enemy_state
+	var scaled := roundi(float(amount) * float(100 + state.danger_damage_bonus_percent) / 100.0)
+	return maxi(1, scaled) + state.curse_damage_bonus
 
 
 static func transfer_form(old_state: EnemyState, new_state: EnemyState) -> void:
 	if old_state == null or new_state == null:
 		return
-	new_state.danger_snapshot_seed = old_state.danger_snapshot_seed
 	new_state.danger_bonus_percent = old_state.danger_bonus_percent
 	new_state.danger_damage_bonus_percent = old_state.danger_damage_bonus_percent
-	new_state.danger_mutation_fields = old_state.danger_mutation_fields.duplicate()
+	new_state.curse_health_bonus = old_state.curse_health_bonus
+	new_state.curse_damage_bonus = old_state.curse_damage_bonus
+	new_state.battle_curse_id = old_state.battle_curse_id
 
 
-static func _assignment(chapter: int, state: EnemyState, seed: int, index: int, source_rng: RandomNumberGenerator = null) -> Dictionary:
-	var candidates := MutationPool.candidates(chapter, state)
-	if candidates.is_empty():
-		return {}
-	var rng := source_rng
-	if rng == null:
-		rng = RandomNumberGenerator.new()
-		rng.seed = AdventureMapGenerator.derive_seed(seed, "danger_mutation", index)
-	var total := 0
-	for field_id in candidates:
-		total += MutationPool.weight(chapter, field_id)
-	var needle := rng.randi_range(1, total)
-	for field_id in candidates:
-		needle -= MutationPool.weight(chapter, field_id)
-		if needle <= 0:
-			return {"field_id": field_id}
-	return {"field_id": candidates.back()}
+static func valid_lineup(encounter: Dictionary, tier: int) -> bool:
+	var enemies: Array = encounter.get("enemies", [])
+	if enemies.is_empty():
+		return false
+	if tier == AdventureEnums.EncounterTier.BOSS:
+		return AdventureCursePool.BOSSES.has(str(enemies[0]))
+	var slot: Variant = encounter.get("empowered_slot")
+	return (slot is float or slot is int) and int(slot) == slot and slot >= 0 and slot < enemies.size()
 
 
-static func _find_assignment(assignments: Array, slot: int) -> Dictionary:
-	for entry in assignments:
-		if entry is Dictionary and int((entry as Dictionary).get("slot", -1)) == slot:
-			return (entry as Dictionary).duplicate(true)
-	return {}
-
-
-static func _find_reinforcement_assignment(assignments: Array, serial: int) -> Dictionary:
-	for entry in assignments:
-		if entry is Dictionary and int((entry as Dictionary).get("serial", -1)) == serial:
-			return (entry as Dictionary).duplicate(true)
-	return {}
+## 存档校验不抽随机，避免错误快照把首领专属诅咒或双重强化带入普通战。
+static func valid_snapshot(battle: Dictionary) -> bool:
+	if not battle.get("danger_snapshot") is Dictionary:
+		return false
+	var record: Dictionary = battle.danger_snapshot
+	for key in ["danger", "chapter", "empowered_slot", "bonus_percent"]:
+		var value: Variant = record.get(key)
+		if not (value is int or value is float) or int(value) != value:
+			return false
+	if not record.get("curse_id") is String or not record.get("source") is String:
+		return false
+	if record.danger < 0 or record.bonus_percent != AdventureDangerService.bonus_percent(int(record.danger)) or record.chapter != battle.enemy_chapter:
+		return false
+	var enemies: Array = battle.enemy_archetypes
+	var tier := int(battle.get("encounter_tier", -1))
+	if tier == AdventureEnums.EncounterTier.BOSS:
+		return record.source == "boss" and record.empowered_slot == -1 and not enemies.is_empty() and record.curse_id == AdventureCursePool.BOSSES.get(str(enemies[0]))
+	if record.source == "":
+		return record.curse_id == "" and record.empowered_slot == -1
+	if record.source != "danger" and not (record.source == "elite" and tier == AdventureEnums.EncounterTier.ELITE):
+		return false
+	return record.empowered_slot >= 0 and record.empowered_slot < enemies.size() and AdventureCursePool.is_ordinary(int(record.chapter), record.curse_id)

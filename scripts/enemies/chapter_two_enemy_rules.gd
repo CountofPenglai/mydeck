@@ -305,7 +305,6 @@ static func resolve_paladin_merge(controller: BattleController, paladin: BattleU
 	paladin.enchant_zone.clear()
 	paladin.distortion_state.reset_for_battle()
 	paladin.distortion_state.permanent_fields = state.enemy_data.permanent_distortion_fields.duplicate()
-	paladin.distortion_state.danger_fields = state.danger_mutation_fields.duplicate()
 	paladin.distortion_state.battle_flags = (previous_distortion.get("battle_flags", {}) as Dictionary).duplicate(true)
 	paladin.ensure_initialized(controller.config, controller.rng)
 	if statue != null:

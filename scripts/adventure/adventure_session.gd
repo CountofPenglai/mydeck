@@ -1263,6 +1263,9 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 
 func get_event_definition(room: AdventureRoomState) -> Dictionary:
 	var danger := current_run.floor_state.danger if current_run != null and current_run.floor_state != null else 0
+	# 未访问事件的选项与战斗预览都以首次进格后的危险度为准。
+	if room != null and not room.visited:
+		danger += 1
 	return AdventureEventVariantService.describe(room.content_id if room != null else "", danger)
 
 
@@ -1272,6 +1275,7 @@ func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payl
 	var original_room := room.runtime_data.duplicate(true)
 	var original_flags := current_run.adventure_flags.duplicate(true)
 	var original_random := current_run.random_streams.to_dict()
+	var original_countdowns := current_run.floor_state.curse_countdowns.duplicate()
 	var original_pending := current_run.pending_transaction
 	var original_scenario := pending_battle_scenario
 	var result := AdventureBattleSetupService.try_create_payload(current_run, room, tier, extra_payload)
@@ -1281,6 +1285,7 @@ func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payl
 	var candidate := _build_battle_scenario(result.payload)
 	if candidate == null:
 		room.runtime_data = original_room
+		current_run.floor_state.curse_countdowns = original_countdowns
 		current_run.adventure_flags = original_flags
 		current_run.random_streams = RunRandomStreams.from_dict(original_random)
 		status_message.emit("无法载入战斗布局。")
@@ -1291,6 +1296,7 @@ func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payl
 	pending_battle_scenario = candidate
 	if not _save_only():
 		room.runtime_data = original_room
+		current_run.floor_state.curse_countdowns = original_countdowns
 		current_run.adventure_flags = original_flags
 		current_run.random_streams = RunRandomStreams.from_dict(original_random)
 		current_run.pending_transaction = original_pending

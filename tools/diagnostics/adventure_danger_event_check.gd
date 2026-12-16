@@ -63,35 +63,29 @@ func _test_session_cards_only() -> void:
 	for event_id in ["hermit_house", "adventurer_remains", "nature_blessing"]:
 		var session := AdventureSessionService.new()
 		session.save_store = AdventureSaveStore.new("hex_diagnostic_event_reward_v7")
-		var run := PartyRunState.new()
-		var hero := (load("res://resources/characters/battle_warrior_state.tres") as CharacterState).duplicate(true) as CharacterState
-		hero.ensure_initialized()
-		hero.adventure_source_path = "res://resources/characters/battle_warrior_state.tres"
+		var run := AdventureRunLifecycle.build_run(734, AdventureDefinition.new())
+		var hero := run.party[0]
 		hero.current_health = 7
-		run.initialize_adventure(734, [hero], AdventureDefinition.new())
-		run.floor_state = AdventureFloorState.new()
-		var room := AdventureRoomState.new()
-		room.room_id = "event_target"
+		var room := run.floor_state.get_adjacent_rooms(run.floor_state.current_room_id)[0]
 		room.room_type = AdventureEnums.RoomType.EVENT
+		room.runtime_data.clear()
 		room.content_id = event_id
 		room.visited = true
-		# 正式危险事件在地图生成时已有冻结遭遇；奖励夹具也必须满足保存契约。
-		var encounter := EnemyCatalogRouter.pick_with_rng(1, AdventureEnums.EncounterTier.WEAK, run.random_streams.get_stream(&"enemies"))
-		encounter["enemy_configs"] = AdventureEnemySnapshot.generate(1, encounter.enemies, run.random_streams.get_stream(&"enemies"))
-		encounter["tier"] = AdventureEnums.EncounterTier.WEAK
-		encounter["seed"] = 734
-		room.runtime_data["danger_encounter"] = encounter
-		run.floor_state.rooms.append(room)
+		room.content_revealed = true
 		run.floor_state.current_room_id = room.room_id
-		run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "event_battle", {
-			"room_id": room.room_id, "event_id": event_id, "event_battle": true,
-			"reward_mode": "cards_only", "encounter_tier": AdventureEnums.EncounterTier.WEAK,
-		})
+		run.floor_state.danger = 18
+		AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
 		session.current_run = run
+		_check(session._prepare_battle_transaction(room, AdventureEnums.EncounterTier.WEAK, {
+			"event_id": event_id, "event_battle": true, "reward_mode": "cards_only",
+		}), "freeze actual event payload")
+		var pending := session.save_store._serialize_run(run)
 		_check(session.pending_battle_grants_reward(), "danger event card-choice preview enabled")
 		var gold_before := run.gold
 		var result := BattleResult.new()
 		result.victory = true
+		result.battle_id = run.pending_transaction.payload.battle_id
+		result.battle_rng_after = run.pending_transaction.payload.battle_rng_start
 		_check(session.resolve_pending_battle_result(result), "danger event victory accepted")
 		_check(session.has_pending_reward(), "victory creates card choice")
 		_check(run.pending_transaction.transaction_type == AdventureEnums.TransactionType.REWARD, "reward transaction retained")
@@ -113,11 +107,12 @@ func _test_session_cards_only() -> void:
 			_check(not session.has_pending_reward(), "skip settles once")
 			session.settle_pending_reward()
 			_check(reloaded.gold == gold_before, "repeat settlement no loot")
-		# A defeated dangerous event has neither original effects nor rewards.
+		# 从同一个已冻结的进战快照单独验证失败分支。
+		run = session.save_store._deserialize_run(pending)
 		session.current_run = run
-		run.adventure_flags.erase("pending_reward")
-		run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "defeat", {"room_id": room.room_id, "event_battle": true, "reward_mode": "cards_only"})
 		var defeat := BattleResult.new()
+		defeat.battle_id = run.pending_transaction.payload.battle_id
+		defeat.battle_rng_after = run.pending_transaction.payload.battle_rng_start
 		defeat.victory = false
 		_check(session.resolve_pending_battle_result(defeat) and run.run_failed, "defeat ends run")
 		_check(not session.has_pending_reward() and run.gold == gold_before, "defeat grants nothing")

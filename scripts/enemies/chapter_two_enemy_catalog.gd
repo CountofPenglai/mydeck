@@ -53,22 +53,22 @@ const ENEMY_ART := {
 }
 
 const WEAK_ENCOUNTERS := [
-	{"id": "shield_spear", "enemies": [&"gray_shield_guard", &"holy_spearman"]},
-	{"id": "shield_crossbow", "enemies": [&"gray_shield_guard", &"fortress_crossbow"]},
-	{"id": "spear_crossbow", "enemies": [&"holy_spearman", &"fortress_crossbow"]},
-	{"id": "shield_priest", "enemies": [&"gray_shield_guard", &"field_priest"]},
+	{"id": "shield_spear", "empowered_slot": 1, "enemies": [&"gray_shield_guard", &"holy_spearman"]},
+	{"id": "shield_crossbow", "empowered_slot": 1, "enemies": [&"gray_shield_guard", &"fortress_crossbow"]},
+	{"id": "spear_crossbow", "empowered_slot": 0, "enemies": [&"holy_spearman", &"fortress_crossbow"]},
+	{"id": "shield_priest", "empowered_slot": 1, "enemies": [&"gray_shield_guard", &"field_priest"]},
 ]
 const MIXED_ENCOUNTERS := [
-	{"id": "formation_trio", "enemies": [&"gray_shield_guard", &"holy_spearman", &"fortress_crossbow"]},
-	{"id": "chaplain_line", "enemies": [&"gray_shield_guard", &"field_priest", &"holy_spearman"]},
-	{"id": "punishment_wall", "enemies": [&"punishment_knight", &"gray_shield_guard"]},
-	{"id": "banner_fireteam", "enemies": [&"standard_bearer", &"holy_spearman", &"fortress_crossbow"]},
+	{"id": "formation_trio", "empowered_slot": 1, "enemies": [&"gray_shield_guard", &"holy_spearman", &"fortress_crossbow"]},
+	{"id": "chaplain_line", "empowered_slot": 1, "enemies": [&"gray_shield_guard", &"field_priest", &"holy_spearman"]},
+	{"id": "punishment_wall", "empowered_slot": 0, "enemies": [&"punishment_knight", &"gray_shield_guard"]},
+	{"id": "banner_fireteam", "empowered_slot": 0, "enemies": [&"standard_bearer", &"holy_spearman", &"fortress_crossbow"]},
 ]
 const STRONG_ENCOUNTERS := [
-	{"id": "banner_spearhead", "enemies": [&"standard_bearer", &"gray_shield_guard", &"holy_spearman"]},
-	{"id": "penitent_wall", "enemies": [&"punishment_knight", &"field_priest", &"gray_shield_guard"]},
-	{"id": "crossbow_square", "enemies": [&"standard_bearer", &"gray_shield_guard", &"fortress_crossbow", &"fortress_crossbow"]},
-	{"id": "punishment_banner", "enemies": [&"punishment_knight", &"standard_bearer", &"fortress_crossbow"]},
+	{"id": "banner_spearhead", "empowered_slot": 0, "enemies": [&"standard_bearer", &"gray_shield_guard", &"holy_spearman"]},
+	{"id": "penitent_wall", "empowered_slot": 0, "enemies": [&"punishment_knight", &"field_priest", &"gray_shield_guard"]},
+	{"id": "crossbow_square", "empowered_slot": 0, "enemies": [&"standard_bearer", &"gray_shield_guard", &"fortress_crossbow", &"fortress_crossbow"]},
+	{"id": "punishment_banner", "empowered_slot": 0, "enemies": [&"punishment_knight", &"standard_bearer", &"fortress_crossbow"]},
 ]
 const COMMANDER_ESCORTS := [
 	[&"gray_shield_guard", &"holy_spearman"],
@@ -185,6 +185,7 @@ static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: 
 		return {
 			"encounter": {
 				"id": "holy_bastion_commander_elite",
+				"empowered_slot": 0,
 				"enemies": [&"holy_bastion_commander"] + escorts,
 			},
 			"remaining_ids": [],
