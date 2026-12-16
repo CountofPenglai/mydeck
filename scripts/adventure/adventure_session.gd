@@ -406,6 +406,11 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 	if not has_pending_event_reward():
 		return _failure("当前没有待选择的事件奖励。")
 	var reward := current_run.adventure_flags["pending_event_reward"] as Dictionary
+	# 单选事件的接收者不能通过传入另一事件的操作跳过代价。
+	var special := {"sealed_reliquary": "sealed_reliquary", "arcanist": "arcanist_pendant", "remains_curse": "remains_curse"}
+	var required := str(special.get(reward.get("kind", ""), ""))
+	if (not required.is_empty() or action_id in special.values()) and action_id != required:
+		return _failure("该操作不属于当前奖励。")
 	var hero := _get_hero(hero_id)
 	if hero == null:
 		return _failure("请选择奖励接收者。")
@@ -421,8 +426,13 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 				return result
 			return _finish_pending_event_reward("%s 获得「奥能坠饰」：装备后智力 +2。" % hero.get_character_name())
 		"remains_curse":
-			_add_random_curse(hero, int(reward.get("curse_salt", 0)))
-			return _finish_pending_event_reward("掷骰结果为 %d；%s 获得 1 个随机普通业。" % [int(reward.get("roll", 6)), hero.get_character_name()])
+			var room := _current_room_of_type(AdventureEnums.RoomType.EVENT)
+			if room == null or room.room_id != reward.get("room_id") or room.content_id != "adventurer_remains":
+				return _failure("遗骨事件已经结束。")
+			var received := AdventureEventCurses.grant(room, "take_remains", hero, 1)
+			if received.is_empty():
+				return _failure("遗骨事件的诅咒记录无效。")
+			return _finish_pending_event_reward("掷骰结果为 %d，%s 获得%s。" % [int(reward.roll), hero.get_character_name(), received])
 		"equipment":
 			if not str(reward.get("claimed_equipment", "")).is_empty():
 				return _failure("已经选择过装备奖励。")
@@ -463,6 +473,8 @@ func settle_pending_event_reward() -> Dictionary:
 	if not has_pending_event_reward():
 		return _failure("当前没有待结算的事件奖励。")
 	var reward := current_run.adventure_flags["pending_event_reward"] as Dictionary
+	if reward.get("kind") in ["remains_curse", "sealed_reliquary", "arcanist"]:
+		return _failure("请先选择接收者。")
 	if int(reward.get("required_equipment", 0)) > 0 and str(reward.get("claimed_equipment", "")).is_empty():
 		return _failure("请先选择 1 件装备。")
 	var required_hero_ids := reward.get("required_card_hero_ids", []) as Array
@@ -907,6 +919,9 @@ func get_current_event_options(room: AdventureRoomState = null) -> Array[Diction
 		var option_id := str(option.get("id", "leave"))
 		var availability := _get_event_option_availability(event_room, option_id)
 		option.merge(availability, true)
+		var preview := AdventureEventCurses.preview(event_room, option_id)
+		if not preview.is_empty():
+			option["preview"] = str(option.get("preview", "")) + "\n" + preview
 		if option_id == "alchemy_roll":
 			var price := int(event_room.runtime_data.get("alchemy_price", 20))
 			option["label"] = "支付 %d 金并投掷" % price
@@ -1008,12 +1023,14 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 					hero.allocate_instance_id(),
 					hero.character_data.character_class
 				)
-				if stack != null:
-					hero.deck.append(stack)
-			_add_random_curse(hero, room.room_id.hash())
-			_add_random_curse(hero, room.room_id.hash() + 1)
+				if stack == null:
+					return _failure("堕落事件无法加入职业奖励牌。")
+				hero.deck.append(stack)
+			var received := AdventureEventCurses.grant(room, option_id, hero, 2)
+			if card == null or received.is_empty():
+				return _failure("堕落事件的奖励记录无效。")
 			room.completed = true
-			message = "%s 获得史诗牌「%s」并承受 2 个普通业。" % [hero.get_character_name(), card.card_name if card != null else "未生成"]
+			message = "%s 获得史诗牌「%s」和%s。" % [hero.get_character_name(), card.card_name, received]
 		"alchemy_roll":
 			if hero == null:
 				return _failure("请选择首次史诗奖励的获得者。")
@@ -1057,10 +1074,11 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 				if removed.is_empty():
 					return _failure("所选牌已不在该角色的持久牌组中。")
 				removed_names.append(removed)
-			for index in range(stack_ids.size()):
-				_add_random_curse(hero, room.room_id.hash() + index)
+			var received := AdventureEventCurses.grant(room, option_id, hero, stack_ids.size())
+			if received.is_empty():
+				return _failure("苦修事件的诅咒记录无效。")
 			room.completed = true
-			message = "%s 永久移除 %s，并获得 %d 个随机普通业。" % [hero.get_character_name(), "、".join(removed_names), stack_ids.size()]
+			message = "%s 永久移除 %s，获得%s。" % [hero.get_character_name(), "、".join(removed_names), received]
 		"open_shop":
 			_initialize_room_runtime(room)
 			message = "游商的固定库存已经揭示。库存不会刷新，可以离开后回访。"
@@ -1249,7 +1267,7 @@ func _create_pending_remains_curse(room: AdventureRoomState, roll: int) -> void:
 		"room_id": room.room_id,
 		"title": "冒险者遗骨 · 诅咒承受者",
 		"kind": "remains_curse",
-		"instructions": "掷骰结果为 %d。选择 1 名仍可承担普通业的冒险者；确认后遗骨事件完成。" % roll,
+		"instructions": "掷骰结果为 %d。请选择 1 名队员获得%s。" % [roll, CurseCatalog.find(room.runtime_data.event_curses.take_remains[0]).display_name + "之业"],
 		"starts_battle": false,
 		"complete_room": true,
 		"required_equipment": 0,
@@ -1259,7 +1277,6 @@ func _create_pending_remains_curse(room: AdventureRoomState, roll: int) -> void:
 		"required_card_hero_ids": [],
 		"claimed_cards": {},
 		"roll": roll,
-		"curse_salt": room.room_id.hash() + roll,
 	}
 
 
@@ -1321,13 +1338,6 @@ func _event_roll(room: AdventureRoomState) -> int:
 	var rng := current_run.random_streams.get_stream(&"map_events")
 	room.runtime_data["roll_count"] = roll_index + 1
 	return rng.randi_range(1, 6)
-
-
-func _add_random_curse(hero: CharacterState, _salt: int) -> void:
-	if hero == null:
-		return
-	var id := AdventureCursePool.draw(current_run.floor_index + 1, current_run.random_streams.get_stream(&"map_events"))
-	hero.acquire_curse(CurseCatalog.find(id))
 
 
 func _get_event_option_availability(room: AdventureRoomState, option_id: String) -> Dictionary:

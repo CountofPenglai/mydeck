@@ -4,7 +4,7 @@ class_name AdventureSaveSchema
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
 # 旧快照已固化撤下的遭遇、敌人牌组和商品，不能在加载时重新抽选。
-const VERSION := 17
+const VERSION := 18
 
 enum LoadStatus {
 	NONE,
@@ -140,6 +140,10 @@ static func _is_valid_floor(value: Variant) -> bool:
 	for room_value in floor["rooms"] as Array:
 		if not _is_valid_room(room_value, room_ids, cells):
 			return false
+		if room_value.scouted and not room_value.content_revealed:
+			return false
+		if int(room_value.type) == AdventureEnums.RoomType.EVENT and not AdventureEventCurses.valid(room_value, EnemyCatalogRouter.chapter_for_floor(int(floor.floor_index))):
+			return false
 		if int(room_value.type) == AdventureEnums.RoomType.CHEST:
 			chests += 1
 			if int(room_value.back_type) != AdventureEnums.BackType.MYSTERY or room_value.content_id != "chest":
@@ -182,7 +186,7 @@ static func _is_valid_room(value: Variant, room_ids: Dictionary, cells: Dictiona
 	if not (value is Dictionary):
 		return false
 	var room := value as Dictionary
-	for key in ["id", "cell", "back_type", "type", "content_id", "visited", "completed", "content_revealed", "danger_variant_id", "shop_stock", "shop_initialized", "shop_restock_count", "camp_visit_closed", "shelter_type", "rest_used", "local_event_resolved", "runtime_data"]:
+	for key in ["id", "cell", "back_type", "type", "content_id", "visited", "completed", "content_revealed", "scouted", "danger_variant_id", "shop_stock", "shop_initialized", "shop_restock_count", "camp_visit_closed", "shelter_type", "rest_used", "local_event_resolved", "runtime_data"]:
 		if not room.has(key):
 			return false
 	if not (room["id"] is String) or (room["id"] as String).is_empty() or room_ids.has(room["id"]):
@@ -199,7 +203,7 @@ static func _is_valid_room(value: Variant, room_ids: Dictionary, cells: Dictiona
 		return false
 	if not (room["content_id"] is String) or (room["content_id"] as String).is_empty() or not (room["danger_variant_id"] is String):
 		return false
-	for key in ["visited", "completed", "content_revealed", "shop_initialized", "camp_visit_closed", "rest_used", "local_event_resolved"]:
+	for key in ["visited", "completed", "content_revealed", "scouted", "shop_initialized", "camp_visit_closed", "rest_used", "local_event_resolved"]:
 		if not (room[key] is bool):
 			return false
 	if not (room["shop_stock"] is Array) or not (room["runtime_data"] is Dictionary):

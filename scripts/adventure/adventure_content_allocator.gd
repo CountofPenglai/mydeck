@@ -67,7 +67,8 @@ static func assign_roles(floor: AdventureFloorState, start: AdventureRoomState, 
 	for room in available:
 		_set_role(room, AdventureEnums.BackType.MYSTERY)
 	_assign_hidden_types(floor, rng)
-	_assign_fixed_content(floor, rng)
+	var reserved := AdventureEventCurses.reserve(floor, start, rng)
+	_assign_fixed_content(floor, rng, reserved)
 
 
 static func _take_rooms(available: Array[AdventureRoomState], count: int, back_type: int, rng: RandomNumberGenerator) -> void:
@@ -128,8 +129,8 @@ static func _assign_hidden_types(floor: AdventureFloorState, rng: RandomNumberGe
 		mysteries[i].room_type = AdventureEnums.RoomType.CHEST
 
 
-static func _assign_fixed_content(floor: AdventureFloorState, rng: RandomNumberGenerator) -> void:
-	var event_ids := EVENT_CONTENT_IDS.duplicate()
+static func _assign_fixed_content(floor: AdventureFloorState, rng: RandomNumberGenerator, reserved: Array[AdventureRoomState]) -> void:
+	var event_ids := EVENT_CONTENT_IDS.filter(func(id): return not AdventureEventCurses.OFFERS.has(id))
 	_shuffle(event_ids, rng)
 	var event_index := 0
 	var camp_index := 0
@@ -154,6 +155,8 @@ static func _assign_fixed_content(floor: AdventureFloorState, rng: RandomNumberG
 			AdventureEnums.RoomType.SHOP:
 				room.content_id = "shop_visible" if room.back_type == AdventureEnums.BackType.SHOP else "shop_hidden"
 			AdventureEnums.RoomType.EVENT:
+				if reserved.has(room):
+					continue
 				room.content_id = str(event_ids[event_index % event_ids.size()])
 				event_index += 1
 

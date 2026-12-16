@@ -255,6 +255,14 @@ func _test_events(screen: AdventureRewardScreen) -> void:
 	_check(not screen.continue_button.disabled and screen.continue_button.text.contains("战斗"), "mixed event never becomes ready for forced battle")
 	for kind in ["sealed_reliquary", "arcanist", "remains_curse"]:
 		session.current_run.adventure_flags.pending_event_reward = {"kind": kind, "title": kind, "room_id": reward.room_id, "complete_room": false, "instructions": "选择一名冒险者。"}
+		if kind == "remains_curse":
+			var floor := session.current_run.floor_state
+			var target := floor.rooms.filter(func(r): return r.content_id == "adventurer_remains")[0] as AdventureRoomState
+			floor.current_room_id = target.room_id
+			target.visited = true
+			target.content_revealed = true
+			session.current_run.adventure_flags.pending_event_reward.room_id = target.room_id
+			session.current_run.adventure_flags.pending_event_reward.roll = 6
 		screen.open(session, true)
 		_check(screen.continue_button.disabled, "special event can be skipped: " + kind)
 		screen._continue()

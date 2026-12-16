@@ -58,6 +58,7 @@ func _check_camp_and_event() -> void:
 	var origin_id := floor.current_room_id
 	var target := floor.get_adjacent_rooms(origin_id)[0]
 	target.room_type = AdventureEnums.RoomType.EVENT
+	target.runtime_data.erase("event_curses")
 	target.content_id = "alchemy"
 	_check(session.request_move(target.room_id).ok, "normal event entry")
 	session.current_run.adventure_flags["pending_event_reward"] = {"event_id": "test", "room_id": target.room_id}
@@ -99,6 +100,7 @@ func _check_forced_event_options() -> void:
 	var origin_id := floor.current_room_id
 	var target := floor.get_adjacent_rooms(origin_id)[0]
 	target.room_type = AdventureEnums.RoomType.EVENT
+	target.runtime_data.erase("event_curses")
 	target.content_id = "nature_blessing"
 	AdventureEncounterContent.populate(floor, session.current_run.random_streams.get_stream(&"enemies"))
 	_check(session.request_move(target.room_id).ok, "forced event entry")

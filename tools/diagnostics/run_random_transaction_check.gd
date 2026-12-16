@@ -45,6 +45,7 @@ func _ready() -> void:
 	# 使用正式生成的危险事件，保留地图阶段冻结的遭遇快照。
 	var event_room: AdventureRoomState = original.floor_state.rooms.filter(func(r): return r.runtime_data.has("danger_encounter"))[0]
 	event_room.content_id = "hermit_house"
+	event_room.runtime_data.erase("event_curses")
 	original.floor_state.current_room_id = event_room.room_id
 	event_room.completed = false
 	store.reject = true

@@ -25,4 +25,5 @@ static func reveal(floor: AdventureFloorState, ids: Array[String], radius: int =
 		unique[id] = true
 	for id in ids:
 		floor.get_room(id).content_revealed = true
+		floor.get_room(id).scouted = true
 	return true

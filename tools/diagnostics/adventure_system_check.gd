@@ -1041,6 +1041,9 @@ func _create_event_service(event_id: String, save_slot: String) -> AdventureSess
 			break
 	if event_room != null:
 		event_room.content_id = event_id
+		event_room.runtime_data.erase("event_curses")
+		if AdventureEventCurses.OFFERS.has(event_id):
+			AdventureEventCurses.freeze(event_room, 1, run.random_streams.get_stream(&"map_events"))
 		event_room.visited = true
 		event_room.content_revealed = true
 		run.floor_state.current_room_id = event_room.room_id

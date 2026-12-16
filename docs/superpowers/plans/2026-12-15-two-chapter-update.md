@@ -89,12 +89,14 @@
 - [ ] 按[同名报规则](../../card_lists/neutral_and_curse.md#report-stacking)移除深度合并、成熟度、果、负荷禁战、封印与转移。通用诅咒、战斗界面、敌人和装备移除咒波依赖，术士另议。核对旧万花筒和混沌皿的投放与替换。验证同名两份数值相加、机制类按各自牌面执行、新打出的牌在本图后续战斗生效、换图后只保留牌和未用进度。
 - [ ] 改造 `scripts/characters/character_state.gd`、`scripts/curses/curse_instance.gd`、`curse_catalog.gd`、`core_curse_effect.gd`。同名逐张保存，分清未打出、已打出永久入区、本图后续效果和可清空的天赋进度。清理旧果、畸变和已经取消的成长入口，核对所有事件、奖励、商店、图鉴及角色详情。
 - [x] `scripts/adventure/adventure_danger_service.gd` 统一接收探索、用咒、净化等危险增量。基础成长仍为 6／12／18／24 对应 10%／20%／40%／60%。独立维护隐藏宝箱揭示、危险 18 事件和强化战计数，避免复用只处理 6、12 的标记记录。
-- [ ] `adventure_battle_danger_service.gd` 删除按生命或全员抽畸变的规则。按[强化战计数](../../card_lists/pending_rulings.md#danger-casting)在每次升档后第 2 场符合条件的战斗强化编队指定成员。先算基础成长，再按[受咒表](../../card_lists/pending_rulings.md#curse-baseline)增加最大生命和伤害（第一章 +6／+1，第二章 +10／+2），入场抽取并保存一张合法诅咒。用 `battle_result.gd`、`adventure_battle_party_commit.gd` 和 `adventure_run_command.gd` 一次提交本战结果、进度、危险变化及随机游标。
-- [ ] 接入已确认的首版供应量。未受危险强化的精英战用敌人序列按整场判定一次，50% 概率携咒。命中时复用指定施咒者和章节固定加值。已是危险强化战时跳过这次判定，不重复强化。检查重开与预览不重抽。地图事件序列在每图分配 5 个可获诅咒的事件，至少 1 个距起点不超过 3 格。
-- [ ] 按[诅咒事件的公开时点](../../card_lists/altars_and_druid_purification.md#scout-curses)接入图格详情和事件结算。建议生成地图事件时使用地图事件序列，按格和选项保存有序诅咒 ID。侦查和直接入格都会设置 `content_revealed`，另存该格是否已侦查。图格、交易选项及确认界面共用可见性判断。已侦查可预览具体诅咒，未侦查只显示数量，接受交易后才揭晓。
-- [ ] 用同一种子分别侦查和直接进入同一事件。确认交易前，检查两条路径各自可见的信息，覆盖选人、取消、重访与读档。确认后对比实际发牌与侦查预览，确保种类、数量一致。另测隐藏宝箱揭示、一次多张、侦查顺序互换与危险 18 事件变化。
-- [ ] 按[诅咒来源与领取规则](../../card_lists/altars_and_druid_purification.md#curse-sources)接入 `adventure_reward_service.gd`、`adventure_reward_screen.gd` 和 `adventure_session.gd`。强化战、携咒精英战与首领战从开战记录取得对应诅咒 ID，独立保存领取状态，不占普通选牌名额。地图事件和祭坛分别按其规则确定数量与承担者，复用同一张牌入库的流程。
-- [ ] 扩展 `adventure_danger_event_check`。危险 18 仅掉卡战若同时是强化战，领满普通卡牌后仍可领取诅咒，先领诅咒也能选满普通卡牌。未强化时保留原奖励，不触发原事件或非卡牌奖励。
+第十七阶段接入每图 5 个诅咒事件与侦查预览。沿用现有三种事件作为占位，按格锁定牌种与顺序，分开记录侦查和翻面，存档格式 18。
+
+- [x] `adventure_battle_danger_service.gd` 删除按生命或全员抽畸变的规则。按[强化战计数](../../card_lists/pending_rulings.md#danger-casting)在每次升档后第 2 场符合条件的战斗强化编队指定成员。先算基础成长，再按[受咒表](../../card_lists/pending_rulings.md#curse-baseline)增加最大生命和伤害（第一章 +6／+1，第二章 +10／+2），入场抽取并保存一张合法诅咒。用 `battle_result.gd`、`adventure_battle_party_commit.gd` 和 `adventure_run_command.gd` 一次提交本战结果、进度、危险变化及随机游标。
+- [x] 接入已确认的首版供应量。未受危险强化的精英战用敌人序列按整场判定一次，50% 概率携咒。命中时复用指定施咒者和章节固定加值。已是危险强化战时跳过这次判定，不重复强化。检查重开与预览不重抽。地图事件序列在每图分配 5 个可获诅咒的事件，至少 1 个距起点不超过 3 格。
+- [x] 按[诅咒事件的公开时点](../../card_lists/altars_and_druid_purification.md#scout-curses)接入图格详情和事件结算。建议生成地图事件时使用地图事件序列，按格和选项保存有序诅咒 ID。侦查和直接入格都会设置 `content_revealed`，另存该格是否已侦查。图格、交易选项及确认界面共用可见性判断。已侦查可预览具体诅咒，未侦查只显示数量，接受交易后才揭晓。
+- [x] 用同一种子分别侦查和直接进入同一事件。确认交易前，检查两条路径各自可见的信息，覆盖选人、取消、重访与读档。确认后对比实际发牌与侦查预览，确保种类、数量一致。另测隐藏宝箱揭示、一次多张、侦查顺序互换与危险 18 事件变化。
+- [x] 按[诅咒来源与领取规则](../../card_lists/altars_and_druid_purification.md#curse-sources)接入 `adventure_reward_service.gd`、`adventure_reward_screen.gd` 和 `adventure_session.gd`。强化战、携咒精英战与首领战从开战记录取得对应诅咒 ID，独立保存领取状态，不占普通选牌名额。地图事件和祭坛分别按其规则确定数量与承担者，复用同一张牌入库的流程。
+- [x] 扩展 `adventure_danger_event_check`。危险 18 仅掉卡战若同时是强化战，领满普通卡牌后仍可领取诅咒，先领诅咒也能选满普通卡牌。未强化时保留原奖励，不触发原事件或非卡牌奖励。
 - [ ] 扩展 `adventure_reward_ui_check` 和 `run_random_transaction_check`。同一场战斗分别在打断、施咒前击杀、成功施咒、法典复制后获胜，均只提供原定诅咒 1 张。覆盖指定接收者、放弃、读档续领、保存失败和重复领取。检查领牌后危险与两侧进度不变，重复打开不推进随机序列。
 - [ ] 验收用 `curse_system_check`、`adventure_battle_danger_check`、`adventure_danger_event_check`、`run_random_transaction_check`。同名两张只打出一张，另一张仍可净化。进战、重开和重复提交只记一次。跨两个阈值不漏记，换图不泄漏上一张地图的强化。
 - [ ] 验证地图公开倒计时与实际进战一致。危险度 12 下，基础生命 9 的刀手受咒后为 17，基础生命 44 的军士长受咒后为 63。检查固定伤害、敏捷、AP 和移动能力不变，施咒后保留数值。未达首档的携咒精英也应取得本章固定加值。
@@ -125,7 +127,7 @@
 
 ### 6 · 祭坛和营地
 
-2026-12-16 战士加工已接入普通营地和层间营地。独立诊断 `warrior_workbench_check` 覆盖同名武器、双持主副手、正反面、保存失败与回收清理。祭坛与天赋重铸仍待接入。
+2026-12-16 战士加工已接入普通营地和层间营地。独立诊断 `warrior_workbench_check` 覆盖同名武器、双持主副手、正反面、保存失败与回收清理。天赋重铸随职业天赋接入。
 
 - [x] 在 `scripts/adventure/adventure_map_generator.gd`、`adventure_content_allocator.gd`、`adventure_map_validator.gd`、`adventure_hex_tile.gd`、`adventure_map_operation_service.gd` 接入唯一祭坛、独立背面、重访和永久摧毁。祭坛替换 1 个普通事件格，保持其余类型的数量不变。建议新增 `scripts/adventure/adventure_altar_service.gd` 处理报价与执行。移除仪式点、旧事件、旧奖励和旧操作入口。
 

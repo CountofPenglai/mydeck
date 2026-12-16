@@ -70,6 +70,8 @@ func _test_session_cards_only() -> void:
 		room.room_type = AdventureEnums.RoomType.EVENT
 		room.runtime_data.clear()
 		room.content_id = event_id
+		if AdventureEventCurses.OFFERS.has(event_id):
+			AdventureEventCurses.freeze(room, 1, run.random_streams.get_stream(&"map_events"))
 		room.visited = true
 		room.content_revealed = true
 		run.floor_state.current_room_id = room.room_id
@@ -102,9 +104,15 @@ func _test_session_cards_only() -> void:
 			_check(session.has_pending_reward(), "restored card choice")
 			var candidate: Dictionary = session.get_pending_reward().cards[0]
 			var deck_size := reloaded.party[0].deck.size()
+			var who := reloaded.party[0].adventure_character_id
+			if event_id == "hermit_house":
+				_check(session.claim_reward_curse(result.battle_id, curse_id, who), "take curse first")
 			_check(session.claim_reward_candidate(str(candidate.id)), "cards-only card can be claimed")
 			_check(not session.claim_reward_candidate(str(candidate.id)), "cannot claim same card twice")
 			_check(reloaded.party[0].deck.size() == deck_size + 1, "one card granted")
+			_check(session.claim_reward_candidate(str(session.get_pending_reward().cards[1].id)), "full ordinary quota")
+			if event_id != "hermit_house":
+				_check(session.claim_reward_curse(result.battle_id, curse_id, who), "take curse last")
 			session.settle_pending_reward()
 			_check(reloaded.floor_state.get_room(room.room_id).completed, "skip completes event")
 			_check(not session.has_pending_reward(), "skip settles once")

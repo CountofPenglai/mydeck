@@ -18,6 +18,8 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 	var actual_shops := 0
 	var hidden_shops := 0
 	var chest_count := 0
+	var curse_count := 0
+	var near_curse := false
 	for room in floor.rooms:
 		if room == null:
 			errors.append("null room")
@@ -35,6 +37,11 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 			actual_shops += 1
 			if room.back_type == AdventureEnums.BackType.MYSTERY:
 				hidden_shops += 1
+		if room.room_type == AdventureEnums.RoomType.EVENT and AdventureEventCurses.OFFERS.has(room.content_id):
+			curse_count += 1
+			near_curse = near_curse or AdventureHexGeometry.distance(room.cell, Vector2i.ZERO) <= 3
+			if not AdventureEventCurses.valid(room.to_dict(), EnemyCatalogRouter.chapter_for_floor(floor.floor_index)):
+				errors.append("invalid event curse offer " + room.room_id)
 		if room.room_type == AdventureEnums.RoomType.CHEST:
 			chest_count += 1
 		_validate_back_and_content(room, errors)
@@ -44,6 +51,8 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 			errors.append("back-type quota mismatch")
 	if actual_shops != 2 or hidden_shops != 1:
 		errors.append("expected one visible and one hidden actual shop")
+	if curse_count != AdventureEventCurses.LAYOUT.size() or not near_curse:
+		errors.append("expected five curse events including one near start")
 	if chest_count != AdventureContentAllocator.CHEST_COUNT:
 		errors.append("expected exactly three hidden chests")
 	var start := _single_room(floor, AdventureEnums.BackType.START)

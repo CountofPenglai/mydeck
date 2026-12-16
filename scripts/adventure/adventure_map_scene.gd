@@ -1209,7 +1209,8 @@ func _prepare_event_modal(title: String, intro: String) -> void:
 
 
 func _show_event_hero_choice(option_id: String, selection: Dictionary) -> void:
-	_prepare_event_modal(str(selection.get("title", "选择角色")), "选择后会立即锁定并结算该事件分支。")
+	var preview := AdventureEventCurses.preview(run_state.floor_state.get_current_room(), option_id)
+	_prepare_event_modal(str(selection.get("title", "选择角色")), "选择后会立即锁定并结算该事件分支。\n" + preview)
 	for hero_data in selection.get("heroes", []):
 		if not (hero_data is Dictionary):
 			continue
@@ -1250,7 +1251,8 @@ func _show_event_hero_item_choice(option_id: String, selection: Dictionary) -> v
 
 
 func _show_event_card_choice(option_id: String, selection: Dictionary) -> void:
-	_prepare_event_modal(str(selection.get("title", "选择牌")), "只能选择同一名角色的 1 至 2 张牌。每移除 1 张，该角色获得 1 个随机普通业。")
+	var preview := AdventureEventCurses.preview(run_state.floor_state.get_current_room(), option_id)
+	_prepare_event_modal(str(selection.get("title", "选择牌")), "只能选择同一名角色的 1 至 2 张牌。\n" + preview)
 	for hero_data in selection.get("heroes", []):
 		if not (hero_data is Dictionary):
 			continue
