@@ -188,6 +188,11 @@ func _casualties() -> void:
 
 
 func _teams() -> void:
+	var solo := _new([H])
+	var o := SiegeOrder.new(&"fury", 0, {})
+	var t := solo.player_units[0]
+	_expect(SiegeGeometry.prepare_jump(solo, o, null, solo.current_unit, t), "solo hammer can jump beside player")
+	_expect(solo.get_unit_at_cell(o.landing) == null and o.smash.has(t.cell), "empty landing, strike on player")
 	for ids in [[S,H],[K,H],[S,K],[S],[K],[H]]:
 		var keys: Array[StringName] = []
 		keys.assign(ids)

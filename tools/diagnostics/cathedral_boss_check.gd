@@ -143,6 +143,8 @@ func _awakening() -> void:
 	var c := _start()
 	var p := c.current_unit
 	var altar := c.cathedral.altar.cell
+	c.turn_order.assign([p, c.player_units[0]])
+	c.current_turn_index = 0
 	c.push_action_frame(BattleActionFrame.create(func():
 		BattleDeathService.request_execution(c, c.player_units[0], p)
 		_break(c, 1), []))
@@ -150,6 +152,8 @@ func _awakening() -> void:
 	_expect(p.is_death_confirmed() and u != p and c.phase == BattleController.Phase.BATTLE and not c._check_battle_end(), "revive before victory")
 	_expect(u.cell == altar and u.get_max_health() == 98 and u.get_damage_reduction() == 2 and not c.turn_order.has(u), "fresh unit, later initiative")
 	_expect(u.enemy_state.last_move_id == &"god_fall" and u.get_max_ap(c.config) == 4, "broken wing first")
+	c._finish_enemy_decision_action(p, {"action_started": true})
+	_expect(c.current_unit == c.player_units[0], "counter death advances turn after awakening")
 	c.current_unit = u
 	_expect(_weights(c).size() == 4, "one version per emblem")
 

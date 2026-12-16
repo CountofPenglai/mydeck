@@ -62,6 +62,18 @@ func _ready() -> void:
 	scene._refresh()
 	_check(scene.detail_body.text.contains("HP") and scene.detail_body.text.contains("20%"), "scouted combat shows health and danger damage")
 	await _capture("map_danger_preview.png", Vector2i(1280, 720), scene)
+	var id := session.current_run.party[0].adventure_character_id
+	scene._show_curse_zone(id)
+	_check(scene.modal_layer.visible and scene.modal_footer_button.text == "关闭", "curse zone has local close")
+	if scene.modal_footer_button.text == "关闭":
+		scene.modal_footer_button.pressed.emit()
+		_check(not scene.modal_layer.visible and scene.is_inside_tree(), "curse footer returns to map")
+	scene._show_curse_zone(id)
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	cancel.pressed = true
+	scene._input(cancel)
+	_check(not scene.modal_layer.visible and scene.is_inside_tree(), "escape returns to map")
 	scene.free()
 	session.save_store.delete_save()
 	session.free()

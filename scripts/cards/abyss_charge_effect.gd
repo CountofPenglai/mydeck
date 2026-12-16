@@ -10,6 +10,10 @@ func is_unit_target_allowed(context: Dictionary = {}, target: BattleUnitState = 
 	return target != null and target.is_deployed and target.faction != context.user.faction
 
 
+func resolves_hostility_per_target() -> bool:
+	return true
+
+
 func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Array[BattleUnitState]:
 	if targets.size() != 1:
 		return []

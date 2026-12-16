@@ -19,6 +19,8 @@ func _run_journey(seed: int) -> void:
 		var shop_seed := run.random_streams.get_stream(&"shop").seed
 		var saw_scout := false
 		var restocked := false
+		var chests := 0
+		var altar_id := ""
 		# Explore a deterministic frontier, settling actual generated content.
 		for step in range(46):
 			run = session.current_run
@@ -36,6 +38,11 @@ func _run_journey(seed: int) -> void:
 			_check(run.floor_state.danger == before + 1, "explore charges once")
 			_settle(session)
 			var room := run.floor_state.get_current_room()
+			if room.room_type == AdventureEnums.RoomType.CHEST:
+				chests += 1
+				_check(room.completed, "chest settles once")
+			if room.room_type == AdventureEnums.RoomType.ALTAR:
+				altar_id = room.room_id
 			if room.room_type == AdventureEnums.RoomType.SHELTER and not saw_scout:
 				var candidates := session.get_scout_candidates()
 				if not candidates.is_empty():
@@ -59,8 +66,11 @@ func _run_journey(seed: int) -> void:
 					_check(run.floor_state.danger == danger + 1, "explicit restock dangerous")
 					restocked = true
 		run = session.current_run
+		_check(chests == 3, "three hidden chests per map")
+		if chapter_index == 0:
+			_learn(session, altar_id)
 		_check(run.floor_state.danger >= 24, "journey reaches final danger tier")
-		_check(run.floor_state.triggered_thresholds.has(6) and run.floor_state.triggered_thresholds.has(12), "both value markers triggered")
+		_check(run.floor_state.triggered_thresholds.has(6) and run.floor_state.triggered_thresholds.has(12), "both chest reveals triggered")
 		_check(saw_scout and restocked, "journey includes camp and shop")
 		_check(run.random_streams.get_stream(&"shop").state != initial_shop_rng, "shop stream progresses")
 		var boss: AdventureRoomState
@@ -90,6 +100,7 @@ func _run_journey(seed: int) -> void:
 		if chapter_index == 0:
 			var rng_before_next := run.random_streams.get_stream(&"shop").state
 			_check(session.enter_next_floor(), "boss reward allows next map")
+			_check(run.party[0].learned_talents.size() == 1, "talent persists on chapter change")
 			_check(run.random_streams.get_stream(&"shop").state != rng_before_next and run.random_streams.get_stream(&"shop").seed == shop_seed, "next-map stocks continue global stream")
 		else:
 			_check(run.run_complete, "second boss completes run")
@@ -105,14 +116,43 @@ func _settle(session: AdventureSessionService) -> void:
 		# JSON restores numeric values as floats and StringName as String.
 		var normalized: Dictionary = JSON.parse_string(JSON.stringify(payload))
 		_check(restored != null and restored.pending_transaction.payload == normalized, "battle snapshot roundtrip")
-		var result := BattleResult.new()
-		result.victory = true
+		# 重开使用冻结的敌人与战斗序列。这里模拟胜利，真实首领行动另由各自专项检查覆盖。
+		var scenario := session.consume_pending_battle_scenario()
+		if scenario == null:
+			scenario = AdventureBattleScenarioBuilder.build(restored, restored.pending_transaction.payload)
+		var c := BattleController.new()
+		c.setup(scenario)
+		var result := BattleResult.from_controller(c, true)
 		_check(session.resolve_pending_battle_result(result), "battle victory processed")
-		session.settle_pending_reward()
 	elif run.pending_transaction.transaction_type == AdventureEnums.TransactionType.EVENT:
 		var room := run.floor_state.get_current_room()
 		var option := "nature_resolve" if room.content_id == "nature_blessing" else "leave"
 		_check(session.resolve_current_event(option).get("ok", false), "declared event choice resolved before travel")
+
+	if session.has_pending_event_reward():
+		_check(session.settle_pending_event_reward().ok, "resolve optional event rewards")
+	if session.has_pending_reward():
+		var reward: Dictionary = run.adventure_flags.pending_reward
+		if not str(reward.get("curse_id", "")).is_empty():
+			_check(session.claim_reward_curse(reward.curse_battle, reward.curse_id, run.party[0].adventure_character_id), "collect actual curse")
+		_check(session.settle_pending_reward(), "release pending reward")
+
+
+func _learn(session: AdventureSessionService, altar_id: String) -> void:
+	var run := session.current_run
+	var hero := run.party[0]
+	if altar_id.is_empty() or hero.curse_instances.is_empty():
+		_check(false, "altar and curse from exploration required")
+		return
+	if run.floor_state.current_room_id != altar_id:
+		_check(session.request_move(altar_id).ok, "revisit altar")
+	var id := hero.adventure_character_id
+	var curse := hero.curse_instances[0]
+	_check(AdventureAltarService.execute(session, "normal", id, curse.instance_id, "", 0, 1).ok, "purify earned curse")
+	_check(AdventureTalentService.learn(session, id, 0, TalentCatalog.tree(hero)[0][1], "blessing"), "spend blessing")
+	var restored := session.save_store.load_run()
+	_check(restored != null and restored.party[0].learned_talents == hero.learned_talents and hero.blessing_progress == 0, "talent and spent route roundtrip")
+
 
 func _check(ok: bool, label: String) -> void:
 	if not ok:

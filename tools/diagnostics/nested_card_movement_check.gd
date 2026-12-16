@@ -49,6 +49,8 @@ func _fixture() -> Dictionary:
 	u.set_hex_cell(Vector2i(4, 4), c.map_data)
 	target.set_hex_cell(Vector2i(6, 4), c.map_data)
 	u.enemy_state.enemy_data = u.enemy_state.enemy_data.duplicate(true)
+	# 独立测试出牌后的嵌套移动。正式敌人授权和走位由 enemy_move_cycle_check 验证。
+	u.enemy_state.enemy_data.moves.clear()
 	var weapon := EquipmentData.new()
 	weapon.range_type = EquipmentData.WeaponRangeType.RANGED
 	weapon.attack_range = 4
@@ -170,9 +172,14 @@ func _test_migrated_followups() -> void:
 	f.controller.push_action_frame(BattleActionFrame.create(func(): formation.play(f.merged({"card": CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)}, true), [f.target])))
 	_check(f.user.cell_distance_to(f.target) <= 1 and f.target.get_current_health() < hp, "formation attacks from completed movement position: cell=%s hp=%d/%d range=%d" % [f.user.cell, f.target.get_current_health(), hp, f.user.get_attack_range()])
 	f = _fixture()
-	f.user.enemy_state.runtime_state["badges"] = PackedStringArray(["wing"])
-	f.controller.push_action_frame(BattleActionFrame.create(func(): ChapterTwoEnemyRules._resolve_next_badge_miracle(f.controller, f.user)))
-	_check(f.target.cell != Vector2i(6, 4) and f.user.cell_distance_to(f.target) > 1, "wing knocks back targets beside final landing")
+	var origin: Vector2i = f.user.cell
+	var aim: Vector2i = f.target.cell
+	var wing := CardRegistry.get_card(CardIds.CURSE_INDUSTRY_ASCENSION)
+	var line := BattleHexCharge.towards(f.controller, f.user, f.target, 6)
+	hp = f.target.get_current_health()
+	f.controller.push_action_frame(BattleActionFrame.create(func():
+		BattleMiracleRules.cast(f.merged({"card": wing}, true), "ascension", origin, aim)))
+	_check(f.user.cell == line.path.back() and f.user.cell != origin and f.target.cell == aim and hp - f.target.get_current_health() == 8, "wing resolves damage along the completed charge")
 	f = _fixture()
 	var observer := SurfaceRescue.new()
 	f.user.add_status(observer)

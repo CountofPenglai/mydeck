@@ -1,5 +1,13 @@
 extends Node
 
+class PlayCounter extends StatusEffect:
+	var ids: Array[StringName] = []
+	func _init() -> void:
+		status_id = "test_play_counter"
+	func on_after_card_played(_unit: BattleUnitState, card: CardData, _ctx: Dictionary = {}) -> void:
+		ids.append(card.card_id)
+
+
 var failures := 0
 var behavior := TacticalEnemyBehavior.new()
 
@@ -7,6 +15,7 @@ var behavior := TacticalEnemyBehavior.new()
 func _ready() -> void:
 	_test_snapshot()
 	_test_combo()
+	_test_cancelled_second()
 	_test_scheduled_turn()
 	_test_denial()
 	_test_bow()
@@ -70,6 +79,8 @@ func _test_combo() -> void:
 	var c := _fixture(&"bandit_blade")
 	var u := c.enemy_units[0]
 	var t := c.player_units[0]
+	var counter := PlayCounter.new()
+	u.add_status(counter)
 	var before := c.rng.state
 	var choices := EnemyMovePlanner.candidates(c, u)
 	_check(choices.children.size() == 2 and choices.children[1].base_weight == 20, "blade pressure")
@@ -84,6 +95,22 @@ func _test_combo() -> void:
 	_check(_next(c) and t.get_current_health() < hp and u.current_ap == 0, "independent second play")
 	_check(not _next(c) and p.is_finished() and u.discard_pile.is_empty() and u.hand.is_empty(), "no fallback or discard")
 	_check(p.declarations.size() == 2 and p.declarations[1].actual_target_ids == PackedInt64Array([t.unit_id]), "inherits actual target")
+	_check(counter.ids == [p.declarations[0].card_id, p.declarations[1].card_id], "paid steps count as separate card plays")
+
+
+func _test_cancelled_second() -> void:
+	for lose_ap in [true, false]:
+		var c := _fixture(&"bandit_blade")
+		var u := c.enemy_units[0]
+		var counter := PlayCounter.new()
+		u.add_status(counter)
+		var plan := _declare(c, &"blade_charge")
+		_check(_next(c) and counter.ids == [CardIds.ENEMY_CH1_CHARGE], "one charged action")
+		if lose_ap:
+			u.current_ap = 0
+		else:
+			c.player_units[0].is_deployed = false
+		_check(not _next(c) and plan.is_finished() and counter.ids.size() == 1, "cancelled followup does not fire a card hook")
 
 
 func _test_scheduled_turn() -> void:

@@ -70,6 +70,10 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log
 	return BattleTargetProjection.distance(controller, user, target, origin, context) <= allowed_range
 
 
+func resolves_hostility_per_target() -> bool:
+	return kind == Kind.SEWAGE_SPIT
+
+
 func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Array[BattleUnitState]:
 	var controller := context.get("controller") as BattleController
 	var user := context.get("user") as BattleUnitState

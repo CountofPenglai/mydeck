@@ -2732,6 +2732,7 @@ func _notify_card_entered_special_zone(card: CardData, zone_name: String, contex
 	event_context["zone_name"] = zone_name
 	if zone_name == "mana":
 		event_context["entry_cell"] = cell
+		event_context["entry_transformed"] = druid_transformed
 		_notify_equipment_effects("on_mana_card_entered", [card], event_context)
 	_notify_status_effects("on_card_entered_special_zone", [card, zone_name], event_context)
 	_notify_zone_card_effects("on_zone_card_entered_special_zone", [card, zone_name], event_context)

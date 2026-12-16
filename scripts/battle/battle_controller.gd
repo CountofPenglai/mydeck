@@ -885,7 +885,7 @@ func _build_card_play_context(user: BattleUnitState, card: CardData, targets: Ar
 
 	var effective_ap_cost := get_card_ap_cost_for_mode(user, card, play_mode, card_context_seed)
 	if effective_strike_context.has("ap_cost_override"):
-		effective_ap_cost = maxi(0, int(effective_strike_context["ap_cost_override"]))
+		effective_ap_cost = maxi(0, int(effective_strike_context["ap_cost_override"])) + int(_is_abyss_card_surcharge_pending(user, card))
 	if not DruidTalentRules.valid_payment(user, card, play_mode, effective_strike_context, effective_ap_cost):
 		return null
 	if effective_strike_context.has("burn_card"):
@@ -956,6 +956,7 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 	if not DruidResonance.pay(self, frame.user, frame.card, refreshed_context.extra):
 		_rollback_card_payment(frame.user, payment_snapshot, payment_queue_size)
 		return
+	condition_context["ap_conditions_settled"] = true
 	if not ranger_universal_combo and not frame.card.pay_special_conditions(condition_context, play_mode):
 		_rollback_card_payment(frame.user, payment_snapshot, payment_queue_size)
 		_emit_log("%s 的%s条件支付失败。" % [frame.card.card_name, CardEnums.play_mode_label(play_mode)])
@@ -1033,12 +1034,17 @@ func _resolve_paid_card_effect(frame: BattleCardFrame, context_dict: Dictionary)
 	if not source_is_valid:
 		_emit_log("%s 已不在预期区域，效果未执行。" % frame.card.card_name)
 		return
-	for target_value in frame.targets:
-		if not (target_value is BattleUnitState):
-			continue
-		var target := target_value as BattleUnitState
-		if should_cancel_hostile_effect(frame.user, target, frame.card.card_name, frame.card):
-			return
+	var effect := frame.card.effect
+	if effect == null or not effect.resolves_hostility_per_target():
+		for target_value in frame.targets:
+			if not (target_value is BattleUnitState):
+				continue
+			var target := target_value as BattleUnitState
+			# 护卫会改变承受者，预判不能消耗原目标的潜行或护卫次数。
+			if effect != null and effect.uses_strike and target.is_stealthed() and GuardStatus.receiver(self, frame.user, target, true) != target:
+				continue
+			if should_cancel_hostile_effect(frame.user, target, frame.card.card_name, frame.card):
+				return
 	if frame.user.faction == BattleUnitState.Faction.ENEMY:
 		var raw_declaration: Array = frame.card.get_target_declaration(context_dict, frame.targets)
 		var declaration: Array[BattleUnitState] = []
@@ -1518,9 +1524,7 @@ func get_card_ap_cost(user: BattleUnitState, card: CardData, context: Dictionary
 	cost_context["card"] = card
 	if not cost_context.has("druid_orientation"):
 		cost_context["druid_orientation"] = _get_druid_orientation_for_card(user, card)
-	if DruidTalentRules.orbit_free(user, card):
-		return 0
-	var result := user.get_card_ap_cost(card, cost_context)
+	var result := 0 if DruidTalentRules.orbit_free(user, card) else user.get_card_ap_cost(card, cost_context)
 	if _is_abyss_card_surcharge_pending(user, card):
 		result += 1
 	return result
@@ -1537,8 +1541,10 @@ func _is_abyss_card_surcharge_pending(user: BattleUnitState, card: CardData) -> 
 func get_card_ap_cost_for_mode(user: BattleUnitState, card: CardData, play_mode: int, context: Dictionary = {}) -> int:
 	if play_mode == CardEnums.CardPlayMode.NORMAL:
 		return get_card_ap_cost(user, card, context)
-
-	return 0
+	var extra := int(_is_abyss_card_surcharge_pending(user, card))
+	if _is_ranger_universal_combo(user, play_mode, card):
+		return extra
+	return extra + PayAPCondition.total(user, card, play_mode)
 
 
 func can_play_card_with_mode(user: BattleUnitState, card: CardData, play_mode: int) -> bool:
@@ -1596,6 +1602,8 @@ func can_preview_card_targets(user: BattleUnitState, card: CardData, targets: Ar
 	condition_context.merge(extra_context, true)
 	condition_context["equipment_slot"] = card.resolve_equipment_slot({"controller": self, "user": user, "card": card, "equipment_slot": equipment_slot})
 	condition_context["targets"] = targets.duplicate()
+	if play_mode != CardEnums.CardPlayMode.NORMAL and not WarriorTalentRules.affordable(user, get_card_ap_cost_for_mode(user, card, play_mode, extra_context)):
+		return false
 	if _is_ranger_universal_combo(user, play_mode, card):
 		return true
 	return card.can_pay_special_conditions(condition_context, play_mode)
@@ -1916,13 +1924,13 @@ func get_reachable_cells_for_ap(unit: BattleUnitState, ap_budget: int, apply_ap_
 	return result
 
 
-func _get_movement_path_costs(unit: BattleUnitState) -> Dictionary:
+func _get_movement_path_costs(unit: BattleUnitState, step_limit: int = -1) -> Dictionary:
 	var result := {}
 	if unit == null or map_data == null or not map_data.is_valid_cell(unit.cell):
 		return result
 	var costs := BattlePathfinder.find_reachable_costs(map_data, surface_state, unit.cell,
 		func(candidate: Vector2i) -> bool: return BattlePathfinder.can_traverse(self, unit, candidate),
-		druid_element_rules.is_surface_protected(unit), unit.is_flying())
+		druid_element_rules.is_surface_protected(unit), unit.is_flying(), step_limit)
 	for cell in costs:
 		if BattlePathfinder.can_land(self, unit, cell):
 			result[cell] = costs[cell]
@@ -3731,6 +3739,11 @@ func _resolve_enemy_decision_action(unit: BattleUnitState, decision_result: Dict
 
 
 func _finish_enemy_decision_action(unit: BattleUnitState, decision_result: Dictionary) -> void:
+	# 反击或支付生命导致当前敌人死亡时仍有其它单位待行动，不能继续请求死者的决策。
+	if phase == Phase.BATTLE and turn_flow_state == TurnFlowState.ACTIVE and unit != null and current_unit == unit and unit.is_death_confirmed():
+		turn_flow_state = TurnFlowState.IDLE
+		advance_turn()
+		return
 	if not _is_active_enemy_turn(unit):
 		return
 	if bool(decision_result.get("action_started", false)):
@@ -3846,7 +3859,7 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 			if map_data.get_distance(origin, target_object.cell) > object_range and not BattleAttackCoverage.extended_cell(self, user, target_object.cell, object_context):
 				return false
 			continue
-		if not (target is BattleUnitState) or not target.is_alive():
+		if not (target is BattleUnitState) or not target.is_deployed or not target.is_alive():
 			if write_log:
 				_emit_log("目标无效。")
 			return false

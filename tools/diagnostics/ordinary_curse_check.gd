@@ -9,6 +9,7 @@ func _ready() -> void:
 	for key in ["blood", "cripple", "possession", "unrest", "drowning", "isolation", "scale"] + BattleMiracleRules.IDS:
 		_cast(key)
 	for id in BattleMiracleRules.IDS:
+		_player_miracle(id)
 		var fixture := _new(id)
 		var m := fixture.current_unit.enemy_state.curse_move
 		var card := CardRegistry.get_card(StringName(m.action_ids[0]))
@@ -110,6 +111,44 @@ func _cast(key: String) -> void:
 			_expect(damage == 8 and u.get_current_health() == before - 3 and u.voluntary_steps <= 3, "wing " + str([damage, u.cell, before - u.get_current_health()]))
 		"judgment":
 			_expect(damage == 6 and u.get_current_health() == before - 3, "sword")
+
+
+# 通过玩家实际的业牌付款，核对同一套奇迹在不同阵营下的作用对象。
+func _player_miracle(key: String) -> void:
+	var c := EnemyReworkFixture.create([&"phalanx", &"phalanx"])
+	var u := c.player_units[0]
+	var ally := c.player_units[1]
+	var a := c.enemy_units[0]
+	var b := c.enemy_units[1]
+	c.current_unit = u
+	u.current_ap = 0
+	ally.is_deployed = true
+	ally.set_hex_cell(Vector2i(6, 6), c.map_data)
+	ally.set_current_health(ally.get_max_health() - 10)
+	b.set_current_health(b.get_max_health() / 2)
+	var targets := []
+	if key == "judgment":
+		targets.append(a.cell)
+	elif key == "ascension":
+		targets.append(Vector2i(5, 4))
+	u.character_state.acquire_curse(CurseCatalog.find(key))
+	var card := u.character_state.create_industry_cards().back() as CardData
+	u.hand.append(card)
+	u.set_current_health(3)
+	_expect(not c.play_card(u, card, targets) and u.hand.has(card), "reject lethal cost " + key)
+	u.set_current_health(4)
+	var hp := [a.get_current_health(), b.get_current_health(), ally.get_current_health()]
+	_expect(c.play_card(u, card, targets) and u.current_ap == 0 and u.curse_zone.size() == 1, "player casts " + key)
+	var hit := [hp[0] - a.get_current_health(), hp[1] - b.get_current_health()]
+	match key:
+		"martyrdom":
+			_expect(u.get_armor_stacks() == 6 and ally.get_armor_stacks() == 6 and u.get_current_health() == 1, "shield without stealing armor")
+		"alms":
+			_expect(hit == [4, 4] and u.get_current_health() == 9 and ally.get_current_health() == hp[2] + 6, "life steal and heal another")
+		"ascension":
+			_expect(hit == [8, 8] and u.voluntary_steps == 6, "six steps and both lanes hit")
+		"judgment":
+			_expect(hit == [6, 10], "each target checks half health separately")
 
 
 func _interrupt() -> void:

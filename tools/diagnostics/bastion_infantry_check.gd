@@ -48,6 +48,7 @@ func _new(ids: Array[StringName], distance := 1) -> BattleController:
 func _ready() -> void:
 	_crossfire()
 	_watch()
+	_shared_watch()
 	_intercept()
 	_spell()
 	_archer()
@@ -97,6 +98,25 @@ func _watch() -> void:
 	var advance := _new([&"gray_shield_guard"], 3)
 	_declare(advance, &"wall_advance")
 	_expect(_step(advance) and advance.current_unit.cell_distance_to(advance.player_units[0]) == 1, "advance before strike")
+
+
+func _shared_watch() -> void:
+	var c := _new([&"gray_shield_guard", SiegeStrategy.S])
+	var mover := c.player_units[0]
+	var first := c.enemy_units[0]
+	var second := c.enemy_units[1]
+	second.set_hex_cell(Vector2i(4, 3), c.map_data)
+	first.add_status(OpportunityStatus.new())
+	second.add_status(OpportunityStatus.new())
+	c.turn_order.assign([first, second, mover])
+	var end := Vector2i(7, 4)
+	for i in 2:
+		_expect(OpportunityStatus.sources(c, mover, mover.cell, end) == [first, second], "preview preserves both sources")
+	(first.get_status("opportunity") as OpportunityStatus).spent_turn = c.active_turn_serial
+	_expect(OpportunityStatus.sources(c, mover, mover.cell, end) == [second], "independent uses")
+	c.active_turn_serial += 1
+	first.get_status("opportunity").on_turn_start(first)
+	_expect(OpportunityStatus.sources(c, mover, mover.cell, end) == [second], "independent expiration")
 
 
 func _intercept() -> void:

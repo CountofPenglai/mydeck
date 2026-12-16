@@ -6,6 +6,12 @@ class_name CardEffect
 @export_enum("跟随武器:-1", "斩击:0", "打击:1", "突刺:2") var strike_motion: int = -1
 
 
+## 用单位瞄准的范围技、附带走位的打击在实际命中时逐人检查闪避。
+## 瞄准者可能离开弹道，单人闪避也不能取消整条攻击线或施放者的位移。
+func resolves_hostility_per_target() -> bool:
+	return false
+
+
 func get_strike_motion() -> int:
 	return strike_motion
 

@@ -16,10 +16,10 @@ class MeasuredController extends BattleController:
 		path_usec += Time.get_ticks_usec() - start
 		return result
 
-	func _get_movement_path_costs(unit: BattleUnitState) -> Dictionary:
+	func _get_movement_path_costs(unit: BattleUnitState, step_limit: int = -1) -> Dictionary:
 		field_calls += 1
 		var start := Time.get_ticks_usec()
-		var result := super._get_movement_path_costs(unit)
+		var result := super._get_movement_path_costs(unit, step_limit)
 		field_usec += Time.get_ticks_usec() - start
 		return result
 
@@ -34,10 +34,10 @@ var failures := 0
 func _ready() -> void:
 	_test_movement_costs()
 	_test_opening_refresh()
-	for size in [Vector2i(12, 9), Vector2i(20, 15)]:
-		for id in [&"hungry_fish", &"unclean_one", &"bandit_bow"]:
-			for distance in [3, 7]:
-				_test_decision(id, size, distance)
+	for id in [&"hungry_fish", &"phalanx", &"bandit_bow", &"bandit_blade", &"fish_champion"]:
+		_test_decision(id, Vector2i(12, 9), 3)
+		_test_decision(id, Vector2i(20, 15), 7)
+	_sample_batches()
 	print("ENEMY_INTENT_PERFORMANCE_DIAG: completed; failures=%d" % failures)
 	get_tree().quit(1 if failures else 0)
 
@@ -67,7 +67,7 @@ func _test_decision(id: StringName, size: Vector2i, distance: int) -> void:
 	u.current_ap = u.get_max_ap(c.config)
 	u.ensure_initialized(c.config, c.rng)
 	player.ensure_initialized(c.config, c.rng)
-	check(not u.hand.is_empty(), "benchmark uses an initialized real enemy hand")
+	check(u.hand.is_empty() and u.enemy_state.deck.is_empty() and not u.enemy_state.enemy_data.moves.is_empty(), "no hand or random deck")
 	var label := "%s %s distance=%d hand=%d" % [id, size, distance, u.hand.size()]
 	var hand := u.hand.duplicate()
 	var origin := u.cell
@@ -81,13 +81,12 @@ func _test_decision(id: StringName, size: Vector2i, distance: int) -> void:
 	var rng_state := c.rng.state
 	c.reset_measurements()
 	start = Time.get_ticks_usec()
-	var trace := {}
-	var move := EnemyOpeningMovementPlanner.choose(c, u, plan, trace)
-	check(int(trace.get("path_expansions", 0)) <= 64 and int(trace.get("legality_checks", 0)) <= 12, "opening bounded expansions and shared checks")
+	u.enemy_state.intent_plan = plan
+	var move := EnemyMovePosition.opening(c, u, plan.move)
 	_report(c, label + " opening", start)
-	check(c.field_calls <= 1 and c.path_calls == 0, "opening evaluation needs no per-cell path search: %s %s" % [id, size])
+	check(c.field_calls <= 1 and c.path_calls <= 1, "opening evaluation needs no per-cell path search: %s %s" % [id, size])
 	check(c.rng.state == rng_state and u.hand == hand and u.cell == origin, "movement query leaves RNG hand and cell unchanged")
-	print("DECISION: %s scheme=%s primary=%s fallback=%s move=%s cost=%s" % [label, plan.scheme_id, plan.primary_intents, plan.fallback_intent, move.cell if move != null else origin, move.ap_cost if move != null else 0])
+	print("DECISION: %s scheme=%s primary=%s move=%s cost=%s" % [label, plan.scheme_id, plan.primary_intents, move.cell if move != null else origin, move.ap_cost if move != null else 0])
 
 func _report(c: MeasuredController, label: String, start: int) -> void:
 	print("PERF: %s total_ms=%.3f path_calls=%d path_ms=%.3f field_calls=%d field_ms=%.3f" % [label, (Time.get_ticks_usec() - start) / 1000.0, c.path_calls, c.path_usec / 1000.0, c.field_calls, c.field_usec / 1000.0])
@@ -115,6 +114,7 @@ func _test_movement_costs() -> void:
 	u.is_deployed = true
 	u.set_hex_cell(Vector2i.ZERO, c.map_data)
 	u.current_ap = 5
+	u.first_step_available = false
 	c.phase = BattleController.Phase.BATTLE
 	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	c.current_unit = u
@@ -154,6 +154,7 @@ func _test_movement_costs() -> void:
 	u.is_deployed = false
 	var druid: BattleUnitState = c.player_units[2]
 	druid.is_deployed = true
+	druid.first_step_available = false
 	druid.set_hex_cell(Vector2i.ZERO, c.map_data)
 	druid.character_state.weapon_equipment = load("res://resources/items/druid_rise_eagle.tres") as EquipmentData
 	druid.druid_transformed = true
@@ -191,18 +192,37 @@ func _test_opening_refresh() -> void:
 	u.is_deployed = true
 	u.set_hex_cell(Vector2i.ZERO, c.map_data)
 	u.current_ap = 4
-	u.enemy_state.enemy_data.behavior_pool = PackedStringArray(["basic_attack"])
+	u.first_step_available = true
 	var player: BattleUnitState = c.player_units[0]
 	player.is_deployed = true
 	player.set_hex_cell(Vector2i(4, 0), c.map_data)
-	var plan := EnemyIntentPlanner.build_plan(c, u, 1)
-	var move := EnemyOpeningMovementPlanner.choose(c, u, plan)
-	check(move != null and move.cell == Vector2i(2, 0) and move.ap_cost == 2, "opening can reach attack range with two AP reserved")
+	var move_def := load("res://resources/enemy_moves/fish_spray.tres") as EnemyMoveDefinition
+	u.enemy_state.intent_plan = EnemyMovePlanner.commit(c, u, move_def, 1)
+	var move := EnemyMovePosition.opening(c, u, move_def)
+	check(move != null and move.cell == Vector2i(1, 0) and move.ap_cost == 0, "enter spray range with free step")
 	var blocker: BattleUnitState = c.enemy_units[1]
 	blocker.is_deployed = true
 	blocker.set_hex_cell(Vector2i(1, 0), c.map_data)
-	check(EnemyOpeningMovementPlanner.choose(c, u, plan) == null, "opening recomputes occupancy after the public plan was made")
+	check(EnemyMovePosition.opening(c, u, move_def) == null, "recheck blocked corridor")
 	blocker.is_deployed = false
-	u.add_status(NextMoveApDiscountStatus.new())
-	move = EnemyOpeningMovementPlanner.choose(c, u, plan)
-	check(move != null and move.cell == Vector2i(2, 0) and move.ap_cost == 1, "next decision recomputes modified AP costs")
+	u.first_step_available = false
+	move = EnemyMovePosition.opening(c, u, move_def)
+	check(move != null and move.cell == Vector2i(1, 0) and move.ap_cost == 1, "recompute spent free step")
+
+
+func _sample_batches() -> void:
+	var start := Time.get_ticks_usec()
+	for sample in 10:
+		var tree := BattleTriggerTree.new()
+		var batch := tree.begin_batch(&"sample")
+		for i in 128:
+			tree.add_entry(batch, BattleResolutionEntry.create(Callable(), [], i % 4, i, "sample"))
+		tree.seal_batch(batch)
+		var previous := 4
+		for i in 128:
+			var entry := tree.take_next_entry()
+			check(entry != null and entry.priority <= previous, "stable descending priority")
+			previous = entry.priority
+			tree.complete_entry(entry)
+		check(not tree.has_pending(), "all 128 entries settled")
+	print("TRIGGER_SAMPLE_10x128_MS: %.3f" % ((Time.get_ticks_usec() - start) / 1000.0))

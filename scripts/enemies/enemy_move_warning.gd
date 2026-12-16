@@ -2,7 +2,7 @@ extends RefCounted
 class_name EnemyMoveWarning
 
 ## 显式目标只在公开的一刻写入，界面刷新只读。潜行期间连目标本身也不提前锁定。
-static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan) -> void:
+static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan, selected_targets: Array = []) -> void:
 	if c == null or plan == null or plan.move == null or u.is_stealthed() or plan.declarations.is_empty():
 		return
 	var d := plan.declarations[0]
@@ -32,7 +32,10 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 		d.warning_origin = u.cell
 		d.warning_cells = HolySpearEffect.aim(c, u, u.cell, true)
 	elif kind == EnemyIntentDeclaration.TargetKind.UNIT:
-		var targets: Array = BattlePlanningQueries.evaluate(c, func(): return EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true)))
+		# 刚选出的招式已有同一局面的候选集合。潜行解除后才公开时则重新查询。
+		var targets := selected_targets
+		if targets.is_empty():
+			targets = BattlePlanningQueries.evaluate(c, func(): return EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true)))
 		var selected: Variant
 		match d.card_id:
 			CardIds.ENEMY_GUARD_COVER:

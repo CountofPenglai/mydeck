@@ -233,7 +233,7 @@ func ritual_cards(run: PartyRunState, hero: CharacterState, removed_id: String) 
 	return result
 
 
-func get_equipment_candidates(run_state: PartyRunState, salt: int, count: int = 3, floor_override: int = -1) -> Array[Dictionary]:
+func get_equipment_candidates(run_state: PartyRunState, salt: int, count: int = 3, floor_override: int = -1, required := false) -> Array[Dictionary]:
 	_ensure_catalog()
 	var rng := run_state.random_streams.get_stream(&"equipment_rewards")
 	return _equipment_candidates(
@@ -241,7 +241,8 @@ func get_equipment_candidates(run_state: PartyRunState, salt: int, count: int = 
 		rng,
 		count,
 		floor_override,
-		"event:%d:%d:%d" % [run_state.floor_index, salt, floor_override]
+		"event:%d:%d:%d" % [run_state.floor_index, salt, floor_override],
+		required
 	)
 
 

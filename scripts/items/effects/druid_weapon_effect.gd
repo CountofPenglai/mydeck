@@ -74,7 +74,8 @@ func on_battle_started(u: BattleUnitState, _root: EquipmentData, _component: Equ
 		DruidGuardian.deploy(u, r)
 
 func on_mana_card_entered(u: BattleUnitState, _root: EquipmentData, _component: EquipmentData, r: EquipmentRuntimeState, _card: CardData, ctx: Dictionary = {}) -> void:
-	if u.druid_transformed:
+	# 准备变形的后续步骤可能已切换武器牌面，奖励按入区时形态判定。
+	if ctx.get("entry_transformed", u.druid_transformed):
 		return
 	if weapon_kind == WeaponKind.BRUTE_BEAR and _own_turn(u) and r.get_counter("armor", -1) != u.turn_serial:
 		r.set_counter("armor", u.turn_serial)

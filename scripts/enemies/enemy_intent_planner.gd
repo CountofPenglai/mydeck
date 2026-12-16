@@ -114,7 +114,7 @@ static func _get_target_options(controller: BattleController, unit: BattleUnitSt
 				result.append(cell_targets)
 		return result
 	for target in controller.units:
-		if target != null and target.is_alive() and _position_targets_valid(controller, unit, card, [target], extra_context):
+		if target != null and target.is_deployed and target.is_alive() and _position_targets_valid(controller, unit, card, [target], extra_context):
 			result.append([target])
 	for target in controller.get_hostile_target_candidates(unit):
 		if target is BattleObjectState and _position_targets_valid(controller, unit, card, [target], extra_context):

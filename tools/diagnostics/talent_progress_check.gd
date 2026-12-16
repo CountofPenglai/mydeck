@@ -76,11 +76,25 @@ func _opening() -> void:
 	var s := AdventureSessionService.new()
 	s.save_store = MemoryStore.new("divine")
 	s.current_run = AdventureRunLifecycle.build_run(1834, AdventureDefinition.new())
-	var hero := s.current_run.party[0]
+	var hero := s.current_run.party[1]
+	var copies := hero.deck.filter(func(stack): return stack.card_data.card_id == hero.deck[0].card_data.card_id)
+	var ids := {}
+	for stack in copies:
+		ids[stack.stack_id] = true
+	_check(copies.size() == 5 and ids.size() == 5, "five distinct initial cards")
 	hero.learned_talents = PackedStringArray(["protection", TalentCatalog.tree(hero)[1][1]])
 	hero.blessing_progress = 3
 	var id := hero.deck[0].stack_id
 	_check(AdventureTalentService.learn(s, hero.adventure_character_id, 2, "revelation", "blessing", {"source": id}), "bind")
+	hero.remove_permanent_card(hero.deck[1])
+	hero.deck.reverse()
+	var loaded := s.save_store._deserialize_run(JSON.parse_string(JSON.stringify(s.save_store._serialize_run(s.current_run))))
+	_check(loaded != null, "reload reordered deck")
+	if loaded == null:
+		s.free()
+		return
+	hero = loaded.party[1]
+	_check(hero.deck.back().stack_id == id and hero.card_adventure_modifiers.has(id), "same card bound after removing a copy")
 	var c := EnemyReworkFixture.create([&"phalanx"])
 	var u := BattleUnitState.new()
 	u.setup_player(99, hero, 18.0)
@@ -98,7 +112,7 @@ func _opening() -> void:
 		var cost := u.get_card_ap_cost(first)
 		u.notify_card_ap_cost_paid(first)
 		_check(cost == maxi(0, u.get_card_ap_cost(first) - 1) and not u.get_card_runtime_state(first).has("revelation"), "spent once")
-	hero.remove_permanent_card(hero.deck[0])
+	hero.remove_permanent_card(hero.deck.back())
 	_check(not hero.card_adventure_modifiers.has(id) and hero.learned_talents.has("revelation"), "no rebind")
 	s.free()
 

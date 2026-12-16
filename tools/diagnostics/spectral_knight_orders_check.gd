@@ -52,16 +52,17 @@ func _ready() -> void:
 	_volley()
 	_codex(false)
 	_codex(true)
+	_wing_copy()
 	_no_repeat()
 	print("SPECTRAL: %d failures" % failures)
 	get_tree().quit(failures)
 
 
-func _scene(cursed := false) -> BattleController:
+func _scene(cursed := false, curse := "blood") -> BattleController:
 	var c := _new([&"spectral_knight"], 3)
 	var k := c.current_unit
 	if cursed:
-		k.enemy_state.battle_curse_id = "blood"
+		k.enemy_state.battle_curse_id = curse
 		EnemyCurseRules.install(k.enemy_state)
 		k.turn_serial = 3
 		c.battle_round = 3
@@ -184,6 +185,20 @@ func _codex(destroy: bool) -> void:
 		_expect(SpectralRelics.recipient(c,k) == null and k.current_ap == 4, "no copy")
 	c.current_unit = k
 	_expect(not _weights(c).has(&"curse_blood"), "one cast")
+
+
+func _wing_copy() -> void:
+	var c := _scene(true, "ascension")
+	var knight := c.current_unit
+	_placement(c, 6, Vector2i(7, 4))
+	_declare(c, &"curse_ascension")
+	_start(c)
+	var codex := c.enemy_units[1]
+	var hp := knight.get_current_health()
+	_expect(_step(c) and hp - knight.get_current_health() == 3, "original wing cost")
+	_expect(_step(c) and codex.enemy_state.runtime_state.ordered, "wing command")
+	_expect(_act(c, codex) and codex.get_current_health() == 4, "wing copy casts from codex without duplicate cost")
+	_expect(not _act(c, codex), "one order produces one copy")
 
 
 func _no_repeat() -> void:

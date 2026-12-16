@@ -5,6 +5,7 @@ const MOMENTUM := CardEnums.CardPlayMode.MOMENTUM
 
 func _ready() -> void:
 	_payments()
+	_abyss()
 	_finishers()
 	_dual()
 	print("TALENT_WARRIOR: %d failures" % failures)
@@ -46,6 +47,25 @@ func _payments() -> void:
 	u.current_ap = 1
 	_check(c.play_card(u, card, [e], {"landing_cell": u.cell}) and u.current_ap == 0 and u.get_current_health() == 3, "one AP plus three life")
 	_check(WarriorTalentRules.veteran(u, MOMENTUM), "normal does not consume")
+
+
+func _abyss() -> void:
+	for veteran in [false, true]:
+		var f := WarriorWeaponTestFixture.create("heavy_greatsword")
+		var c: BattleController = f.c
+		var u: BattleUnitState = f.u
+		var card := load("res://resources/cards/battle_charge.tres").duplicate() as CardData
+		u.discard_pile.append(card)
+		if veteran:
+			u.character_state.learned_talents = PackedStringArray(["veteran"])
+		c.surface_state.set_terrain(u.cell, BattleSurfaceState.Terrain.ABYSS)
+		var cost := 1 if veteran else 2
+		u.current_ap = cost - 1
+		_check(not c.can_play_card_with_mode(u, card, MOMENTUM) and not c.can_preview_card_targets(u, card, [f.e], "", MOMENTUM), "check combined AP")
+		_check(not c.play_card(u, card, [f.e], {}, MOMENTUM) and u.current_ap == cost - 1 and u.discard_pile.has(card), "reject partial payment")
+		u.current_ap = cost
+		_check(c.play_card(u, card, [f.e], {}, MOMENTUM) and u.current_ap == 0, "pay abyss once")
+		_check(not c._is_abyss_card_surcharge_pending(u, card), "surcharge consumed")
 
 
 func _finishers() -> void:

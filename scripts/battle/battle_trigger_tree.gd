@@ -93,10 +93,10 @@ func take_next_entry() -> BattleResolutionEntry:
 		var batch: BattleTriggerBatch = value
 		if batch.root_id != root_id or not _is_eligible(batch):
 			continue
-		for entry in batch.entries:
-			if not batch.completed.has(entry.entry_id):
-				_in_flight = entry
-				return entry
+		var pending_entry := batch.next_entry()
+		if pending_entry != null:
+			_in_flight = pending_entry
+			return pending_entry
 	# Completion callbacks cannot run while any ordinary descendant is pending.
 	for value in batches.values():
 		var batch: BattleTriggerBatch = value
@@ -125,12 +125,7 @@ func complete_entry(entry: BattleResolutionEntry) -> void:
 		_in_flight = null
 
 func _direct_complete(batch: BattleTriggerBatch) -> bool:
-	if not batch.sealed:
-		return false
-	for entry in batch.entries:
-		if not batch.completed.has(entry.entry_id):
-			return false
-	return true
+	return batch.sealed and batch.next_entry() == null
 
 func _is_eligible(batch: BattleTriggerBatch) -> bool:
 	if not batch.sealed or batch.holds > 0:

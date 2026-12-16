@@ -52,7 +52,7 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 				if data.archetype_id in [CathedralBattle.PALADIN, CathedralBattle.REMAINS]:
 					final_weight = CathedralMoves.weight(c, u, move.move_id, final_weight)
 				if final_weight > 0:
-					root.children.append(EnemyDecisionNode.leaf(move.move_id, final_weight, {"move": move}))
+					root.children.append(EnemyDecisionNode.leaf(move.move_id, final_weight, {"move": move, "targets": targets}))
 		return root)
 
 
@@ -89,7 +89,10 @@ static func reachable(c: BattleController, u: BattleUnitState, move: EnemyMoveDe
 				if targets.is_empty():
 					targets.assign(victims)
 				continue
-			var target: Variant = option.targets[0] if not option.targets.is_empty() else u
+			# 无需选目标的动作只需要证明存在一个可行起点，实际走位仍在执行时评分。
+			if option.targets.is_empty():
+				return [u]
+			var target: Variant = option.targets[0]
 			if not targets.has(target):
 				targets.append(target)
 	return targets
@@ -116,11 +119,11 @@ static func _bonus(c: BattleController, u: BattleUnitState, id: StringName, targ
 
 static func declare(c: BattleController, u: BattleUnitState, round_number: int) -> EnemyIntentPlan:
 	var chosen := EnemyDecisionTree.choose(candidates(c, u), {}, c.rng)
-	return commit(c, u, chosen.payload.get("move") as EnemyMoveDefinition, round_number)
+	return commit(c, u, chosen.payload.get("move") as EnemyMoveDefinition, round_number, chosen.payload.get("targets", []))
 
 
 ## 随机选招、协同军令和召唤物指定招式统一登记公开承诺。
-static func commit(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, round_number: int) -> EnemyIntentPlan:
+static func commit(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, round_number: int, targets: Array = []) -> EnemyIntentPlan:
 	if move == null:
 		move = EnemyMoveDefinition.new()
 		move.move_id = &"wander"
@@ -160,7 +163,7 @@ static func commit(c: BattleController, u: BattleUnitState, move: EnemyMoveDefin
 		if step.inherit_slot >= 0:
 			step.target_source = EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL
 			step.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
-	EnemyMoveWarning.publish(c, u, plan)
+	EnemyMoveWarning.publish(c, u, plan, targets)
 	if state.enemy_data.archetype_id == &"spectral_knight":
 		SpectralRelics.wake(c, u, plan)
 	return plan

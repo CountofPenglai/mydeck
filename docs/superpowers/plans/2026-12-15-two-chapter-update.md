@@ -46,34 +46,34 @@
 2026-12-16 第一阶段。开局展开同名牌和装备，按签发角色和递增序号分配实例 ID。读档拒绝重复编号、序号回退和合并存储的永久牌。奖励领取、换装和商店删牌经冒险草稿提交。神启、净化及打磨在各自功能接入时补做联动验收。
 
 - [x] 按[实例身份与存档](#instance-identity)更新 `scripts/cards/card_stack.gd`、`scripts/items/inventory_stack.gd`、`scripts/characters/character_state.gd` 和 `scripts/battle/battle_unit_state.gd`。开局按初始配比生成独立实例，获得卡牌和装备时逐张、逐件分配 ID。冒险牌组取消按数量堆叠。界面合并显示后，指定单张的操作仍须能选中具体实例。
-- [ ] 对照 `scripts/curses/party_run_state.gd`、`scripts/adventure/adventure_floor_state.gd`、`adventure_save_schema.gd`、`adventure_save_store.gd` 统一列出角色、本局、地图、遭遇、单场和临时选择各自保存什么。新格式整体切换，不做旧档迁移。开发版存档格式已升至 14，新增地图强化倒计时与战斗受咒记录。
-- [ ] 以 `card_identity_save_check`、`adventure_hex_save_check`、`run_random_transaction_check` 覆盖单张绑定、同名多份、存读续接和提交失败。每条工作线新增字段时同步更新保存、读取、校验、草稿复制与结果发布。
-- [ ] 验证初始 5 张同名牌各有不同实例 ID，神启只绑定选中的那张。移除其中另一张、读档和重新排序均不改变绑定。两张同名诅咒分别打出和净化时只处理各自实例。同名武器只打磨一件，转交与读档后只有原件带加值。战斗重开不重复生成永久实例，保存失败不得留下半次改动。
+- [x] 对照 `scripts/curses/party_run_state.gd`、`scripts/adventure/adventure_floor_state.gd`、`adventure_save_schema.gd`、`adventure_save_store.gd` 统一列出角色、本局、地图、遭遇、单场和临时选择各自保存什么。新格式整体切换，不做旧档迁移。本轮最终格式为 19，包含地图强化倒计时、战斗受咒记录、角色及装备实例、天赋和公开招式快照。
+- [x] 以 `card_identity_save_check`、`adventure_hex_save_check`、`run_random_transaction_check` 覆盖单张绑定、同名多份、存读续接和提交失败。每条工作线新增字段时同步更新保存、读取、校验、草稿复制与结果发布。
+- [x] 验证初始 5 张同名牌各有不同实例 ID，神启只绑定选中的那张。移除其中另一张、读档和重新排序均不改变绑定。两张同名诅咒分别打出和净化时只处理各自实例。同名武器只打磨一件，转交与读档后只有原件带加值。战斗重开不重复生成永久实例，保存失败不得留下半次改动。
 
 ### 1 · 共用战斗规则
 
 2026-12-16 已接入开战结算与起始抽牌分离、敌我普通移动首格抵扣、潜行闪避及相邻识破。特定天赋的开战取牌随天赋接入。敌人潜行时隐藏意图，延迟锁定和预警重建随新招式系统接入。护卫、借机攻击和协攻在首个实际使用者接入时验证。
 
-- [ ] 沿 `scripts/battle/battle_turn_phase_service.gd`、`battle_trigger_tree.gd`、`battle_effect_priority.gd` 核对开战和回合边界，加入开战召唤与部署 400，保留增益 300、负面 200、地表 100。独立抽牌阶段不参与这组排序。
-- [ ] 将 `battle_unit_state.gd` 的战斗牌库准备与起始抽牌拆开。开战效果及其派生、死亡检查完成后，再按[开战顺序](../../card_lists/warrior_stance_rework.md#opening-hand)抽取起始手牌。验证神启和猎场大师不挤占起始抽牌数，指定牌已在手时不重复发牌，首个自身回合的抽牌阶段仍独立执行。
-- [ ] 从 `battle_unit_state.gd`、`battle_pathfinder.gd`、`battle_card_path_movement.gd`、`battle_forced_movement.gd` 统一首格免费、实际步数、两类冲锋、撞开、转移、换位和潜行识破。六向直线和宽线复用同一套逐线遮挡，供鱼人、德鲁伊和首领使用。
-- [ ] 在已有攻击、伤害和死亡流程中分清护卫、借机攻击、分摊、攻击行动和单次打击。借机命中后是否截停要看移动者实际生命损失。随首个实际使用者接入，避免提前建无调用者的框架。
-- [ ] 按[状态与被动的分工](#effect-ownership)验证两名持有者共用同一种效果时，次数和到期互不影响。用灰垒盾卫和架盾兵的【借机攻击】检查不同来源共用同一规则，预览不消耗机会，正式触发按移动者实际生命损失判定截停。
-- [ ] 验收用 `battle_trigger_tree_check`、`battle_turn_phases_check`、`battle_movement_action_check`、`nested_card_movement_check`、`charge_landing_check`。重点看移动中断后不多走、不多付，双持只算一击，同批治疗可救回，开战召唤能吃到群体增益。
+- [x] 沿 `scripts/battle/battle_turn_phase_service.gd`、`battle_trigger_tree.gd`、`battle_effect_priority.gd` 核对开战和回合边界，加入开战召唤与部署 400，保留增益 300、负面 200、地表 100。独立抽牌阶段不参与这组排序。
+- [x] 将 `battle_unit_state.gd` 的战斗牌库准备与起始抽牌拆开。开战效果及其派生、死亡检查完成后，再按[开战顺序](../../card_lists/warrior_stance_rework.md#opening-hand)抽取起始手牌。验证神启和猎场大师不挤占起始抽牌数，指定牌已在手时不重复发牌，首个自身回合的抽牌阶段仍独立执行。
+- [x] 从 `battle_unit_state.gd`、`battle_pathfinder.gd`、`battle_card_path_movement.gd`、`battle_forced_movement.gd` 统一首格免费、实际步数、两类冲锋、撞开、转移、换位和潜行识破。六向直线和宽线复用同一套逐线遮挡，供鱼人、德鲁伊和首领使用。
+- [x] 在已有攻击、伤害和死亡流程中分清护卫、借机攻击、分摊、攻击行动和单次打击。借机命中后是否截停要看移动者实际生命损失。随首个实际使用者接入，避免提前建无调用者的框架。
+- [x] 按[状态与被动的分工](#effect-ownership)验证两名持有者共用同一种效果时，次数和到期互不影响。用灰垒盾卫和架盾兵的【借机攻击】检查不同来源共用同一规则，预览不消耗机会，正式触发按移动者实际生命损失判定截停。
+- [x] 验收用 `battle_trigger_tree_check`、`battle_turn_phases_check`、`battle_movement_action_check`、`nested_card_movement_check`、`charge_landing_check`。重点看移动中断后不多走、不多付，双持只算一击，同批治疗可救回，开战召唤能吃到群体增益。
 
 ### 2 · 敌人招式与流寇样例
 
-2026-12-16 两种流寇已使用独立招式资源和无手牌出招。编队按顺序保存招式 ID。声明间隔、游荡、开场预留费用、继承目标、独立选敌、支付后计次和驻足由 `enemy_move_cycle_check` 验证。未迁移敌人暂用原执行器。已接入实时第一仇恨，锁定单位用黄色虚线和头像标记，固定区域用红色实线。由 phalanx_check 和 enemy_warning_visual_check 验证。
+2026-12-16 两种流寇已使用独立招式资源和无手牌出招。编队按顺序保存招式 ID。声明间隔、游荡、开场预留费用、继承目标、独立选敌、支付后计次和驻足由 `enemy_move_cycle_check` 验证。两章正式遭遇均已使用新执行器。已接入实时第一仇恨，锁定单位用黄色虚线和头像标记，固定区域用红色实线。由 phalanx_check 和 enemy_warning_visual_check 验证。
 
-- [ ] 沿 `scripts/adventure/adventure_enemy_snapshot.gd`、`adventure_encounter_content.gd` 和 `adventure_battle_setup_service.gd` 更新出场记录、校验及还原。存编队位置、敌人类型、招式配置和已抽定的内容。移除已迁移敌人的随机牌组生成、洗抽和留牌。
-- [ ] 接入[独立招式资源](../../card_lists/enemy_intent_moves.md#move-resources)。用流寇刀手的「突进连斩」验证有序步骤、目标继承、基础预算和驻足。检查两个敌人共用同一招式时，各自的权重、可用条件和运行状态互不影响。检查重复招式 ID、缺失的行动引用和无效的步骤依赖。
-- [ ] 在 `scripts/enemies/enemy_intent_scheme_planner.gd`、`enemy_decision_tree.gd`、`enemy_intent_plan.gd` 分开候选评估、正式声明和执行记录。声明更新权重、招式版本、显式目标与预警。隐式参考目标只影响评分。执行时重新选普通目标，明示继承的后步保留目标关系。
+- [x] 沿 `scripts/adventure/adventure_enemy_snapshot.gd`、`adventure_encounter_content.gd` 和 `adventure_battle_setup_service.gd` 更新出场记录、校验及还原。存编队位置、敌人类型、招式配置和已抽定的内容。移除已迁移敌人的随机牌组生成、洗抽和留牌。
+- [x] 接入[独立招式资源](../../card_lists/enemy_intent_moves.md#move-resources)。用流寇刀手的「突进连斩」验证有序步骤、目标继承、基础预算和驻足。检查两个敌人共用同一招式时，各自的权重、可用条件和运行状态互不影响。检查重复招式 ID、缺失的行动引用和无效的步骤依赖。
+- [x] 在 `scripts/enemies/enemy_move_planner.gd`、`enemy_decision_tree.gd`、`enemy_intent_plan.gd` 分开候选评估、正式声明和执行记录。声明更新权重、招式版本、显式目标与预警。隐式参考目标只影响评分。执行时重新选普通目标，明示继承的后步保留目标关系。
 - [x] 由 `scripts/enemies/enemy_target_selection_service.gd` 提供每名敌人的实时第一仇恨目标，`enemy_intent_presentation.gd` 分开提供已公开的锁定信息，`scripts/battle/battle_map_view.gd` 按规则绘制。锁定单位的范围技按原对象当前站位动态标黄，锁定区域用已声明的固定格标红。界面不修改意图或推进随机序列。
-- [ ] 扩展 `enemy_inspection_check` 和 `enemy_inspection_visual_check`。点名 A 后让 B 成为第一仇恨，仇恨提示转向 B，黄区仍随 A 移动。再换一种锁格招式，成员走出后红区不漂移。检查隐式选敌、潜行未揭示、交叠范围与行动结束清除。
-- [ ] 修改 `enemy_action_rules.gd`、`tactical_enemy_behavior.gd`、`enemy_intent_executor.gd` 与战斗出牌入口。动作按稳定 ID 取定义，校验来源权限、实际 AP、次数、目标和路径，再进既有行动栈。玩家按普通打出、余势等方式分别校验合法来源区。敌人不得临时塞牌来通过持牌校验。
-- [ ] 按[出牌与行动裁定](../../card_lists/pending_rulings.md#action-kinds)验证「突进连斩」。两张牌都发动时触发两次出牌，第二步 AP 不足或继承目标失效时只触发一次。第一张的派生效果与死亡检查完成后再推进。检查武器启动、基础移动与纯粹的反击不会误报出牌。
+- [x] 用 `phalanx_check`、`enemy_inspection_check` 和 `enemy_warning_visual_check` 验证预警。点名 A 后让 B 成为第一仇恨，仇恨提示转向 B，黄区仍随 A 移动。再换一种锁格招式，成员走出后红区不漂移。检查隐式选敌、潜行未揭示、交叠范围与行动结束清除。
+- [x] 修改 `enemy_action_rules.gd`、`tactical_enemy_behavior.gd`、`enemy_intent_executor.gd` 与战斗出牌入口。动作按稳定 ID 取定义，校验来源权限、实际 AP、次数、目标和路径，再进既有行动栈。玩家按普通打出、余势等方式分别校验合法来源区。敌人不得临时塞牌来通过持牌校验。
+- [x] 按[出牌与行动裁定](../../card_lists/pending_rulings.md#action-kinds)验证「突进连斩」。两张牌都发动时触发两次出牌，第二步 AP 不足或继承目标失效时只触发一次。第一张的派生效果与死亡检查完成后再推进。检查武器启动、基础移动与纯粹的反击不会误报出牌。
 - [x] 接入流寇刀手、弩手及 `enemy_intent_presentation.gd`。支持开场走位、按序动作、取消依赖步、独立步重验、游荡、剩余 AP 收尾和【收尾·驻足】。移除已迁移单位的自由双意图、备用出牌与自动合并。只保留应变扩展位置。
-- [ ] 验收用 `enemy_decision_tree_check`、`enemy_action_ap_check`、`enemy_inspection_check` 及新增 `enemy_move_cycle_check`。无手牌可行动，已声明后被晕仍受重复惩罚，未发动不扣次数，已付费落空不退，预览和重开不改变正式抽选结果。
+- [x] 验收用 `enemy_decision_tree_check`、`enemy_action_ap_check`、`enemy_inspection_check` 及新增 `enemy_move_cycle_check`。无手牌可行动，已声明后被晕仍受重复惩罚，未发动不扣次数，已付费落空不退，预览和重开不改变正式抽选结果。
 
 ### 3 · 诅咒、危险度与强化战
 
@@ -85,9 +85,9 @@
 
 第十四阶段已接入战后独立领取和放弃，沿用进战快照，包含危险 18 的仅掉卡战斗。虔信保留逐牌圣徽，饕餮之报每份在自己回合结束失去 2 生命，击杀时恢复 6 生命并获得 1 AP。兼爱、饕餮的玩家版业按原基础效果去除深度。修正选项变化时选格提示与执行分歧。14 项相关诊断通过，包括领取失败回滚、读档、防重复与首领专属奖励。
 
-- [ ] **先核定逐牌表**。每行写明 ID、投放章节、玩家和敌人各自的费用与目标、业、报、持续时间、同名叠加方式、可否作为普通施咒及首领专属来源。按[新版池](../../card_lists/neutral_and_curse.md#curse-pools)配置通用池与章节池各 50%，与精英是否携咒的判定分开。
-- [ ] 按[同名报规则](../../card_lists/neutral_and_curse.md#report-stacking)移除深度合并、成熟度、果、负荷禁战、封印与转移。通用诅咒、战斗界面、敌人和装备移除咒波依赖，术士另议。核对旧万花筒和混沌皿的投放与替换。验证同名两份数值相加、机制类按各自牌面执行、新打出的牌在本图后续战斗生效、换图后只保留牌和未用进度。
-- [ ] 改造 `scripts/characters/character_state.gd`、`scripts/curses/curse_instance.gd`、`curse_catalog.gd`、`core_curse_effect.gd`。同名逐张保存，分清未打出、已打出永久入区、本图后续效果和可清空的天赋进度。清理旧果、畸变和已经取消的成长入口，核对所有事件、奖励、商店、图鉴及角色详情。
+- [x] 按[逐牌表](../../card_lists/neutral_and_curse.md#curse-pools)核对 11 种普通业与报，首领专属诅咒单列。普通池先按通用与章节各 50% 抽池，再等概率抽取种类。精英是否携咒单独判定。
+- [x] 按[同名报规则](../../card_lists/neutral_and_curse.md#report-stacking)移除深度合并、成熟度、果、负荷禁战、封印与转移。通用诅咒、战斗界面、敌人和装备移除咒波依赖，术士另议。核对旧万花筒和混沌皿的投放与替换。验证同名两份数值相加、机制类按各自牌面执行、新打出的牌在本图后续战斗生效、换图后只保留牌和未用进度。
+- [x] 改造 `scripts/characters/character_state.gd`、`scripts/curses/curse_instance.gd`、`curse_catalog.gd`、`ordinary_report_effect.gd`。同名逐张保存，分清未打出、已打出永久入区、本图后续效果和可清空的天赋进度。清理旧果、畸变和已经取消的成长入口，核对所有事件、奖励、商店、图鉴及角色详情。
 - [x] `scripts/adventure/adventure_danger_service.gd` 统一接收探索、用咒、净化等危险增量。基础成长仍为 6／12／18／24 对应 10%／20%／40%／60%。独立维护隐藏宝箱揭示、危险 18 事件和强化战计数，避免复用只处理 6、12 的标记记录。
 第十七阶段接入每图 5 个诅咒事件与侦查预览。沿用现有三种事件作为占位，按格锁定牌种与顺序，分开记录侦查和翻面，存档格式 18。
 
@@ -97,9 +97,9 @@
 - [x] 用同一种子分别侦查和直接进入同一事件。确认交易前，检查两条路径各自可见的信息，覆盖选人、取消、重访与读档。确认后对比实际发牌与侦查预览，确保种类、数量一致。另测隐藏宝箱揭示、一次多张、侦查顺序互换与危险 18 事件变化。
 - [x] 按[诅咒来源与领取规则](../../card_lists/altars_and_druid_purification.md#curse-sources)接入 `adventure_reward_service.gd`、`adventure_reward_screen.gd` 和 `adventure_session.gd`。强化战、携咒精英战与首领战从开战记录取得对应诅咒 ID，独立保存领取状态，不占普通选牌名额。地图事件和祭坛分别按其规则确定数量与承担者，复用同一张牌入库的流程。
 - [x] 扩展 `adventure_danger_event_check`。危险 18 仅掉卡战若同时是强化战，领满普通卡牌后仍可领取诅咒，先领诅咒也能选满普通卡牌。未强化时保留原奖励，不触发原事件或非卡牌奖励。
-- [ ] 扩展 `adventure_reward_ui_check` 和 `run_random_transaction_check`。同一场战斗分别在打断、施咒前击杀、成功施咒、法典复制后获胜，均只提供原定诅咒 1 张。覆盖指定接收者、放弃、读档续领、保存失败和重复领取。检查领牌后危险与两侧进度不变，重复打开不推进随机序列。
-- [ ] 验收用 `curse_system_check`、`adventure_battle_danger_check`、`adventure_danger_event_check`、`run_random_transaction_check`。同名两张只打出一张，另一张仍可净化。进战、重开和重复提交只记一次。跨两个阈值不漏记，换图不泄漏上一张地图的强化。
-- [ ] 验证地图公开倒计时与实际进战一致。危险度 12 下，基础生命 9 的刀手受咒后为 17，基础生命 44 的军士长受咒后为 63。检查固定伤害、敏捷、AP 和移动能力不变，施咒后保留数值。未达首档的携咒精英也应取得本章固定加值。
+- [x] 战后诅咒读取进战快照，整场只发 1 张。用 `boss_curse_reward_check` 验证未施咒获胜、指定接收者、放弃、读档续领、保存失败与重复领取。施咒打断和法典复制由普通诅咒、鬼灵骑士的战斗诊断分别覆盖。
+- [x] 验收用 `curse_system_check`、`adventure_battle_danger_check`、`adventure_danger_event_check`、`run_random_transaction_check`。同名两张只打出一张，另一张仍可净化。进战、重开和重复提交只记一次。跨两个阈值不漏记，换图不泄漏上一张地图的强化。
+- [x] 验证地图公开倒计时与实际进战一致。危险度 12 下，基础生命 9 的刀手受咒后为 17，基础生命 44 的军士长受咒后为 63。检查固定伤害、敏捷、AP 和移动能力不变，施咒后保留数值。未达首档的携咒精英也应取得本章固定加值。
 
 ### 4 · 第一章
 
@@ -143,7 +143,7 @@
 
 - [x] 祭坛只选未打出的诅咒，净化进度归被净化者。队伍共用递增次数，德鲁伊代付仍递增。摧毁和净化互斥。摧毁时两张诅咒独立抽取，可同名。净化废牌无法打出，无其他效果，可正常删除。共用代价入口，生命献祭为基础能力，第三层天赋解锁承接反噬。
 - [x] 使用 `scripts/adventure/adventure_salvage_service.gd` 处理背包武器、饰品回收和队伍废料。收益 1／2／4／6，3 废料换物资、4 废料打磨，[打磨](../../card_lists/shared_inventory_and_warrior_salvage.md)直接使该装备主手面板的基础伤害 +1。单持加当前武器，双持副手不变。预览与实际结算共用面板，移除旧磨砺入口。保留游侠现有配方和双栏，不重复重做。
-- [ ] 验收用 `adventure_hex_map_check`、`adventure_inventory_ui_check`、`adventure_hex_save_check`，新增 `altar_and_salvage_check`。验证代付第 3 次后第 4 次仍是 12 生命、2 废牌、危险 +3。已装备物品不能回收，保存失败不吞装备。 验证打磨后的 3／2 变为 4／2，追击读取相同面板。转交、换形、读档不叠加，同名装备不共享，回收后打磨和重铸记录随该件装备清除。
+- [x] 验收用 `adventure_hex_map_check`、`adventure_inventory_ui_check`、`adventure_hex_save_check`，另用 `adventure_altar_check`、`warrior_workbench_check` 和 `talent_reforge_check`。验证代付第 3 次后第 4 次仍是 12 生命、2 废牌、危险 +3。已装备物品不能回收，保存失败不吞装备。 验证打磨后的 3／2 变为 4／2，追击读取相同面板。转交、换形、读档不叠加，同名装备不共享，回收后打磨和重铸记录随该件装备清除。
 
 ### 7 · 天赋与界面
 
@@ -180,17 +180,26 @@
 
 - [x] 在 `scripts/enemies/chapter_two_enemy_catalog.gd` 和分拆后的专属规则里迁移盾卫、弩手、圣枪兵、马丁弟兄，再做刑罚骑士和执旗官。替换军阵与旧畸变。用角色实例记录协攻，三人各造成基础 5 时应为 5、7、9，首击完全吸收则为 0、5、7。 覆盖协攻选敌每层 +4、最多 +8，弩手施咒保留弹药和圣枪兵固定第 3 回合优先殉圣。
 - [x] 分开处理鬼灵骑士与军士长。遗兵在声明时唤醒、命令时付费，实体独立行动，测试旧命令尚未执行时的新预告。骑士第 4 回合施咒被打断后不补放。军士长在开战和每轮本组最后一名存活成员行动结束后统一选令，固定盾、戟、锤顺序，减员后保留公开动作并按条件追加施咒。
-- [ ] 大教堂固定布局、四枚圣徽廊柱与两根普通廊柱、圣骑与军神圣骸分别验收。复起在最终死亡确认后、判胜前执行。按[圣骸奇迹表](../../card_lists/chapter_two_enemy_rework.md#boss-miracles)验证四种完整与扭曲奇迹，已声明版本不随拆柱改变。另验证[神谕](../../card_lists/chapter_two_enemy_rework.md#oracle)的半血分界、0 AP 追加与原常规意图保留。
-- [ ] 按[普通诅咒奇迹表](../../card_lists/neutral_and_curse.md#curse-miracles)验证玩家与敌方效果相同，生命为 3 时不能支付、4 时能支付，法典复制不重复扣血。覆盖零护甲时全队仍获甲、吸血与其他友军治疗、宽 3 长 6 的冲锋、剑雨逐目标判断半血。[玩家版虔信](../../card_lists/neutral_and_curse.md#devotion-industry)选奇迹不扣生命，记录对应加护，验收本图后续战斗与换图清理。
-- [ ] 验收用 `chapter_two_enemy_check`、`adventure_encounter_content_check` 和新增 `spectral_knight_orders_check`、`sergeant_orders_check`、`cathedral_boss_check`。测断枪最后行动、法典被打碎、同批减员只追加一次、同批拆柱与转阶段。完成各池迁移后删除正式路径的旧手牌 AI、备用出牌和旧牌组快照依赖。
+- [x] 在现有战场验证四枚圣徽、圣骑与军神圣骸。专用布局另案。复起在最终死亡确认后、判胜前执行。按[圣骸奇迹表](../../card_lists/chapter_two_enemy_rework.md#boss-miracles)验证四种完整与扭曲奇迹，已声明版本不随拆柱改变。另验证[神谕](../../card_lists/chapter_two_enemy_rework.md#oracle)的半血分界、0 AP 追加与原常规意图保留。
+- [x] 按[普通诅咒奇迹表](../../card_lists/neutral_and_curse.md#curse-miracles)验证玩家与敌方效果相同，生命为 3 时不能支付、4 时能支付，法典复制不重复扣血。覆盖零护甲时全队仍获甲、吸血与其他友军治疗、宽 3 长 6 的冲锋、剑雨逐目标判断半血。[玩家版虔信](../../card_lists/neutral_and_curse.md#devotion-industry)选奇迹不扣生命，记录对应加护，验收本图后续战斗与换图清理。
+- [x] 验收用 `chapter_two_enemy_check`、`adventure_encounter_content_check` 和新增 `spectral_knight_orders_check`、`sergeant_orders_check`、`cathedral_boss_check`。测断枪最后行动、法典被打碎、同批减员只追加一次、同批拆柱与转阶段。完成各池迁移后删除正式路径的旧手牌 AI、备用出牌和旧牌组快照依赖。
 
 ### 9 · 整局验收与优化
 
-- [ ] 用固定种子串联地图、战斗、进度、奖励、祭坛、加点、换章和首领。按阶段覆盖读档、重复打开界面、重开战斗和保存失败。不把整局检查推迟到所有内容都写完才首次进行。
-- [ ] 用 `run_random_streams_check`、`run_random_transaction_check`、`adventure_hex_journey_check` 及受影响的存档、图鉴和商店诊断复核。清理旧词条、详情、预警和失效入口，核对废案未回池。
-- [ ] 最后检查意图候选、寻路与触发树的实际开销。10 次抽样只作冒烟，任何缓存都不能改变选招、随机消耗或结算结果。整体实施完成后按[审查与测试约定](#module-boundaries)进行多智能体代码审查。大版本推送前另行确认完整测试范围。
+- [x] 以种子 20260921、777 串联两章地图、遭遇、诅咒奖励、祭坛、加点、存读和首领。流程检查创建真实战斗场景数据，再提交模拟胜利结果。实际出招和死亡结算用独立战斗诊断验证。
+- [x] 用 `run_random_streams_check`、`run_random_transaction_check`、`adventure_hex_journey_check` 及受影响的存档、图鉴和商店诊断复核。清理旧词条、详情、预警和失效入口，核对废案未回池。
+- [x] 最后检查意图候选、寻路与触发树的实际开销。10 次抽样只作冒烟，任何缓存都不能改变选招、随机消耗或结算结果。整体实施完成后按[审查与测试约定](#module-boundaries)进行多智能体代码审查。
+
+**本轮联调与复核**
+
+- 审查分三路检查职业、遭遇和冒险。处理了准备变形的存牌时点、深渊附加费、潜行逐人闪避、反击致死后的顺位、法典复制、攻城手单独落点、强制装备奖励、混乱之门存档和诅咒区关闭。侦查失败也回滚，离场目标不能被继承追打。
+- 制定招式时复用本次候选目标，移动步数上限复用同一次寻路的结果，触发树只越过已完成的前缀。抽样检查 10 组意图和开场走位，以及 10 批每批 128 条触发。仅用作回归检查。
+- 本轮联调的 57 项相关诊断和地图画面检查通过。专项覆盖两张地图的宝箱、两章流程、角色状态、招式、预警、存档和奖励。诅咒区可用页脚按钮或 Esc 关闭。部分战斗诊断退出时仍报告资源未释放。无效卡牌 ID 的测试会主动触发一次存档拒绝。
+- 本轮按大目标合并提交和推送。大版本发布前的完整测试范围单独确认。
 
 ### 另需讨论的内容
+
+- 本轮沿用已有地图和事件。下一轮处理新事件、渊鳞专用战场、灰垒大教堂固定布局和两根普通廊柱。
 
 - **本轮不实现推迟行动。** 玩家与敌人均不加入预约、暂停或延后顺位。保留[设计原稿](../../card_lists/enemy_intent_moves.md#delay-turn)。军士长的固定行动顺序、遗兵的独立顺位及「无尽狩猎」额外回合照常实施。
 - 首格免费实测后再决定敏捷公式与车卡购点。第二章其他路线、永恒裂片、术士相关武器仍按原约定另案。废案保留原稿，不重新投放。
@@ -259,7 +268,7 @@
 
 <a id="instance-identity"></a>
 
-### 冒险数据、实例身份与存档（2026-12-16 确认，待实现）
+### 冒险数据、实例身份与存档（2026-12-16 确认，已接入）
 
 本局冒险中，每张永久卡牌和每件装备从获得时起就有独立、稳定的实例 ID。开局持有的卡牌和装备也遵守此规则。模板可以写「险步突袭 ×5」，创建冒险时展开为 5 张牌。界面可合并显示数量，冒险数据始终逐张保存。
 

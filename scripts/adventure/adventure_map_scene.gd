@@ -528,7 +528,7 @@ func _refresh_curse_zone_modal() -> void:
 	if hero == null:
 		_hide_modal()
 		return
-	_open_modal()
+	_open_modal(true)
 	modal_title.text = "%s · 诅咒区" % hero.get_character_name()
 	_clear_children(modal_body)
 	_add_curse_hero_selector()

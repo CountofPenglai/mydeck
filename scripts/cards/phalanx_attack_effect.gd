@@ -44,6 +44,10 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log
 	return c.map_data.get_distance(context.get("targeting_origin", u.cell), t.cell) <= card.card_range
 
 
+func resolves_hostility_per_target() -> bool:
+	return true
+
+
 func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Array[BattleUnitState]:
 	var u := context.get("user") as BattleUnitState
 	var c := context.get("controller") as BattleController

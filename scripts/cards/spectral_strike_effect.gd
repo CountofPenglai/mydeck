@@ -6,6 +6,10 @@ func is_object_target_allowed(_context: Dictionary = {}, _target: BattleObjectSt
 	return false
 
 
+func resolves_hostility_per_target() -> bool:
+	return true
+
+
 func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Array[BattleUnitState]:
 	if context.card.card_id == CardIds.ENEMY_RELIC_LANCE:
 		var step := (context.user as BattleUnitState).enemy_state.intent_plan.pending_declaration

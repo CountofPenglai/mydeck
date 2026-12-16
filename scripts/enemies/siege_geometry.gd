@@ -52,7 +52,7 @@ static func prepare_jump(c: BattleController, o: SiegeOrder, s: BattleUnitState,
 			elif BattleCardPathMovement.query_path(c, s, s.cell, cell, 3).is_empty():
 				continue
 		var distance := c.map_data.get_distance(cell, t.cell)
-		if s == null and distance > 1:
+		if s == null and (distance != 1 or occupant != null):
 			continue
 		var score := 100.0 * int(occupant == t) - distance - 0.1 * c.map_data.get_distance(cell, h.cell)
 		if score > best:
@@ -75,7 +75,7 @@ static func prepare_jump(c: BattleController, o: SiegeOrder, s: BattleUnitState,
 			o.landing = cell
 			o.smash = hits
 			best = score
-	return s == null or o.landing != NONE
+	return o.landing != NONE or s != null
 
 
 static func breach(c: BattleController, s: BattleUnitState, k: BattleUnitState, h: BattleUnitState) -> SiegeOrder:

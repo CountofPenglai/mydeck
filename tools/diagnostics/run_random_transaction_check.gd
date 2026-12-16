@@ -63,8 +63,45 @@ func _ready() -> void:
 	_check(restored.floor_state.get_current_room().runtime_data.event_consumables_take_supply == choices, "event candidates survive reload")
 	session.free()
 	_check_curse_atomicity()
+	_check_scout_and_equipment()
 	print("RUN_RANDOM_TRANSACTION: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)
+
+func _check_scout_and_equipment() -> void:
+	var session := AdventureSessionService.new()
+	var store := MemoryStore.new("rng_scout_diagnostic")
+	session.save_store = store
+	var run := AdventureRunLifecycle.build_run(1852, AdventureDefinition.new())
+	session.current_run = run
+	for room in run.floor_state.rooms:
+		if room.room_type == AdventureEnums.RoomType.SHELTER:
+			run.floor_state.current_room_id = room.room_id
+			break
+	run.camp_points = 2
+	var selected: Array[String] = [session.get_scout_candidates()[0]]
+	var before := store._serialize_run(run)
+	_check(not session.request_scout(selected).ok and before == store._serialize_run(run), "failed scout restores map and camp points")
+	store.reject = false
+	_check(session.request_scout(selected).ok and run.camp_points == 1 and not session.get_scout_candidates().has(selected[0]), "retry spends one point")
+	var service := session.reward_service
+	service._ensure_catalog()
+	for equipment in service._equipment_pool:
+		run.equipment_reward_drawn_paths.append(equipment.resource_path)
+	var choices := service.get_equipment_candidates(run, 73, 3, 1, true)
+	before = store._serialize_run(run)
+	_check(not choices.is_empty() and service.get_equipment_candidates(run, 73, 3, 1, true) == choices and before == store._serialize_run(run), "required equipment remains available and locked")
+	var gate: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.runtime_data.has("danger_encounter"))[0]
+	gate.content_id = "chaos_gate"
+	gate.runtime_data.erase("event_curses")
+	run.floor_state.current_room_id = gate.room_id
+	run.adventure_flags.pending_event_reward = {"room_id": gate.room_id, "event_id": gate.content_id, "kind": "chaos", "starts_battle": true}
+	before = store._serialize_run(run)
+	store.reject = true
+	_check(not session.settle_pending_event_reward().ok and session.pending_battle_scenario == null and before == store._serialize_run(run), "failed fight transition retains reward and RNG")
+	store.reject = false
+	_check(session.settle_pending_event_reward().ok and session.has_pending_battle() and not session.has_pending_event_reward(), "retry commits encounter and clears lock")
+	session.free()
+
 
 func _check_curse_atomicity() -> void:
 	var session := AdventureSessionService.new()

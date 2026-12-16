@@ -132,7 +132,7 @@ static func get_path_cost(path: Array[Vector2i], surfaces: BattleSurfaceState, i
 	return cost
 
 
-static func find_reachable_costs(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, flying: bool = false) -> Dictionary:
+static func find_reachable_costs(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, flying: bool = false, step_limit: int = -1) -> Dictionary:
 	var costs: Dictionary = {}
 	if map_data == null:
 		return costs
@@ -140,8 +140,12 @@ static func find_reachable_costs(map_data: BattleMapData, surfaces: BattleSurfac
 	search.advance(map_data.grid_columns * map_data.grid_rows)
 	# Preserve the controller's deterministic map order for equal-score choices.
 	for cell in map_data.get_all_cells():
-		if search.has_settled(cell):
-			costs[cell] = search.cost_to(cell)
+		if not search.has_settled(cell):
+			continue
+		# 有步数上限时读取同一棵最短路树，保留绕障、地表代价和等价路径的选择顺序。
+		if step_limit >= 0 and (map_data.get_distance(start, cell) > step_limit or search.path_to(cell).size() - 1 > step_limit):
+			continue
+		costs[cell] = search.cost_to(cell)
 	return costs
 
 

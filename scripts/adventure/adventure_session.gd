@@ -474,6 +474,12 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 
 
 func settle_pending_event_reward() -> Dictionary:
+	# 清除奖励锁与创建强制战斗快照必须在同一份草稿中提交。
+	var outcome: Variant = AdventureRunCommand.execute(self, _settle_pending_event_reward)
+	return outcome if outcome is Dictionary else _failure("奖励尚未结算。")
+
+
+func _settle_pending_event_reward() -> Dictionary:
 	if not has_pending_event_reward():
 		return _failure("当前没有待结算的事件奖励。")
 	var reward := current_run.adventure_flags["pending_event_reward"] as Dictionary
@@ -494,11 +500,8 @@ func settle_pending_event_reward() -> Dictionary:
 		current_run.adventure_flags.erase("adventurer_remains_carrier")
 	current_run.adventure_flags.erase("pending_event_reward")
 	if starts_battle:
-		_save_only()
 		if start_event_battle(str(reward.get("event_id", ""))):
 			return {"ok": true, "battle": true, "message": "混乱之门的奖励已经锁定，强制战斗开始。"}
-		current_run.adventure_flags["pending_event_reward"] = reward
-		_save_only()
 		return _failure("奖励已记录，但无法开始混乱之门战斗。")
 	if room != null and bool(reward.get("complete_room", true)):
 		room.completed = true
@@ -1214,7 +1217,7 @@ func _create_pending_event_reward(room: AdventureRoomState, event_id: String, st
 			reward["kind"] = "chaos" if event_id == "chaos_gate" else "equipment"
 			reward["instructions"] = "从 3 件下一档装备中选择 1 件并指定接收者。"
 			reward["required_equipment"] = 1
-			reward["equipment"] = reward_service.get_equipment_candidates(current_run, room.room_id.hash() + 4100, 3, current_run.floor_index + 1)
+			reward["equipment"] = reward_service.get_equipment_candidates(current_run, room.room_id.hash() + 4100, 3, current_run.floor_index + 1, true)
 			if event_id == "chaos_gate":
 				reward["instructions"] += " 再为每名冒险者各选择 1 张职业牌；全部锁定后立即强制开战。"
 				var cards: Array[Dictionary] = []
@@ -1508,6 +1511,11 @@ func get_scout_candidates() -> Array[String]:
 
 
 func request_scout(tile_ids: Array[String]) -> Dictionary:
+	var outcome: Variant = AdventureRunCommand.execute(self, _scout.bind(tile_ids))
+	return outcome if outcome is Dictionary else _failure("侦察结果未保存。")
+
+
+func _scout(tile_ids: Array[String]) -> Dictionary:
 	if not _camp_is_available() or current_run.camp_points < 1:
 		return _failure("当前无法侦察，或扎营点不足。")
 	if not AdventureRevealService.reveal(current_run.floor_state, tile_ids):

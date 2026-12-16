@@ -18,6 +18,7 @@ func _ready() -> void:
 	for key in WEAPONS:
 		var item := load("res://resources/items/%s.tres" % key) as EquipmentData
 		_check([item.base_damage, item.attack_range, item.back_face.base_damage, item.back_face.attack_range] == WEAPONS[key], "panel " + key)
+	_prepare()
 	_bear()
 	_cheetah()
 	_eagle()
@@ -61,6 +62,17 @@ func _choose(f: Dictionary, cards: Array[CardData]) -> bool:
 func _strike(f: Dictionary) -> void:
 	var c: BattleController = f.c
 	c.push_action_frame(BattleActionFrame.create(c.perform_strike, [f.u, f.enemy, null, "测试打击", "weapon"], 0, "武器打击", {"unit":f.u}))
+
+
+func _prepare() -> void:
+	for weapon in ["brute_bear", "star_firefly"]:
+		var f := _fixture(weapon)
+		var u: BattleUnitState = f.u
+		_check(f.c.use_druid_prepare_transform(u) and u.is_druid_transformed(), "preparation changes form")
+		if weapon == "brute_bear":
+			_check(u.get_armor_stacks() == 2, "human mana entry before bear")
+		else:
+			_check(DruidFirefly.positions(f.r) == [u.cell], "human projection before transformation")
 
 
 func _bear() -> void:

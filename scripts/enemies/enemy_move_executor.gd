@@ -46,7 +46,7 @@ static func _select_action(c: BattleController, u: BattleUnitState, step: EnemyI
 		if u.enemy_state.intent_plan.declarations[0].completed_action_count == 0:
 			return null
 	# 锁路线的冲锋不能在被推走后重新选方向，未发动仍保留施咒次数。
-	if step.card_id in [CardIds.ENEMY_GOD_FALL, CardIds.CURSE_INDUSTRY_ASCENSION, CardIds.ENEMY_PENITENT_RIDE, CardIds.ENEMY_PENITENT_STAMPEDE] and step.warning_origin != u.cell:
+	if step.card_id in [CardIds.ENEMY_GOD_FALL, CardIds.CURSE_INDUSTRY_ASCENSION, CardIds.ENEMY_PENITENT_RIDE, CardIds.ENEMY_PENITENT_STAMPEDE] and step.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT and step.warning_origin != u.cell:
 		return null
 	if step.card_id == CardIds.ENEMY_ABYSS_BITE:
 		var current := u.enemy_state.intent_plan

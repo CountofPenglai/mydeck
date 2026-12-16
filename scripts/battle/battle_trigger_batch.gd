@@ -16,3 +16,11 @@ var continuations: Array[BattleResolutionEntry] = []
 var children: Array[int] = []
 var checkpoints: Array[BattleResolutionEntry] = []
 var completed: Dictionary = {}
+var next_direct := 0
+
+
+## 封批后正文顺序不会再变。仅越过已完成的前缀，暂停中的条目仍留在原位。
+func next_entry() -> BattleResolutionEntry:
+	while next_direct < entries.size() and completed.has(entries[next_direct].entry_id):
+		next_direct += 1
+	return entries[next_direct] if next_direct < entries.size() else null

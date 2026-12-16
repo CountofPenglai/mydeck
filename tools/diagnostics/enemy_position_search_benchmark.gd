@@ -9,8 +9,8 @@ class MeasuredController extends BattleController:
 	func _targets_are_valid(u: BattleUnitState, card: CardData, targets: Array, log_message: bool = true, slot: String = "", mode: int = CardEnums.CardPlayMode.NORMAL, context: Dictionary = {}) -> bool:
 		checks += 1
 		return super._targets_are_valid(u, card, targets, log_message, slot, mode, context)
-	func _get_movement_path_costs(u: BattleUnitState) -> Dictionary:
-		var result := super._get_movement_path_costs(u)
+	func _get_movement_path_costs(u: BattleUnitState, step_limit: int = -1) -> Dictionary:
+		var result := super._get_movement_path_costs(u, step_limit)
 		expansions += result.size() # all benchmark units walk; every settled node is a landing
 		return result
 var failures := 0

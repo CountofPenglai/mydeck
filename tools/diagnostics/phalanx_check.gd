@@ -64,9 +64,11 @@ func _tracking() -> void:
 	var moved := EnemyIntentPresentation.area_warnings(c)
 	_check(not moved.is_empty() and moved[0].center == a.cell and moved[0].cells != warnings[0].cells, "locked direction follows A not B")
 	a.set_hex_cell(Vector2i(6, 3), c.map_data)
+	a.enter_stealth()
 	_check(c.rng.state == before and plan.declarations[0].target_ids == PackedInt64Array([a.unit_id]), "preview preserves lock and RNG")
 	_check(_next(c) and not _next(c) and u.current_ap == 0, "hammer paid")
 	_check(a.get_current_health() == 100 and b.get_current_health() == 87, "diagonal dodge and collateral")
+	_check(a.is_stealthed(), "aim without contact cannot reveal")
 	_check(EnemyIntentPresentation.area_warnings(c).is_empty(), "warning cleared")
 	for child in EnemyMovePlanner.candidates(c, u).children:
 		_check(child.node_id != &"phalanx_hammer", "one turn interval")
