@@ -716,6 +716,11 @@ func _select_card_with_mode(card: CardData, play_mode: int) -> void:
 		return
 
 	_clear_input()
+	if play_mode == CardEnums.CardPlayMode.NORMAL and controller.current_unit.is_druid():
+		var variants := DruidTalentRules.choices(controller, controller.current_unit, card)
+		if not variants.is_empty():
+			_show_druid_variants(card, variants)
+			return
 	var choice_context := {
 		"controller": controller,
 		"user": controller.current_unit,
@@ -1044,7 +1049,7 @@ func _get_card_target_type(card: CardData, play_mode: int, extra_context: Dictio
 		"play_mode": play_mode,
 	}, true)
 	if controller.current_unit != null and controller.current_unit.has_method("get_druid_card_orientation"):
-		context["druid_orientation"] = controller.current_unit.get_druid_card_orientation(card)
+		context["druid_orientation"] = context.get("druid_orientation", controller.current_unit.get_druid_card_orientation(card))
 	return card.get_target_type_for_mode(play_mode, context)
 
 
@@ -1141,7 +1146,7 @@ func _build_card_tooltip(card: CardData) -> String:
 		"card": card,
 	}
 	if controller.current_unit != null and controller.current_unit.has_method("get_druid_card_orientation"):
-		context["druid_orientation"] = controller.current_unit.get_druid_card_orientation(card)
+		context["druid_orientation"] = context.get("druid_orientation", controller.current_unit.get_druid_card_orientation(card))
 	parts.append(card.get_display_name_for_context(context))
 	if controller.current_unit != null:
 		parts.append("%dAP" % controller.get_card_ap_cost(controller.current_unit, card, context))
@@ -1253,8 +1258,9 @@ func _show_preplay_configuration(card: CardData, play_mode: int, extra_context: 
 	var cost := int(spec.get("resonance_cost", 0))
 	if cost > 0 and controller.current_unit.is_druid():
 		spec = spec.duplicate()
-		spec["payment_preview"] = DruidTurnRules.payment_preview(controller.current_unit, cost)
-		spec["can_pay_resonance"] = controller.current_unit.can_pay_mana(cost)
+		var excluded := context.get("burn_card") as CardData
+		spec["payment_preview"] = DruidTurnRules.payment_preview(controller.current_unit, cost, excluded)
+		spec["can_pay_resonance"] = controller.current_unit.can_pay_mana_excluding_card(cost, excluded)
 	_preplay_card = card
 	_preplay_play_mode = play_mode
 	_preplay_extra_context = extra_context.duplicate()
@@ -1868,7 +1874,7 @@ func _build_card_choice_context(card: CardData, play_mode: int, extra_context: D
 		"equipment_slot": str(extra_context.get("equipment_slot", pending_equipment_slot)),
 	})
 	if controller.current_unit != null:
-		context["druid_orientation"] = controller.current_unit.get_druid_card_orientation(card)
+		context["druid_orientation"] = context.get("druid_orientation", controller.current_unit.get_druid_card_orientation(card))
 	return context
 
 
@@ -2226,6 +2232,44 @@ func _resolve_pending_curse_action(context: Dictionary) -> void:
 	_refresh()
 
 
+func _show_druid_variants(card: CardData, variants: Array[Dictionary]) -> void:
+	_clear_children(_play_choice_list)
+	var u := controller.current_unit
+	var mode := CardEnums.CardPlayMode.NORMAL
+	# 祭品可能很多，统一放进下拉列表，避免确认按钮被挤到屏幕外。
+	if variants.size() > 1 and variants[1].has("burn_card"):
+		var picker := OptionButton.new()
+		picker.add_item("选择要放逐的法力牌")
+		for index in range(1, variants.size()):
+			var fuel: CardData = variants[index].burn_card
+			picker.add_item("第%d张 %s（余%d法力）" % [u.mana_zone.find(fuel) + 1, fuel.card_name, u.druid_state.remaining(fuel)])
+		_play_choice_list.add_child(picker)
+		var burn := Button.new()
+		burn.text = "焚林献祭 · 0 AP"
+		burn.disabled = true
+		picker.item_selected.connect(func(i: int): burn.disabled = i == 0 or not controller.can_play_variant(u, card, mode, variants[i]))
+		burn.pressed.connect(func(): _choose_druid_variant(card, variants[picker.selected]))
+		_play_choice_list.add_child(burn)
+	for options in variants:
+		if options.has("burn_card"):
+			continue
+		var button := Button.new()
+		var ctx := _build_card_choice_context(card, mode, options)
+		var label := card.get_display_name_for_context(ctx)
+		button.text = "%s · %d AP" % [label, controller.get_card_ap_cost(u, card, ctx)]
+		button.tooltip_text = card.get_description_for_context(ctx)
+		button.disabled = not controller.can_play_variant(u, card, mode, options)
+		button.pressed.connect(_choose_druid_variant.bind(card, options))
+		_play_choice_list.add_child(button)
+	_play_choice_popup.popup_centered()
+
+
+func _choose_druid_variant(card: CardData, options: Dictionary) -> void:
+	_play_choice_popup.hide()
+	if not _actions_locked() and controller.can_play_variant(controller.current_unit, card, CardEnums.CardPlayMode.NORMAL, options):
+		_continue_card_with_extra_context(card, CardEnums.CardPlayMode.NORMAL, options)
+
+
 func _show_play_choice(card: CardData, play_modes: Array[int]) -> void:
 	_play_choice_card = card
 	_clear_children(_play_choice_list)
@@ -2456,7 +2500,10 @@ func _on_zone_card_picker_zone_browsed(zone: String) -> void:
 	if zone == "draw" and controller != null:
 		var choice = controller.resolution_runner.get_pending_hand_card_choice()
 		if choice != null:
-			controller.mark_druid_twin_spell_deck_viewed(choice.source_card)
+			if choice.has_meta("guidance_search"):
+				DruidGuidance.mark_viewed(choice)
+			elif controller.druid_twin_spell_deck_viewed.has(choice.source_card):
+				controller.mark_druid_twin_spell_deck_viewed(choice.source_card)
 
 
 func _on_hand_card_choice_popup_hidden() -> void:

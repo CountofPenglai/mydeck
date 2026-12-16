@@ -19,24 +19,22 @@ func _test_insight_both_faces() -> void:
 	for inverted in [false, true]:
 		var f := _fixture("druid_rooted_insight", inverted)
 		_expect(f.c.play_card(f.u, f.card, []), "insight must be playable")
-		_expect(f.u.hand.size() == (1 if inverted else 2), "insight must draw 2/1 without counting the played card")
-		_expect(f.u.get_available_mana() == 1, "both insight faces give one immediate mana, no auto payment")
-		_expect(f.u.mana_zone.has(f.card) == inverted, "only inverse insight enters mana")
-		_expect(f.u.discard_pile.has(f.card) != inverted, "upright insight must discard")
+		_expect(f.u.hand.size() == 1, "each face draws one")
+		_expect(f.u.get_available_mana() == (2 if inverted else 1), "separate temporary and entry production")
+		_expect(f.u.mana_zone.has(f.card) and not f.u.is_druid_transformed(), "both enter, dawn returns")
 
 
 func _test_moon_healing_and_mana() -> void:
-	for inverted in [false, true]:
-		for supplied in [0, 1]:
-			var f := _fixture("druid_moonlit_mend", inverted)
-			f.u.character_state.flat_damage_bonus = 7
-			f.u.set_current_health(10)
-			f.u.gain_temporary_mana(supplied)
-			_expect(f.c.play_card(f.u, f.card, [f.u]), "moon must heal self")
-			var heal := (8 if supplied == 1 else 6) if inverted else 4
-			_expect(f.u.get_current_health() == 10 + heal, "moon healing must ignore damage bonuses; only inverse may strengthen")
-			_expect(f.u.get_available_mana() == (0 if inverted else supplied), "only inverse moon auto pays mana")
-			_expect(f.u.discard_pile.has(f.card) and not f.u.mana_zone.has(f.card), "both moon faces must discard")
+	for pay in [false, true]:
+		var f := _fixture("druid_moonlit_mend", false)
+		f.u.character_state.flat_damage_bonus = 7
+		f.u.set_current_health(10)
+		f.u.gain_temporary_mana(1)
+		_expect(f.c.play_card(f.u, f.card, [f.u], {"pay_resonance":pay}), "heal self")
+		_expect(f.u.get_current_health() == (16 if pay else 14), "fixed healing")
+		_expect(f.u.get_available_mana() == (0 if pay else 1), "optional payment")
+		f = _fixture("druid_moonlit_mend", true)
+		_expect(not f.c.can_preview_card_targets(f.u, f.card, [f.u]) and not f.c.play_card(f.u, f.card, [f.u]), "inverse cannot heal")
 
 
 func _test_moon_damage_and_mana() -> void:
@@ -47,15 +45,15 @@ func _test_moon_damage_and_mana() -> void:
 			f.u.character_state.character_data.base_intelligence = 4
 			f.u.character_state.character_data.base_strength = 12
 			f.u.character_state.flat_damage_bonus = 1
-			f.u.gain_mana(supplied)
+			f.u.gain_temporary_mana(1)
 			var health_before: int = f.enemy.get_current_health()
-			_expect(f.c.play_card(f.u, f.card, [f.enemy]), "moon must target an enemy without a weapon")
-			var base := (8 if supplied == 1 else 6) if inverted else 4
+			_expect(f.c.play_card(f.u, f.card, [f.enemy], {"pay_resonance":supplied == 1}), "moon must target an enemy without a weapon")
+			var base := (10 if supplied == 1 else 6) if inverted else (6 if supplied == 1 else 4)
 			# Existing transformation swaps strength/intelligence: effective INT
 			# is 12 in beast form and 4 in human form, plus the flat +1 bonus.
 			var expected := base + (7 if inverted else 3)
 			_expect(health_before - f.enemy.get_current_health() == expected, "moon damage inverse=%s mana=%d: expected %d, got %d" % [inverted, supplied, expected, health_before - f.enemy.get_current_health()])
-			_expect(f.u.get_available_mana() == (0 if inverted else supplied), "moon damage has the same inverse-only payment as healing")
+			_expect(f.u.get_available_mana() == 1 - supplied, "optional payment on either face")
 			_expect(f.enemy.get_status("druid_root") == null and f.u.discard_pile.has(f.card), "moon damage neither applies root nor enters mana")
 
 
@@ -77,31 +75,31 @@ func _test_basic_transform_and_strike() -> void:
 	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "beast strike must play in weapon range")
 	_expect(f.enemy.get_current_health() < health_before, "beast strike must deal weapon damage")
 	_expect(f.u.get_armor_stacks() == 2, "beast strike grants fixed two armor, not mana-scaled armor")
-	_expect(f.u.mana_zone.has(f.card), "beast strike explicitly enters mana")
-	_expect(f.u.get_available_mana() == 4, "beast strike entering mana grants no immediate mana")
+	_expect(f.u.discard_pile.has(f.card), "beast strike discards")
+	_expect(f.u.get_available_mana() == 4, "beast strike leaves mana unchanged")
 
 
 func _test_rare_form_cycle() -> void:
 	var f := _fixture("druid_wild_shape", false)
 	_expect(f.c.play_card(f.u, f.card, []), "rare transform must play")
 	_expect(f.u.is_druid_transformed() and f.u.get_available_mana() == 2, "rare transform grants two mana before form change")
-	_expect(f.u.hand.size() == 1 and f.u.discard_pile.has(f.card), "rare transform draws one and discards")
+	_expect(f.u.hand.is_empty() and f.u.discard_pile.has(f.card), "rare transform does not draw and discards")
 	f = _fixture("druid_wild_shape", true)
 	f.u.set_current_health(10)
 	f.u.gain_temporary_mana(3)
 	_expect(f.c.play_card(f.u, f.card, []), "return instinct must play")
 	_expect(not f.u.is_druid_transformed(), "return instinct must return to human")
-	_expect(f.u.get_current_health() == 14 and f.u.get_available_mana() == 3, "return heals four without mana fee or grant")
-	_expect(f.u.hand.size() == 1 and f.u.discard_pile.has(f.card), "return draws one and discards despite form change")
+	_expect(f.u.get_current_health() == 16 and f.u.get_available_mana() == 3, "return heals six without mana fee or grant")
+	_expect(f.u.hand.is_empty() and f.u.discard_pile.has(f.card), "return does not draw and discards despite form change")
 
 
 func _test_stored_mana_hud() -> void:
 	var f := _fixture("druid_rooted_insight", false)
 	f.u.gain_mana(3)
-	f.u.mana_zone.append(CardData.new())
+	f.u.add_card_to_mana_zone(CardData.new())
 	var hud := (load("res://scripts/battle/ui/battle_bottom_hud.gd") as Script).new() as Control
 	var summary: String = hud.call("_build_resource_summary", f.u)
-	_expect(summary.contains("法力 3") and summary.contains("法力区 1张") and not summary.contains("3/3"), "HUD must show stored mana and zone size, not obsolete capacity")
+	_expect(summary.contains("法力 4") and summary.contains("法力区 1/1") and summary.contains("临时 3"), "HUD shows balances")
 	hud.free()
 
 

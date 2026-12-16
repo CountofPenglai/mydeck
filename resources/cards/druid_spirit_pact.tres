@@ -30,4 +30,3 @@ inverted_resolution_rules = "首击及附属效果完成后获得状态。协助
 inverted_ap_cost = 2
 inverted_target_type = 1
 resonance_cost = 2
-auto_pay_resonance = false

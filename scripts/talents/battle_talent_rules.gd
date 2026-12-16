@@ -7,9 +7,10 @@ static func has(u: BattleUnitState, key: String) -> bool:
 
 
 static func damage_bonus(u: BattleUnitState) -> int:
+	var bonus := DruidTalentRules.tree_bonus(u)
 	if has(u, "war_god") or (has(u, "sun_moon") and u.is_druid_transformed()):
-		return 2
-	return 0
+		bonus += 2
+	return bonus
 
 
 static func claim_turn(u: BattleUnitState, key: String) -> bool:
@@ -42,6 +43,8 @@ static func _apply(u: BattleUnitState, key: String) -> void:
 	var label := str(TalentCatalog.DETAILS[key].name)
 	var ctx := {"controller": c, "unit": u, "reason": key}
 	match key:
+		"world_tree":
+			DruidTalentRules.seed_roots(u)
 		"revelation":
 			# 指定牌只移入手中，不算抽牌。在手时保留首次打出减费。
 			for card in u.draw_pile:

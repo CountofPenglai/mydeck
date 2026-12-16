@@ -6,6 +6,7 @@ var card: CardData
 var targets: Array = []
 var context: CardPlayContext
 var discard_after_play: bool = true
+var body_started := false
 var resolved_successfully: bool = false
 
 

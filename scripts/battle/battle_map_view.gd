@@ -606,7 +606,7 @@ func _draw_basic_attack_preview() -> void:
 func _draw_card_target_preview(preview: Dictionary) -> void:
 	var unit := controller.current_unit
 	var card: CardData = preview.get("pending_card") as CardData
-	if unit == null or card == null or card.is_movement_blocked_for(unit):
+	if unit == null or card == null or card.is_movement_blocked_for(unit, preview.get("pending_extra_context", {})):
 		return
 
 	var play_mode := int(preview.get("pending_play_mode", CardEnums.CardPlayMode.NORMAL))
@@ -677,7 +677,7 @@ func _draw_card_landing_preview(preview: Dictionary) -> void:
 	var unit := controller.current_unit
 	var card: CardData = preview.get("pending_card") as CardData
 	var target: BattleUnitState = preview.get("pending_unit_target") as BattleUnitState
-	if unit == null or card == null or target == null or card.is_movement_blocked_for(unit):
+	if unit == null or card == null or target == null or card.is_movement_blocked_for(unit, preview.get("pending_extra_context", {})):
 		return
 	var equipment_slot := str(preview.get("pending_equipment_slot", ""))
 	var play_mode := int(preview.get("pending_play_mode", CardEnums.CardPlayMode.NORMAL))

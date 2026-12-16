@@ -47,9 +47,9 @@ func _test_starter_deck_configuration() -> void:
 			"res://resources/cards/ranger_shadow_passage.tres": 1,
 		},
 		"res://resources/characters/battle_druid_state.tres": {
-			"res://resources/cards/druid_verdant_strike.tres": 5,
-			"res://resources/cards/druid_moonlit_mend.tres": 2,
-			"res://resources/cards/druid_rooted_insight.tres": 1,
+			"res://resources/cards/druid_verdant_strike.tres": 3,
+			"res://resources/cards/druid_moonlit_mend.tres": 3,
+			"res://resources/cards/druid_rooted_insight.tres": 2,
 		},
 	}
 	for character_path in expected_by_character:

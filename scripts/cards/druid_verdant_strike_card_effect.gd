@@ -30,7 +30,6 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 
 	if not _is_inverted(context):
 		user.gain_temporary_mana(1, context)
-		controller.request_druid_form_change(user, true, context.merged({"source_card": card}))
 		return
 	if targets.is_empty() or not (targets[0] is BattleUnitState):
 		return
@@ -42,6 +41,4 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 
 func _finish_strike(context: Dictionary) -> void:
 	var user := context.get("user") as BattleUnitState
-	var controller := context.get("controller") as BattleController
 	user.gain_armor(inverted_armor, context)
-	controller.mark_played_card_to_mana(context)

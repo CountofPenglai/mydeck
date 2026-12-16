@@ -4,6 +4,4 @@
 
 [resource]
 script = ExtResource("1_effect")
-draw_count = 1
-inverted_heal = 4
 

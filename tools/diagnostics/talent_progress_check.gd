@@ -21,7 +21,7 @@ func _ready() -> void:
 			for key in row:
 				seen[key] = true
 				all[key] = true
-				_check(TalentCatalog.DETAILS.has(key), key)
+				_check(TalentCatalog.DETAILS.has(key) and TalentCatalog.available(key), key)
 		_check(seen.size() == 15, "15 per class")
 	_check(all.size() == 37, "all reachable")
 	_progress()

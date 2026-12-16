@@ -276,6 +276,9 @@ static func _card_tag_line(card: CardData, context: Dictionary) -> String:
 		tags.append("余势")
 	if card.is_choice_one_card:
 		tags.append("选择一项")
+	var kind := card.guidance(context)
+	if kind != CardData.Guidance.NONE:
+		tags.append("晨光指引" if kind == CardData.Guidance.DAWN else "月影化形")
 	var twin_face := card.get_twin_spell_face()
 	if twin_face >= 0:
 		tags.append("双生法术（%s）" % ("正位" if twin_face == CardEnums.DruidOrientation.UPRIGHT else "逆位"))

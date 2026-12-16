@@ -28,4 +28,3 @@ inverted_resolution_rules = "施放时快照自身及全场其他具有根系的
 inverted_ap_cost = 2
 inverted_target_type = 1
 resonance_cost = 1
-auto_pay_resonance = false

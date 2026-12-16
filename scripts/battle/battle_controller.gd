@@ -841,12 +841,13 @@ func _build_card_play_context(user: BattleUnitState, card: CardData, targets: Ar
 		if write_log:
 			_emit_log("%s 不能以%s方式打出。" % [card.card_name, CardEnums.play_mode_label(play_mode)])
 		return null
-	if not _is_druid_card_play_state_valid(user, card, write_log):
+	if not _is_druid_card_play_state_valid(user, card, write_log, strike_context):
 		return null
 
-	var druid_orientation := _get_druid_orientation_for_card(user, card)
+	var druid_orientation := int(strike_context.get("druid_orientation", _get_druid_orientation_for_card(user, card)))
 	var effective_strike_context := strike_context.duplicate()
 	effective_strike_context["equipment_slot"] = card.resolve_equipment_slot({
+		"druid_orientation": druid_orientation,
 		"controller": self,
 		"user": user,
 		"card": card,
@@ -879,6 +880,10 @@ func _build_card_play_context(user: BattleUnitState, card: CardData, targets: Ar
 	var effective_ap_cost := get_card_ap_cost_for_mode(user, card, play_mode, card_context_seed)
 	if effective_strike_context.has("ap_cost_override"):
 		effective_ap_cost = maxi(0, int(effective_strike_context["ap_cost_override"]))
+	if not DruidTalentRules.valid_payment(user, card, play_mode, effective_strike_context, effective_ap_cost):
+		return null
+	if effective_strike_context.has("burn_card"):
+		effective_ap_cost = 0
 	if not WarriorTalentRules.affordable(user, effective_ap_cost):
 		if write_log:
 			_emit_log("%s AP不足，%s 需要 %d AP。" % [user.get_display_name(), card.card_name, effective_ap_cost])
@@ -938,11 +943,11 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 
 	var payment_snapshot := _snapshot_card_payment_state(frame.user)
 	var payment_queue_size := resolution_runner.create_effect_checkpoint()
-	if not WarriorTalentRules.pay(frame.user, effective_ap_cost) or not frame.card.pay_play_cost(condition_context):
+	if not DruidTalentRules.pay(frame.user, condition_context) or not WarriorTalentRules.pay(frame.user, effective_ap_cost) or not frame.card.pay_play_cost(condition_context):
 		_rollback_card_payment(frame.user, payment_snapshot, payment_queue_size)
 		_emit_log("%s 的额外费用支付失败。" % frame.card.card_name)
 		return
-	if not _try_pay_druid_resonance(frame.user, frame.card, refreshed_context):
+	if not DruidResonance.pay(self, frame.user, frame.card, refreshed_context.extra):
 		_rollback_card_payment(frame.user, payment_snapshot, payment_queue_size)
 		return
 	if not ranger_universal_combo and not frame.card.pay_special_conditions(condition_context, play_mode):
@@ -987,6 +992,7 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 		frame.user,
 		int(payment_snapshot.get("current_ap", frame.user.current_ap)) - frame.user.current_ap
 	)
+	DruidTalentRules.paid(self, frame.user, frame.card)
 	frame.user.notify_card_ap_cost_paid(frame.card, {
 		"controller": self,
 		"card": frame.card,
@@ -1080,6 +1086,7 @@ func _execute_paid_card_effect(frame: BattleCardFrame, context_dict: Dictionary)
 		_emit_log("%s 的原始目标在响应后已失效，效果未执行。" % frame.card.card_name)
 		return
 	var duplicate_targets := frame.user.get_equipment_card_duplicate_targets(frame.card, frame.targets, context_dict)
+	frame.body_started = true
 	frame.card.play(context_dict, frame.targets)
 	for duplicate_target in duplicate_targets:
 		var duplicate_context := context_dict.duplicate(true)
@@ -1115,6 +1122,12 @@ func _finish_card_play_frame(frame: BattleCardFrame) -> void:
 				"source_card": frame.card,
 				"card_context": frame.context,
 			})
+	if frame.body_started and DruidGuidance.schedule(self, frame, _complete_card_play.bind(frame)):
+		return
+	_complete_card_play(frame)
+
+
+func _complete_card_play(frame: BattleCardFrame) -> void:
 	WarriorTalentRules.return_momentum(frame)
 	frame.user.finish_next_card_damage_bonus(frame.card)
 	var actual_ap_cost := int(frame.context.extra.get("actual_ap_cost", frame.card.ap_cost))
@@ -1499,6 +1512,8 @@ func get_card_ap_cost(user: BattleUnitState, card: CardData, context: Dictionary
 	cost_context["card"] = card
 	if not cost_context.has("druid_orientation"):
 		cost_context["druid_orientation"] = _get_druid_orientation_for_card(user, card)
+	if DruidTalentRules.orbit_free(user, card):
+		return 0
 	var result := user.get_card_ap_cost(card, cost_context)
 	if _is_abyss_card_surcharge_pending(user, card):
 		result += 1
@@ -1521,13 +1536,24 @@ func get_card_ap_cost_for_mode(user: BattleUnitState, card: CardData, play_mode:
 
 
 func can_play_card_with_mode(user: BattleUnitState, card: CardData, play_mode: int) -> bool:
+	if user != null and card != null and play_mode == CardEnums.CardPlayMode.NORMAL and user.is_druid():
+		var variants := DruidTalentRules.choices(self, user, card)
+		if not variants.is_empty():
+			for options in variants:
+				if can_play_variant(user, card, play_mode, options):
+					return true
+			return false
+	return can_play_variant(user, card, play_mode, {})
+
+
+func can_play_variant(user: BattleUnitState, card: CardData, play_mode: int, options: Dictionary) -> bool:
 	if card == null or not _can_submit_turn_action(user, "出牌", false):
 		return false
 	if not _card_source_is_valid(user, card, play_mode, false):
 		return false
 	if not _card_supports_play_mode_for_user(user, card, play_mode):
 		return false
-	if not _is_druid_card_play_state_valid(user, card, false):
+	if not _is_druid_card_play_state_valid(user, card, false, options):
 		return false
 	var context := {
 		"controller": self,
@@ -1536,8 +1562,12 @@ func can_play_card_with_mode(user: BattleUnitState, card: CardData, play_mode: i
 		"play_mode": play_mode,
 		"druid_orientation": _get_druid_orientation_for_card(user, card),
 	}
+	context.merge(options, true)
 	context["equipment_slot"] = card.resolve_equipment_slot(context)
-	if not WarriorTalentRules.affordable(user, get_card_ap_cost_for_mode(user, card, play_mode, context)):
+	var cost := get_card_ap_cost_for_mode(user, card, play_mode, context)
+	if not DruidTalentRules.valid_payment(user, card, play_mode, options, cost):
+		return false
+	if not options.has("burn_card") and not WarriorTalentRules.affordable(user, cost):
 		return false
 	if not card.can_play(context):
 		return false
@@ -1551,7 +1581,7 @@ func can_play_card_with_mode(user: BattleUnitState, card: CardData, play_mode: i
 
 
 func can_preview_card_targets(user: BattleUnitState, card: CardData, targets: Array, equipment_slot: String = "", play_mode: int = CardEnums.CardPlayMode.NORMAL, extra_context: Dictionary = {}) -> bool:
-	if card == null or card.is_movement_blocked_for(user) or not _can_submit_turn_action(user, "选择目标", false):
+	if card == null or card.is_movement_blocked_for(user, extra_context) or not _is_druid_card_play_state_valid(user, card, false, extra_context) or not _can_submit_turn_action(user, "选择目标", false):
 		return false
 
 	if not _targets_are_valid(user, card, targets, false, equipment_slot, play_mode, extra_context):
@@ -2421,13 +2451,15 @@ func _get_druid_orientation_for_card(user: BattleUnitState, card: CardData) -> i
 	return CardEnums.DruidOrientation.UPRIGHT
 
 
-func _is_druid_card_play_state_valid(user: BattleUnitState, card: CardData, write_log: bool) -> bool:
+func _is_druid_card_play_state_valid(user: BattleUnitState, card: CardData, write_log: bool, options: Dictionary = {}) -> bool:
 	if user == null or card == null or not card.is_druid_dual_card:
 		return true
 	if not user.is_druid():
 		return true
 
-	var orientation := _get_druid_orientation_for_card(user, card)
+	var orientation := int(options.get("druid_orientation", _get_druid_orientation_for_card(user, card)))
+	if not DruidTalentRules.valid_face(user, card, orientation):
+		return false
 	if card.get_twin_spell_face() == orientation and not card.allow_twin_face_play:
 		if write_log:
 			_emit_log("%s 是双生法术，不能以%s打出。" % [card.card_name, CardEnums.druid_orientation_label(orientation)])
@@ -2443,27 +2475,6 @@ func _is_druid_card_play_state_valid(user: BattleUnitState, card: CardData, writ
 				_emit_log("%s 当前不能正位打出。" % card.card_name)
 			return false
 
-	return true
-
-
-func _try_pay_druid_resonance(user: BattleUnitState, card: CardData, context: CardPlayContext) -> bool:
-	if user == null or card == null or context == null:
-		return true
-	if not user.is_druid():
-		return true
-	var resonance_cost := user.get_card_resonance_cost(card, {"controller": self, "card": card})
-	var wants_resonance := bool(context.extra.get("pay_resonance", false))
-	if resonance_cost <= 0 or (not card.auto_pay_resonance and not wants_resonance):
-		return true
-	if not user.can_pay_mana(resonance_cost):
-		context.extra["druid_resonance_paid"] = false
-		return not wants_resonance
-	if not user.pay_mana(resonance_cost, {"controller": self, "card": card, "reason": "resonance"}):
-		_emit_log("%s 共鸣支付失败。" % card.card_name)
-		return false
-
-	context.extra["druid_resonance_paid"] = true
-	_emit_log("%s 支付 %d 点法力触发共鸣。" % [user.get_display_name(), resonance_cost])
 	return true
 
 

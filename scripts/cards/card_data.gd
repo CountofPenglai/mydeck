@@ -71,7 +71,11 @@ var bound_curse_instance: CurseInstance
 @export_range(0, 12, 1) var inverted_card_range: int = 2
 @export_range(-12, 12, 1) var inverted_range_modifier: int = 0
 @export_range(0, 99, 1) var resonance_cost: int = 0
-@export var auto_pay_resonance: bool = true
+@export_range(0, 99, 1) var inverted_resonance_cost: int = 0
+@export var delayed_resonance := false
+enum Guidance { NONE, DAWN, MOON }
+@export_enum("无", "晨光指引", "月影化形") var upright_guidance := 0
+@export_enum("无", "晨光指引", "月影化形") var inverted_guidance := 0
 @export var is_choice_one_card: bool = false
 @export var is_twin_spell: bool = false
 @export var twin_spell_face: int = -1
@@ -81,6 +85,14 @@ var bound_curse_instance: CurseInstance
 @export var inverted_is_transformation: bool = false
 
 
+func guidance(context: Dictionary = {}) -> int:
+	return inverted_guidance if _is_inverted_context(context) else upright_guidance
+
+
+func has_guidance(kind: int) -> bool:
+	return kind != Guidance.NONE and (upright_guidance == kind or inverted_guidance == kind)
+
+
 func get_twin_spell_face() -> int:
 	if twin_spell_face >= 0:
 		return twin_spell_face
@@ -88,7 +100,7 @@ func get_twin_spell_face() -> int:
 
 
 func is_transformation_for_context(context: Dictionary = {}) -> bool:
-	return inverted_is_transformation if _is_inverted_context(context) else upright_is_transformation
+	return guidance(context) != Guidance.NONE or (inverted_is_transformation if _is_inverted_context(context) else upright_is_transformation)
 
 
 func get_printed_elements() -> Array[int]:
@@ -105,7 +117,7 @@ func get_printed_elements() -> Array[int]:
 
 func can_play(context: Dictionary = {}) -> bool:
 	var user := context.get("user") as BattleUnitState
-	if is_movement_blocked_for(user):
+	if is_movement_blocked_for(user, context):
 		return false
 	if user != null and AttackComponentRules.requires_usable_component(self) and not AttackComponentRules.resolve(user, self, context).ok:
 		return false
@@ -116,6 +128,8 @@ func can_play(context: Dictionary = {}) -> bool:
 
 
 func can_pay_play_cost(context: Dictionary = {}) -> bool:
+	if context.get("pay_resonance", false) and is_druid_dual_card and not DruidResonance.affordable(context.get("user"), self, context):
+		return false
 	return effect == null or effect.can_pay_play_cost(context)
 
 
@@ -261,11 +275,20 @@ func get_card_choice_prompt(context: Dictionary = {}) -> String:
 
 
 func requires_preplay_configuration(context: Dictionary = {}) -> bool:
-	return effect != null and effect.requires_preplay_configuration(context)
+	if effect != null and effect.requires_preplay_configuration(context):
+		return true
+	return is_druid_dual_card and DruidResonance.affordable(context.get("user"), self, context)
 
 
 func get_preplay_configuration(context: Dictionary = {}) -> Dictionary:
-	return effect.get_preplay_configuration(context) if effect != null else {}
+	var spec := effect.get_preplay_configuration(context) if effect != null else {}
+	var u := context.get("user") as BattleUnitState
+	if u != null and is_druid_dual_card:
+		spec = spec.duplicate()
+		spec["resonance_cost"] = u.get_card_resonance_cost(self, context)
+		if not spec.has("title"):
+			spec["title"] = get_display_name_for_context(context) + " · 选择是否强化"
+	return spec
 
 
 func requires_posttarget_configuration(context: Dictionary = {}, targets: Array = []) -> bool:
@@ -420,8 +443,8 @@ func has_card_tag(tag: int, context: Dictionary = {}) -> bool:
 
 
 ## 定身限制打出整张带移动标签的当前牌面，包括零步落点和余势。
-func is_movement_blocked_for(user: BattleUnitState) -> bool:
-	return user != null and has_card_tag(CardEnums.MOVEMENT_TAGS, {"user": user}) and not user.can_start_voluntary_movement()
+func is_movement_blocked_for(user: BattleUnitState, context: Dictionary = {}) -> bool:
+	return user != null and has_card_tag(CardEnums.MOVEMENT_TAGS, context.merged({"user": user})) and not user.can_start_voluntary_movement()
 
 
 func is_physical_attack() -> bool:

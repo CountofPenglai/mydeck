@@ -6,8 +6,13 @@ class_name DruidMoonlitMendCardEffect
 @export_range(0, 99, 1) var resonance_extra: int = 2
 
 
-func is_unit_target_allowed(_context: Dictionary = {}, target: BattleUnitState = null) -> bool:
-	return target != null
+func is_unit_target_allowed(context: Dictionary = {}, target: BattleUnitState = null) -> bool:
+	var u := context.get("user") as BattleUnitState
+	return target != null and (int(context.get("druid_orientation", 0)) == CardEnums.DruidOrientation.UPRIGHT or (u != null and target.faction != u.faction))
+
+
+func are_targets_valid(context: Dictionary = {}, targets: Array = [], _log := true) -> bool:
+	return targets.size() == 1 and targets[0] is BattleUnitState and is_unit_target_allowed(context, targets[0])
 
 
 func play(context: Dictionary = {}, targets: Array = []) -> void:
@@ -19,15 +24,16 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 
 	var inverted := int(context.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.INVERTED
 	var amount := inverted_base_amount if inverted else base_amount
-	if inverted and user.pay_mana(1, context):
-		amount += resonance_extra
+	if context.get("druid_resonance_paid", false):
+		amount += 4 if inverted else resonance_extra
 
 	for target in targets:
 		if target == null or not (target is BattleUnitState):
 			continue
 		var target_unit: BattleUnitState = target as BattleUnitState
 		if target_unit.faction == user.faction:
-			controller.heal_unit(user, target_unit, amount, "月愈")
+			if not inverted:
+				controller.heal_unit(user, target_unit, amount, "月光")
 		else:
 			var damage_context := context.merged({"source_card": card, "damage_type": CardEnums.DamageType.INTELLIGENCE})
 			controller.apply_damage(user, target_unit, maxi(0, amount + user.get_damage_bonus(damage_context)), "月火", damage_context)

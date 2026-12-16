@@ -310,6 +310,8 @@ func get_damage_bonus(context: Dictionary = {}) -> int:
 		result = enemy_state.get_damage_bonus(merged_context)
 	if battle_controller != null:
 		result += battle_controller.get_surface_damage_bonus(self)
+	if character_state == null:
+		result += DruidTalentRules.tree_bonus(self)
 	result += get_curse_damage_bonus(merged_context)
 	result -= distortion_state.lashing_damage_penalty
 	if distortion_state.has_field("night_veil") and not bool(distortion_state.battle_flags.get("night_veil_broken", false)):
@@ -321,6 +323,7 @@ func get_damage_reduction(context: Dictionary = {}) -> int:
 	var merged_context := context.duplicate()
 	merged_context["unit"] = self
 	var result := get_status_damage_reduction(merged_context) + get_zone_damage_reduction(merged_context)
+	result += DruidTalentRules.tree_bonus(self)
 	if character_state != null:
 		result += character_state.get_damage_reduction(merged_context)
 		if BattleTalentRules.has(self, "war_god"):
@@ -649,7 +652,10 @@ func get_card_ap_cost(card: CardData, context: Dictionary = {}) -> int:
 func get_card_resonance_cost(card: CardData, context: Dictionary = {}) -> int:
 	if card == null:
 		return 0
-	var cost := maxi(0, card.resonance_cost)
+	var face := int(context.get("druid_orientation", get_druid_card_orientation(card)))
+	var cost := card.inverted_resonance_cost if face == CardEnums.DruidOrientation.INVERTED else card.resonance_cost
+	if cost <= 0:
+		return 0
 	for entry in _get_equipment_effect_entries():
 		var effect := entry.get("effect") as EquipmentEffect
 		if effect != null:

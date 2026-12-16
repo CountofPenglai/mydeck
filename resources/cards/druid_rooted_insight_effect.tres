@@ -4,6 +4,6 @@
 
 [resource]
 script = ExtResource("1_effect")
-upright_draw_count = 2
+upright_draw_count = 1
 inverted_draw_count = 1
 
