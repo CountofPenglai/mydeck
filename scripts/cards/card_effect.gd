@@ -42,6 +42,11 @@ func get_valid_targets(_context: Dictionary = {}) -> Array:
 	return []
 
 
+## 区分可以点击的格与选择该格实际影响的范围。预览不得改变战斗状态。
+func preview_affected_cells(_context: Dictionary, _cell: Vector2i) -> Array[Vector2i]:
+	return []
+
+
 func provides_area_target_cells() -> bool:
 	return false
 

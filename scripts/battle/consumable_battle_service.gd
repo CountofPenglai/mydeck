@@ -2,11 +2,12 @@ extends RefCounted
 class_name ConsumableBattleService
 
 const TIMED_STATUS := preload("res://scripts/status/consumable_timed_status.gd")
-const RECIPES := [&"stone", &"insight", &"blast", &"giant", &"small", &"haste"]
+const RECIPES := [&"stone", &"insight", &"blast", &"giant", &"small", &"haste", &"invisibility", &"flight", &"breath"]
 
 static func can_use(c: BattleController, unit: BattleUnitState, slot: int) -> bool:
 	return c != null and c._can_submit_turn_action(unit, "使用消耗品", false) and unit.character_state != null \
 		and not unit.ranger_state.used_consumable_this_turn and slot >= 0 and slot < unit.character_state.consumable_slots.size() \
+		and not unit.battle_action_flags.has("used_flask_%d" % slot) \
 		and unit.character_state.consumable_slots[slot] != null and RECIPES.has(unit.character_state.consumable_slots[slot].recipe_id)
 
 static func valid_target(c: BattleController, unit: BattleUnitState, cell: Vector2i) -> bool:
@@ -25,9 +26,17 @@ static func _resolve(c: BattleController, unit: BattleUnitState, slot: int, item
 		return
 	if item.is_thrown() and not valid_target(c, unit, cell):
 		return
-	unit.character_state.consumable_slots[slot] = null
+	if item.refillable:
+		var flag := "used_flask_%d" % slot
+		if unit.battle_action_flags.has(flag):
+			return
+		unit.battle_action_flags[flag] = true
+	else:
+		unit.character_state.consumable_slots[slot] = null
 	unit.ranger_state.used_consumable_this_turn = true
 	match item.recipe_id:
+		&"flight", &"breath", &"invisibility":
+			SecretPotionStatus.drink(c, unit, item)
 		&"stone": unit.gain_armor(8, {"controller": c})
 		&"insight": unit.draw_cards(2, c.rng, {"controller": c, "reason": "consumable"})
 		&"blast":

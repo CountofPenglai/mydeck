@@ -16,6 +16,8 @@ static func learn(session: AdventureSessionService, hero_id: String, tier: int, 
 		if key == "forge" and not AdventureReforge.apply(session.current_run, hero,
 				str(options.get("weapon", "")), str(options.get("effect", "")), true):
 			return false
+		if key == "secret_recipes" and not AdventureFlask.grant(session.current_run, hero, StringName(options.get("recipe", ""))):
+			return false
 		hero.learned_talents.append(key)
 		if key == "cycle_ritual":
 			hero.ritual_choices += 1

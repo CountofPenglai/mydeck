@@ -36,3 +36,26 @@ static func opponents(c: BattleController, u: BattleUnitState, area: Array[Vecto
 				result.append(other)
 				break
 	return result
+
+
+## 扇形以六向中轴为中心。逐格检查投射线，永久地形只遮住自身和后面的格。
+static func fan(map: BattleMapData, origin: Vector2i, direction: int, length: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if direction < 0 or direction >= 6:
+		return result
+	# 向两侧展开至半径的一半，两条方向分界线均计入，避免取整使某个朝向偏窄。
+	var axis := BattleHexGrid.AXIAL_DIRECTIONS[direction]
+	var start := BattleHexGrid.offset_to_axial(origin)
+	for cell in map.get_cells_in_range(origin, length):
+		var depth := BattleHexGrid.distance(origin, cell)
+		var center := BattleHexGrid.axial_to_offset(start + axis * depth)
+		if depth == 0 or BattleHexGrid.distance(center, cell) * 2 > depth:
+			continue
+		var blocked := false
+		for point in BattleHexGrid.line(origin, cell):
+			if point != origin and map.blocks_static_sight(point):
+				blocked = true
+				break
+		if not blocked:
+			result.append(cell)
+	return result

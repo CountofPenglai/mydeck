@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ConsumableData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/consumable_data.gd" id="1_consumable"]
+[ext_resource type="Texture2D" path="res://icon.svg" id="2_icon"]
+
+[resource]
+script = ExtResource("1_consumable")
+item_name = "飞行药水"
+description = "获得飞行，持续3个自身回合。立即及接下来2个自身回合开始时各获得1张临时的掠空袭击。"
+icon = ExtResource("2_icon")
+max_stack = 1
+recipe_id = &"flight"
+ingredients = Array[int]([4, 4, 3])
+initially_known = false

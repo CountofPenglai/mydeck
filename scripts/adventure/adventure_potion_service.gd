@@ -4,8 +4,25 @@ class_name AdventurePotionService
 ## 材料归属于调制者，配方进度与成品背包归属于队伍。
 const CATALOG: AdventureRewardCatalog = preload("res://resources/adventure_reward_catalog.tres")
 
-static func find_recipe(key: StringName) -> ConsumableData:
+const SECRET: Array[ConsumableData] = [
+	preload("res://resources/items/potion_invisibility.tres"),
+	preload("res://resources/items/potion_flight.tres"),
+	preload("res://resources/items/potion_breath.tres"),
+]
+
+
+static func recipes_for(run: PartyRunState, hero: CharacterState) -> Array[ConsumableData]:
+	var recipes: Array[ConsumableData] = []
 	for item in CATALOG.consumables:
+		if item.initially_known or run.adventure_flags.has("recipe_" + str(item.recipe_id)):
+			recipes.append(item)
+	if hero.learned_talents.has("secret_recipes"):
+		recipes.append_array(SECRET)
+	return recipes
+
+
+static func find_recipe(key: StringName) -> ConsumableData:
+	for item in CATALOG.consumables + SECRET:
 		if item.recipe_id == key:
 			return item
 	return null
@@ -19,7 +36,7 @@ static func discover_recipes(run: PartyRunState) -> PackedStringArray:
 		if stack == null:
 			continue
 		var item := stack.item_data as ConsumableData
-		if item == null or item.initially_known or find_recipe(item.recipe_id) == null:
+		if item == null or item.initially_known or not CATALOG.consumables.has(item):
 			continue
 		var flag := "recipe_" + str(item.recipe_id)
 		if not run.adventure_flags.has(flag):
@@ -29,9 +46,13 @@ static func discover_recipes(run: PartyRunState) -> PackedStringArray:
 
 
 static func can_brew(run: PartyRunState, hero: CharacterState, item: ConsumableData) -> bool:
+	return hero != null and hero.get_inventory_item_count() < hero.inventory_capacity and can_pay(run, hero, item)
+
+
+static func can_pay(run: PartyRunState, hero: CharacterState, item: ConsumableData) -> bool:
 	if run == null or hero == null or item == null or hero.character_data == null or hero.character_data.character_class != CardEnums.CardClass.RANGER:
 		return false
-	if hero.get_inventory_item_count() >= hero.inventory_capacity or (not item.initially_known and not run.adventure_flags.has("recipe_" + str(item.recipe_id))):
+	if not recipes_for(run, hero).has(item):
 		return false
 	for element in item.ingredients:
 		if int(hero.ranger_element_inventory.get(element, 0)) < item.ingredients.count(element):

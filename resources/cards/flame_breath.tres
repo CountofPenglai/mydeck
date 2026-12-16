@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://icon.svg" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/flame_breath_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"neutral_029"
+card_name = "烈焰吐息"
+description = "临时。选择方向。对范围4的扇形内所有角色造成12点固定伤害，然后向区域内所有格施加火元素。"
+card_text = "临时。选择方向。对范围4的扇形内所有角色造成12点固定伤害，然后向区域内所有格施加火元素。"
+resolution_rules = "打出后或回合结束时移除。包含友军。永久地形阻挡，先伤害再依次铺火。"
+artwork = ExtResource("2")
+rarity = 3
+reward_eligible = false
+card_class = 0
+card_type = 0
+card_tags = 0
+target_type = 3
+ap_cost = 0
+override_range = true
+card_range = 4
+effect = SubResource("Effect")

@@ -32,7 +32,9 @@ func _refresh() -> void:
 		return
 	if selected.is_empty():
 		selected = rows[tier][1] if tier < rows.size() else hero.learned_talents[-1]
-		if hero.ritual_choices > 0:
+		if not AdventureFlask.pending(session.current_run, hero).is_empty():
+			selected = "secret_recipes"
+		elif hero.ritual_choices > 0:
 			selected = "cycle_ritual"
 	var next := "已完成全部五层" if tier == rows.size() else "第 %d 层需要任一侧达到 %d 点" % [tier + 1, TalentCatalog.COSTS[tier]]
 	_label(self, "诅咒 %d      净化 %d      ·      %s" % [hero.curse_progress, hero.blessing_progress, next], Color("f7e4ac"), 18)
@@ -73,6 +75,11 @@ func _detail() -> void:
 	var routes := TalentCatalog.routes(hero, tier, selected)
 	if selected == "cycle_ritual" and hero.ritual_choices > 0:
 		_ritual()
+	elif selected == "secret_recipes" and not AdventureFlask.pending(session.current_run, hero).is_empty():
+		var button := Button.new()
+		button.text = "整理背包或空出消耗品栏后，领取不竭药瓶"
+		button.pressed.connect(_claim_flask)
+		add_child(button)
 	elif hero.learned_talents.has(selected):
 		_label(self, "已习得此天赋。")
 	elif routes.is_empty():
@@ -82,6 +89,8 @@ func _detail() -> void:
 	elif session._loadout_change_is_blocked() or session.pending_battle_scenario != null:
 		_label(self, "请先完成战斗和奖励领取。")
 	else:
+		if selected == "secret_recipes":
+			_option_picker("免费装入", AdventureFlask.choices(session.current_run, hero))
 		if selected == "forge":
 			_option_picker("重铸武器", AdventureReforge.weapons(session.current_run))
 			_option_picker("重铸效果", AdventureReforge.NAMES)
@@ -98,6 +107,11 @@ func _detail() -> void:
 			button.text = "确认习得%s    ·    %s" % [TalentCatalog.DETAILS[selected].name, cost]
 			button.pressed.connect(_confirm.bind(route, tier, selected))
 			add_child(button)
+
+
+func _claim_flask() -> void:
+	message = "已领取不竭药瓶。" if AdventureFlask.claim(session, hero.adventure_character_id) else "领取失败，请确认有空位。"
+	_refresh()
 
 
 func _ritual() -> void:
@@ -163,7 +177,9 @@ func _confirm(route: String, expected: int, key: String) -> void:
 	var options := {"targets": []}
 	for i in choices.size():
 		var id := str(choices[i].get_item_metadata(choices[i].selected))
-		if key == "forge":
+		if key == "secret_recipes":
+			options.recipe = id
+		elif key == "forge":
 			options["weapon" if i == 0 else "effect"] = id
 		elif i == 0:
 			options["source"] = id

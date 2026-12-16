@@ -181,7 +181,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 
 
 func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
-	if battle_scene != null and battle_scene.input_mode == BattleScene.InputMode.CONSUMABLE_CELL:
+	if battle_scene != null and battle_scene.input_mode in [BattleScene.InputMode.CONSUMABLE_CELL, BattleScene.InputMode.CARD_TARGET]:
 		queue_redraw()
 	if not _pointer_down:
 		_update_movement_hover(event.position)
@@ -666,6 +666,11 @@ func _draw_area_card_preview(unit: BattleUnitState, card: CardData, equipment_sl
 		_card_area_preview_valid = true
 	for cell in _card_area_preview_cells:
 		_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
+	var hovered := controller.map_data.map_to_cell(screen_to_map(get_local_mouse_position()))
+	if card.effect != null and _card_area_preview_cells.has(hovered):
+		var info := _build_effect_preview_context(unit, card, equipment_slot, play_mode, extra_context)
+		for point in card.effect.preview_affected_cells(info, hovered):
+			_draw_hex_cell(point, Color(0.9, 0.35, 0.2, 0.25), Color(0.95, 0.55, 0.35, 0.8))
 
 
 func _draw_card_landing_preview(preview: Dictionary) -> void:

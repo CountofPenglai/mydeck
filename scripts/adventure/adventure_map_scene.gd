@@ -777,9 +777,7 @@ func _show_brewing() -> void:
 		var label := Label.new()
 		label.text = "%s  %s" % [hero.get_character_name(), "  ".join(stock)]
 		modal_body.add_child(label)
-		for item in AdventurePotionService.CATALOG.consumables:
-			if not item.initially_known and not run_state.adventure_flags.has("recipe_" + str(item.recipe_id)):
-				continue
+		for item in AdventurePotionService.recipes_for(run_state, hero):
 			var ingredients := PackedStringArray()
 			for element in item.ingredients:
 				ingredients.append(BattleSurfaceState.label(element))
@@ -789,6 +787,35 @@ func _show_brewing() -> void:
 			button.disabled = not AdventurePotionService.can_brew(run_state, hero, item)
 			button.pressed.connect(_brew.bind(hero.adventure_character_id, item.recipe_id))
 			modal_body.add_child(button)
+
+		if hero.learned_talents.has("secret_recipes"):
+			_flask_buttons(hero)
+
+
+func _flask_buttons(hero: CharacterState) -> void:
+	var bottles := AdventureFlask.locations(run_state)
+	for token in bottles:
+		var info: Dictionary = bottles[token]
+		var label := Label.new()
+		label.text = "更换药剂  ·  " + str(info.label)
+		modal_body.add_child(label)
+		for key in AdventureFlask.choices(run_state, hero):
+			var recipe := AdventurePotionService.find_recipe(key)
+			if key == info.item.recipe_id:
+				continue
+			var ingredients := PackedStringArray()
+			for element in recipe.ingredients:
+				ingredients.append(BattleSurfaceState.label(element))
+			var button := Button.new()
+			button.text = "换为%s · %s" % [recipe.item_name, " + ".join(ingredients)]
+			button.disabled = not AdventurePotionService.can_pay(run_state, hero, recipe)
+			button.pressed.connect(_change_flask.bind(hero.adventure_character_id, token, key))
+			modal_body.add_child(button)
+
+
+func _change_flask(id: String, token: String, key: StringName) -> void:
+	if AdventureFlask.replace(session, id, token, key):
+		_show_brewing()
 
 
 func _brew(hero_id: String, key: StringName) -> void:

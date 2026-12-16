@@ -7,6 +7,7 @@ class_name ConsumableData
 @export var recipe_id: StringName
 @export var ingredients: Array[int] = []
 @export var initially_known := false
+@export var refillable := false
 
 @export_enum("不限:0", "投掷:3") var attack_mode: int = CardEnums.AttackMode.UNRESTRICTED
 
