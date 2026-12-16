@@ -8,6 +8,8 @@ static func trace(c: BattleController, u: BattleUnitState, direction: int, lengt
 	var reef := false
 	var axial := BattleHexGrid.offset_to_axial(u.cell)
 	for step in length:
+		if not u.permits_steps(step + 1):
+			break
 		axial += BattleHexGrid.AXIAL_DIRECTIONS[direction]
 		var cell := BattleHexGrid.axial_to_offset(axial)
 		if not c.map_data.is_valid_cell(cell):

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/curse_industry_universal_love.webp" id="2_art"]
+[ext_resource type="Script" path="res://scripts/cards/ordinary_curse_effect.gd" id="3_effect"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3_effect")
+curse_id = "drowning"
+
+[resource]
+script = ExtResource("1_card")
+card_id = &"neutral_019"
+card_name = "溺亡之业"
+description = "选择范围4内的1格，对该格及周围两圈内的所有敌人施加2层【眩晕】，然后对范围内所有地格施加水元素。"
+card_text = "选择范围4内的1格，对该格及周围两圈内的所有敌人施加2层【眩晕】，然后对范围内所有地格施加水元素。"
+resolution_rules = "选择范围4内的1格，对该格及周围两圈内的所有敌人施加2层【眩晕】，然后对范围内所有地格施加水元素。"
+artwork = ExtResource("2_art")
+rarity = 2
+card_type = 3
+target_type = 3
+ap_cost = 0
+override_range = true
+card_range = 4
+effect = SubResource("Effect")

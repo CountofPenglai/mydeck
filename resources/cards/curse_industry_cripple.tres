@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/curse_industry_cripple.webp" id="2_art"]
-[ext_resource type="Script" path="res://scripts/cards/curse_industry_card_effect.gd" id="3_effect"]
+[ext_resource type="Script" path="res://scripts/cards/ordinary_curse_effect.gd" id="3_effect"]
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3_effect")
@@ -12,14 +12,14 @@ curse_id = "cripple"
 script = ExtResource("1_card")
 card_id = &"neutral_004"
 card_name = "跛行之业"
-card_tags = 8
-description = "你获得 4 层眩晕，并选择距你不超过 3+D 格的目标格。若目标格合法且空置，你转移至该格；否则留在原位。然后你获得 2+D AP。"
+description = "对范围4内的1名敌人造成10点固定伤害，将其向你【牵引】3格，并施加【定身】。"
+card_text = "对范围4内的1名敌人造成10点固定伤害，将其向你【牵引】3格，并施加【定身】。"
+resolution_rules = "对范围4内的1名敌人造成10点固定伤害，将其向你【牵引】3格，并施加【定身】。"
 artwork = ExtResource("2_art")
 rarity = 2
-card_class = 0
 card_type = 3
-target_type = 3
+target_type = 1
 ap_cost = 0
 override_range = true
-card_range = 6
+card_range = 4
 effect = SubResource("Effect")

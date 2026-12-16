@@ -2,23 +2,23 @@
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/curse_industry_unrest.webp" id="2_art"]
-[ext_resource type="Script" path="res://scripts/cards/curse_industry_card_effect.gd" id="3_effect"]
+[ext_resource type="Script" path="res://scripts/cards/ordinary_curse_effect.gd" id="3_effect"]
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3_effect")
 curse_id = "unrest"
+uses_strike = true
 
 [resource]
 script = ExtResource("1_card")
 card_id = &"neutral_015"
 card_name = "不休之业"
-description = "将你的当前生命设为 1。直到本回合结束，对你的致命伤害或生命损失最低将生命降至 1。你获得 2+D AP，然后抽 D 张牌。"
+description = "将你的当前生命设为1，获得2层【坚韧】。对武器范围内的1名敌人连续进行2次武器打击。"
+card_text = "将你的当前生命设为1，获得2层【坚韧】。对武器范围内的1名敌人连续进行2次武器打击。"
+resolution_rules = "将你的当前生命设为1，获得2层【坚韧】。对武器范围内的1名敌人连续进行2次武器打击。"
 artwork = ExtResource("2_art")
 rarity = 2
-card_class = 0
 card_type = 3
-target_type = 0
+target_type = 1
 ap_cost = 0
-override_range = true
-card_range = 0
 effect = SubResource("Effect")

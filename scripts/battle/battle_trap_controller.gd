@@ -149,13 +149,7 @@ func _trigger_movement_trap(trap: BattleObjectState, trigger: BattleUnitState) -
 	if trap.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
 		if trigger != null and trigger.is_alive():
 			controller.apply_damage(owner, trigger, 5 + bonus, "绊索陷阱", context)
-			var rooted := RangerRootedStatus.new()
-			rooted.expires_on_turn_serial = trigger.turn_serial if controller.current_unit == trigger else trigger.turn_serial + 1
-			var existing := trigger.get_status(rooted.status_id) as RangerRootedStatus
-			if existing != null:
-				rooted.expires_on_turn_serial = maxi(rooted.expires_on_turn_serial, existing.expires_on_turn_serial)
-			trigger.remove_status(rooted.status_id)
-			trigger.add_status(rooted)
+			RangerRootedStatus.apply(controller, trigger)
 	elif trap.definition.kind == BattleObjectDefinition.Kind.SHOCK_TRAP:
 		for enemy in controller.units:
 			if enemy != null and enemy.is_alive() and enemy.is_deployed and enemy.faction != trap.owner_faction and _occupies_area(enemy, trap.cell, 1):

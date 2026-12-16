@@ -24,7 +24,7 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 				weight = FishFormationRules.adjust_weight(c, u, move.move_id, targets, weight)
 				if data.archetype_id == &"high_priest":
 					weight = HighPriestRules.weight(c, u, move.move_id, targets, weight)
-				var final_weight := float(weight)
+				var final_weight := float(EnemyCurseRules.weight(u)) if move == state.curse_move else float(weight)
 				if data.archetype_id == &"abyss_scale":
 					final_weight = AbyssScaleRules.weight(c, u, move.move_id, targets, final_weight)
 				if final_weight > 0:
@@ -102,6 +102,7 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 	state.intent_serial += 1
 	state.last_move_id = move.move_id
 	FishMoveRules.record(state, move.move_id)
+	EnemyCurseRules.record(u, move)
 	var plan := EnemyIntentPlan.new()
 	var types := PackedInt32Array()
 	types.resize(move.action_ids.size())
@@ -116,7 +117,7 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 		step.declaration_serial = state.intent_serial
 		step.card_id = StringName(move.action_ids[i])
 		step.card_label = CardRegistry.get_card(step.card_id).card_name
-		if step.card_id == CardIds.ENEMY_ABYSS_GLUTTONY:
+		if step.card_id == CardIds.ENEMY_ABYSS_GLUTTONY or (move == state.curse_move and i == 0):
 			step.category = EnemyIntentCategory.Type.CURSE
 			plan.primary_intents[i] = step.category
 		elif step.card_id in [CardIds.ENEMY_ABYSS_HIDE, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_CHAMPION_PARRY, CardIds.ENEMY_GUARD_COVER]:

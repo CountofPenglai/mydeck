@@ -28,6 +28,8 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 				selected = EnemyTargetSelectionService.select(c, u, targets)
 		if selected is BattleUnitState:
 			d.target_ids = PackedInt64Array([selected.unit_id])
+	elif plan.move == u.enemy_state.curse_move:
+		EnemyCurseRules.publish(c, u, d, plan.move)
 	elif d.card_id in [CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_ANCHOR_SLAM, CardIds.ENEMY_ABYSS_SINK]:
 		var centers: Array = BattlePlanningQueries.evaluate(c, func(): return EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, false)))
 		var center := BattleHexGrid.INVALID_CELL

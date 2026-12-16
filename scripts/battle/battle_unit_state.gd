@@ -2283,14 +2283,19 @@ func gain_armor(amount: int, context: Dictionary = {}) -> int:
 
 
 func clear_armor(context: Dictionary = {}) -> int:
+	return lose_armor(get_armor_stacks(), context)
+
+
+func lose_armor(amount: int, context: Dictionary = {}) -> int:
 	var armor := get_status("armor")
 	if armor == null or armor.stacks <= 0:
 		return 0
 	var previous := armor.stacks
-	armor.stacks = 0
-	notify_armor_changed(previous, 0, context)
+	armor.stacks = maxi(0, previous - maxi(0, amount))
+	var lost := previous - armor.stacks
+	notify_armor_changed(previous, armor.stacks, context)
 	remove_expired_statuses()
-	return previous
+	return lost
 
 
 func notify_armor_changed(previous: int, current: int, context: Dictionary = {}) -> void:

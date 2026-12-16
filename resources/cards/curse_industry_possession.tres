@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/curse_industry_possession.webp" id="2_art"]
-[ext_resource type="Script" path="res://scripts/cards/curse_industry_card_effect.gd" id="3_effect"]
+[ext_resource type="Script" path="res://scripts/cards/ordinary_curse_effect.gd" id="3_effect"]
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3_effect")
@@ -12,10 +12,11 @@ curse_id = "possession"
 script = ExtResource("1_card")
 card_id = &"neutral_011"
 card_name = "凭依之业"
-description = "令范围 3 内 1 名敌人立即对距离最近的另一名同阵营单位进行 1 次获得 +2D 伤害加值的武器打击；若没有合法目标，令该敌人对自己造成等同于其当前攻击值的伤害。"
+description = "选择范围3内的1名敌人。令其对武器范围内最近的1名其他友军进行1次伤害+6的武器打击。若没有合法目标，令其对自身造成等于当前攻击值+6的伤害。"
+card_text = "选择范围3内的1名敌人。令其对武器范围内最近的1名其他友军进行1次伤害+6的武器打击。若没有合法目标，令其对自身造成等于当前攻击值+6的伤害。"
+resolution_rules = "选择范围3内的1名敌人。令其对武器范围内最近的1名其他友军进行1次伤害+6的武器打击。若没有合法目标，令其对自身造成等于当前攻击值+6的伤害。"
 artwork = ExtResource("2_art")
 rarity = 2
-card_class = 0
 card_type = 3
 target_type = 1
 ap_cost = 0

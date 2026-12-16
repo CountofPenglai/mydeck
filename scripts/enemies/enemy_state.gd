@@ -12,6 +12,8 @@ class_name EnemyState
 @export var curse_health_bonus := 0
 @export var curse_damage_bonus := 0
 @export var battle_curse_id := ""
+var curse_move: EnemyMoveDefinition
+var curse_weight := 10
 @export var deck: Array[CardStack] = []
 @export var adventure_deck_locked: bool = false
 @export var extra_ap_bonus: int = 0
@@ -236,6 +238,7 @@ func reset_battle_runtime() -> void:
 	intent_serial = 0
 	last_move_id = &""
 	action_uses.clear()
+	curse_weight = EnemyCurseRules.INITIAL
 	active_weapon_index = 0
 	runtime_state.clear()
 	seen_card_ids.clear()

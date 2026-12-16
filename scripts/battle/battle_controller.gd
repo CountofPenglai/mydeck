@@ -205,6 +205,7 @@ func setup(new_scenario: BattleScenario) -> void:
 			continue
 		enemy_state.ensure_initialized(-1, rng)
 		BattleDangerService.apply_enemy(enemy_state, scenario.danger_snapshot, current_danger_slot)
+		EnemyCurseRules.install(enemy_state)
 		enemy_state.current_health = enemy_state.get_max_health()
 		# 出场牌组在遭遇事务中已生成；不再为锁定牌组空耗战斗随机数。
 		var spawn_cell_value: Variant = scenario.authored_enemy_spawn_cells[current_danger_slot] if not map_data.layout_rows.is_empty() else _find_enemy_spawn_cell_for_enemy(enemy_state)

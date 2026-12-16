@@ -41,6 +41,13 @@ static func choose(c: BattleController, u: BattleUnitState, behavior: TacticalEn
 
 
 static func _select_action(c: BattleController, u: BattleUnitState, step: EnemyIntentDeclaration) -> EnemyIntentAction:
+	if u.enemy_state.intent_plan.move == u.enemy_state.curse_move and u.enemy_state.intent_plan.move_step > 0:
+		# 沉锚者的锚定只跟随已经发动的诅咒，施咒失败时不能单独获得护甲。
+		if u.enemy_state.intent_plan.declarations[0].completed_action_count == 0:
+			return null
+	# 锁路线的冲锋不能在被推走后重新选方向，未发动仍保留施咒次数。
+	if step.card_id == CardIds.CURSE_INDUSTRY_ASCENSION and step.warning_origin != u.cell:
+		return null
 	if step.card_id == CardIds.ENEMY_ABYSS_BITE:
 		var current := u.enemy_state.intent_plan
 		if current.followup_cancelled or current.declarations[0].completed_action_count == 0:
