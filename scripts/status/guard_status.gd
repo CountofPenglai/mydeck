@@ -10,7 +10,7 @@ func _init() -> void:
 	display_name = "护卫"
 
 
-static func receiver(c: BattleController, attacker: BattleUnitState, target: BattleUnitState) -> BattleUnitState:
+static func receiver(c: BattleController, attacker: BattleUnitState, target: BattleUnitState, preview := false) -> BattleUnitState:
 	if attacker.faction == target.faction or not target.is_alive():
 		return target
 	var order := c.turn_order if not c.turn_order.is_empty() else c.units
@@ -20,6 +20,8 @@ static func receiver(c: BattleController, attacker: BattleUnitState, target: Bat
 		var guard := ally.get_status("guard") as GuardStatus
 		if guard == null or guard.used_round == c.battle_round or ally.cell_distance_to(target) != 1:
 			continue
+		if preview:
+			return ally
 		guard.used_round = c.battle_round
 		c._emit_log("%s 替 %s 承受本次打击。" % [ally.get_display_name(), target.get_display_name()])
 		return ally

@@ -4,9 +4,15 @@ class_name EnemyMovePosition
 ## 制定时只证明存在合法出手位置。执行时重新取实时 AP、地形和目标，不复用上回合的路径。
 static func reserve(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, total: int) -> int:
 	var cost := 0
+	var abyss_reserved := false
 	for id in move.action_ids:
 		var card := CardRegistry.get_card(StringName(id))
 		var next := c.get_card_ap_cost(u, card)
+		# 预留同一回合的组合费用时深渊只计一次，真正发动每步仍读取当时地形。
+		if c._is_abyss_card_surcharge_pending(u, card):
+			if abyss_reserved:
+				next -= 1
+			abyss_reserved = true
 		if cost + next > total:
 			break
 		cost += next

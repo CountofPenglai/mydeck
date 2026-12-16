@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/abyss_pursuit_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_083"
+card_name = "饕餮之业"
+description = "向范围4内点名的敌人突进至多3格并打击。若其生命不高于25%，将其斩杀。未击杀则失去15生命。【收尾·驻足】"
+card_text = "向范围4内点名的敌人突进至多3格并打击。若其生命不高于25%，将其斩杀。未击杀则失去15生命。【收尾·驻足】"
+resolution_rules = "向范围4内点名的敌人突进至多3格并打击。若其生命不高于25%，将其斩杀。未击杀则失去15生命。【收尾·驻足】"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 3
+attack_mode = 1
+damage_type = 3
+target_type = 1
+ap_cost = 3
+card_tags = 4
+override_range = true
+card_range = 4
+effect = SubResource("Effect")

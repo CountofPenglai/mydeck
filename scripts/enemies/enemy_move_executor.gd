@@ -17,7 +17,7 @@ static func choose(c: BattleController, u: BattleUnitState, behavior: TacticalEn
 			return {"action_started": true}
 	while plan.move_step < plan.declarations.size():
 		var step := plan.declarations[plan.move_step]
-		var action := _select_action(c, u, step)
+		var action := BattlePlanningQueries.evaluate(c, func(): return _select_action(c, u, step)) as EnemyIntentAction
 		if action == null:
 			_fail_step(plan, step, &"no_legal_target")
 			continue
@@ -41,6 +41,10 @@ static func choose(c: BattleController, u: BattleUnitState, behavior: TacticalEn
 
 
 static func _select_action(c: BattleController, u: BattleUnitState, step: EnemyIntentDeclaration) -> EnemyIntentAction:
+	if step.card_id == CardIds.ENEMY_ABYSS_BITE:
+		var current := u.enemy_state.intent_plan
+		if current.followup_cancelled or current.declarations[0].completed_action_count == 0:
+			return null
 	if not EnemyMoveAuthority.available(u, step.card_id):
 		return null
 	var card := CardRegistry.get_card(step.card_id)

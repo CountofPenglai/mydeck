@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/abyss_charge_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_079"
+card_name = "狂澜冲锋"
+description = "朝点名角色六向冲锋至多6格，沿途打击敌人，伤害+2。撞礁受到6点固定伤害并取消啃咬。【收尾·驻足】"
+card_text = "朝点名角色六向冲锋至多6格，沿途打击敌人，伤害+2。撞礁受到6点固定伤害并取消啃咬。【收尾·驻足】"
+resolution_rules = "朝点名角色六向冲锋至多6格，沿途打击敌人，伤害+2。撞礁受到6点固定伤害并取消啃咬。【收尾·驻足】"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 1
+damage_type = 3
+target_type = 1
+ap_cost = 2
+card_tags = 16
+override_range = true
+card_range = 99
+effect = SubResource("Effect")

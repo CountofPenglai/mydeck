@@ -15,21 +15,25 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 	d.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
 	d.target_source = EnemyIntentDeclaration.TargetSource.DECLARATION
 	if kind == EnemyIntentDeclaration.TargetKind.UNIT:
-		var targets := EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true))
+		var targets: Array = BattlePlanningQueries.evaluate(c, func(): return EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true)))
 		var selected: Variant
 		match d.card_id:
 			CardIds.ENEMY_GUARD_COVER:
 				selected = FishFormationRules.cover_target(u, targets)
+			CardIds.ENEMY_ABYSS_GLUTTONY:
+				selected = AbyssScaleRules.gluttony_target(c, u, targets)
 			CardIds.ENEMY_LAKE_HEAL:
 				selected = HighPriestRules.heal_target(targets)
 			_:
 				selected = EnemyTargetSelectionService.select(c, u, targets)
 		if selected is BattleUnitState:
 			d.target_ids = PackedInt64Array([selected.unit_id])
-	elif d.card_id in [CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_ANCHOR_SLAM]:
-		var centers := EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, false))
+	elif d.card_id in [CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_ANCHOR_SLAM, CardIds.ENEMY_ABYSS_SINK]:
+		var centers: Array = BattlePlanningQueries.evaluate(c, func(): return EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, false)))
 		var center := BattleHexGrid.INVALID_CELL
-		if d.card_id == CardIds.ENEMY_PRIEST_TIDE:
+		if d.card_id == CardIds.ENEMY_ABYSS_SINK:
+			center = AbyssScaleRules.sink_center(c, u, centers)
+		elif d.card_id == CardIds.ENEMY_PRIEST_TIDE:
 			center = FishFormationRules.tide_center(c, u, centers)
 		else:
 			center = SunkenHuntCoordination.preview(c, u, centers).center
@@ -48,9 +52,9 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 static func cells(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration) -> Dictionary:
 	if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA and not d.warning_cells.is_empty():
 		return {"owner": u, "center": d.warning_origin, "cells": d.warning_cells.duplicate(), "label": d.card_label, "tracking": false}
-	if d.target_kind == EnemyIntentDeclaration.TargetKind.UNIT and d.card_id in [CardIds.ENEMY_PHALANX_PRESS, CardIds.ENEMY_PHALANX_HAMMER]:
+	if d.target_kind == EnemyIntentDeclaration.TargetKind.UNIT and d.card_id in [CardIds.ENEMY_PHALANX_PRESS, CardIds.ENEMY_PHALANX_HAMMER, CardIds.ENEMY_ABYSS_CHARGE]:
 		for target in c.units:
 			if target.is_alive() and target.is_deployed and d.target_ids.has(target.unit_id):
-				var area := PhalanxAttackEffect.aimed(c.map_data, u.cell, target.cell, d.card_id)
+				var area: Array[Vector2i] = BattleHexCharge.towards(c, u, target, 6).cells if d.card_id == CardIds.ENEMY_ABYSS_CHARGE else PhalanxAttackEffect.aimed(c.map_data, u.cell, target.cell, d.card_id)
 				return {"owner": u, "center": target.cell, "target": target, "cells": area, "label": d.card_label, "tracking": true}
 	return {}

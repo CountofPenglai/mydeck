@@ -2262,11 +2262,6 @@ func get_armor_stacks() -> int:
 	return armor.stacks if armor != null else 0
 
 
-func get_shared_armor_stacks() -> int:
-	var shared_armor := get_status("abyss_shared_armor")
-	return shared_armor.stacks if shared_armor != null else 0
-
-
 func gain_armor(amount: int, context: Dictionary = {}) -> int:
 	var modified_amount := amount
 	for status in statuses:
@@ -2964,7 +2959,7 @@ func _invoke_immediate_trigger(callback: Callable, args: Array) -> void:
 
 
 func _publish_defense_gain(status: StatusEffect, amount: int) -> void:
-	if amount > 0 and status.status_id in ["armor", "block", "abyss_shared_armor"]:
+	if amount > 0 and status.status_id in ["armor", "block"]:
 		BattleEffectEvent.publish(battle_controller, BattleEffectEvent.Kind.SHIELD, self, self, amount)
 
 func notify_attacked(context: Dictionary = {}) -> void:

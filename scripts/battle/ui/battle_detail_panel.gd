@@ -121,9 +121,6 @@ func preview_unit(unit: BattleUnitState) -> void:
 		subtitle = data.get_rank_label()
 		# 敌人正文由 _render 内的实时只读模型提供，不再先拼接旧版详情。
 		body = ""
-	var shared_armor := unit.get_shared_armor_stacks()
-	if shared_armor > 0:
-		body += "\n共有护甲 %d（全队共享）" % shared_armor
 	_show_preview({
 		"kind": "unit",
 		"identity": unit,

@@ -3,6 +3,7 @@ class_name EnemyMoveCatalog
 
 ## 出场配置只保存稳定 ID。旧遭遇的牌组和招式配置互斥，重建不再洗牌或消耗敌人序列。
 const CHAPTER_ONE := {
+	&"abyss_scale": [&"abyss_charge", &"abyss_sink", &"abyss_hunt", &"abyss_hide", &"abyss_gluttony"],
 	&"high_priest": [&"lake_bless", &"lake_heal", &"lake_spring", &"lake_wave"],
 	&"fish_guard": [&"guard_cover", &"guard_bash", &"guard_stab"],
 	&"fish_priest": [&"priest_tide", &"priest_heal", &"priest_strike"],
@@ -36,7 +37,7 @@ static func configure(data: EnemyData, chapter: int) -> void:
 		if id in INTERVAL:
 			data.repeat_weights[id] = 0
 		for card_id in move.action_ids:
-			data.action_limits[StringName(card_id)] = -1
+			data.action_limits[StringName(card_id)] = 1 if StringName(card_id) == CardIds.ENEMY_ABYSS_GLUTTONY else -1
 
 
 static func validate_entry(move: EnemyMoveDefinition, seen: Dictionary) -> String:

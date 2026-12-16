@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"abyss_charge"
+label = "狂澜冲锋"
+description = "朝点名角色六向冲锋至多6格，沿途打击敌人，伤害+2。撞礁受到6点固定伤害并取消啃咬。随后对相邻敌人啃咬1次。【收尾·驻足】"
+action_ids = PackedStringArray("enemy_079", "enemy_084")
+base_caps = PackedInt32Array(2, 1)
+inherit_from = PackedInt32Array(-1, -1)
+allow_opening = false
+warning_kind = 1
+stand_after = true

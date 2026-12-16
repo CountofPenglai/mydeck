@@ -16,7 +16,7 @@ func _ready() -> void:
 	_test_tenacious_fish()
 	_test_kraken_no_threshold_bonus()
 	_test_champion_weapon_switch()
-	_test_abyss_shared_armor()
+	_test_abyss_scale()
 	_test_tactical_turn()
 	print("CHAPTER_ONE_ENEMY_DIAG: completed")
 	get_tree().quit(_exit_code)
@@ -199,57 +199,17 @@ func _test_champion_weapon_switch() -> void:
 		_fail("champion could not resolve its own charge")
 
 
-func _test_abyss_shared_armor() -> void:
-	var scenario := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
-	scenario.scene_prototype = null
-	scenario.players.clear()
-	scenario.players.append(load("res://resources/characters/battle_warrior_state.tres") as CharacterState)
-	scenario.players.append(load("res://resources/characters/battle_ranger_state.tres") as CharacterState)
-	scenario.enemies.clear()
-	scenario.enemies.append(ChapterOneEnemyCatalog.create_enemy(&"abyss_scale", 1888))
-	var controller := BattleController.new()
-	controller.setup(scenario)
-	var boss := controller.enemy_units[0]
-	ChapterOneEnemyRules.on_battle_started(controller)
-	if boss.get_armor_stacks() != 0:
-		_fail("abyss scale incorrectly owns the shared armor")
-	for player in controller.player_units:
-		var shared := player.get_status("abyss_shared_armor")
-		if shared == null or shared.stacks != 16:
-			_fail("player did not receive the 16-point shared armor status")
-		elif not (shared is AbyssSharedArmorStatus) \
-				or (shared as AbyssSharedArmorStatus).boss_unit_id != boss.unit_id:
-			_fail("shared armor status lost its abyss scale runtime reference")
-	var first_player := controller.player_units[0]
-	var second_player := controller.player_units[1]
-	var first_health := first_player.get_current_health()
-	# The shared pool absorbs the full request after personal mitigation.
-	controller.apply_damage(boss, first_player, 6, "shared armor diagnostic", {"fixed_damage": true})
-	if first_player.get_current_health() != first_health:
-		_fail("shared armor did not absorb damage to the first player")
-	for player in controller.player_units:
-		var shared := player.get_status("abyss_shared_armor")
-		if shared == null or shared.stacks != 10:
-			_fail("shared armor pool did not synchronize after partial damage: status=%d runtime=%d" % [
-				shared.stacks if shared != null else -1,
-				int(boss.enemy_state.runtime_state.get("abyss_shared_armor", -1)),
-			])
-	if int(boss.enemy_state.runtime_state.get("abyss_phase", 0)) != 1:
-		_fail("abyss scale changed phase before shared armor was broken")
-	var second_health := second_player.get_current_health()
-	controller.apply_damage(boss, second_player, 20, "shared armor break diagnostic", {"fixed_damage": true})
-	if second_player.get_current_health() != second_health - 10:
-		_fail("shared armor overflow damage was not applied correctly: before=%d after=%d runtime=%d" % [
-			second_health,
-			second_player.get_current_health(),
-			int(boss.enemy_state.runtime_state.get("abyss_shared_armor", -1)),
-		])
-	for player in controller.player_units:
-		if player.has_status("abyss_shared_armor"):
-			_fail("broken shared armor status remained on a player")
-	if int(boss.enemy_state.runtime_state.get("abyss_phase", 0)) != 2 \
-			or boss.enemy_state.active_weapon_index != 1:
-		_fail("abyss scale did not enter phase two when shared armor broke")
+func _test_abyss_scale() -> void:
+	var c := EnemyReworkFixture.create([&"abyss_scale"])
+	var boss := c.current_unit
+	ChapterOneEnemyRules.on_battle_started(c)
+	if boss.get_max_health() != 100 or boss.get_attack() != 6 or boss.get_attack_range() != 1:
+		_fail("abyss scale baseline")
+	if not boss.hand.is_empty() or boss.enemy_state.enemy_data.moves.size() != 5:
+		_fail("abyss scale move catalog")
+	ChapterOneEnemyRules.on_turn_ended(c, boss)
+	if boss.get_current_health() != 97:
+		_fail("abyss scale exhaustion")
 
 
 func _test_tactical_turn() -> void:

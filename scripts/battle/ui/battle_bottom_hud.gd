@@ -98,10 +98,7 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 	health_bar.value = float(clampi(unit.get_current_health(), 0, max_health))
 	health_label.text = "%d/%d" % [unit.get_current_health(), max_health]
 	armor_label.text = str(unit.get_armor_stacks())
-	var shared_armor := unit.get_shared_armor_stacks()
-	if shared_armor > 0:
-		armor_label.text += "  共有%d" % shared_armor
-	armor_label.tooltip_text = "护甲 %d　共有护甲 %d" % [unit.get_armor_stacks(), shared_armor]
+	armor_label.tooltip_text = "护甲 %d" % unit.get_armor_stacks()
 	var max_ap := unit.get_max_ap(controller.config) if controller != null else 0
 	ap_label.text = "AP"
 	_refresh_ap_orbs(unit.current_ap, max_ap)

@@ -1,10 +1,6 @@
 extends RefCounted
 class_name ChapterOneEnemyRules
 
-const ABYSS_SHARED_ARMOR := 16
-const ABYSS_SHARED_ARMOR_KEY := "abyss_shared_armor"
-
-
 static func on_battle_started(controller: BattleController) -> void:
 	if controller == null:
 		return
@@ -18,17 +14,7 @@ static func on_battle_started(controller: BattleController) -> void:
 		if _id(unit) == &"kraken":
 			KrakenAbility.spawn_arms(controller, unit, 3, unit.cell, 4)
 		if _id(unit) == &"abyss_scale":
-			unit.enemy_state.runtime_state["abyss_phase"] = 1
-			unit.enemy_state.runtime_state[ABYSS_SHARED_ARMOR_KEY] = ABYSS_SHARED_ARMOR
-			for player in controller.player_units:
-				if player == null or not player.is_alive():
-					continue
-				player.remove_status("abyss_shared_armor")
-				var shared_armor := AbyssSharedArmorStatus.new()
-				shared_armor.boss_unit_id = unit.unit_id
-				shared_armor.stacks = ABYSS_SHARED_ARMOR
-				player.add_status(shared_armor)
-			controller._emit_log("渊鳞展开 %d 点共有护甲，所有冒险者共享该护甲池。" % ABYSS_SHARED_ARMOR)
+			AbyssScaleRules.prepare_deck(controller)
 
 
 static func on_turn_started(controller: BattleController, unit: BattleUnitState) -> void:
@@ -51,8 +37,7 @@ static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -
 		KrakenAbility.spawn_arms(controller, unit, 1, unit.cell, 4)
 	if _id(unit) == &"abyss_scale":
 		controller.lose_life(unit, unit, 3, "深渊衰竭", {"environmental": true})
-		if unit.is_alive() and int(unit.enemy_state.runtime_state.get("abyss_phase", 1)) == 2:
-			unit.gain_armor(3, {"controller": controller, "reason": "abyss_phase_two"})
+
 
 
 static func on_movement_completed(_controller: BattleController, _unit: BattleUnitState, _context: Dictionary) -> void:
@@ -75,36 +60,6 @@ static func on_card_played(controller: BattleController, unit: BattleUnitState, 
 
 static func on_armor_changed(_controller: BattleController, _unit: BattleUnitState, _previous: int, _current: int) -> void:
 	pass
-
-
-static func sync_abyss_shared_armor(controller: BattleController, remaining: int) -> void:
-	if controller == null:
-		return
-	for player in controller.player_units:
-		if player == null:
-			continue
-		var status := player.get_status("abyss_shared_armor")
-		if status == null:
-			continue
-		if remaining <= 0:
-			player.remove_status("abyss_shared_armor")
-		else:
-			status.stacks = remaining
-
-
-static func break_abyss_shared_armor(controller: BattleController, unit: BattleUnitState) -> void:
-	if controller == null or unit == null or unit.enemy_state == null \
-			or _id(unit) != &"abyss_scale" \
-			or int(unit.enemy_state.runtime_state.get("abyss_phase", 1)) >= 2:
-		return
-	unit.enemy_state.runtime_state[ABYSS_SHARED_ARMOR_KEY] = 0
-	sync_abyss_shared_armor(controller, 0)
-	unit.enemy_state.runtime_state["abyss_phase"] = 2
-	unit.enemy_state.active_weapon_index = 1
-	for cell in controller.map_data.get_all_cells():
-		controller.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
-	controller._emit_log("渊鳞的共有护甲被击穿，战场坠入深渊。")
-	controller.state_changed.emit()
 
 
 ## 死亡反噬只响应已确认死亡；坚韧／复活等保护必须先为整批候选结算完毕。

@@ -103,8 +103,9 @@
 - [x] 强怪池为冠军、祭司、护卫三选二，强化位置固定为两组冠军、另一组祭司。剑枪换招、引潮预警和按轮代受由 fish_formation_check 验证。护卫暂用生命25、力量3、敏捷3、智力2及冠军占位图。
 - [x] 大湖主祭、冠军和护卫固定出场。开战灵魂链接、随从死亡反噬、祝潮、舍身祈愈、涌泉与每四回合锁区的大潮已由 `chapter_one_boss_moves_check` 和死亡批次测试验证。
 - [ ] 强化战读取固定位置。
-- [ ] 独立落实渊鳞的甲板和礁石地图、咬碎沉没、冲撞、追咬、潜渊与饕餮。战场通过 `scripts/battle/battle_map_template_service.gd` 接入布局快照。
-- [ ] 验收用 `chapter_one_enemy_check`、`sunken_hunt_check`、`elite_entry_sequence_check`、`battle_template_save_check` 及新增 `chapter_one_boss_moves_check`。两组精英按实际进入顺序不重复。链接三人承受 10 点时为 6＋2＋2。随从确认死亡时主祭失去 5 生命且不分摊，主祭先死解除链接与增伤。大潮被打断不顺延，渊鳞撞礁取消追咬，饕餮未发动无反噬。
+- [x] 渊鳞已接入六向冲锋、咬碎沉没、独立追咬、潜渊与一次性饕餮。现有战场以部署区作为甲板，其余可站立格为深渊，永久阻挡视为礁石。专属布局留到下一轮。
+- [x] `abyss_scale_moves_check` 验证撞礁、边界、深渊费用、破隐倍率、甲板耗尽和饕餮未发动、发动后反噬与坚韧。
+- [x] 验收用 `chapter_one_enemy_check`、`sunken_hunt_check`、`elite_entry_sequence_check`、`battle_template_save_check` 及新增 `chapter_one_boss_moves_check`。两组精英按实际进入顺序不重复。链接三人承受 10 点时为 6＋2＋2。随从确认死亡时主祭失去 5 生命且不分摊，主祭先死解除链接与增伤。大潮被打断不顺延，渊鳞撞礁取消追咬，饕餮未发动无反噬。
 
 ### 5 · 德鲁伊
 

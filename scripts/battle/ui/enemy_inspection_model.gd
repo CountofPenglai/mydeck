@@ -15,8 +15,6 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	stats.append({"label": "武器基础 / 通用加值", "value": "%d / %+d" % [damage, u.get_damage_bonus({"controller": c})]})
 	stats.append({"label": "基础射程", "value": "%d 格" % u.get_attack_range()})
 	stats.append({"label": "每 AP 基础移动", "value": "%d 格" % u.get_move_distance_per_ap(config)})
-	if u.get_shared_armor_stacks() > 0:
-		stats.append({"label": "全队共有护甲", "value": str(u.get_shared_armor_stacks())})
 	var damage_type := weapon.damage_type if weapon != null else data.innate_damage_type
 	stats.append({"label": "伤害属性", "value": ["力量", "敏捷", "智力"][clampi(damage_type, 0, 2)]})
 	var threat: Variant = EnemyTargetSelectionService.first_threat(c, u)

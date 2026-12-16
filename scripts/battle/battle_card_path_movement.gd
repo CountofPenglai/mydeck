@@ -36,11 +36,11 @@ static func _query_path_uncached(controller: BattleController, unit: BattleUnitS
 
 # Callers retain payment and completion notifications; physical progression is
 # shared so no unit can persist on an airborne-only tile, even on interruption.
-static func execute(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i], label: String) -> Dictionary:
+static func execute(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i], label: String, pass_units := false) -> Dictionary:
 	var result := {"started": false, "reached": false, "steps": 0}
 	var run := func():
 		var start := unit.cell
-		_queue_path(controller, unit, path, result)
+		_queue_path(controller, unit, path, result, pass_units)
 		controller.enqueue_effect(func():
 			if result.steps > 0:
 				controller._complete_card_movement(unit, start, label, result.steps), [], 0, label + "完成", null, 0.0)
@@ -51,13 +51,13 @@ static func execute(controller: BattleController, unit: BattleUnitState, path: A
 	return result
 
 
-static func is_path_valid(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i]) -> bool:
+static func is_path_valid(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i], pass_units := false) -> bool:
 	if controller == null or unit == null or path.is_empty() or path[0] != unit.cell or not unit.permits_steps(path.size() - 1) \
 			or not BattlePathfinder.can_land(controller, unit, path.back()):
 		return false
 	for index in range(1, path.size()):
 		if controller.map_data.get_distance(path[index - 1], path[index]) != 1 \
-				or not BattlePathfinder.can_traverse(controller, unit, path[index]):
+				or not _can_cross(controller, unit, path[index], pass_units):
 			return false
 	return true
 
@@ -73,12 +73,12 @@ static func advance_path(controller: BattleController, unit: BattleUnitState, pa
 		controller.push_action_frame(BattleActionFrame.create(run, [], 0, "逐格移动"))
 	return result
 
-static func _queue_path(c: BattleController, unit: BattleUnitState, path: Array[Vector2i], result: Dictionary) -> void:
-	if not is_path_valid(c, unit, path) or c.phase != BattleController.Phase.BATTLE \
+static func _queue_path(c: BattleController, unit: BattleUnitState, path: Array[Vector2i], result: Dictionary, pass_units := false) -> void:
+	if not is_path_valid(c, unit, path, pass_units) or c.phase != BattleController.Phase.BATTLE \
 			or not unit.is_alive() or not unit.is_deployed or (path.size() > 1 and not unit.can_start_voluntary_movement()):
 		return
 	result.started = true
-	var state := {"index": 1, "stopped": false}
+	var state := {"index": 1, "stopped": false, "pass_units": pass_units}
 	for _index in range(1, path.size()):
 		c.enqueue_effect(Callable(BattleCardPathMovement, "_advance_one_landing"), [c, unit, path, state, result], 0, "移动落脚", null, 0.0)
 	c.enqueue_effect(func(): result.reached = unit.is_alive() and unit.is_deployed and unit.cell == path.back(), [], 0, "移动结果", null, 0.0)
@@ -97,7 +97,7 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 		state.stopped = true
 		return
 	for step in range(index, end + 1):
-		if not BattlePathfinder.can_traverse(c, unit, path[step]):
+		if not _can_cross(c, unit, path[step], state.pass_units):
 			state.stopped = true
 			return
 	# 飞越不能落脚的格子是一次原子跨越，不在空隙／被占格触发站立地表。
@@ -110,6 +110,13 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 	state.stopped = c.process_surface_entry(unit, unit.cell)
 	if c.trap_controller.on_unit_moved(unit, previous, unit.cell):
 		state.stopped = true
+
+
+## 六向冲锋可以跨越角色，仍不得停在角色身上或穿越障碍。
+static func _can_cross(c: BattleController, u: BattleUnitState, cell: Vector2i, pass_units: bool) -> bool:
+	if pass_units and c.map_data.is_valid_cell(cell) and c.get_unit_at_cell(cell) != null:
+		return true
+	return BattlePathfinder.can_traverse(c, u, cell)
 
 
 ## 只检查真实落脚的移动者周围。潜行者自己靠近敌方时不会暴露自己。
