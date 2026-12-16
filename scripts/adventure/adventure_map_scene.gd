@@ -490,8 +490,29 @@ func _refresh_party() -> void:
 		curse_button.tooltip_text = "查看牌库中的业与诅咒区中的报"
 		curse_button.custom_minimum_size = Vector2(0.0, 28.0)
 		curse_button.pressed.connect(_show_curse_zone.bind(hero.adventure_character_id))
-		stack.add_child(curse_button)
+		var growth := HBoxContainer.new()
+		stack.add_child(growth)
+		curse_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		growth.add_child(curse_button)
+		var talents := Button.new()
+		talents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var ready := TalentCatalog.ready(hero, "curse") or TalentCatalog.ready(hero, "blessing")
+		talents.text = "天赋 · 可加点" if ready else "天赋树"
+		talents.pressed.connect(_show_talents.bind(hero.adventure_character_id))
+		growth.add_child(talents)
 		party_list.add_child(panel)
+
+
+func _show_talents(hero_id: String) -> void:
+	var hero := _get_hero_state(hero_id)
+	if hero == null:
+		return
+	_open_modal(true, true)
+	modal_title.text = "%s · 天赋树" % hero.get_character_name()
+	_clear_children(modal_body)
+	var panel := AdventureTalentPanel.new()
+	modal_body.add_child(panel)
+	panel.setup(session, hero)
 
 
 func _show_curse_zone(hero_id: String) -> void:

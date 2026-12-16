@@ -464,6 +464,8 @@ func _deserialize_character(data: Dictionary) -> CharacterState:
 	hero.curse_progress = int(data.curse_progress)
 	hero.blessing_progress = int(data.blessing_progress)
 	hero.learned_talents = PackedStringArray(data.learned_talents)
+	if not TalentCatalog.valid_history(hero):
+		return null
 	hero.next_battle_ap_penalty = int(data.next_battle_ap_penalty)
 	hero.ritual_choices = int(data.ritual_choices)
 	hero.persistent_max_health_modifier = int(data.get("persistent_max_health_modifier", 0))

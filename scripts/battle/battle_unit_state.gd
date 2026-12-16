@@ -305,6 +305,8 @@ func get_damage_bonus(context: Dictionary = {}) -> int:
 	var result := 0
 	if character_state != null:
 		result = character_state.get_damage_bonus(merged_context)
+		if is_druid_transformed() and BattleTalentRules.has(self, "sun_moon"):
+			result += 2
 	elif enemy_state != null:
 		result = enemy_state.get_damage_bonus(merged_context)
 	if battle_controller != null:
@@ -322,6 +324,8 @@ func get_damage_reduction(context: Dictionary = {}) -> int:
 	var result := get_status_damage_reduction(merged_context) + get_zone_damage_reduction(merged_context)
 	if character_state != null:
 		result += character_state.get_damage_reduction(merged_context)
+		if BattleTalentRules.has(self, "holy_flame") or (is_druid_transformed() and BattleTalentRules.has(self, "sun_moon")):
+			result += 1
 	elif enemy_state != null:
 		result += enemy_state.get_damage_reduction()
 	if is_druid_transformed():
@@ -385,6 +389,7 @@ func enter_stealth() -> bool:
 	if not is_alive() or is_stealthed():
 		return false
 	stealth_expires_turn_serial = turn_serial + 1
+	BattleTalentRules.collect(self, ["moon_hunter"])
 	if is_ranger():
 		_notify_all_equipment_runtime_effects("on_ranger_stealth_entered", [], _with_unit_context({
 			"controller": battle_controller,
@@ -628,6 +633,8 @@ func get_card_ap_cost(card: CardData, context: Dictionary = {}) -> int:
 	for status in statuses:
 		if status != null and status.has_method("modify_card_ap_cost"):
 			cost = status.modify_card_ap_cost(self, card, cost, merged_context)
+	if runtime_state.get("revelation", false):
+		cost -= 1
 	if BattleReportRules.discounted(self, card):
 		cost -= 1
 	if distortion_state.bloodseeking_ready and card.is_attack_card():
@@ -648,6 +655,7 @@ func get_card_resonance_cost(card: CardData, context: Dictionary = {}) -> int:
 
 
 func notify_card_ap_cost_paid(card: CardData, context: Dictionary = {}) -> void:
+	get_card_runtime_state(card, false).erase("revelation")
 	var event_context := _with_unit_context(context)
 	_notify_status_effects("on_card_ap_cost_paid", [card], event_context)
 	_notify_zone_card_effects("on_zone_owner_card_ap_cost_paid", [card], event_context)
@@ -729,6 +737,8 @@ func notify_after_life_gained(context: Dictionary = {}) -> void:
 
 
 func notify_kill(target: BattleUnitState, context: Dictionary = {}) -> void:
+	if target != null and target.faction != faction:
+		BattleTalentRules.collect(self, ["frenzy"])
 	_notify_curse_effects("on_kill", [target], _with_unit_context(context))
 
 
@@ -951,6 +961,8 @@ func get_agility() -> int:
 	var result := 0
 	if character_state != null:
 		result = character_state.get_agility()
+		if BattleTalentRules.has(self, "moon_hunter"):
+			result += 2
 	elif enemy_state != null:
 		result = enemy_state.get_agility()
 	result = _modify_equipment_attribute("agility", result)
@@ -1036,6 +1048,8 @@ func _get_attack_range(equipment_slot: String, context: Dictionary, range_only: 
 			result = effect.modify_attack_range(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, result, range_context)
 	if not range_only and not ranger_state.active_weapon_lock_slot.is_empty() and ranger_state.active_weapon_lock_slot != equipment_slot:
 		return 0
+	if not is_druid_transformed() and BattleTalentRules.has(self, "sun_moon"):
+		result += 1
 	result += distortion_state.lashing_range_bonus
 	return maxi(0, result)
 
@@ -1467,6 +1481,7 @@ func add_card_to_mana_zone(card: CardData, context: Dictionary = {}) -> void:
 		return
 
 	mana_zone.append(card)
+	BattleTalentRules.collect(self, ["regrowth"], true)
 	_notify_card_entered_special_zone(card, "mana", context)
 
 
@@ -1852,6 +1867,8 @@ func set_druid_transformed(value: bool, context: Dictionary = {}) -> void:
 	if root != null:
 		_notify_equipment_effects("on_druid_form_exiting", [previous], context.merged({"controller": battle_controller}), root, 1 if previous else 0)
 	druid_transformed = next_value
+	if next_value:
+		BattleTalentRules.collect(self, ["blood_moon"])
 	if root != null:
 		_notify_equipment_effects("on_druid_form_entered", [druid_transformed], context.merged({"controller": battle_controller}), root, 1 if druid_transformed else 0)
 		_notify_equipment_effects("on_druid_form_changed", [previous, druid_transformed], {
@@ -2172,6 +2189,7 @@ func notify_after_heal_received(context: Dictionary = {}) -> void:
 func notify_after_strike(context: Dictionary = {}) -> void:
 	var event_context := _with_unit_context(context)
 	ranger_state.record_strike(event_context)
+	BattleTalentRules.after_strike(self)
 	_notify_status_effects("on_after_strike", [], event_context)
 	_notify_zone_card_effects("on_zone_owner_after_strike", [], event_context)
 	_notify_equipment_effects("on_after_strike", [], event_context)
@@ -2226,6 +2244,7 @@ func modify_ranger_ambush_multiplier(current_multiplier: float, context: Diction
 
 
 func notify_equipment_switched(switch_result: Dictionary, context: Dictionary = {}) -> void:
+	BattleTalentRules.collect(self, ["swap_training"], true)
 	var event_context := _with_unit_context(context)
 	event_context["switch_result"] = switch_result
 	_notify_zone_card_effects("on_zone_owner_equipment_switched", [switch_result], event_context)
@@ -2353,6 +2372,8 @@ func get_distortion_draw_count() -> int:
 
 func preview_distortion_draw_count() -> int:
 	var result := 3 if distortion_state.has_field("beast_heart") else 1
+	if turn_serial == 1 and BattleTalentRules.has(self, "bloodlust"):
+		result += 1
 	if distortion_state.has_field("enlightenment") and curse_wave > 0:
 		result += 1
 	return result
@@ -2879,6 +2900,8 @@ func _prepare_deck(stacks: Array[CardStack], rng: RandomNumberGenerator) -> void
 				runtime_state["adventure_stack_id"] = stack.stack_id
 				if character_state != null and character_state.card_adventure_modifiers.has(stack.stack_id):
 					var adventure_modifiers := character_state.card_adventure_modifiers.get(stack.stack_id, {}) as Dictionary
+					if adventure_modifiers.get("revelation", false) and BattleTalentRules.has(self, "revelation"):
+						runtime_state["revelation"] = true
 					if adventure_modifiers.has("element"):
 						runtime_state["adventure_element_infusion"] = int(adventure_modifiers["element"])
 						runtime_state["adventure_element_infusion_used"] = false

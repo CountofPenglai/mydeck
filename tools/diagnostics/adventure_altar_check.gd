@@ -94,7 +94,7 @@ func _test_purify() -> void:
 	_check(hero.current_health == hp - 21 and hero.blessing_progress == 4 and hero.deck.size() == deck + 3 and run.floor_state.danger == 3, "escalating costs")
 	var junk := hero.deck.back().card_data as CardData
 	_check(junk.card_id == CardIds.ALTAR_JUNK and not junk.is_curse_card() and not junk.can_play({}) and not junk.can_appear_in_rewards(), "junk rules")
-	druid.learned_talents.append(Altar.RITUAL)
+	druid.learned_talents = PackedStringArray(["inspiration", "regrowth", Altar.RITUAL])
 	_check(Altar.execute(session, "backlash", id, instances[4], payer, 0, 5).ok, "ritual")
 	var restored := store._deserialize_run(store.saved)
 	_check(Altar.next_number(restored.floor_state.get_current_room()) == 6 and Altar.alternatives_left(restored, restored.floor_state.get_current_room()) == 0, "saved uses")

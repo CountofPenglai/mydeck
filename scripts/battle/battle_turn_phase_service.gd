@@ -8,6 +8,7 @@ static func collect_opening(c: BattleController) -> void:
 	c.resolution_runner.begin_trigger_event(&"battle_start")
 	for unit in c.units:
 		initialize_current_weapon(c, unit)
+		BattleTalentRules.collect(unit, ["revelation", "protection", "muster", "initiative"])
 		unit.notify_equipment_battle_started({"controller": c, "phase": "battle_start"})
 		unit.notify_curse_battle_started({"controller": c, "phase": "battle_start"})
 	EnemyRuleDispatcher.on_battle_started(c)
@@ -53,6 +54,8 @@ static func resolve_start(controller: BattleController, unit: BattleUnitState) -
 
 static func _collect_start(controller: BattleController, unit: BattleUnitState) -> void:
 	controller.resolution_runner.begin_trigger_event(&"turn_start")
+	if unit.turn_serial == 1:
+		BattleTalentRules.collect(unit, ["bloodlust", "inspiration"])
 	unit.notify_zone_turn_start({"controller": controller, "phase": "turn_start"})
 	EnemyRuleDispatcher.on_turn_started(controller, unit)
 	for observer in controller.units:
@@ -101,6 +104,7 @@ static func collect_end(c: BattleController, unit: BattleUnitState) -> void:
 	c.resolution_runner.begin_trigger_event(&"turn_end")
 	c._queue_unit_status_effects("on_turn_end", unit)
 	c._queue_global_effects("on_turn_end", unit)
+	BattleTalentRules.collect(unit, ["holy_flame"])
 	unit.notify_zone_turn_end({"controller": c, "unit": unit, "phase": "turn_end"})
 	unit.notify_equipment_turn_end({"controller": c, "phase": "turn_end"})
 	c.enqueue_trigger(Callable(c, "_resolve_stealth_and_combo_end"), [unit], BattleEffectPriority.BENEFIT, "潜行与连击到期")

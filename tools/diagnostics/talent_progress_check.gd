@@ -1,0 +1,133 @@
+extends Node
+
+class MemoryStore extends AdventureSaveStore:
+	var reject := false
+	var saved := {}
+	func save_run(run: PartyRunState) -> Error:
+		if reject:
+			return ERR_FILE_CANT_WRITE
+		saved = _serialize_run(run)
+		return OK if AdventureSaveSchema.get_payload_status(saved) == AdventureSaveSchema.PayloadStatus.CURRENT else ERR_INVALID_DATA
+
+var failures := 0
+
+func _ready() -> void:
+	_check(TalentCatalog.DETAILS.size() == 37, "37 talents")
+	var all := {}
+	for rows in TalentCatalog.TREES.values():
+		var seen := {}
+		for row in rows:
+			for key in row:
+				seen[key] = true
+				all[key] = true
+				_check(TalentCatalog.DETAILS.has(key), key)
+		_check(seen.size() == 15, "15 per class")
+	_check(all.size() == 37, "all reachable")
+	_progress()
+	_opening()
+	_combat()
+	print("TALENT_PROGRESS: %d failures" % failures)
+	get_tree().quit(failures)
+
+
+func _check(ok: bool, text: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("TALENT_PROGRESS: FAIL " + text)
+
+
+func _progress() -> void:
+	var s := AdventureSessionService.new()
+	var store := MemoryStore.new("talent_progress")
+	s.save_store = store
+	s.current_run = AdventureRunLifecycle.build_run(1834, AdventureDefinition.new())
+	var hero := s.current_run.party[0]
+	var id := hero.adventure_character_id
+	var rows := TalentCatalog.tree(hero)
+	hero.curse_progress = 4
+	hero.blessing_progress = 5
+	_check(TalentCatalog.routes(hero, 0, rows[0][1]).size() == 2, "common accepts both routes")
+	_check(not AdventureTalentService.learn(s, id, 0, "bloodlust", "blessing"), "wrong side")
+	s.pending_battle_scenario = BattleScenario.new()
+	_check(not AdventureTalentService.learn(s, id, 0, "protection", "blessing"), "battle blocked")
+	s.pending_battle_scenario = null
+	store.reject = true
+	_check(not AdventureTalentService.learn(s, id, 0, "protection", "blessing") and hero.blessing_progress == 5 and hero.learned_talents.is_empty(), "rollback")
+	store.reject = false
+	_check(AdventureTalentService.learn(s, id, 0, rows[0][1], "curse"), "common")
+	_check(hero.curse_progress == 0 and hero.blessing_progress == 5 and TalentCatalog.ready(hero, "blessing"), "clear overflow only and advance")
+	_check(not AdventureTalentService.learn(s, id, 0, "protection", "blessing"), "stale")
+	_check(AdventureTalentService.learn(s, id, 1, rows[1][2], "blessing"), "advance again")
+	hero.curse_progress = 3
+	hero.blessing_progress = 3
+	var cards := AdventureTalentService.eligible_cards(hero).keys()
+	var opts := {"source": cards[0], "targets": [cards[1], cards[1]]}
+	_check(not AdventureTalentService.learn(s, id, 2, "forbidden_copy", "curse", opts) and hero.deck[1].stack_id == cards[1], "duplicate target")
+	opts.targets[1] = cards[2]
+	_check(AdventureTalentService.learn(s, id, 2, "forbidden_copy", "curse", opts), "copy two")
+	_check(hero.deck[0].stack_id == cards[0] and hero.deck[1].stack_id not in cards and hero.deck[2].stack_id != hero.deck[1].stack_id, "instance IDs")
+	var loaded := store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
+	_check(loaded != null and loaded.party[0].learned_talents.size() == 3 and TalentCatalog.ready(loaded.party[0], "blessing"), "roundtrip")
+	s.free()
+
+
+func _opening() -> void:
+	var s := AdventureSessionService.new()
+	s.save_store = MemoryStore.new("divine")
+	s.current_run = AdventureRunLifecycle.build_run(1834, AdventureDefinition.new())
+	var hero := s.current_run.party[0]
+	hero.learned_talents = PackedStringArray(["protection", TalentCatalog.tree(hero)[1][1]])
+	hero.blessing_progress = 3
+	var id := hero.deck[0].stack_id
+	_check(AdventureTalentService.learn(s, hero.adventure_character_id, 2, "revelation", "blessing", {"source": id}), "bind")
+	var c := EnemyReworkFixture.create([&"phalanx"])
+	var u := BattleUnitState.new()
+	u.setup_player(99, hero, 18.0)
+	u.battle_controller = c
+	u.prepare_battle_deck(c.rng)
+	BattleTalentRules.collect(u, ["revelation", "protection"])
+	c.resolution_runner.resolve_effect_queue()
+	_check(u.hand.size() == 1 and u.get_card_runtime_state(u.hand[0]).adventure_stack_id == id, "bound instance")
+	if not u.hand.is_empty():
+		var first := u.hand[0]
+		BattleTalentRules.collect(u, ["revelation"])
+		c.resolution_runner.resolve_effect_queue()
+		u.draw_opening_hand(c.config, c.rng)
+		_check(u.hand.size() == u.get_starting_hand_size(c.config) + 1, "no duplicate, normal draw")
+		var cost := u.get_card_ap_cost(first)
+		u.notify_card_ap_cost_paid(first)
+		_check(cost == maxi(0, u.get_card_ap_cost(first) - 1) and not u.get_card_runtime_state(first).has("revelation"), "spent once")
+	hero.remove_permanent_card(hero.deck[0])
+	_check(not hero.card_adventure_modifiers.has(id) and hero.learned_talents.has("revelation"), "no rebind")
+	s.free()
+
+
+func _combat() -> void:
+	var c := EnemyReworkFixture.create([&"phalanx"])
+	var u := c.player_units[0]
+	c.current_unit = u
+	u.character_state.learned_talents = PackedStringArray(["bloodlust", "swap_training"])
+	u.start_turn(c.config)
+	var ap := u.current_ap
+	var hp := u.get_current_health()
+	BattleTalentRules.collect(u, ["bloodlust"])
+	u.notify_equipment_switched({})
+	u.notify_equipment_switched({})
+	c.resolution_runner.resolve_effect_queue()
+	_check(u.current_ap == ap + 2 and u.get_current_health() == hp - 2 and u.preview_distortion_draw_count() == 2, "bloodlust and swap once")
+	u.start_turn(c.config)
+	_check(u.preview_distortion_draw_count() == 1, "draw phase reset")
+	u.character_state.learned_talents = PackedStringArray(["initiative", "ambidextrous"])
+	u.ranger_state.melee_struck_this_turn = true
+	u.ranger_state.ranged_struck_this_turn = true
+	BattleTalentRules.after_strike(u)
+	BattleTalentRules.after_strike(u)
+	c.resolution_runner.resolve_effect_queue()
+	_check(u.current_ap == ap + 1, "mixed strike once")
+	u.character_state.learned_talents = PackedStringArray(["inspiration", "regrowth"])
+	u.prepare_battle_deck(c.rng)
+	var before := u.hand.size()
+	u.add_card_to_mana_zone(CardData.new())
+	u.add_card_to_mana_zone(CardData.new())
+	c.resolution_runner.resolve_effect_queue()
+	_check(u.hand.size() == before + 1, "first mana entry only")
