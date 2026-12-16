@@ -25,7 +25,7 @@ func _resolve_upright_choice(selected: Array[CardData], context: Dictionary, own
 		return
 	for selected_card in selected:
 		owner.move_mana_card_to_hand(selected_card, context)
-	owner.gain_mana(3, context)
+	owner.gain_temporary_mana(3, context)
 
 func _begin_inverse(context: Dictionary, controller: BattleController, owner: BattleUnitState, card: CardData) -> void:
 	# The resolving card remains in hand until frame finalization, but it is not

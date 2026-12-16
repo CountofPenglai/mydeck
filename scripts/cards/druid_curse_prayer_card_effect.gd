@@ -79,7 +79,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		return
 	if not _is_inverted(context):
 		target.draw_cards(2, controller.rng, context)
-		user.gain_mana(2, context)
+		user.gain_temporary_mana(2, context)
 		var selected := _selected_curse(context)
 		if selected != null and _suppressible_curses(target).has(selected):
 			target.suppress_curse_for_battle(selected)

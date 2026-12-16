@@ -29,7 +29,7 @@ func _test_mana_recovery_hand_picker() -> void:
 	var card := _card_copy("druid_wellspring_return")
 	var mana_card := _card_copy("druid_wild_wander")
 	owner.hand.append(card)
-	owner.mana_zone.append(mana_card)
+	owner.add_card_to_mana_zone(mana_card)
 	_expect(scene.controller.play_card(owner, card, []), "Wellspring starts its paid recovery action")
 	scene.call("_refresh")
 	await _frames(3)
@@ -58,7 +58,7 @@ func _test_overflow_zone_picker_is_scrollable() -> void:
 	var card := _card_copy("druid_wellspring_return")
 	owner.hand.append(card)
 	for index in range(20):
-		owner.mana_zone.append(_card_copy("druid_wild_wander"))
+		owner.add_card_to_mana_zone(_card_copy("druid_wild_wander"))
 	_expect(scene.controller.play_card(owner, card, []), "overflow fixture starts the paid recovery action")
 	scene.call("_refresh")
 	await _frames(3)
@@ -89,8 +89,11 @@ func _test_continuous_strike_target_picker() -> void:
 		_fail("continuous strike fixture has an active druid")
 		await _free_scene(scene)
 		return
+	# 怒潮奔涌按法力与手牌差抽牌，排除场景开局手牌和随机牌序。
+	owner.hand.clear()
+	owner.draw_pile.clear()
 	owner.set_druid_transformed(true)
-	owner.gain_mana(2, {"controller": scene.controller})
+	owner.gain_temporary_mana(2, {"controller": scene.controller})
 	owner.draw_pile.append_array([CardData.new(), CardData.new()])
 	var card := _card_copy("druid_wellspring_return")
 	owner.hand.append(card)
@@ -129,7 +132,7 @@ func _test_twin_card_detail_rulings() -> void:
 		_expect(encyclopedia.detail_title.text == "盘根守望" and encyclopedia.detail_rules.text.contains("一次性响应"), "Whisper inverted displays its mana-zone detailed ruling")
 	if wander != null:
 		encyclopedia.show_card(wander, false)
-		_expect(encyclopedia.detail_rules.text.contains("传送"), "Wander upright detail exposes its form-exception ruling")
+		_expect(encyclopedia.detail_rules.text.contains("转移"), "Wander upright detail exposes its form-exception ruling")
 		encyclopedia.show_card(wander, true)
 		_expect(encyclopedia.detail_rules.text.contains("不能直接主动打出"), "Wander inverted detail exposes its twin-face restriction")
 	encyclopedia.queue_free()
@@ -156,7 +159,7 @@ func _test_actual_twin_cross_zone_entry_and_whisper_exception() -> void:
 		var selected: Array[CardData] = [whisper]
 		_expect(controller.resolution_runner.submit_hand_card_choice(selected), "actual Whisper in discard is a reciprocal Wander candidate")
 		_expect(owner.mana_zone.has(wander) and owner.hand.has(whisper), "Wander enters mana and retrieves Whisper from discard")
-		_expect(owner.current_ap == ap_before and owner.get_available_mana() == mana_before and owner.cell == cell_before, "Wander twin entry is free and does not invoke its teleport")
+		_expect(owner.current_ap == ap_before and owner.get_available_mana() == mana_before + 1 and owner.cell == cell_before, "Wander twin entry is free and does not invoke its teleport")
 	var whisper_fixture := DruidExpansionFixture.make("druid_spirit_whisper", false)
 	_expect(not whisper_fixture.is_empty(), "actual Whisper twin fixture loads")
 	if not whisper_fixture.is_empty():
@@ -185,6 +188,8 @@ func _new_battle_scene() -> BattleScene:
 	var scene := (load("res://scenes/battle_scene.tscn") as PackedScene).instantiate() as BattleScene
 	add_child(scene)
 	await _frames(3)
+	# 此处验证选择窗口与后续选择，跳过每段效果的演出等待。
+	scene.controller.resolution_runner.timing.enabled = false
 	scene.controller.phase = BattleController.Phase.BATTLE
 	scene.controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	var owner := _active_druid(scene)

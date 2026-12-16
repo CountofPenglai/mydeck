@@ -42,7 +42,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 func _after_strike(context: Dictionary, target: BattleUnitState, rooted: bool) -> void:
 	var u := context.get("user") as BattleUnitState
 	if rooted:
-		u.gain_mana(1, context)
+		u.gain_temporary_mana(1, context)
 	elif target.is_alive():
 		target.add_status(DruidRootStatus.new())
 

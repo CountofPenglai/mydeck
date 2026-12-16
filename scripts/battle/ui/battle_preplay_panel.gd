@@ -56,7 +56,10 @@ func show_configuration(spec: Dictionary) -> void:
 	var resonance_cost := int(spec.get("resonance_cost", 0))
 	if resonance_cost > 0:
 		var resonance := CheckBox.new()
-		resonance.text = "支付%d点法力共鸣（可多选）" % resonance_cost
+		resonance.text = "法力共鸣%d" % resonance_cost
+		resonance.disabled = not bool(spec.get("can_pay_resonance", true))
+		if spec.has("payment_preview"):
+			resonance.text += "  ·  " + str(spec.payment_preview)
 		resonance.toggled.connect(func(enabled: bool) -> void: _resonance = enabled)
 		_list.add_child(resonance)
 	var confirm := Button.new()

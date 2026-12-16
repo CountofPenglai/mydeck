@@ -954,7 +954,7 @@ func modify_outgoing_damage(damage_context: DamageContext) -> void:
 
 
 func is_flying() -> bool:
-	if has_status("consumable_flight") or BattleTalentRules.has(self, "hunt_goddess"):
+	if has_status("consumable_flight") or BattleTalentRules.has(self, "hunt_goddess") or BattleTalentRules.has(self, "nature_god"):
 		return true
 	for entry in _get_equipment_effect_entries():
 		var effect := entry.get("effect") as EquipmentEffect
@@ -1483,10 +1483,12 @@ func add_card_to_discard(card: CardData, context: Dictionary = {}) -> bool:
 
 
 func add_card_to_mana_zone(card: CardData, context: Dictionary = {}) -> void:
-	if card == null:
+	if card == null or mana_zone.has(card):
 		return
 
 	mana_zone.append(card)
+	if is_druid():
+		DruidTurnRules.refresh_card(self, card, context)
 	BattleTalentRules.collect(self, ["regrowth"], true)
 	_notify_card_entered_special_zone(card, "mana", context)
 
@@ -1760,11 +1762,11 @@ func get_available_mana() -> int:
 
 
 func get_mana_capacity() -> int:
-	return get_available_mana()
+	return druid_state.capacity()
 
 
 func get_unspent_persistent_mana() -> int:
-	return get_available_mana()
+	return get_available_mana() - druid_state.temporary
 
 
 func can_pay_mana(amount: int) -> bool:
@@ -1772,20 +1774,19 @@ func can_pay_mana(amount: int) -> bool:
 
 
 func can_pay_mana_excluding_card(amount: int, excluded_card: CardData) -> bool:
-	return can_pay_mana(amount)
+	return druid_state.can_pay_mana(amount, excluded_card)
 
 
 func pay_mana(amount: int, context: Dictionary = {}) -> bool:
-	var cost := maxi(0, amount)
-	if not druid_state.pay_mana(cost):
-		return false
-	if cost > 0:
-		_notify_mana_paid(cost, context)
-	return true
+	return pay_mana_excluding_card(amount, null, context)
 
 
 func pay_mana_excluding_card(amount: int, excluded_card: CardData, context: Dictionary = {}) -> bool:
-	return pay_mana(amount, context)
+	if not druid_state.pay_mana(amount, excluded_card):
+		return false
+	if amount > 0:
+		_notify_mana_paid(amount, context)
+	return true
 
 
 func remove_card_from_mana_zone(card: CardData) -> bool:
@@ -1793,6 +1794,7 @@ func remove_card_from_mana_zone(card: CardData) -> bool:
 	if index < 0:
 		return false
 	mana_zone.remove_at(index)
+	druid_state.remove(card)
 	return true
 
 
@@ -1806,7 +1808,7 @@ func move_mana_card_to_hand(card: CardData, context: Dictionary = {}) -> bool:
 
 
 func gain_mana(amount: int, context: Dictionary = {}) -> int:
-	var actual := druid_state.gain_mana(amount)
+	var actual := druid_state.gain_temporary(amount)
 	if actual > 0:
 		_notify_mana_gained(actual, context)
 	return actual

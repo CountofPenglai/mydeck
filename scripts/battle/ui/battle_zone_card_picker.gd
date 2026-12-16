@@ -61,6 +61,9 @@ func show_choice(choice) -> void:
 	for card in visible_cards:
 		var toggle := CheckBox.new()
 		toggle.text = "%s | %s" % [card.card_name, card.get_card_type_label()]
+		if _choice.owner.mana_zone.has(card):
+			var state: DruidCombatState = _choice.owner.druid_state
+			toggle.text += "  法力 %d/%d" % [state.remaining(card), state.production(card)]
 		toggle.button_pressed = _selected.has(card)
 		toggle.disabled = _selected.size() >= int(_choice.max_count) and not toggle.button_pressed
 		toggle.toggled.connect(_on_card_toggled.bind(card))

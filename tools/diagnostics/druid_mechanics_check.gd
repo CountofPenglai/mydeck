@@ -56,8 +56,8 @@ func _ready() -> void:
 		_fail("DRUID_DIAG: prepare did not add exactly one mana-zone card")
 	elif druid.mana_zone.back() != selected_card:
 		_fail("DRUID_DIAG: selected hand card was not placed into mana zone")
-	if druid.get_available_mana() != mana_balance_before:
-		_fail("DRUID_DIAG: preparation entry incorrectly granted immediate mana")
+	if druid.get_available_mana() != mana_balance_before + druid.druid_state.production(selected_card):
+		_fail("DRUID_DIAG: preparation entry did not grant the selected card production")
 	_test_transformed_damage_reduction(druid)
 	_test_root_counter_damage(controller, druid)
 

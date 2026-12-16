@@ -1250,6 +1250,11 @@ func _show_preplay_configuration(card: CardData, play_mode: int, extra_context: 
 		return
 	var context := _build_card_choice_context(card, play_mode, extra_context)
 	var spec := card.get_preplay_configuration(context)
+	var cost := int(spec.get("resonance_cost", 0))
+	if cost > 0 and controller.current_unit.is_druid():
+		spec = spec.duplicate()
+		spec["payment_preview"] = DruidTurnRules.payment_preview(controller.current_unit, cost)
+		spec["can_pay_resonance"] = controller.current_unit.can_pay_mana(cost)
 	_preplay_card = card
 	_preplay_play_mode = play_mode
 	_preplay_extra_context = extra_context.duplicate()

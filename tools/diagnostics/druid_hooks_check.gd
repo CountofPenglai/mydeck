@@ -78,8 +78,8 @@ func _test_channeling_claws_has_no_zone_entry_hook(controller: BattleController,
 		"reason": "druid_inverted_card_played",
 		"source_card": claws,
 	})
-	if druid.get_available_mana() != 0:
-		_fail("HOOK_DIAG: channeling claws must not grant mana merely by entering a zone")
+	if druid.get_available_mana() != 1 or druid.druid_state.temporary != 0:
+		_fail("HOOK_DIAG: channeling claws entry grants ordinary production only")
 
 
 func _find_druid(controller: BattleController) -> BattleUnitState:

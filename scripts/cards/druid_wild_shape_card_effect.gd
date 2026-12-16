@@ -17,6 +17,6 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 		controller.request_druid_form_change(user, false, form_context)
 		controller.heal_unit(user, user, inverted_heal, "返生")
 	else:
-		user.gain_mana(2, context)
+		user.gain_temporary_mana(2, context)
 		controller.request_druid_form_change(user, true, form_context)
 	user.draw_cards(draw_count, controller.rng, context)

@@ -18,6 +18,6 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 
 	var drawn := user.draw_cards(draw_count, controller.rng, context)
 	controller._emit_log("%s 抽取 %d 张牌。" % [user.get_display_name(), drawn])
-	user.gain_mana(1, context)
+	user.gain_temporary_mana(1, context)
 	if orientation == CardEnums.DruidOrientation.INVERTED:
 		controller.mark_played_card_to_mana(context)

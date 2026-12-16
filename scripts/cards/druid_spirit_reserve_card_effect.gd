@@ -23,7 +23,7 @@ func _finish_choice(selected: Array[CardData], context: Dictionary, inverse: boo
 	var card := selected[0]
 	if inverse:
 		if u.move_mana_card_to_hand(card, context):
-			u.gain_mana(2, context)
+			u.gain_temporary_mana(2, context)
 	elif u.hand.has(card):
 		u.move_hand_card_to_mana(card, context)
 	else:

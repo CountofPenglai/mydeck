@@ -41,28 +41,6 @@ class EndTurnManaDescendantEffect extends CardEffect:
 		owner.gain_mana(1, {"reason": "diagnostic_end_turn_descendant"})
 
 
-class PreventForcedRevertEffect extends EquipmentEffect:
-	func can_replace_druid_form_change(
-		_owner: BattleUnitState,
-		_root: EquipmentData,
-		_component: EquipmentData,
-		_runtime: EquipmentRuntimeState,
-		target_transformed: bool,
-		_context: Dictionary = {}
-	) -> bool:
-		return not target_transformed
-
-	func try_replace_druid_form_change(
-		_owner: BattleUnitState,
-		_root: EquipmentData,
-		_component: EquipmentData,
-		_runtime: EquipmentRuntimeState,
-		_target_transformed: bool,
-		_context: Dictionary = {}
-	) -> Dictionary:
-		return {"handled": true, "success": true}
-
-
 var _exit_code := 0
 
 
@@ -77,10 +55,9 @@ func _ready() -> void:
 	if not _foundation_is_available(druid):
 		get_tree().quit(_exit_code)
 		return
-	_test_mana_is_stored_and_zone_entry_is_not_a_gain(controller, druid)
+	_test_card_balances(controller, druid)
 	_test_human_production_precedes_zone_turn_start(controller, druid)
-	_test_transformed_upkeep_retains_or_exits_at_turn_end(controller, druid)
-	_test_upkeep_waits_for_end_turn_descendants_and_forces_revert(controller, druid)
+	_test_transformed_mana(controller, druid)
 	_test_failed_cost_rollback_restores_stored_mana(controller, druid)
 	_test_inverted_cards_discard_unless_explicitly_marked(controller, druid)
 	_test_root_is_binary_persistent_and_inert(druid, enemy)
@@ -88,15 +65,42 @@ func _ready() -> void:
 	get_tree().quit(_exit_code)
 
 
-func _test_mana_is_stored_and_zone_entry_is_not_a_gain(_controller: BattleController, druid: BattleUnitState) -> void:
-	_reset_druid(druid)
-	druid.gain_mana(2, {"reason": "diagnostic_seed"})
-	var zone_card := _card("zone-entry", CardEffect.new())
-	druid.add_card_to_mana_zone(zone_card, {"reason": "diagnostic_entry"})
-	if druid.get_available_mana() != 2:
-		_fail("stored mana: entering the mana zone changed the current balance")
-	if not druid.remove_card_from_mana_zone(zone_card) or druid.get_available_mana() != 2:
-		_fail("stored mana: removing a mana-zone card reduced already stored mana")
+func _test_card_balances(c: BattleController, u: BattleUnitState) -> void:
+	_reset_druid(u)
+	var effect := ProductionProbeEffect.new()
+	effect.production = 2
+	var a := _card("same", effect)
+	var b := _card("same", effect)
+	var s := u.druid_state
+	u.add_card_to_mana_zone(a)
+	u.add_card_to_mana_zone(a)
+	u.add_card_to_mana_zone(b)
+	u.gain_temporary_mana(1)
+	effect.production = 3
+	if u.get_available_mana() != 5 or s.production(a) != 2 or u.mana_zone.size() != 2:
+		_fail("entry: unique instances, no duplicates, production frozen")
+	var plan := s.payment(2)
+	if DruidTurnRules.payment_preview(u, 2) != "临时法力 1、第1张 same 1" or s.get_mana() != 5:
+		_fail("preview must not mutate")
+	if plan.temporary != 1 or plan.cards.get(a) != 1 or not u.pay_mana(2) or s.remaining(a) != 1 or s.remaining(b) != 2:
+		_fail("oldest after temporary")
+	if u.pay_mana(4) or u.pay_mana_excluding_card(2, b) or u.get_available_mana() != 3:
+		_fail("failed payment changed balances")
+	if not u.move_mana_card_to_hand(a) or u.get_available_mana() != 2:
+		_fail("removing one card removed the wrong amount")
+	u.move_hand_card_to_mana(a)
+	if not u.pay_mana(1) or s.remaining(b) != 1 or s.remaining(a) != 3:
+		_fail("re-entry should be last, at fresh production")
+	u.gain_mana(2)
+	DruidTurnRules.resolve_turn_end(c, u)
+	if u.get_available_mana() != 4 or s.temporary:
+		_fail("human turn end clears temporary only")
+	DruidTurnRules.resolve_turn_start(u)
+	if u.get_available_mana() != 6 or s.remaining(b) != 3:
+		_fail("refresh replaces rather than adding")
+	u.move_card_to_exile(b)
+	if s.remaining(b) != 0 or u.get_available_mana() != 3:
+		_fail("exile removes unused capacity")
 
 
 func _test_human_production_precedes_zone_turn_start(controller: BattleController, druid: BattleUnitState) -> void:
@@ -111,61 +115,53 @@ func _test_human_production_precedes_zone_turn_start(controller: BattleControlle
 		_fail("turn start: zone benefits ran before mana-zone production")
 
 
-func _test_transformed_upkeep_retains_or_exits_at_turn_end(controller: BattleController, druid: BattleUnitState) -> void:
-	_reset_druid(druid)
-	druid.gain_mana(2, {"reason": "diagnostic_seed"})
-	druid.add_card_to_mana_zone(_card("suppressed-production", CardEffect.new()), {"reason": "diagnostic_setup"})
-	druid.set_druid_transformed(true, {"controller": controller, "reason": "diagnostic"})
-	_run_turn_start(controller, druid)
-	if druid.get_available_mana() != 2:
-		_fail("transformed start: mana-zone production was not suppressed")
-	_run_turn_end(controller, druid)
-	if not druid.is_druid_transformed() or druid.get_available_mana() != 1:
-		_fail("upkeep: paying one of two mana did not retain transformed form and one mana")
-	_reset_druid(druid)
-	druid.gain_mana(1, {"reason": "diagnostic_seed"})
-	druid.set_druid_transformed(true, {"controller": controller, "reason": "diagnostic"})
-	_run_turn_end(controller, druid)
-	if not druid.is_druid_transformed() or druid.get_available_mana() != 0:
-		_fail("upkeep: paying the last mana incorrectly ended transformed form")
-	_reset_druid(druid)
-	druid.set_druid_transformed(true, {"controller": controller, "reason": "diagnostic"})
-	_run_turn_end(controller, druid)
-	if druid.is_druid_transformed():
-		_fail("upkeep: unaffordable transformed upkeep did not return to human form")
+func _test_transformed_mana(c: BattleController, u: BattleUnitState) -> void:
+	_reset_druid(u)
+	u.set_druid_transformed(true)
+	var first := _card("first", CardEffect.new())
+	u.add_card_to_mana_zone(first)
+	if not u.pay_mana(1):
+		_fail("beast: entry is immediate")
+	_run_turn_start(c, u)
+	if u.get_available_mana() != 0:
+		_fail("beast: no refresh")
+	_run_turn_end(c, u)
+	if not u.is_druid_transformed():
+		_fail("beast: no upkeep")
+	var second := _card("second", EndTurnManaDescendantEffect.new())
+	u.add_card_to_mana_zone(second)
+	_run_turn_end(c, u)
+	if not u.is_druid_transformed() or u.get_available_mana() != 1 or u.druid_state.temporary != 0:
+		_fail("beast: clear even deferred temporary income without charging upkeep")
+	u.set_druid_transformed(false)
+	if u.get_available_mana() != 1:
+		_fail("no mid-turn reset")
+	DruidTurnRules.resolve_turn_start(u)
+	if u.get_available_mana() != 2:
+		_fail("human refresh")
+	u.character_state.learned_talents.append("nature_god")
+	u.set_druid_transformed(true)
+	u.pay_mana(2)
+	DruidTurnRules.resolve_turn_start(u)
+	if u.get_available_mana() != 4 or not u.is_flying():
+		_fail("nature god: beast refresh and flight")
+	u.character_state.learned_talents.clear()
 
 
 func _test_failed_cost_rollback_restores_stored_mana(controller: BattleController, druid: BattleUnitState) -> void:
 	_reset_druid(druid)
 	controller.current_unit = druid
 	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
-	druid.gain_mana(2, {"reason": "diagnostic_seed"})
+	var backing := _card("rollback", CardEffect.new())
+	druid.add_card_to_mana_zone(backing)
+	druid.gain_temporary_mana(1)
 	var card := _card("failing-cost", FailingManaCostEffect.new())
 	druid.hand.append(card)
 	druid.current_ap = 3
 	if controller.play_card(druid, card, []):
 		_fail("rollback: a card whose paid cost failed resolved successfully")
-	if druid.get_available_mana() != 2 or not druid.hand.has(card):
+	if druid.get_available_mana() != 2 or druid.druid_state.temporary != 1 or druid.druid_state.remaining(backing) != 1 or not druid.hand.has(card):
 		_fail("rollback: cancelled card payment did not restore stored mana and hand")
-
-
-func _test_upkeep_waits_for_end_turn_descendants_and_forces_revert(controller: BattleController, druid: BattleUnitState) -> void:
-	_reset_druid(druid)
-	druid.add_card_to_mana_zone(_card("end-turn-descendant", EndTurnManaDescendantEffect.new()), {"reason": "diagnostic_setup"})
-	druid.set_druid_transformed(true, {"controller": controller, "reason": "diagnostic"})
-	_run_turn_end(controller, druid)
-	if not druid.is_druid_transformed() or druid.get_available_mana() != 0:
-		_fail("upkeep ordering: deferred zone-end descendant did not resolve before upkeep")
-	_reset_druid(druid)
-	var replacement_weapon := EquipmentData.new()
-	replacement_weapon.passive_effects.append(PreventForcedRevertEffect.new())
-	var original_weapon := druid.character_state.weapon_equipment
-	druid.character_state.weapon_equipment = replacement_weapon
-	druid.set_druid_transformed(true, {"controller": controller, "reason": "diagnostic"})
-	_run_turn_end(controller, druid)
-	druid.character_state.weapon_equipment = original_weapon
-	if druid.is_druid_transformed():
-		_fail("upkeep reversion: unaffordable upkeep allowed an equipment replacement to block forced reversion")
 
 
 func _test_inverted_cards_discard_unless_explicitly_marked(controller: BattleController, druid: BattleUnitState) -> void:

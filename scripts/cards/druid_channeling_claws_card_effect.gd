@@ -45,7 +45,7 @@ func _move_selected_to_mana(selected: Array[CardData], _context: Dictionary, use
 
 
 func _finish_inverted_strike(context: Dictionary, controller: BattleController, user: BattleUnitState) -> void:
-	user.gain_mana(1, context)
+	user.gain_temporary_mana(1, context)
 	controller.mark_played_card_to_mana(context)
 
 

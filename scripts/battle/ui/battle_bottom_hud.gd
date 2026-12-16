@@ -106,7 +106,7 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 	character_resource_label.text = _build_resource_summary(unit)
 	character_resource_label.tooltip_text = character_resource_label.text
 	if unit.is_druid():
-		character_resource_label.tooltip_text += "\n变形：回合结束支付1法力。人形：回合开始产法，结束清空。"
+		character_resource_label.tooltip_text += "\n" + DruidTurnRules.summary(unit)
 	attributes_label.text = "力量 %d     敏捷 %d     智力 %d" % [unit.get_strength(), unit.get_agility(), unit.get_intelligence()]
 	var effects := PackedStringArray()
 	for effect in unit.statuses:
@@ -317,7 +317,7 @@ func _build_resource_summary(unit: BattleUnitState) -> String:
 	if unit.get_character_class() == CardEnums.CardClass.WARRIOR:
 		parts.append("架势中" if WarriorStanceService.has_stance(unit) else "无架势")
 	if unit.is_druid():
-		parts.append("法力 %d  法力区 %d张\n%s" % [unit.get_available_mana(), unit.mana_zone.size(), "变形" if unit.druid_transformed else "人形"])
+		parts.append("法力 %d（临时 %d）\n%s · 法力区 %d/%d" % [unit.get_available_mana(), unit.druid_state.temporary, "兽形" if unit.druid_transformed else "人形", unit.get_unspent_persistent_mana(), unit.get_mana_capacity()])
 	if unit.is_ranger():
 		parts.append("元素 %s" % unit.ranger_state.get_summary())
 		parts.append("连击 %d  %s" % [unit.ranger_state.combo_points, "潜行" if unit.is_stealthed() else "显形"])

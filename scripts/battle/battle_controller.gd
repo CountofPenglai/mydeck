@@ -2396,7 +2396,7 @@ func finish_druid_card_to_mana(frame: BattleCardFrame) -> void:
 		return
 	var context := {
 		"controller": self,
-		"reason": "druid_inverted_card_played",
+		"reason": "druid_card_to_mana",
 		"source": frame.user,
 		"source_card": frame.card,
 		"card_context": frame.context,
@@ -2405,7 +2405,7 @@ func finish_druid_card_to_mana(frame: BattleCardFrame) -> void:
 		context["druid_orientation"] = int(frame.context.extra.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT))
 	if not frame.user.move_hand_card_to_mana(frame.card, context):
 		frame.user.add_card_to_mana_zone(frame.card, context)
-	_emit_log("%s 逆位打出的 %s 进入法力区。" % [frame.user.get_display_name(), frame.card.card_name])
+	_emit_log("%s 打出的 %s 进入法力区。" % [frame.user.get_display_name(), frame.card.card_name])
 
 
 func mark_played_card_to_mana(context: Dictionary = {}) -> void:

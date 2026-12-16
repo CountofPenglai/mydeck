@@ -380,7 +380,7 @@ func on_mana_paid(owner: BattleUnitState, _root: EquipmentData, _component: Equi
 	if runtime.get_counter("mana_refund_turn", -1) == owner.turn_serial or runtime.get_counter("mana_gained_turn", -1) == owner.turn_serial:
 		return
 	runtime.set_counter("mana_refund_turn", owner.turn_serial)
-	owner.gain_mana(1, context.merged({"reason": "unifier_refund"}))
+	owner.gain_temporary_mana(1, context.merged({"reason": "unifier_refund"}))
 
 
 func on_druid_form_changed(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, was_transformed: bool, is_transformed: bool, _context: Dictionary = {}) -> void:

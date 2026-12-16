@@ -83,9 +83,8 @@ func _test_stored_mana_and_production(druid: BattleUnitState, controller: Battle
 		var card := CardData.new()
 		card.card_name = "mana_%d" % index
 		druid.add_card_to_mana_zone(card, {"controller": controller, "reason": "diagnostic"})
-	if druid.get_available_mana() != 0:
-		_fail("DRUID_WEAPONS: entering mana-zone cards produced stored mana immediately")
-	druid.gain_mana(3, {"controller": controller, "reason": "diagnostic_seed"})
+	if druid.get_available_mana() != 3:
+		_fail("DRUID_WEAPONS: ordinary cards should grant 1 each on entry")
 	if not druid.pay_mana(2, {"controller": controller}) or druid.mana_zone.size() != 3 or druid.get_available_mana() != 1:
 		_fail("DRUID_WEAPONS: stored mana payment consumed cards or reported wrong balance")
 	druid.clear_mana({"controller": controller, "reason": "diagnostic_reset"})
