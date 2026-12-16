@@ -7,7 +7,6 @@ signal hovered(room_id: String)
 const BASE_TEXTURE := preload("res://assets/art/adventure/hex_tiles/parchment_base.png")
 const FRONT_TEXTURE := preload("res://assets/art/adventure/hex_tiles/front_placeholder.svg")
 const BORDER_TEXTURE := preload("res://assets/art/adventure/hex_tiles/brush_border.png")
-const HIGH_VALUE_TEXTURE := preload("res://assets/art/adventure/hex_tiles/symbols/high_value.svg")
 const HEX_HEIGHT_RATIO := 0.92
 const HEX_WIDTH_RATIO := 0.7967
 
@@ -62,8 +61,6 @@ func _draw() -> void:
 	if symbol_texture != null:
 		var symbol_rect := Rect2(size * 0.29, size * 0.42)
 		draw_texture_rect(symbol_texture, symbol_rect, false, Color("#241f18"))
-	if bool(presentation.get("high_value", false)):
-		draw_texture_rect(HIGH_VALUE_TEXTURE, Rect2(size * 0.63, size * 0.12), false, Color("#d7a63b"))
 	var border_color := Color("#2f2920")
 	var border_width := 2.0
 	if bool(presentation.get("current", false)):

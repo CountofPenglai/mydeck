@@ -9,8 +9,6 @@ class_name AdventureRoomState
 @export var visited: bool = false
 @export var completed: bool = false
 @export var content_revealed: bool = false
-@export var high_value: bool = false
-@export var high_value_marked: bool = false
 @export var danger_variant_id: String = ""
 @export var shop_stock: Array[Dictionary] = []
 @export var shop_initialized: bool = false
@@ -46,8 +44,6 @@ func to_dict() -> Dictionary:
 		"visited": visited,
 		"completed": completed,
 		"content_revealed": content_revealed,
-		"high_value": high_value,
-		"high_value_marked": high_value_marked,
 		"danger_variant_id": danger_variant_id,
 		"shop_stock": shop_stock.duplicate(true),
 		"shop_initialized": shop_initialized,
@@ -72,8 +68,6 @@ static func from_dict(data: Dictionary) -> AdventureRoomState:
 	result.visited = bool(data.get("visited", false))
 	result.completed = bool(data.get("completed", false))
 	result.content_revealed = bool(data.get("content_revealed", false))
-	result.high_value = bool(data.get("high_value", false))
-	result.high_value_marked = bool(data.get("high_value_marked", false))
 	result.danger_variant_id = str(data.get("danger_variant_id", ""))
 	for stock_entry in data.get("shop_stock", []):
 		if stock_entry is Dictionary:

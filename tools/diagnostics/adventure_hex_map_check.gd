@@ -48,7 +48,7 @@ func _test_generated_maps_are_valid_for_all_sizes_and_chapters() -> void:
 				_expect(_has_unique_ids_and_cells(floor), "%d-cell floor %d seed %d has unique IDs and cells" % [target_size, floor_index, seed_offset])
 				_expect(_is_fully_connected(floor), "%d-cell floor %d seed %d is fully connected" % [target_size, floor_index, seed_offset])
 				_expect(_count_actual_shops(floor) == 2, "%d-cell floor %d seed %d has two shops" % [target_size, floor_index, seed_offset])
-				_expect(_count_high_value(floor) >= 3, "%d-cell floor %d seed %d has at least three high-value rooms" % [target_size, floor_index, seed_offset])
+				_expect(_count_chests(floor) == 3, "%d-cell floor %d seed %d has three hidden chests" % [target_size, floor_index, seed_offset])
 
 
 func _test_validator_rejects_invalid_shape_positions_and_content() -> void:
@@ -119,10 +119,10 @@ func _count_actual_shops(floor: AdventureFloorState) -> int:
 	return count
 
 
-func _count_high_value(floor: AdventureFloorState) -> int:
+func _count_chests(floor: AdventureFloorState) -> int:
 	var count := 0
 	for room in floor.rooms:
-		if room.high_value:
+		if room.room_type == AdventureEnums.RoomType.CHEST and room.back_type == AdventureEnums.BackType.MYSTERY and not room.content_revealed:
 			count += 1
 	return count
 

@@ -26,7 +26,7 @@ func _floor():
 	for i in range(7):
 		var room = AdventureRoomState.from_dict({
 			"id": String.chr(97+i), "cell": [i,0],
-			"type": AdventureEnums.RoomType.EVENT, "high_value": true,
+			"type": AdventureEnums.RoomType.CHEST if i > 0 else AdventureEnums.RoomType.START,
 			"visited": i == 0, "content_revealed": i == 0, "completed": i == 0,
 		})
 		result.rooms.append(room)
@@ -38,22 +38,22 @@ func _test_danger() -> void:
 	var floor = _floor()
 	floor.danger = 5
 	danger_service.advance(floor, "b")
-	_check(floor.danger == 6 and _marks(floor) == 1, "first threshold grants one")
-	_check(not floor.get_room("a").high_value_marked and not floor.get_room("b").high_value_marked, "exclude revealed and entering tiles")
+	_check(floor.danger == 6 and _visible_chests(floor) == 1, "first threshold grants one")
+	_check(floor.get_room("a").content_revealed and not floor.get_room("b").content_revealed, "exclude revealed and entering tiles")
 	for i in range(6):
 		danger_service.advance(floor, "b")
-	_check(floor.danger == 12 and _marks(floor) == 3, "second threshold adds two")
+	_check(floor.danger == 12 and _visible_chests(floor) == 3, "second threshold adds two")
 	var restored = AdventureFloorState.from_dict(floor.to_dict())
 	danger_service.advance(restored, "b")
-	_check(_marks(restored) == 3, "restore never repeats marks")
+	_check(_visible_chests(restored) == 3, "restore never repeats reveals")
 	var scarce = _floor()
 	for room in scarce.rooms:
-		room.high_value = false
+		room.room_type = AdventureEnums.RoomType.EVENT
 	scarce.danger = 5
 	danger_service.advance(scarce, "b")
-	scarce.rooms[2].high_value = true
+	scarce.rooms[2].room_type = AdventureEnums.RoomType.CHEST
 	danger_service.advance(scarce, "b")
-	_check(_marks(scarce) == 0, "no deferred compensation")
+	_check(_visible_chests(scarce) == 0, "no deferred compensation")
 
 func _test_reveal() -> void:
 	var floor = _floor()
@@ -76,10 +76,10 @@ func _test_travel() -> void:
 	_check(travel_service.plan(floor, "missing").is_empty(), "invalid destination")
 	_check(travel_service.plan(floor, "a").is_empty(), "current tile no travel")
 
-func _marks(floor) -> int:
+func _visible_chests(floor) -> int:
 	var total := 0
 	for room in floor.rooms:
-		if room.high_value_marked:
+		if room.room_type == AdventureEnums.RoomType.CHEST and room.content_revealed:
 			total += 1
 	return total
 

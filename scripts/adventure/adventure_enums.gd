@@ -20,6 +20,7 @@ enum RoomType {
 	SHELTER,
 	SHOP,
 	EVENT,
+	CHEST,
 	ALTAR,
 }
 
@@ -63,6 +64,8 @@ static func room_type_label(value: int) -> String:
 			return "避难所"
 		RoomType.SHOP:
 			return "商店"
+		RoomType.CHEST:
+			return "宝箱"
 		RoomType.ALTAR:
 			return "祭坛"
 		RoomType.EVENT:
@@ -107,6 +110,8 @@ static func room_symbol(value: int) -> String:
 			return "营"
 		RoomType.SHOP:
 			return "店"
+		RoomType.CHEST:
+			return "宝"
 		RoomType.ALTAR:
 			return "祭"
 		RoomType.EVENT:

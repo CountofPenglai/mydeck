@@ -1,6 +1,7 @@
 extends RefCounted
 class_name AdventureContentAllocator
 
+const CHEST_COUNT := 3
 const BASE_BACK_QUOTAS := {
 	AdventureEnums.BackType.BATTLE: 18,
 	AdventureEnums.BackType.ELITE: 5,
@@ -91,7 +92,6 @@ static func _take_rooms(available: Array[AdventureRoomState], count: int, back_t
 
 static func _set_role(room: AdventureRoomState, back_type: int) -> void:
 	room.back_type = back_type
-	room.high_value = false
 	match back_type:
 		AdventureEnums.BackType.START:
 			room.room_type = AdventureEnums.RoomType.START
@@ -99,12 +99,10 @@ static func _set_role(room: AdventureRoomState, back_type: int) -> void:
 			room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
 		AdventureEnums.BackType.ELITE:
 			room.room_type = AdventureEnums.RoomType.ELITE_BATTLE
-			room.high_value = true
 		AdventureEnums.BackType.CAMP:
 			room.room_type = AdventureEnums.RoomType.SHELTER
 		AdventureEnums.BackType.SHOP:
 			room.room_type = AdventureEnums.RoomType.SHOP
-			room.high_value = true
 		AdventureEnums.BackType.ALTAR:
 			room.room_type = AdventureEnums.RoomType.ALTAR
 		AdventureEnums.BackType.BOSS:
@@ -121,11 +119,13 @@ static func _assign_hidden_types(floor: AdventureFloorState, rng: RandomNumberGe
 	_shuffle(mysteries, rng)
 	var hidden_shop: AdventureRoomState = mysteries.pop_back()
 	hidden_shop.room_type = AdventureEnums.RoomType.SHOP
-	hidden_shop.high_value = true
 	var event_count := int(roundi(float(mysteries.size()) * 0.75))
 	for index in range(mysteries.size()):
 		mysteries[index].room_type = AdventureEnums.RoomType.EVENT if index < event_count else AdventureEnums.RoomType.NORMAL_BATTLE
 	_set_role(mysteries[event_count - 1], AdventureEnums.BackType.ALTAR)
+	# 问号池已洗匀。只占用原事件格，不挤占隐藏商店或隐藏战斗。
+	for i in CHEST_COUNT:
+		mysteries[i].room_type = AdventureEnums.RoomType.CHEST
 
 
 static func _assign_fixed_content(floor: AdventureFloorState, rng: RandomNumberGenerator) -> void:
@@ -135,6 +135,8 @@ static func _assign_fixed_content(floor: AdventureFloorState, rng: RandomNumberG
 	var camp_index := 0
 	for room in floor.rooms:
 		match room.room_type:
+			AdventureEnums.RoomType.CHEST:
+				room.content_id = "chest"
 			AdventureEnums.RoomType.ALTAR:
 				room.content_id = "altar"
 			AdventureEnums.RoomType.START:
@@ -153,7 +155,6 @@ static func _assign_fixed_content(floor: AdventureFloorState, rng: RandomNumberG
 				room.content_id = "shop_visible" if room.back_type == AdventureEnums.BackType.SHOP else "shop_hidden"
 			AdventureEnums.RoomType.EVENT:
 				room.content_id = str(event_ids[event_index % event_ids.size()])
-				room.high_value = room.content_id == "the_fall"
 				event_index += 1
 
 

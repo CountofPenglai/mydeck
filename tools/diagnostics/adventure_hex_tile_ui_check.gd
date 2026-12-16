@@ -25,13 +25,16 @@ func _ready() -> void:
 	var hidden_tile := view.room_nodes.get(hidden_shop.room_id) as AdventureHexTile
 	_check(hidden_tile != null and int(hidden_tile.presentation.get("back_type", -1)) == AdventureEnums.BackType.MYSTERY, "unrevealed hidden shop must present only as a mystery back")
 	_check(hidden_tile != null and not bool(hidden_tile.presentation.get("revealed", true)), "unrevealed hidden shop must not expose a front presentation")
-	hidden_shop.high_value_marked = true
+	var chest: AdventureRoomState
+	for candidate in floor.rooms:
+		if candidate.room_type == AdventureEnums.RoomType.CHEST:
+			chest = candidate
+			break
+	var chest_tile := view.room_nodes[chest.room_id] as AdventureHexTile
+	_check(chest_tile.presentation.symbol_path == hidden_tile.presentation.symbol_path and chest_tile.presentation.title == "?", "no chest leak")
+	chest.content_revealed = true
 	view.set_floor_state(floor)
-	_check(bool(hidden_tile.presentation.get("high_value", false)), "earned marker appears on the back")
-	hidden_shop.content_revealed = true
-	view.set_floor_state(floor)
-	_check(not bool(hidden_tile.presentation.get("high_value", false)), "revealing a marked tile removes its back-only overlay")
-	_check(hidden_shop.high_value_marked, "revealing does not erase the persisted threshold record")
+	_check(chest_tile.presentation.symbol_path.ends_with("chest.svg") and chest_tile.presentation.title == "宝箱" and chest_tile.symbol_texture != null, "revealed chest front")
 	_check_hover_exit_restores_selection()
 	print("ADVENTURE_HEX_TILE_UI_CHECK: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)

@@ -17,7 +17,7 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 	var counts := {}
 	var actual_shops := 0
 	var hidden_shops := 0
-	var high_value := 0
+	var chest_count := 0
 	for room in floor.rooms:
 		if room == null:
 			errors.append("null room")
@@ -35,8 +35,8 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 			actual_shops += 1
 			if room.back_type == AdventureEnums.BackType.MYSTERY:
 				hidden_shops += 1
-		if room.high_value:
-			high_value += 1
+		if room.room_type == AdventureEnums.RoomType.CHEST:
+			chest_count += 1
 		_validate_back_and_content(room, errors)
 	var quotas := AdventureContentAllocator.back_quotas(floor.rooms.size())
 	for back_type in quotas:
@@ -44,8 +44,8 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 			errors.append("back-type quota mismatch")
 	if actual_shops != 2 or hidden_shops != 1:
 		errors.append("expected one visible and one hidden actual shop")
-	if high_value < 3:
-		errors.append("expected at least three high-value rooms")
+	if chest_count != AdventureContentAllocator.CHEST_COUNT:
+		errors.append("expected exactly three hidden chests")
 	var start := _single_room(floor, AdventureEnums.BackType.START)
 	var boss := _single_room(floor, AdventureEnums.BackType.BOSS)
 	var visible_shop := _single_room(floor, AdventureEnums.BackType.SHOP)
@@ -114,6 +114,9 @@ static func _validate_back_and_content(room: AdventureRoomState, errors: PackedS
 			if room.room_type == AdventureEnums.RoomType.SHOP:
 				if room.content_id != "shop_hidden":
 					errors.append("hidden shop must retain mystery back and hidden content")
+			elif room.room_type == AdventureEnums.RoomType.CHEST:
+				if room.content_id != "chest":
+					errors.append("mystery chest has invalid content")
 			elif room.room_type == AdventureEnums.RoomType.EVENT:
 				if not AdventureContentAllocator.EVENT_CONTENT_IDS.has(room.content_id):
 					errors.append("mystery event content is invalid")

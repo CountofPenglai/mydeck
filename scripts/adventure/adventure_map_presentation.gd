@@ -7,19 +7,20 @@ static func for_room(floor: AdventureFloorState, room: AdventureRoomState, selec
 	var current := floor != null and room.room_id == floor.current_room_id
 	var reachable := floor != null and current == false and not AdventureTravelService.plan(floor, room.room_id).is_empty()
 	var back_type := room.back_type
+	var symbol := _symbol_path(back_type if not revealed else _front_symbol_type(room))
+	if revealed and room.room_type == AdventureEnums.RoomType.CHEST:
+		symbol = "res://assets/art/adventure/hex_tiles/symbols/chest.svg"
 	return {
 		"room_id": room.room_id,
 		"back_type": back_type,
 		"revealed": revealed,
-		"symbol_path": _symbol_path(back_type if not revealed else _front_symbol_type(room)),
+		"symbol_path": symbol,
 		"title": _title(room, revealed),
 		"selected": room.room_id == selected_room_id,
 		"current": current,
 		"reachable": reachable,
 		"visited": room.visited,
 		"completed": room.completed,
-		# A face-down hex may show only a mark that has already been earned by scouting.
-		"high_value": room.high_value_marked and not revealed,
 	}
 
 

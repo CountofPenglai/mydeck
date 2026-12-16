@@ -320,10 +320,10 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 	])
 	if not room.content_revealed:
 		lines.append("\n内容将在首次进入时揭示。")
-		if room.high_value_marked:
-			lines.append("[color=#d7c797]侦察标记：高价值地点[/color]")
 	elif room.is_combat_room():
 		_append_encounter_preview(lines, room)
+	elif room.room_type == AdventureEnums.RoomType.CHEST:
+		lines.append("宝箱已开启。" if room.completed else "进入即开箱，获得本章随机装备 1 件和 %d 金币。" % AdventureRewardService.CHEST_GOLD)
 	elif room.room_type == AdventureEnums.RoomType.ALTAR:
 		if room.completed:
 			lines.append("祭坛已摧毁。")

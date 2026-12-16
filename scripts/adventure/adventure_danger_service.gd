@@ -18,16 +18,16 @@ static func advance(floor: AdventureFloorState, excluded_tile_id: String, rng: R
 	for threshold in THRESHOLDS:
 		if before < threshold and threshold <= floor.danger:
 			floor.curse_countdowns.append(2)
-	var marked: Array[String] = []
+	var revealed: Array[String] = []
 	for threshold in [6, 12]:
 		if floor.danger < threshold or floor.triggered_thresholds.has(threshold):
 			continue
 		floor.triggered_thresholds.append(threshold)
 		var candidates: Array[AdventureRoomState] = []
 		for room in floor.rooms:
-			if room == null or room.room_id == excluded_tile_id or room.content_revealed or room.visited or room.high_value_marked:
+			if room == null or room.room_id == excluded_tile_id or room.content_revealed or room.visited:
 				continue
-			if room.high_value and room.room_type != AdventureEnums.RoomType.BOSS_BATTLE:
+			if room.room_type == AdventureEnums.RoomType.CHEST:
 				candidates.append(room)
 		candidates.sort_custom(func(a: AdventureRoomState, b: AdventureRoomState): return a.room_id < b.room_id)
 		if rng == null:
@@ -35,9 +35,10 @@ static func advance(floor: AdventureFloorState, excluded_tile_id: String, rng: R
 		var count := 1 if threshold == 6 else 2
 		for i in range(mini(count, candidates.size())):
 			var chosen: AdventureRoomState = candidates.pop_at(rng.randi_range(0, candidates.size() - 1))
-			chosen.high_value_marked = true
-			marked.append(chosen.room_id)
-	return {"before": before, "after": floor.danger, "marked_ids": marked}
+			# 只展示宝箱。进入该格后才消耗装备序列并锁定物品。
+			chosen.content_revealed = true
+			revealed.append(chosen.room_id)
+	return {"before": before, "after": floor.danger, "revealed_chests": revealed}
 
 
 ## 预测时只读首个到期项。升档新增的记录初值为 2，不会强化刚进格的这一战。

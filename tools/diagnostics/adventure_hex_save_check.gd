@@ -277,7 +277,7 @@ func _make_complete_run(seed: int) -> PartyRunState:
 	var floor := AdventureFloorState.new()
 	floor.floor_index = 1
 	floor.floor_seed = 9001
-	floor.grid_size = Vector2i(2, 1)
+	floor.grid_size = Vector2i(5, 1)
 	floor.danger = 12
 	floor.triggered_thresholds = PackedInt32Array([6, 12])
 	var room := AdventureRoomState.new()
@@ -288,8 +288,6 @@ func _make_complete_run(seed: int) -> PartyRunState:
 	room.content_id = "shop_hidden"
 	room.visited = true
 	room.content_revealed = true
-	room.high_value = true
-	room.high_value_marked = true
 	room.danger_variant_id = "danger_18"
 	room.shop_stock = [{
 		"kind": "consumable",
@@ -309,6 +307,13 @@ func _make_complete_run(seed: int) -> PartyRunState:
 	altar.room_type = AdventureEnums.RoomType.ALTAR
 	altar.content_id = "altar"
 	floor.rooms = [room, altar]
+	for i in 3:
+		var chest := AdventureRoomState.new()
+		chest.room_id = "chest_%d" % i
+		chest.cell = Vector2i(i + 2, 0)
+		chest.room_type = AdventureEnums.RoomType.CHEST
+		chest.content_id = "chest"
+		floor.rooms.append(chest)
 	floor.current_room_id = room.room_id
 	run.floor_state = floor
 	run.begin_transaction(AdventureEnums.TransactionType.SHOP, "shop_pending", {

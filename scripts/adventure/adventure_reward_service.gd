@@ -1,12 +1,29 @@
 extends RefCounted
 class_name AdventureRewardService
 
+const CHEST_GOLD := 20
 const REWARD_CATALOG: AdventureRewardCatalog = preload("res://resources/adventure_reward_catalog.tres")
 
 var _card_pool: Array[CardData] = []
 var _equipment_pool: Array[EquipmentData] = []
 var _consumable_pool: Array[ConsumableData] = []
 var _catalog_initialized: bool = false
+
+
+## 进入时只抽本章一件，重开界面读取已存奖励。装备全部领过才允许宝箱重复。
+func create_chest_reward(run: PartyRunState, room: AdventureRoomState) -> Dictionary:
+	_ensure_catalog()
+	var source := "chest:%d:%s" % [run.floor_index, room.room_id]
+	var equipment := _equipment_candidates(run, run.random_streams.get_stream(&"equipment_rewards"), 1, run.floor_index, source, true)
+	if equipment.size() != 1:
+		push_error("宝箱缺少本章装备候选 " + source)
+		return {}
+	return {
+		"room_id": room.room_id, "title": "探索宝箱", "reward_mode": "chest",
+		"instructions": "分别领取金币和装备。离开后，未领取的奖励将被放弃。",
+		"gold": CHEST_GOLD, "claimed_resources": [], "equipment": equipment,
+		"max_equipment": 1, "claimed_equipment": [], "settled": false,
+	}
 
 
 func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, encounter_tier: int) -> Dictionary:
@@ -259,13 +276,16 @@ func _equipment_candidates(
 	rng: RandomNumberGenerator,
 	count: int,
 	floor_override: int = -1,
-	source_id: String = ""
+	source_id: String = "",
+	repeat_when_empty := false
 ) -> Array[Dictionary]:
 	var resolved_source := source_id if not source_id.is_empty() else "anonymous:%d" % rng.seed
 	if run_state.equipment_reward_offers.has(resolved_source):
 		var cached = run_state.equipment_reward_offers.get(resolved_source, [])
 		return _equipment_candidate_entries(cached as Array, resolved_source) if cached is Array else []
 	var equipment := _pick_reward_equipment(run_state, rng, count, floor_override)
+	if repeat_when_empty and equipment.is_empty():
+		equipment = _pick_reward_equipment(run_state, rng, count, floor_override, true)
 	var offer_records: Array[Dictionary] = []
 	for entry in equipment:
 		var item := entry.get("equipment") as EquipmentData
@@ -303,7 +323,8 @@ func _pick_reward_equipment(
 	run_state: PartyRunState,
 	rng: RandomNumberGenerator,
 	count: int,
-	floor_override: int = -1
+	floor_override: int = -1,
+	include_claimed := false
 ) -> Array[Dictionary]:
 	var floor_index := run_state.floor_index if floor_override < 0 else floor_override
 	var target_rarity := CardEnums.Rarity.RARE if floor_index <= 0 else CardEnums.Rarity.EPIC
@@ -313,7 +334,7 @@ func _pick_reward_equipment(
 		class_buckets[int(card_class)] = []
 	for equipment in _equipment_pool:
 		if equipment.rarity != target_rarity \
-				or run_state.equipment_reward_drawn_paths.has(equipment.resource_path):
+				or (not include_claimed and run_state.equipment_reward_drawn_paths.has(equipment.resource_path)):
 			continue
 		for card_class in party_classes:
 			if equipment.is_available_to_class(int(card_class)):

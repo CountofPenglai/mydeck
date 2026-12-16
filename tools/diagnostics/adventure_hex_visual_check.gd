@@ -32,10 +32,18 @@ func _ready() -> void:
 	session.current_run.floor_state = AdventureMapGenerator.new().generate(777, 1)
 	AdventureShopService.initialize_map(session.current_run)
 	var floor := session.current_run.floor_state
+	AdventureDangerService.advance(floor, floor.current_room_id, session.current_run.random_streams.get_stream(&"map_events"), 12)
+	for room in floor.rooms:
+		if room.room_type == AdventureEnums.RoomType.CHEST:
+			scene.selected_room_id = room.room_id
+			break
+	scene._refresh()
+	_check(scene.detail_title.text == "宝箱" and scene.detail_body.text.contains("20 金币"), "chest revealed with loot")
+	await _capture("map_treasure.png", Vector2i(1280, 720), scene)
 	floor.danger = 17
 	floor.curse_countdowns = PackedInt32Array([1])
 	for room in floor.rooms:
-		if room.room_type == AdventureEnums.RoomType.EVENT and room.content_id == "hermit_house":
+		if room.room_type == AdventureEnums.RoomType.EVENT and AdventureEventVariantService.CARD_ONLY_EVENTS.has(room.content_id):
 			room.content_revealed = true
 			scene.selected_room_id = room.room_id
 			break
@@ -63,17 +71,21 @@ func _ready() -> void:
 func _capture(filename: String, window_size: Vector2i, scene: Control) -> void:
 	# 桌面保存的全屏设置可能在场景启动后才生效。只对诊断窗口切回窗口模式并等待实际尺寸稳定。
 	get_window().content_scale_size = window_size
-	for attempt in range(60):
+	var stable_frames := 0
+	for attempt in range(150):
 		if get_window().mode != Window.MODE_WINDOWED:
 			get_window().mode = Window.MODE_WINDOWED
 		if get_window().size != window_size:
 			get_window().size = window_size
 		await get_tree().process_frame
-		if get_window().mode == Window.MODE_WINDOWED and get_window().size == window_size and attempt >= 4:
-			break
-	for frame in range(5):
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		# 窗口设置和实际绘制的纹理可能相差数帧，桌面切换全屏也会重设尺寸。
+		if get_window().mode == Window.MODE_WINDOWED and get_window().size == window_size and Vector2i(get_viewport().get_texture().get_size()) == window_size:
+			stable_frames += 1
+			if stable_frames >= 10:
+				break
+		else:
+			stable_frames = 0
 	var image := get_viewport().get_texture().get_image()
 	_check(image.get_size() == window_size, "actual resolution " + filename + str(image.get_size()))
 	var error := image.save_png(OUTPUT.path_join(filename))

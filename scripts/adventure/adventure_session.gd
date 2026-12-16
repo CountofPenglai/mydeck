@@ -199,6 +199,14 @@ func _apply_and_activate_pending_move() -> Dictionary:
 func _activate_current_room(room: AdventureRoomState) -> bool:
 	if room == null or room.completed:
 		return true
+	if room.room_type == AdventureEnums.RoomType.CHEST:
+		var reward := reward_service.create_chest_reward(current_run, room)
+		if reward.is_empty():
+			return false
+		current_run.adventure_flags["pending_reward"] = reward
+		current_run.begin_transaction(AdventureEnums.TransactionType.REWARD, "chest_%s" % room.room_id, {"room_id": room.room_id})
+		room.completed = true
+		return true
 	if room.is_combat_room():
 		return _prepare_battle_transaction(room, get_current_encounter_tier())
 	elif room.room_type == AdventureEnums.RoomType.EVENT:
@@ -485,6 +493,8 @@ func settle_pending_event_reward() -> Dictionary:
 
 
 func claim_reward_resource(resource_key: String) -> bool:
+	if not random_command_active:
+		return bool(AdventureRunCommand.execute(self, claim_reward_resource.bind(resource_key)))
 	if not has_pending_reward() or resource_key not in ["gold", "camp_supplies"]:
 		return false
 	var reward := current_run.adventure_flags["pending_reward"] as Dictionary
