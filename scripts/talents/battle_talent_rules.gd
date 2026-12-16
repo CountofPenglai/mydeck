@@ -58,6 +58,14 @@ static func _apply(u: BattleUnitState, key: String) -> void:
 			c.heal_unit(u, u, 4)
 		"muster", "war_god":
 			WarriorStanceService.enter_stance(c, u, ctx)
+		"trap_master":
+			RangerTalentRules.draw_traps(u)
+		"moon_favor":
+			c.enter_ranger_stealth(u, label)
+		"eternal_hunt":
+			c.lose_life(u, u, 3, label)
+			u.current_ap += 2
+			u.draw_cards(2, c.rng, ctx)
 		"initiative":
 			c.gain_ranger_combo(u, 3, ctx)
 		"bloodlust":

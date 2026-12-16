@@ -260,6 +260,9 @@ func _refresh_class_actions(unit: BattleUnitState, controller: BattleController,
 			var item := unit.character_state.consumable_slots[slot]
 			if item != null:
 				_add_class_action(StringName("consumable_%d" % slot), item.get_display_name(), item.description, unit, interactive and ConsumableBattleService.can_use(controller, unit, slot))
+	if BattleTalentRules.has(unit, "endless_hunt"):
+		var hp := ceili(unit.get_current_health() / 2.0)
+		_add_class_action(&"endless_hunt", "无尽狩猎", "失去 %d 生命，回合结束后获得一个完整回合。每轮一次。" % hp, unit, interactive and RangerTalentRules.can_hunt(controller, unit))
 	for hand_card in unit.hand:
 		if hand_card != null and hand_card.get_twin_spell_face() >= 0:
 			var twin_hint := Label.new()

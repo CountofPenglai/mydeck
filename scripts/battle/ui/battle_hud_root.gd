@@ -428,6 +428,10 @@ func _on_class_action_pressed(action_id: StringName, unit: BattleUnitState) -> v
 		battle_scene._on_consumable_pressed(unit, int(str(action_id).trim_prefix("consumable_")))
 		return
 	match action_id:
+		&"endless_hunt":
+			if not battle_scene._actions_locked() and RangerTalentRules.hunt(controller, unit):
+				battle_scene._clear_input()
+				battle_scene._refresh()
 		&"druid_transform":
 			battle_scene._on_druid_prepare_transform_pressed(unit)
 		&"druid_untransform":

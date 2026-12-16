@@ -65,6 +65,9 @@ func _resolve_explosion(trap: BattleObjectState) -> void:
 		return
 	trap.trap_explosion_queued = false
 	var element := controller.surface_state.get_element(trap.cell)
+	# 先结算直接伤害。即使地表相同或已被移除，也不省略这次爆炸。
+	if BattleTalentRules.has(trap.owner, "trap_master"):
+		_area_damage(trap, "元素陷阱", 10, 0)
 	if element != BattleSurfaceState.Element.NONE:
 		var cells: Array[Vector2i] = controller.map_data.get_cells_in_range(trap.cell, 1)
 		for cell in cells:
@@ -143,21 +146,33 @@ func _trigger_movement_trap(trap: BattleObjectState, trigger: BattleUnitState) -
 		return
 	trap.destroyed = true
 	trap.current_health = 0
+	var enhanced := BattleTalentRules.has(trap.owner, "trap_master")
+	if trap.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
+		if trigger != null and trigger.is_alive():
+			_hit(trap, trigger, "绊索陷阱", 10 if enhanced else 5)
+			RangerRootedStatus.apply(controller, trigger)
+	elif trap.definition.kind == BattleObjectDefinition.Kind.SHOCK_TRAP:
+		_area_damage(trap, "震荡陷阱", 12 if enhanced else 6, 2 if enhanced else 1)
+	controller.state_changed.emit()
+
+
+func _area_damage(trap: BattleObjectState, label: String, base: int, stacks: int) -> void:
+	for enemy in controller.units.duplicate():
+		if enemy != null and enemy.is_alive() and enemy.is_deployed and enemy.faction != trap.owner_faction and _occupies_area(enemy, trap.cell, 1):
+			_hit(trap, enemy, label, base)
+			if stacks > 0:
+				var stun := StunStatus.new()
+				stun.stacks = stacks
+				enemy.add_status(stun)
+
+
+func _hit(trap: BattleObjectState, enemy: BattleUnitState, label: String, base: int) -> void:
 	var owner := trap.owner
 	var context := {"controller": controller, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "trap_damage": true}
 	var bonus := owner.get_damage_bonus(context) if owner != null else 0
-	if trap.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
-		if trigger != null and trigger.is_alive():
-			controller.apply_damage(owner, trigger, 5 + bonus, "绊索陷阱", context)
-			RangerRootedStatus.apply(controller, trigger)
-	elif trap.definition.kind == BattleObjectDefinition.Kind.SHOCK_TRAP:
-		for enemy in controller.units:
-			if enemy != null and enemy.is_alive() and enemy.is_deployed and enemy.faction != trap.owner_faction and _occupies_area(enemy, trap.cell, 1):
-				controller.apply_damage(owner, enemy, 6 + bonus, "震荡陷阱", context)
-				var stun := StunStatus.new()
-				stun.stacks = 1
-				enemy.add_status(stun)
-	controller.state_changed.emit()
+	if BattleTalentRules.has(owner, "trap_master"):
+		bonus += CharacterAttributeRules.get_damage_bonus(owner.get_intelligence())
+	controller.apply_damage(owner, enemy, base + bonus, label, context)
 
 
 func _occupies_area(unit: BattleUnitState, center: Vector2i, radius: int) -> bool:

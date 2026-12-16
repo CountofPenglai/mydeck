@@ -19,7 +19,7 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 		"透支灵感：抽牌",
 		context
 	)
-	if int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) == CardEnums.CardPlayMode.COMBO:
+	if int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) == CardEnums.CardPlayMode.COMBO and not BattleTalentRules.has(user, "chameleon"):
 		controller.enqueue_effect(
 			Callable(self, "_add_discard_debt"),
 			[user, combo_debt],

@@ -7,7 +7,7 @@ const UNIVERSAL_COMBO_STATUS := preload("res://scripts/status/ranger_universal_c
 
 
 func requires_ordered_discard_choice(context: Dictionary = {}) -> bool:
-	return int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) == CardEnums.CardPlayMode.COMBO
+	return int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) == CardEnums.CardPlayMode.COMBO and not BattleTalentRules.has(context.get("user"), "chameleon")
 
 
 func get_ordered_discard_choice_cards(context: Dictionary = {}) -> Array[CardData]:

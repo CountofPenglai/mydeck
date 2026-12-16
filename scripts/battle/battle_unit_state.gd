@@ -88,7 +88,8 @@ func get_threat_level() -> int:
 
 
 func get_trap_limit() -> int:
-	return maxi(0, (1 if is_ranger() else 0) + trap_limit_modifier)
+	var bonus := 2 if BattleTalentRules.has(self, "trap_master") else 0
+	return maxi(0, (1 if is_ranger() else 0) + trap_limit_modifier + bonus)
 
 func setup_player(id: int, state: CharacterState, default_token_radius: float) -> void:
 	unit_id = id
@@ -2231,6 +2232,8 @@ func notify_movement_completed(context: Dictionary = {}) -> void:
 
 
 func notify_ranger_combo_milestone(threshold: int, context: Dictionary = {}) -> void:
+	if threshold == 10:
+		BattleTalentRules.collect(self, ["eternal_hunt"])
 	_notify_equipment_effects("on_ranger_combo_milestone", [threshold], _with_unit_context(context))
 
 

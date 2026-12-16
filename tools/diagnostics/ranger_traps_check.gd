@@ -24,7 +24,7 @@ func _ready() -> void:
 	_test_tactical_planner_prefers_highest_legal_threat()
 	_test_tactical_planner_ignores_los_blocked_high_threat_trap()
 	_test_legacy_melee_and_ranged_behaviors_damage_farther_high_threat_target()
-	_test_legacy_melee_uses_card_only_range_against_highest_threat()
+	_test_fish_spray_uses_card_only_range_against_highest_threat()
 	_test_legacy_melee_attacks_shared_occupied_cell_target()
 	_test_legacy_melee_behavior_moves_toward_higher_threat_trap()
 	_test_ai_attack_legality_helpers()
@@ -249,10 +249,9 @@ func _test_tactical_planner_prefers_highest_legal_threat() -> void:
 	low.set_hex_cell(Vector2i(3, 4), controller.map_data)
 	high.set_hex_cell(Vector2i(5, 4), controller.map_data)
 	high.threat_level_modifier = 2
-	enemy.hand.clear()
-	var chosen := EnemyIntentPlanner.choose_action(controller, enemy, EnemyIntentCategory.Type.ATTACK, 2)
-	if chosen == null or chosen.kind != EnemyIntentAction.Kind.BASIC_ATTACK or chosen.targets[0] != high:
-		_fail("Tactical planner chose a nearer lower-threat legal target instead of the high-threat target")
+	var chosen := _first_move_action(controller, enemy, &"bow_cover")
+	if chosen == null or chosen.card == null or chosen.card.card_id != CardIds.ENEMY_COVERING_SHOT or chosen.targets[0] != high:
+		_fail("Bow cover chose a nearer lower-threat legal target instead of the high-threat target")
 
 
 func _test_tactical_planner_ignores_los_blocked_high_threat_trap() -> void:
@@ -270,13 +269,14 @@ func _test_tactical_planner_ignores_los_blocked_high_threat_trap() -> void:
 	controller.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(3, 4))
 	controller.apply_advanced_surface(Vector2i(5, 4), BattleSurfaceState.Element.ICE)
 	var trap := controller.place_elemental_trap(owner, Vector2i(5, 4))
+	if trap != null:
+		trap.threat_level = 5
 	if trap == null or controller.can_basic_attack_target(enemy, trap):
 		_fail("blocked high-threat trap fixture did not establish a non-legal trap")
 		return
-	enemy.hand.clear()
-	var chosen := EnemyIntentPlanner.choose_action(controller, enemy, EnemyIntentCategory.Type.ATTACK, 2)
+	var chosen := _first_move_action(controller, enemy, &"bow_cover")
 	if chosen == null or chosen.targets[0] != owner:
-		_fail("Tactical planner let an LOS-blocked high-threat trap suppress a legal lower-threat attack")
+		_fail("Bow cover let an LOS-blocked high-threat trap suppress a legal lower-threat attack")
 
 
 func _test_legacy_melee_and_ranged_behaviors_damage_farther_high_threat_target() -> void:
@@ -308,33 +308,44 @@ func _test_legacy_melee_and_ranged_behaviors_damage_farther_high_threat_target()
 			_fail("%s did not actually damage the farther high-threat legal target" % behavior_label)
 
 
-func _test_legacy_melee_uses_card_only_range_against_highest_threat() -> void:
+## 通过声明的招式挑选目标。普通攻击与手牌 AI 已不参与这两类敌人的行动。
+func _first_move_action(c: BattleController, u: BattleUnitState, key: StringName) -> EnemyIntentAction:
+	u.is_deployed = true
+	_prepare_direct_enemy_turn(c, u)
+	var data := u.enemy_state.enemy_data.duplicate(true) as EnemyData
+	u.enemy_state.enemy_data = data
+	data.moves = data.moves.filter(func(move): return move.move_id == key)
+	var plan := EnemyMovePlanner.declare(c, u, 1)
+	u.enemy_state.intent_plan = plan
+	if plan.move.move_id != key or plan.declarations.is_empty():
+		_fail("could not declare " + key)
+		return null
+	plan.opening_movement_started = true
+	return EnemyMoveExecutor._select_action(c, u, plan.declarations[0])
+
+
+func _test_fish_spray_uses_card_only_range_against_highest_threat() -> void:
 	var controller := _make_controller()
 	if controller == null:
 		return
 	var low: BattleUnitState = controller.player_units[0]
 	var high := _add_diagnostic_player(controller, low, 96)
-	var enemy := _add_diagnostic_enemy(controller, &"bandit_blade", 97)
-	var sewage_spit := load("res://resources/cards/monster_cards/sewage_spit.tres") as CardData
-	if high == null or enemy == null or sewage_spit == null:
-		_fail("legacy melee card-only-range fixture could not create units or load sewage spit")
-		return
+	var enemy := _add_diagnostic_enemy(controller, &"hungry_fish", 97)
 	low.is_deployed = true
 	enemy.set_hex_cell(Vector2i(1, 4), controller.map_data)
 	low.set_hex_cell(Vector2i(2, 4), controller.map_data)
 	high.set_hex_cell(Vector2i(4, 4), controller.map_data)
 	high.threat_level_modifier = 2
-	enemy.hand = [sewage_spit]
-	_prepare_direct_enemy_turn(controller, enemy)
-	if controller.can_basic_attack_target(enemy, high) or not controller.can_preview_card_targets(enemy, sewage_spit, [high]):
-		_fail("legacy melee card-only-range fixture did not establish basic-illegal and sewage-spit-legal targets")
+	var action := _first_move_action(controller, enemy, &"fish_spray")
+	if controller.can_basic_attack_target(enemy, high) or action == null or action.targets[0] != high:
+		_fail("spray did not aim at highest threat outside basic attack range")
 		return
 	var high_before := high.get_current_health()
 	var low_before := low.get_current_health()
-	var result: Dictionary = MeleeEnemyBehavior.new().choose_action({"controller": controller}, enemy)
+	var result := EnemyMoveExecutor.choose(controller, enemy, TacticalEnemyBehavior.new())
 	if not bool(result.get("action_started", false)) or high.get_current_health() >= high_before \
-			or low.get_current_health() != low_before or enemy.hand.has(sewage_spit):
-		_fail("legacy melee did not consume sewage spit to damage the farther high-threat card-only target")
+			or low.get_current_health() >= low_before or not enemy.hand.is_empty() or enemy.current_ap != 1:
+		_fail("spray must hit both units on the same line, spend 1 AP and need no hand")
 
 
 func _test_legacy_melee_attacks_shared_occupied_cell_target() -> void:

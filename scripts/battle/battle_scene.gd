@@ -2252,6 +2252,8 @@ func _play_choice_button_text(card: CardData, play_mode: int) -> String:
 				return "血铸王座  ·  支付 %d AP 和 %d 生命" % [controller.current_unit.current_ap, hp]
 			return "普通打出：%d AP" % cost
 		CardEnums.CardPlayMode.COMBO:
+			if RangerTalentRules.free_combo(controller.current_unit, card, play_mode):
+				return "千机百变  ·  0 AP，免连击条件"
 			return "连击打出：0 AP；%s" % card.get_special_condition_text(play_mode)
 		_:
 			return CardEnums.play_mode_label(play_mode)

@@ -647,6 +647,8 @@ func _advance_after_turn_end_action(unit: BattleUnitState) -> void:
 	if current_unit == unit:
 		turn_flow_state = TurnFlowState.IDLE
 	if phase == Phase.BATTLE and current_unit == unit:
+		if RangerTalentRules.begin_extra_turn(self, unit):
+			return
 		advance_turn()
 
 
@@ -834,7 +836,7 @@ func _build_card_play_context(user: BattleUnitState, card: CardData, targets: Ar
 
 	if not _card_source_is_valid(user, card, play_mode, write_log, strike_context):
 		return null
-	var ranger_universal_combo := _is_ranger_universal_combo(user, play_mode)
+	var ranger_universal_combo := _is_ranger_universal_combo(user, play_mode, card)
 	if not _card_supports_play_mode_for_user(user, card, play_mode):
 		if write_log:
 			_emit_log("%s 不能以%s方式打出。" % [card.card_name, CardEnums.play_mode_label(play_mode)])
@@ -949,7 +951,7 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 		return
 	if play_mode == CardEnums.CardPlayMode.COMBO and frame.user.is_ranger():
 		frame.user.ranger_state.combo_window_open = false
-		if ranger_universal_combo:
+		if ranger_universal_combo and not RangerTalentRules.free_combo(frame.user, frame.card, play_mode):
 			frame.user.ranger_state.universal_combo_ready = false
 			frame.user.ranger_state.universal_combo_expires_turn_serial = -1
 
@@ -1131,7 +1133,8 @@ func _finish_card_play_frame(frame: BattleCardFrame) -> void:
 	_notify_opponents_card_completed(frame.user, frame.card)
 	if frame.user.is_ranger():
 		frame.user.ranger_state.cards_played_this_turn += 1
-		gain_ranger_combo(frame.user, 1, {
+		var count := 2 if frame.card.has_combo and BattleTalentRules.has(frame.user, "chameleon") else 1
+		gain_ranger_combo(frame.user, count, {
 			"card": frame.card,
 			"play_mode": frame.context.play_mode,
 			"equipment_slot": frame.context.equipment_slot,
@@ -1539,7 +1542,7 @@ func can_play_card_with_mode(user: BattleUnitState, card: CardData, play_mode: i
 	if not card.can_play(context):
 		return false
 
-	if _is_ranger_universal_combo(user, play_mode):
+	if _is_ranger_universal_combo(user, play_mode, card):
 		return true
 	var condition_context := _build_special_play_condition_context(user, card, play_mode)
 	condition_context["equipment_slot"] = str(context.get("equipment_slot", ""))
@@ -1557,7 +1560,7 @@ func can_preview_card_targets(user: BattleUnitState, card: CardData, targets: Ar
 	condition_context.merge(extra_context, true)
 	condition_context["equipment_slot"] = card.resolve_equipment_slot({"controller": self, "user": user, "card": card, "equipment_slot": equipment_slot})
 	condition_context["targets"] = targets.duplicate()
-	if _is_ranger_universal_combo(user, play_mode):
+	if _is_ranger_universal_combo(user, play_mode, card):
 		return true
 	return card.can_pay_special_conditions(condition_context, play_mode)
 
@@ -1705,7 +1708,9 @@ func _card_supports_play_mode_for_user(user: BattleUnitState, card: CardData, pl
 	return card.supports_play_mode(play_mode) or (user.ranger_state.combo_window_open and user.ranger_state.universal_combo_ready)
 
 
-func _is_ranger_universal_combo(user: BattleUnitState, play_mode: int) -> bool:
+func _is_ranger_universal_combo(user: BattleUnitState, play_mode: int, card: CardData = null) -> bool:
+	if RangerTalentRules.free_combo(user, card, play_mode):
+		return true
 	return (
 		play_mode == CardEnums.CardPlayMode.COMBO
 		and user != null
@@ -2486,15 +2491,17 @@ func consume_ranger_stealth_for_attack(unit: BattleUnitState, override_multiplie
 	var frame := resolution_runner.current_action_frame
 	if frame != null and frame.ambush_multipliers.has(unit.unit_id):
 		return float(frame.ambush_multipliers[unit.unit_id])
+	var keep := BattleTalentRules.claim_turn(unit, "moon_favor")
 	if not unit.is_stealthed():
 		return 1.0
-	unit.leave_stealth()
+	if not keep:
+		unit.leave_stealth()
 	var multiplier := unit.modify_ranger_ambush_multiplier(1.5, context) if unit.is_ranger() else 1.5
 	if override_multiplier > 0.0:
 		multiplier = maxf(multiplier, override_multiplier)
 	if frame != null:
 		frame.ambush_multipliers[unit.unit_id] = multiplier
-	_emit_log("%s 主动破隐，本次完整攻击伤害 x%.1f。" % [unit.get_display_name(), multiplier])
+	_emit_log("%s %s，本次完整攻击伤害 x%.1f。" % [unit.get_display_name(), "月神眷顾保留潜行" if keep else "主动破隐", multiplier])
 	state_changed.emit()
 	return multiplier
 
