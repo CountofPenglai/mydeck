@@ -14,7 +14,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUTPUT)
 	await _capture_wellspring_recovery()
 	await _capture_continuous_target_picker()
-	await _capture_twin_detail_rulings()
+	await _capture_guidance_detail_rulings()
 	print("DRUID_EXPANSION_VISUAL: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)
 
@@ -52,8 +52,10 @@ func _capture_continuous_target_picker() -> void:
 			_check(false, "continuous-target fixture has a druid")
 			await _free_scene(scene)
 			continue
+		owner.hand.clear()
+		owner.draw_pile.clear()
 		owner.set_druid_transformed(true)
-		owner.gain_mana(2, {"controller": scene.controller})
+		owner.gain_temporary_mana(2, {"controller": scene.controller})
 		owner.draw_pile.append_array([CardData.new(), CardData.new()])
 		var card := _card_copy("druid_wellspring_return")
 		owner.hand.append(card)
@@ -72,7 +74,7 @@ func _capture_continuous_target_picker() -> void:
 		await _free_scene(scene)
 
 
-func _capture_twin_detail_rulings() -> void:
+func _capture_guidance_detail_rulings() -> void:
 	var encyclopedia := CardEncyclopedia.new()
 	encyclopedia.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(encyclopedia)
@@ -88,7 +90,7 @@ func _capture_twin_detail_rulings() -> void:
 			if scroll != null:
 				scroll.scroll_vertical = scroll.get_v_scroll_bar().max_value
 			await _capture("druid-whisper-upright-detail-%dx%d.png" % [dimensions.x, dimensions.y], dimensions)
-			_check(_fits(encyclopedia.detail_rules) and encyclopedia.detail_rules.text.contains("支付2 AP"), "Whisper upright detailed ruling is visible at %dx%d" % [dimensions.x, dimensions.y])
+			_check(_fits(encyclopedia.detail_rules) and encyclopedia.detail_rules.text.contains("双词条"), "Whisper upright detailed ruling is visible at %dx%d" % [dimensions.x, dimensions.y])
 		encyclopedia.show_card(whisper, true)
 		for dimensions in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 			await _set_viewport(dimensions)
@@ -97,7 +99,7 @@ func _capture_twin_detail_rulings() -> void:
 			if scroll != null:
 				scroll.scroll_vertical = scroll.get_v_scroll_bar().max_value
 			await _capture("druid-whisper-inverted-detail-%dx%d.png" % [dimensions.x, dimensions.y], dimensions)
-			_check(_fits(encyclopedia.detail_rules) and encyclopedia.detail_rules.text.contains("一次性响应"), "Whisper inverted detailed ruling is visible at %dx%d" % [dimensions.x, dimensions.y])
+			_check(_fits(encyclopedia.detail_rules) and encyclopedia.detail_rules.text.contains("只洗回一次"), "Whisper inverted detailed ruling is visible at %dx%d" % [dimensions.x, dimensions.y])
 	encyclopedia.queue_free()
 	await _frames(1)
 
@@ -106,6 +108,7 @@ func _new_battle_scene() -> BattleScene:
 	var scene := (load("res://scenes/battle_scene.tscn") as PackedScene).instantiate() as BattleScene
 	add_child(scene)
 	await _frames(3)
+	scene.controller.resolution_runner.timing.enabled = false
 	scene.controller.phase = BattleController.Phase.BATTLE
 	scene.controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	var owner := _active_druid(scene)

@@ -77,9 +77,6 @@ enum Guidance { NONE, DAWN, MOON }
 @export_enum("无", "晨光指引", "月影化形") var upright_guidance := 0
 @export_enum("无", "晨光指引", "月影化形") var inverted_guidance := 0
 @export var is_choice_one_card: bool = false
-@export var is_twin_spell: bool = false
-@export var twin_spell_face: int = -1
-@export var allow_twin_face_play: bool = false
 @export var upright_play_ignores_form: bool = false
 @export var upright_is_transformation: bool = false
 @export var inverted_is_transformation: bool = false
@@ -91,12 +88,6 @@ func guidance(context: Dictionary = {}) -> int:
 
 func has_guidance(kind: int) -> bool:
 	return kind != Guidance.NONE and (upright_guidance == kind or inverted_guidance == kind)
-
-
-func get_twin_spell_face() -> int:
-	if twin_spell_face >= 0:
-		return twin_spell_face
-	return CardEnums.DruidOrientation.INVERTED if is_twin_spell else -1
 
 
 func is_transformation_for_context(context: Dictionary = {}) -> bool:
@@ -603,6 +594,14 @@ func get_display_name_for_context(context: Dictionary = {}) -> String:
 
 
 func get_description_for_context(context: Dictionary = {}) -> String:
+	var user := context.get("user") as BattleUnitState
+	var body := _face_description(context)
+	if user != null and user.should_exile_card_after_play(self) and not body.contains("【临时】"):
+		return "【临时】" + body
+	return body
+
+
+func _face_description(context: Dictionary) -> String:
 	if _is_inverted_context(context):
 		if not inverted_card_text.strip_edges().is_empty():
 			return inverted_card_text

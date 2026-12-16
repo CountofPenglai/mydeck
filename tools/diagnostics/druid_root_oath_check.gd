@@ -46,9 +46,9 @@ func _test_upright_snapshots_and_refreshes_team_benefits() -> void:
 	var user_armor := user.get_armor_stacks()
 	var ally_armor := ally.get_armor_stacks()
 	_expect(controller.play_card(user, f.card as CardData, []), "upright root oath plays")
-	_expect(user.has_status("druid_root") and user.druid_transformed, "upright first roots and transforms its owner")
-	_expect(user.get_armor_stacks() == user_armor + 4 and ally.get_armor_stacks() == ally_armor + 4, "owner and existing rooted friendly each gain four armor")
-	_expect(user.has_status("druid_root_oath") and ally.has_status("druid_root_oath"), "rooted recipients hold the source-bound +2 weapon status")
+	_expect(user.has_status("druid_root") and not user.druid_transformed, "upright only roots its owner")
+	_expect(user.get_armor_stacks() == user_armor + 6 and ally.get_armor_stacks() == ally_armor + 6, "owner and existing rooted friendly each gain six armor")
+	_expect(user.has_status("druid_root_oath") and ally.has_status("druid_root_oath"), "rooted recipients hold the source-bound +3 weapon status")
 	var late_ally := _other_player_excluding(controller, [user, ally])
 	if late_ally != null:
 		late_ally.is_deployed = true
@@ -63,7 +63,7 @@ func _test_upright_snapshots_and_refreshes_team_benefits() -> void:
 	var before_refresh_armor := user.get_armor_stacks()
 	_expect(controller.play_card(user, duplicate, []), "duplicate upright oath plays")
 	var active_status := user.get_status("druid_root_oath") as DruidRootOathStatus
-	_expect(user.get_armor_stacks() == before_refresh_armor + 4 and active_status != null and active_status.stacks == 2, "same-name oath refreshes +2 rather than stacking while still granting armor")
+	_expect(user.get_armor_stacks() == before_refresh_armor + 6 and active_status != null and active_status.stacks == 3, "same-name oath refreshes +3 rather than stacking while still granting armor")
 
 
 # Deleting the source-relative lifecycle handling must fail both the actual
@@ -94,7 +94,7 @@ func _test_upright_source_turn_and_death_clear_team_status() -> void:
 	controller.apply_damage(null, user, 99, "root oath diagnostic rescued lethal", {"fixed_damage": true})
 	_expect(user.is_alive() and ally.has_status("druid_root_oath"), "rescue before death leaves source and its team status intact")
 	user.remove_status(rescue.status_id)
-	controller.apply_damage(null, user, 99, "root oath diagnostic lethal", {"fixed_damage": true})
+	controller.push_action_frame(BattleActionFrame.create(controller.apply_damage, [null, user, 99, "root oath diagnostic lethal", {"fixed_damage": true}], 0, "致命伤害"))
 	_expect(not ally.has_status("druid_root_oath"), "actual source death clears unexpired team benefit")
 
 
@@ -157,11 +157,8 @@ func _test_inverse_actual_object_weapon_damage_and_preview_nonconsumption() -> v
 		return
 	_expect(_object_weapon_damage(boosted) - _object_weapon_damage(baseline) == 4, "real object weapon hit receives exactly one incarnation base bonus")
 	var user := boosted.u as BattleUnitState
-	var charge := DruidElementChargeStatus.new()
-	charge.element = BattleSurfaceState.Element.EARTH
-	user.add_status(charge)
 	var profile := user.build_strike_profile_object("weapon", {"controller": boosted.c})
-	_expect(profile.primary_damage_bonus >= 4 and user.get_status("druid_element_charge") == charge and charge.stacks == 1, "weapon profile preview includes incarnation without consuming next-strike state")
+	_expect(profile.primary_damage_bonus >= 4, "weapon profile preview includes incarnation")
 
 
 # Both upright's granted status and inverse's enchant are weapon-only.  These
@@ -171,13 +168,13 @@ func _test_oath_weapon_profiles_exclude_unarmed_and_restore_on_equip() -> void:
 	_assert_unarmed_then_equipped_unit_delta(
 		DruidExpansionFixture.make("druid_root_oath", true),
 		_status_oath_fixture(),
-		2,
+		3,
 		"upright oath status"
 	)
 	_assert_unarmed_then_equipped_object_delta(
 		DruidExpansionFixture.make("druid_root_oath", true),
 		_status_oath_fixture(),
-		2,
+		3,
 		"upright oath status"
 	)
 	_assert_unarmed_then_equipped_unit_delta(

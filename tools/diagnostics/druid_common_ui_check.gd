@@ -60,6 +60,7 @@ func _check_pounce_input() -> void:
 	add_child(scene)
 	await get_tree().process_frame
 	var c := scene.controller
+	c.resolution_runner.timing.enabled = false
 	c.phase = BattleController.Phase.BATTLE
 	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	var u: BattleUnitState
@@ -82,6 +83,7 @@ func _check_pounce_input() -> void:
 	u.hand.assign([card])
 	_expect(c.can_play_card_with_mode(u, card, CardEnums.CardPlayMode.NORMAL), "pounce is selectable before target")
 	scene.pending_card = card
+	scene.pending_extra_context = {"pay_resonance":true}
 	scene.pending_equipment_slot = "weapon"
 	scene.input_mode = BattleScene.InputMode.CARD_TARGET
 	scene._handle_card_target(target.cell, target)
@@ -91,6 +93,7 @@ func _check_pounce_input() -> void:
 	scene._clear_input()
 	_expect(u.current_ap == 10 and u.get_available_mana() == 1, "cancel pounce preserves resources")
 	scene.pending_card = card
+	scene.pending_extra_context = {"pay_resonance":true}
 	scene.pending_equipment_slot = "weapon"
 	scene.input_mode = BattleScene.InputMode.CARD_TARGET
 	scene._handle_card_target(target.cell, target)
@@ -98,6 +101,7 @@ func _check_pounce_input() -> void:
 	_expect(u.cell == Vector2i(7, 5) and u.current_ap == 8 and u.get_available_mana() == 0, "second click executes pounce")
 	# Exercise the real hand/discard selector after returning to human form.
 	u.set_druid_transformed(false)
+	c.resolve_effect_queue()
 	var reserve := (load("res://resources/cards/druid_spirit_reserve.tres") as CardData).duplicate(true)
 	u.hand.assign([reserve, CardData.new()])
 	u.discard_pile.append(CardData.new())

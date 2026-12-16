@@ -16,11 +16,10 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 		user.move_hand_card_to_enchant(card, context)
 		return
 	user.add_status(ROOT_STATUS.new())
-	controller.request_druid_form_change(user, true, context)
 	for recipient in controller.druid_battle_rules.get_rooted_units(user):
 		if recipient.faction != user.faction:
 			continue
-		recipient.gain_armor(4, {
+		recipient.gain_armor(6, {
 			"controller": controller,
 			"source": user,
 			"source_card": card,

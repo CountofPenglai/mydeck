@@ -97,6 +97,14 @@ func on_battle_started(_owner: BattleUnitState, _root: EquipmentData, _component
 	pass
 
 
+func on_mana_card_entered(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _card: CardData, _context: Dictionary = {}) -> void:
+	pass
+
+
+func on_draw_phase_completed(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _cards: Array[CardData], _context: Dictionary = {}) -> void:
+	pass
+
+
 func on_card_drawn(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _card: CardData, _context: Dictionary = {}) -> void:
 	pass
 

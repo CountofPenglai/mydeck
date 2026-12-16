@@ -15,9 +15,8 @@ equip_category = 1
 passive_effects = Array[Resource]([SubResource("Effect")])
 trigger_effects = Array[Resource]([SubResource("Effect")])
 item_name = "巨熊"
-description = "装备者每回合首次完成武器打击时，获得等于当前护甲层数的伤害加值；打击后获得等于当前手牌数的护甲。"
+description = "你的回合内，第一次武器打击获得等于你当前护甲的伤害加值，最高+4。"
 icon = ExtResource("3")
-
 [resource]
 script = ExtResource("1")
 strike_motion = 1
@@ -29,5 +28,5 @@ allowed_classes = PackedInt32Array(4)
 passive_effects = Array[Resource]([SubResource("Effect")])
 trigger_effects = Array[Resource]([SubResource("Effect")])
 item_name = "蛮力魔杖 / 巨熊"
-description = "装备者每回合首次对距离 1 的目标完成武器打击时，获得等于自身力量的伤害加值。"
+description = "你的回合内，首次将牌置入法力区后，获得2点护甲。"
 icon = ExtResource("3")

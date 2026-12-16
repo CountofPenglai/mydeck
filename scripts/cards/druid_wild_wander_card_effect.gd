@@ -1,16 +1,17 @@
 extends CardEffect
 class_name DruidWildWanderCardEffect
 
-
 @export_range(1, 12, 1) var movement_range := 7
 
 
-func grants_elemental_surface_protection(_owner: BattleUnitState) -> bool:
-	return true
+class SurfaceImmunity extends StatusEffect:
+	func _init() -> void:
+		status_id = "surface_immunity"
+		display_name = "地表免疫"
+		trigger_priorities["on_turn_end"] = BattleEffectPriority.SURFACE - 1
 
-
-func grants_druid_extra_earth(_owner: BattleUnitState) -> bool:
-	return true
+	func on_turn_end(_unit: BattleUnitState, _context: Dictionary = {}) -> void:
+		stacks = 0
 
 
 func provides_area_target_cells() -> bool:
@@ -19,57 +20,57 @@ func provides_area_target_cells() -> bool:
 
 func get_area_target_cells(context: Dictionary = {}) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	var controller := context.get("controller") as BattleController
-	var user := context.get("user") as BattleUnitState
-	if controller == null or user == null:
+	var c := context.get("controller") as BattleController
+	var u := context.get("user") as BattleUnitState
+	if c == null or u == null:
 		return result
-	for cell in controller.map_data.get_all_cells():
-		if _is_valid_landing(controller, user, cell):
-			result.append(cell)
+	if _inverse(context):
+		for cell in BattleHexGrid.neighbors(u.cell):
+			if c.map_data.is_valid_cell(cell):
+				result.append(cell)
+	else:
+		for cell in c.map_data.get_cells_in_range(u.cell, movement_range):
+			if _is_valid_landing(c, u, cell):
+				result.append(cell)
 	return result
 
 
-func are_targets_valid(context: Dictionary = {}, targets: Array = [], write_log: bool = true) -> bool:
-	var controller := context.get("controller") as BattleController
+func _inverse(context: Dictionary) -> bool:
 	var user := context.get("user") as BattleUnitState
-	var valid := controller != null and user != null and targets.size() == 1 and targets[0] is Vector2i \
-		and _is_valid_landing(controller, user, targets[0] as Vector2i)
-	if not valid and write_log and controller != null:
-		controller._emit_log("随风入野需要选择范围 %d 内未被占据的元素地表空格。" % movement_range)
-	return valid
+	var face := int(context.get("druid_orientation", int(user != null and user.is_druid_transformed())))
+	return face == CardEnums.DruidOrientation.INVERTED
+
+
+func are_targets_valid(context: Dictionary = {}, targets: Array = [], _log := true) -> bool:
+	return targets.size() == 1 and targets[0] is Vector2i and get_area_target_cells(context).has(targets[0])
+
+
+func preview_affected_cells(context: Dictionary, cell: Vector2i) -> Array[Vector2i]:
+	if not _inverse(context):
+		return []
+	var u: BattleUnitState = context.user
+	var direction := BattleHexGrid.direction_index(u.cell, cell)
+	var wide := bool(context.get("druid_resonance_paid", context.get("pay_resonance", false)))
+	return BattleHexLines.cells(context.controller.map_data, u.cell, direction, 4, 3 if wide else 1)
 
 
 func play(context: Dictionary = {}, targets: Array = []) -> void:
-	var controller := context.get("controller") as BattleController
-	var user := context.get("user") as BattleUnitState
-	var card := context.get("card") as CardData
-	if controller == null or user == null or card == null or targets.size() != 1 or not (targets[0] is Vector2i):
+	if not are_targets_valid(context, targets):
 		return
-	var landing := targets[0] as Vector2i
-	if not _is_valid_landing(controller, user, landing):
+	var c: BattleController = context.controller
+	var u: BattleUnitState = context.user
+	if not _inverse(context):
+		u.remove_status("surface_immunity")
+		u.add_status(SurfaceImmunity.new())
+		c.apply_transfer_to_cell(u, targets[0], "随风入野")
 		return
-	controller.mark_played_card_to_mana(context)
-	var card_context := context.get("card_context") as CardPlayContext
-	if not user.move_hand_card_to_mana(card, {
-		"controller": controller,
-		"reason": "druid_wild_wander",
-		"source": user,
-		"source_card": card,
-		"card_context": card_context,
-	}):
-		return
-	if card_context != null:
-		card_context.extra["druid_mana_entry_committed"] = true
-	controller.resolution_runner.enqueue_after_current_effect_queue(
-		Callable(self, "_resolve_teleport"),
-		[controller, user, landing],
-		"随风入野：转移"
-	)
-
-
-func _resolve_teleport(controller: BattleController, user: BattleUnitState, landing: Vector2i) -> void:
-	if _is_valid_landing(controller, user, landing):
-		controller.apply_transfer_to_cell(user, landing, "随风入野")
+	var area := preview_affected_cells(context, targets[0])
+	var base := 12 if context.get("druid_resonance_paid", false) else 8
+	for enemy in BattleHexLines.opponents(c, u, area):
+		var bonus := 4 if c.surface_state.get_element(enemy.cell) != BattleSurfaceState.Element.NONE else 0
+		DruidSpellDamage.deal(c, u, enemy, context.card, base + bonus, "万物为途")
+	for cell in area:
+		c.surface_state.clear_elements(cell)
 
 
 func _is_valid_landing(controller: BattleController, user: BattleUnitState, cell: Vector2i) -> bool:

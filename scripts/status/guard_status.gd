@@ -13,7 +13,10 @@ func _init() -> void:
 static func receiver(c: BattleController, attacker: BattleUnitState, target: BattleUnitState, preview := false) -> BattleUnitState:
 	if attacker.faction == target.faction or not target.is_alive():
 		return target
-	var order := c.turn_order if not c.turn_order.is_empty() else c.units
+	var order := c.turn_order.duplicate() if not c.turn_order.is_empty() else c.units.duplicate()
+	for unit in c.units:
+		if unit is DruidGuardian and not order.has(unit):
+			order.append(unit)
 	for ally in order:
 		if ally == target or ally.faction != target.faction or not ally.is_deployed or not ally.is_alive():
 			continue

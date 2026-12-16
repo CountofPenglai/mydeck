@@ -100,6 +100,7 @@ const PATHS := {
 	CardIds.DRUID_WELLSPRING_RETURN: "res://resources/cards/druid_wellspring_return.tres",
 	CardIds.DRUID_WILD_POUNCE: "res://resources/cards/druid_wild_pounce.tres",
 	CardIds.DRUID_WILD_SHAPE: "res://resources/cards/druid_wild_shape.tres",
+	CardIds.DRUID_STONE_COAT: "res://resources/cards/druid_stone_coat.tres",
 	CardIds.DRUID_WILD_WANDER: "res://resources/cards/druid_wild_wander.tres",
 	CardIds.GATHER_MOMENTUM_WHIRLWIND: "res://resources/cards/gather_momentum_whirlwind.tres",
 	CardIds.HIDDEN_BLADE_AGAIN: "res://resources/cards/hidden_blade_again.tres",

@@ -1,172 +1,110 @@
 extends Node
 
-
-var _exit_code: int = 0
-
-class SurfaceProtectionEffect extends CardEffect:
-	func grants_elemental_surface_protection(_owner: BattleUnitState) -> bool:
-		return true
+var _exit_code := 0
 
 
 func _ready() -> void:
-	_test_earth_grants_three_armor()
-	_test_fire_burns_twice_for_two()
-	_test_water_adds_one_ap_to_next_move()
-	_test_air_moves_away_once()
-	_test_extra_earth_is_independent()
-	_test_dual_weapon_strike_resolves_element_once()
-	_test_explicit_extra_earth_propagates_through_strike()
-	_test_protection_keeps_positive_blaze_and_blocks_negative_surface_modifiers()
-	_test_surface_entry_protection_does_not_block_direct_damage()
-	print("DRUID_ELEMENT_RULES: completed")
+	_coat()
+	_awaken()
+	_recheck_after_push()
+	_pact()
+	_invocation()
+	_no_attachment()
+	print("DRUID_ELEMENT_RULES: ", _exit_code)
 	get_tree().quit(_exit_code)
 
 
-# Catches an element resolver that omits Earth or gives the old two-armor value.
-func _test_earth_grants_three_armor() -> void:
-	var f := DruidExpansionFixture.make("druid_wild_shape", false)
-	_expect(not f.is_empty(), "element fixture is available")
-	if f.is_empty():
-		return
-	var rules := DruidElementRules.new()
-	rules.setup(f.c as BattleController)
-	var before: int = (f.u as BattleUnitState).get_armor_stacks()
-	rules.resolve_after_strike(f.u as BattleUnitState, f.enemy as BattleUnitState, {
-		"druid_element": BattleSurfaceState.Element.EARTH,
-	})
-	_expect((f.u as BattleUnitState).get_armor_stacks() == before + 3, "earth grants three armor")
+func _coat() -> void:
+	var f := DruidExpansionFixture.make("druid_stone_coat", false)
+	var u: BattleUnitState = f.u
+	_expect(f.c.play_card(u, f.card, [u]), "coat")
+	_expect(u.get_armor_stacks() == 2 and f.c.surface_state.get_element(u.cell) == BattleSurfaceState.Element.EARTH, "earth then two armor")
+	var hits := []
+	for earth in [false, true]:
+		f = DruidExpansionFixture.make("druid_stone_coat", true)
+		u = f.u
+		if earth:
+			f.c.surface_state.set_base_element(u.cell, BattleSurfaceState.Element.EARTH)
+		var before: int = f.enemy.get_current_health()
+		_expect(f.c.play_card(u, f.card, [f.enemy]), "rock claw")
+		hits.append(before - f.enemy.get_current_health())
+		_expect(u.get_armor_stacks() == (3 if earth else 0), "same snapshot for armor")
+	_expect(hits[1] - hits[0] == 3, "same snapshot for damage")
 
 
-func _test_fire_burns_twice_for_two() -> void:
-	var f := DruidExpansionFixture.make("druid_wild_shape", false)
-	if f.is_empty(): return
-	var target := f.enemy as BattleUnitState
-	var rules := DruidElementRules.new()
-	rules.setup(f.c as BattleController)
-	rules.resolve_after_strike(f.u as BattleUnitState, target, {"druid_element": BattleSurfaceState.Element.FIRE})
-	var burn := target.get_status("ranger_burn") as RangerBurnStatus
-	_expect(burn != null and burn.damage_per_turn == 2 and burn.remaining_turns == 2, "fire applies two turns of two burn")
-	if burn == null: return
-	var health := target.get_current_health()
-	burn.on_turn_start(target, {"controller": f.c})
-	burn.on_turn_start(target, {"controller": f.c})
-	_expect(target.get_current_health() == health - 4 and burn.stacks == 0, "fire burn deals two damage on each of two starts")
+func _awaken() -> void:
+	var f := DruidExpansionFixture.make("druid_element_invocation", true)
+	var u: BattleUnitState = f.u
+	var c: BattleController = f.c
+	var enemy: BattleUnitState = f.enemy
+	var before := enemy.get_current_health()
+	u.gain_temporary_mana(2)
+	c.surface_state.set_base_element(u.cell, BattleSurfaceState.Element.WATER)
+	c.surface_state.set_base_element(enemy.cell, BattleSurfaceState.Element.EARTH)
+	var ctx := {"selected_cell":u.cell, "pay_resonance":true}
+	_expect(not c.play_card(u, f.card, [u.cell], ctx) and u.get_available_mana() == 2 and u.current_ap == 10, "distinct centers required before payment")
+	_expect(c.play_card(u, f.card, [enemy.cell], ctx), "awaken twice")
+	_expect(before - enemy.get_current_health() >= mini(16, before), "overlap hits twice")
+	_expect(u.get_available_mana() == 0 and u.current_ap == 8, "single play")
+	_expect(c.surface_state.get_element(u.cell) == BattleSurfaceState.Element.WATER and c.surface_state.get_element(enemy.cell) == BattleSurfaceState.Element.EARTH, "no spreading or removal")
 
 
-func _test_water_adds_one_ap_to_next_move() -> void:
-	var f := DruidExpansionFixture.make("druid_wild_shape", false)
-	if f.is_empty(): return
-	var target := f.enemy as BattleUnitState
-	var rules := DruidElementRules.new()
-	rules.setup(f.c as BattleController)
-	var before := target.get_move_ap_cost(1, (f.c as BattleController).config)
-	rules.resolve_after_strike(f.u as BattleUnitState, target, {"druid_element": BattleSurfaceState.Element.WATER})
-	_expect(target.get_move_ap_cost(1, (f.c as BattleController).config) == before + 1, "water adds one AP to next voluntary move")
-	target.notify_move_ap_cost_paid({})
-	_expect(target.get_move_ap_cost(1, (f.c as BattleController).config) == before, "water surcharge is consumed after payment")
+func _recheck_after_push() -> void:
+	for first in [BattleSurfaceState.Element.STEAM, BattleSurfaceState.Element.POISON_BOG]:
+		var f := DruidExpansionFixture.make("druid_element_invocation", true)
+		var c: BattleController = f.c
+		var u: BattleUnitState = f.u
+		var enemy: BattleUnitState = f.enemy
+		var old := enemy.cell
+		var before := enemy.get_current_health()
+		u.gain_temporary_mana(2)
+		c.surface_state.create_advanced_surface(old, first, 1)
+		c.surface_state.create_advanced_surface(u.cell, first, 1)
+		var ctx := {"selected_cell":old, "pay_resonance":true}
+		_expect(c.play_card(u, f.card, [u.cell], ctx), "two centers of same element")
+		if first == BattleSurfaceState.Element.STEAM:
+			_expect(u.cell_distance_to(enemy) == 2 and before - enemy.get_current_health() < 12, "steam pushes out of second area")
+		else:
+			_expect(before - enemy.get_current_health() >= mini(16, before), "bog without creation adds two twice")
 
 
-func _test_air_moves_away_once() -> void:
-	var f := DruidExpansionFixture.make("druid_wild_shape", false)
-	if f.is_empty(): return
-	var c := f.c as BattleController
-	var unit := f.u as BattleUnitState
-	var target := f.enemy as BattleUnitState
-	var before := c.map_data.get_distance(unit.cell, target.cell)
-	var rules := DruidElementRules.new()
-	rules.setup(c)
-	rules.resolve_after_strike(unit, target, {"druid_element": BattleSurfaceState.Element.AIR})
-	_expect(c.map_data.get_distance(unit.cell, target.cell) == before + 1, "air pushes target one cell away")
+func _pact() -> void:
+	var f := DruidExpansionFixture.make("druid_spirit_pact", false)
+	var u: BattleUnitState = f.u
+	u.gain_temporary_mana(2)
+	u.draw_pile.append(CardData.new())
+	u.draw_pile.append(CardData.new())
+	var before: int = f.enemy.get_current_health()
+	_expect(f.c.play_card(u, f.card, [u], {"pay_resonance":true}), "resonance without choosing options")
+	_expect(u.hand.size() == 2 and u.get_armor_stacks() == 6 and f.enemy.get_current_health() < before, "all three")
 
 
-func _test_extra_earth_is_independent() -> void:
-	var f := DruidExpansionFixture.make("druid_wild_shape", false)
-	if f.is_empty(): return
-	var unit := f.u as BattleUnitState
-	var before := unit.get_armor_stacks()
-	var rules := DruidElementRules.new()
-	rules.setup(f.c as BattleController)
-	rules.resolve_after_strike(unit, f.enemy as BattleUnitState, {"druid_element": BattleSurfaceState.Element.EARTH, "druid_extra_earth": true})
-	_expect(unit.get_armor_stacks() == before + 6, "extra earth grants a second three armor once")
+func _invocation() -> void:
+	var f := DruidExpansionFixture.make("druid_element_invocation", false)
+	var c: BattleController = f.c
+	var u: BattleUnitState = f.u
+	u.gain_temporary_mana(1)
+	var enemy: BattleUnitState = f.enemy
+	var before := enemy.get_current_health()
+	var ctx := {"pay_resonance":true, "surface_cells":[u.cell, enemy.cell], "selected_element":BattleSurfaceState.Element.WATER}
+	_expect(c.play_card(u, f.card, [enemy], ctx), "land and strike")
+	_expect(c.surface_state.get_element(u.cell) == 2 and c.surface_state.get_element(enemy.cell) == 2, "both cells")
+	_expect(enemy.get_current_health() < before and u.get_available_mana() == 0, "independent target")
 
 
-func _test_dual_weapon_strike_resolves_element_once() -> void:
-	var f := DruidExpansionFixture.make("druid_wild_shape", false)
-	if f.is_empty(): return
-	var c := f.c as BattleController
-	var unit := f.u as BattleUnitState
-	unit.character_state.weapon_equipment = load("res://resources/items/iron_rock_pair.tres") as EquipmentData
-	unit.character_state.weapon_face = 0
-	unit.equipment_runtime_states.clear()
-	var before := unit.get_armor_stacks()
-	c.perform_strike_with_options(unit, f.enemy as BattleUnitState, null, 0, 1.0, "dual earth", "weapon", {"druid_element": BattleSurfaceState.Element.EARTH})
-	_expect(unit.get_armor_stacks() == before + 3, "dual weapon strike resolves earth once across both damage segments")
+func _no_attachment() -> void:
+	for element in BattleSurfaceState.BASE_ELEMENTS:
+		var f := DruidExpansionFixture.make("druid_stone_coat", true)
+		var c: BattleController = f.c
+		var u: BattleUnitState = f.u
+		var enemy: BattleUnitState = f.enemy
+		var cell := enemy.cell
+		c.surface_state.set_base_element(u.cell, element)
+		c.perform_strike(u, enemy, null, "普通打击")
+		_expect(u.get_armor_stacks() == 0 and not enemy.has_status("ranger_burn") and not enemy.has_status("ranger_move_surcharge") and enemy.cell == cell, "no elemental weapon effect")
 
 
-func _test_explicit_extra_earth_propagates_through_strike() -> void:
-	var f := DruidExpansionFixture.make("druid_wild_shape", false)
-	if f.is_empty(): return
-	var c := f.c as BattleController
-	var unit := f.u as BattleUnitState
-	var before := unit.get_armor_stacks()
-	c.perform_strike_with_options(unit, f.enemy as BattleUnitState, null, 0, 1.0, "explicit extra earth", "weapon", {
-		"druid_element": BattleSurfaceState.Element.EARTH,
-		"druid_extra_earth": true,
-	})
-	_expect(unit.get_armor_stacks() == before + 6, "explicit extra earth survives strike context snapshot")
-
-
-func _test_protection_keeps_positive_blaze_and_blocks_negative_surface_modifiers() -> void:
-	var f := DruidExpansionFixture.make("druid_wild_shape", false)
-	if f.is_empty(): return
-	var c := f.c as BattleController
-	var unit := f.u as BattleUnitState
-	var wander := CardData.new()
-	wander.effect = SurfaceProtectionEffect.new()
-	unit.mana_zone.append(wander)
-	c.surface_state.create_advanced_surface(unit.cell, BattleSurfaceState.Element.POISON_BOG, 1)
-	c.surface_state.create_advanced_surface(unit.cell, BattleSurfaceState.Element.BLAZE, 1)
-	_expect(c.get_surface_damage_bonus(unit) == 2, "protection blocks poison penalty but keeps blaze bonus")
-	c.surface_state.create_advanced_surface(unit.cell, BattleSurfaceState.Element.ICE, 1)
-	c.surface_state.create_advanced_surface(unit.cell, BattleSurfaceState.Element.STEAM, 1)
-	_expect(c.get_surface_damage_reduction(unit, {"damage_context": _ranged_damage_context(c, unit)}) == 1, "protection skips ice penalty but keeps steam bonus")
-
-
-func _ranged_damage_context(controller: BattleController, unit: BattleUnitState) -> DamageContext:
-	var context := DamageContext.create(controller, null, unit, 1, "diagnostic")
-	context.metadata["range_type"] = EquipmentData.WeaponRangeType.RANGED
-	return context
-
-
-func _test_surface_entry_protection_does_not_block_direct_damage() -> void:
-	var protected_fixture := DruidExpansionFixture.make("druid_wild_shape", false)
-	var ordinary_fixture := DruidExpansionFixture.make("druid_wild_shape", false)
-	if protected_fixture.is_empty() or ordinary_fixture.is_empty(): return
-	var protected_controller := protected_fixture.c as BattleController
-	var protected_unit := protected_fixture.u as BattleUnitState
-	var ordinary_controller := ordinary_fixture.c as BattleController
-	var ordinary_unit := ordinary_fixture.u as BattleUnitState
-	var wander := CardData.new()
-	wander.effect = SurfaceProtectionEffect.new()
-	protected_unit.mana_zone.append(wander)
-	var next := Vector2i(3, 4)
-	protected_controller.surface_state.create_advanced_surface(next, BattleSurfaceState.Element.LAVA, 1)
-	ordinary_controller.surface_state.create_advanced_surface(next, BattleSurfaceState.Element.LAVA, 1)
-	var protected_before := protected_unit.get_current_health()
-	var ordinary_before := ordinary_unit.get_current_health()
-	protected_controller.process_surface_entry(protected_unit, next)
-	ordinary_controller.process_surface_entry(ordinary_unit, next)
-	_expect(protected_unit.get_current_health() == protected_before, "protection blocks lava surface entry damage")
-	_expect(ordinary_unit.get_current_health() == ordinary_before - 3, "ordinary unit takes lava surface entry damage")
-	protected_controller.surface_state.create_advanced_surface(next, BattleSurfaceState.Element.ICE, 1)
-	_expect(not protected_controller.process_surface_entry(protected_unit, next), "protection ignores ice stopping entry")
-	protected_before = protected_unit.get_current_health()
-	protected_controller.apply_damage(null, protected_unit, 2, "direct fixed", {"environmental": true, "fixed_damage": true})
-	_expect(protected_unit.get_current_health() == protected_before - 2, "protection does not block direct environmental fixed damage")
-
-
-func _expect(condition: bool, message: String) -> void:
-	if condition:
-		return
-	_exit_code = 1
-	push_error("DRUID_ELEMENT_RULES FAILURE: %s" % message)
+func _expect(ok: bool, message: String) -> void:
+	if not ok:
+		push_error(message)
+		_exit_code = 1

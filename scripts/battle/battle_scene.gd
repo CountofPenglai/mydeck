@@ -15,6 +15,7 @@ enum InputMode {
 	CURSE_TARGET,
 	CURSE_CELL,
 	CONSUMABLE_CELL,
+	EQUIPMENT_CELL,
 }
 
 @export var scenario: BattleScenario
@@ -24,6 +25,7 @@ var effect_player: BattleEffectPlayer
 var controller := BattleController.new()
 var selected_deploy_unit: BattleUnitState
 var input_mode: int = InputMode.NONE
+var pending_equipment_choices := {}
 var pending_consumable_slot := -1
 var pending_card: CardData
 var pending_play_mode: int = CardEnums.CardPlayMode.NORMAL
@@ -363,6 +365,11 @@ func handle_map_click(position: Vector2) -> void:
 	if controller.current_unit == null or controller.current_unit.faction != BattleUnitState.Faction.PLAYER:
 		return
 	match input_mode:
+		InputMode.EQUIPMENT_CELL:
+			if pending_equipment_choices.has(cell):
+				var action: Dictionary = pending_equipment_choices[cell]
+				if controller.activate_equipment_action(controller.current_unit, action.effect, action.action_id):
+					_clear_input()
 		InputMode.BASIC_ATTACK_TARGET:
 			_handle_basic_attack_target(clicked_unit, clicked_object)
 		InputMode.CARD_TARGET:
@@ -394,6 +401,7 @@ func get_map_preview_context() -> Dictionary:
 		"pending_extra_context": pending_extra_context.duplicate(),
 		"pending_unit_target": pending_unit_target,
 		"pending_target_type": _get_pending_card_target_type(),
+		"equipment_cells":pending_equipment_choices.keys(),
 	}
 
 
@@ -435,6 +443,23 @@ func _handle_card_target(
 	play_context["play_mode"] = pending_play_mode
 	if bool(play_context.get("preplay_cell_pending", false)):
 		play_context.erase("preplay_cell_pending")
+		if pending_card.effect is DruidElementInvocationCardEffect:
+			var ctx := _build_card_choice_context(pending_card, pending_play_mode, play_context)
+			if not pending_card.effect.get_area_target_cells(ctx).has(cell):
+				return
+			if not play_context.has("selected_cell"):
+				pending_extra_context["selected_cell"] = cell
+				_append_log("再选择另一格元素地表。" if int(ctx.druid_orientation) == 1 else "选择第2格，或再次点击第1格只铺设1格。")
+				_refresh()
+				return
+			if int(ctx.druid_orientation) == 0:
+				play_context["surface_cells"] = [ctx.selected_cell] if cell == ctx.selected_cell else [ctx.selected_cell, cell]
+				if pending_card.effect.requires_weapon_choice(ctx):
+					_continue_card_with_extra_context(pending_card, pending_play_mode, play_context)
+					return
+			if controller.play_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode):
+				_clear_input()
+			return
 		play_context["selected_cell"] = cell
 		if pending_card.effect is RangerWaitingPreyCardEffect:
 			var first_context := play_context.duplicate()
@@ -609,7 +634,15 @@ func _select_deploy_unit(unit: BattleUnitState) -> void:
 func _on_equipment_action_pressed(unit: BattleUnitState, effect: EquipmentEffect, action_id: String = "default") -> void:
 	if _actions_locked():
 		return
-	controller.activate_equipment_action(unit, effect, action_id)
+	_clear_input()
+	for action in unit.get_equipment_actions({"controller":controller}):
+		if action.effect == effect and action.has("destination") and action.enabled:
+			pending_equipment_choices[action.destination] = action
+	if not pending_equipment_choices.is_empty():
+		input_mode = InputMode.EQUIPMENT_CELL
+		_append_log("选择高亮的目标格。")
+	else:
+		controller.activate_equipment_action(unit, effect, action_id)
 	_refresh()
 
 
@@ -695,16 +728,11 @@ func _select_card(card: CardData) -> void:
 
 	_clear_input()
 	var play_modes := _available_hand_play_modes(card)
-	if play_modes.is_empty() and controller.can_use_druid_twin_spell_entry(controller.current_unit, card):
-		if controller.use_druid_twin_spell_entry(controller.current_unit, card):
-			_append_log("双生入区：%s（免费检索相反牌面）" % card.card_name)
-			_refresh()
-			return
 	if play_modes.is_empty():
 		_append_log("%s 当前无法打出。" % card.card_name)
 		return
 	var life_payment := BattleTalentRules.has(controller.current_unit, "blood_throne") and controller.get_card_ap_cost(controller.current_unit, card) > controller.current_unit.current_ap
-	if play_modes.size() > 1 or life_payment or controller.can_use_druid_twin_spell_entry(controller.current_unit, card):
+	if play_modes.size() > 1 or life_payment:
 		_show_play_choice(card, play_modes)
 		return
 
@@ -784,6 +812,7 @@ func _on_consumable_pressed(unit: BattleUnitState, slot: int) -> void:
 
 
 func _clear_input() -> void:
+	pending_equipment_choices.clear()
 	input_mode = InputMode.NONE
 	pending_consumable_slot = -1
 	_movement_action_unit = null
@@ -1844,7 +1873,7 @@ func _continue_card_with_extra_context(card: CardData, play_mode: int, extra_con
 		pending_extra_context["preplay_cell_pending"] = true
 		pending_equipment_slot = str(choice_context.get("equipment_slot", ""))
 		input_mode = InputMode.CARD_TARGET
-		_append_log("请先选择绊索的第一端点。" if card.effect is RangerWaitingPreyCardEffect else "请先选择要施加元素的格子。")
+		_append_log("请先选择绊索的第一端点。" if card.effect is RangerWaitingPreyCardEffect else "请先选择第1个地格。")
 		if card.effect is RangerWaitingPreyCardEffect and controller.get_active_trap_count(controller.current_unit) >= controller.get_trap_limit(controller.current_unit):
 			_append_log("超限：放置后爆炸")
 		_refresh()
@@ -2283,12 +2312,6 @@ func _show_play_choice(card: CardData, play_modes: Array[int]) -> void:
 		button.text = _play_choice_button_text(card, play_mode)
 		button.pressed.connect(_on_play_choice_pressed.bind(play_mode))
 		_play_choice_list.add_child(button)
-	if controller.can_use_druid_twin_spell_entry(controller.current_unit, card):
-		var twin_entry := Button.new()
-		twin_entry.text = "双生入区：免费"
-		twin_entry.pressed.connect(_on_twin_entry_choice_pressed)
-		_play_choice_list.add_child(twin_entry)
-
 	_play_choice_popup.popup_centered()
 
 
@@ -2317,17 +2340,6 @@ func _on_play_choice_pressed(play_mode: int) -> void:
 	_play_choice_popup.hide()
 	if card != null:
 		_select_card_with_mode(card, play_mode)
-
-
-func _on_twin_entry_choice_pressed() -> void:
-	if _actions_locked():
-		return
-	var card := _play_choice_card
-	_play_choice_card = null
-	_play_choice_popup.hide()
-	if card != null and controller.use_druid_twin_spell_entry(controller.current_unit, card):
-		_append_log("双生入区：%s（免费检索相反牌面）" % card.card_name)
-		_refresh()
 
 
 func _show_card_choice(card: CardData, play_mode: int, extra_context: Dictionary = {}) -> void:
@@ -2489,9 +2501,6 @@ func _on_zone_card_picker_submitted(selected: Array[CardData]) -> void:
 
 func _on_zone_card_picker_cancelled() -> void:
 	if controller != null:
-		var choice = controller.resolution_runner.get_pending_hand_card_choice()
-		if choice != null and not bool(choice.cancel_submits_empty):
-			controller.cancel_druid_twin_spell_entry(choice.source_card)
 		controller.resolution_runner.cancel_pending_hand_card_choice()
 		_refresh()
 
@@ -2500,10 +2509,7 @@ func _on_zone_card_picker_zone_browsed(zone: String) -> void:
 	if zone == "draw" and controller != null:
 		var choice = controller.resolution_runner.get_pending_hand_card_choice()
 		if choice != null:
-			if choice.has_meta("guidance_search"):
-				DruidGuidance.mark_viewed(choice)
-			elif controller.druid_twin_spell_deck_viewed.has(choice.source_card):
-				controller.mark_druid_twin_spell_deck_viewed(choice.source_card)
+			DruidGuidance.mark_viewed(choice)
 
 
 func _on_hand_card_choice_popup_hidden() -> void:

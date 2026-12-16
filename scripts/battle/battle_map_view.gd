@@ -269,12 +269,29 @@ func _draw_map_space(warnings: Array[Dictionary]) -> void:
 	_draw_ground_effects()
 	_draw_air_effects()
 	_draw_element_markers()
+	_draw_firefly_projections()
 	_draw_static_zones()
 	_draw_template_structures()
 	_draw_enemy_area_warnings(warnings)
 	_draw_target_preview()
 	_draw_units()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_firefly_projections() -> void:
+	for unit in controller.player_units:
+		if not unit.is_druid() or not unit.is_alive():
+			continue
+		var runtime := unit.get_equipment_runtime_state(unit.character_state.weapon_equipment, false)
+		if runtime == null:
+			continue
+		var points := DruidFirefly.positions(runtime)
+		for index in points.size():
+			var center := controller.map_data.cell_to_map(points[index])
+			var color := Color("f5e394")
+			draw_arc(center, 19, 0, TAU, 28, color, 2.0)
+			for i in range(index + 1):
+				draw_circle(center + Vector2(7 * i - 3.5 * index, -14), 3.5, color)
 
 
 func _draw_full_bleed_background() -> void:
@@ -361,6 +378,9 @@ func _draw_target_preview() -> void:
 			_draw_card_landing_preview(preview)
 		BattleScene.InputMode.CONSUMABLE_CELL:
 			_draw_consumable_preview()
+		BattleScene.InputMode.EQUIPMENT_CELL:
+			for point in preview.equipment_cells:
+				_draw_hex_cell(point, LEGAL_FILL, LEGAL_STROKE)
 
 
 func _draw_consumable_preview() -> void:
@@ -704,6 +724,8 @@ func _build_effect_preview_context(unit: BattleUnitState, card: CardData, equipm
 	context["card"] = card
 	context["equipment_slot"] = equipment_slot
 	context["play_mode"] = play_mode
+	if not context.has("druid_orientation"):
+		context["druid_orientation"] = unit.get_druid_card_orientation(card)
 	return context
 
 

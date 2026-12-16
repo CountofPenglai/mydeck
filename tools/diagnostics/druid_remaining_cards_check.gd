@@ -45,8 +45,8 @@ func _test_canopy_cycle(controller: BattleController, druid: BattleUnitState) ->
 	var selected: Array[CardData] = [fodder]
 	if not controller.resolution_runner.submit_hand_card_choice(selected):
 		_fail("DRUID_REMAINING: canopy upright selection failed")
-	elif not druid.druid_transformed or not druid.mana_zone.has(fodder):
-		_fail("DRUID_REMAINING: canopy upright did not move selected card and transform")
+	elif druid.druid_transformed or not druid.mana_zone.has(fodder):
+		_fail("DRUID_REMAINING: canopy upright did not move selected card or changed form")
 
 	_reset_druid(druid, true)
 	card = template.duplicate() as CardData
@@ -57,8 +57,8 @@ func _test_canopy_cycle(controller: BattleController, druid: BattleUnitState) ->
 	if not controller.play_card(druid, card, [druid]):
 		_fail("DRUID_REMAINING: canopy inverted play failed")
 		return
-	if druid.get_armor_stacks() != 5 or not druid.mana_zone.has(card):
-		_fail("DRUID_REMAINING: canopy inverted must count existing mana, draw, and enter mana")
+	if druid.get_armor_stacks() != 6 or not druid.mana_zone.has(card):
+		_fail("DRUID_REMAINING: canopy inverted must count existing mana and enter mana")
 
 
 func _test_bloodwood_covenant(controller: BattleController, druid: BattleUnitState, ally: BattleUnitState, enemy: BattleUnitState) -> void:
@@ -113,7 +113,7 @@ func _test_overgrowth_graft(controller: BattleController, druid: BattleUnitState
 	druid.set_current_health(maxi(1, druid.get_max_health() - 10))
 	var health_before := druid.get_current_health()
 	druid.current_ap = 20
-	if not controller.play_card(druid, card, [enemy]):
+	if not controller.play_card(druid, card, [enemy], {"pay_resonance":true}):
 		_fail("DRUID_REMAINING: graft inverted play failed")
 		return
 	if enemy.get_current_health() >= enemy.get_max_health() or druid.get_current_health() <= health_before or druid.has_status("druid_root"):

@@ -30,6 +30,8 @@ var draw_pile: Array[CardData] = []
 var hand: Array[CardData] = []
 var discard_pile: Array[CardData] = []
 var exiled_pile: Array[CardData] = []
+# 游戏外牌保留战斗实体，由收纳它的装备维护先后顺序。
+var outside_cards: Dictionary = {}
 var mana_zone: Array[CardData] = []
 var enchant_zone: Array[CardData] = []
 var curse_zone: Array[CurseInstance] = []
@@ -104,6 +106,7 @@ func setup_player(id: int, state: CharacterState, default_token_radius: float) -
 	battle_action_flags.clear()
 	card_runtime_states.clear()
 	equipment_runtime_states.clear()
+	outside_cards.clear()
 	pending_next_card_damage_bonus = 0
 	active_card_damage_bonuses.clear()
 	pending_next_attack_damage_bonus = 0
@@ -145,6 +148,7 @@ func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> voi
 	battle_action_flags.clear()
 	card_runtime_states.clear()
 	equipment_runtime_states.clear()
+	outside_cards.clear()
 	pending_next_card_damage_bonus = 0
 	active_card_damage_bonuses.clear()
 	pending_next_attack_damage_bonus = 0
@@ -488,6 +492,16 @@ func restore_equipment_runtime_states(snapshot: Dictionary) -> void:
 		runtime.flags = (data.get("flags", {}) as Dictionary).duplicate(true)
 		runtime.data = (data.get("data", {}) as Dictionary).duplicate(true)
 		equipment_runtime_states[key] = runtime
+		# 深拷贝恢复后重新绑定区域，避免临时牌过期时只从旧数组移除。
+		for card in runtime.get_data("fuel", []):
+			outside_cards[card] = runtime.data.fuel
+
+
+func reset_outside_cards() -> void:
+	for card in outside_cards.keys():
+		remove_outside_card(card)
+		clear_card_runtime_state(card)
+
 
 
 func get_equipment_effect_damage_bonus(context: Dictionary = {}) -> int:
@@ -719,6 +733,11 @@ func notify_zone_turn_start(context: Dictionary = {}) -> void:
 
 func notify_curse_battle_started(context: Dictionary = {}) -> void:
 	_notify_curse_effects("on_battle_started", [], _with_unit_context(context))
+
+
+func notify_draw_phase_completed(cards: Array[CardData]) -> void:
+	if not cards.is_empty():
+		_notify_equipment_effects("on_draw_phase_completed", [cards], {"controller": battle_controller})
 
 
 func notify_draw_phase_before(context: Dictionary = {}) -> void:
@@ -2086,6 +2105,25 @@ func initialize_mage_opening_hand() -> Dictionary:
 	return mage_state.gain_mana_batch(gains)
 
 
+func store_outside_hand(card: CardData, storage: Array, context: Dictionary) -> bool:
+	if not hand.has(card) or outside_cards.has(card):
+		return false
+	var previous := hand.size()
+	hand.erase(card)
+	storage.append(card)
+	outside_cards[card] = storage
+	_notify_hand_size_changed(previous, context)
+	return true
+
+
+func remove_outside_card(card: CardData) -> bool:
+	if not outside_cards.has(card):
+		return false
+	outside_cards[card].erase(card)
+	outside_cards.erase(card)
+	return true
+
+
 func mark_temporary_card(card: CardData, ap_delta: int, exile_after_play: bool, exile_at_turn_end: bool) -> void:
 	var state := get_card_runtime_state(card)
 	state["ap_delta"] = ap_delta
@@ -2106,7 +2144,7 @@ func move_card_to_exile(card: CardData, context: Dictionary = {}) -> bool:
 		clear_card_runtime_state(card)
 		return true
 
-	if remove_card_from_mana_zone(card):
+	if remove_outside_card(card) or remove_card_from_mana_zone(card):
 		exiled_pile.append(card)
 		clear_card_runtime_state(card)
 		return true
@@ -2680,6 +2718,9 @@ func _notify_card_entered_special_zone(card: CardData, zone_name: String, contex
 	var event_context := _with_unit_context(context)
 	event_context["entered_card"] = card
 	event_context["zone_name"] = zone_name
+	if zone_name == "mana":
+		event_context["entry_cell"] = cell
+		_notify_equipment_effects("on_mana_card_entered", [card], event_context)
 	_notify_status_effects("on_card_entered_special_zone", [card, zone_name], event_context)
 	_notify_zone_card_effects("on_zone_card_entered_special_zone", [card, zone_name], event_context)
 

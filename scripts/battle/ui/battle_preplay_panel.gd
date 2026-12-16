@@ -47,9 +47,11 @@ func show_configuration(spec: Dictionary) -> void:
 			element_picker.add_item(BattleSurfaceState.label(base_element), int(base_element))
 		element_picker.item_selected.connect(func(index: int) -> void: _element = element_picker.get_item_id(index))
 		_list.add_child(element_picker)
+	var toggles: Array[CheckBox] = []
 	var options: Array = spec.get("options", []) as Array
 	for index in range(options.size()):
 		var toggle := CheckBox.new()
+		toggles.append(toggle)
 		toggle.text = str(options[index])
 		toggle.toggled.connect(_on_option_toggled.bind(index))
 		_list.add_child(toggle)
@@ -60,7 +62,12 @@ func show_configuration(spec: Dictionary) -> void:
 		resonance.disabled = not bool(spec.get("can_pay_resonance", true))
 		if spec.has("payment_preview"):
 			resonance.text += "  ·  " + str(spec.payment_preview)
-		resonance.toggled.connect(func(enabled: bool) -> void: _resonance = enabled)
+		resonance.toggled.connect(func(enabled: bool) -> void:
+			_resonance = enabled
+			if spec.get("resonance_all", false):
+				for toggle in toggles:
+					toggle.disabled = enabled
+					toggle.button_pressed = enabled)
 		_list.add_child(resonance)
 	var confirm := Button.new()
 	confirm.text = "确认"

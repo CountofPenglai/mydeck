@@ -127,11 +127,11 @@ func _test_upright_recovery_boundaries() -> void:
 	var protection := DruidExpansionFixture.make("druid_wellspring_return", false)
 	var wander := (load("res://resources/cards/druid_wild_wander.tres") as CardData).duplicate(true) as CardData
 	protection.u.mana_zone.append(wander)
-	_expect(protection.c.druid_element_rules.is_surface_protected(protection.u), "Wild Wander protects while it remains in mana")
+	_expect(not protection.c.druid_element_rules.is_surface_protected(protection.u), "storing Wander does not grant immunity")
 	_expect(protection.c.play_card(protection.u, protection.card, []), "upright can recover the mana card supplying protection")
 	var wander_selection: Array[CardData] = [wander]
 	_expect(protection.c.resolution_runner.submit_hand_card_choice(wander_selection), "upright accepts Wild Wander as a real mana-zone entity")
-	_expect(not protection.c.druid_element_rules.is_surface_protected(protection.u) and protection.u.get_available_mana() == 3, "leaving mana immediately removes Wild Wander protection before the three-mana grant")
+	_expect(not protection.c.druid_element_rules.is_surface_protected(protection.u) and protection.u.get_available_mana() == 3, "leaving mana grants only temporary mana")
 
 	var skipped := DruidExpansionFixture.make("druid_wellspring_return", false)
 	skipped.u.mana_zone.append(CardData.new())

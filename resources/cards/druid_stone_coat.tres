@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/druid_wild_pounce.webp" id="2"]
+[ext_resource type="Resource" path="res://resources/cards/druid_stone_coat_effect.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+card_id = &"druid_022"
+card_name = "石衣"
+artwork = ExtResource("2")
+rarity = 0
+card_class = 4
+card_type = 1
+card_tags = 2
+target_type = 4
+ap_cost = 1
+effect = ExtResource("3")
+is_druid_dual_card = true
+inverted_name = "岩爪"
+inverted_ap_cost = 2
+inverted_target_type = 1
+description = "向自身所在格施加土元素。获得2点护甲。"
+card_text = "向自身所在格施加土元素。获得2点护甲。"
+resolution_rules = "先结算地表反应，随后获得护甲。"
+inverted_description = "进行1次武器打击。若你位于土元素地表上，本次打击伤害+3，且打击后获得3点护甲。"
+inverted_card_text = "进行1次武器打击。若你位于土元素地表上，本次打击伤害+3，且打击后获得3点护甲。"
+inverted_resolution_rules = "打击前判定一次脚下地表，伤害与护甲共用该判定。"

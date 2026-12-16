@@ -104,7 +104,7 @@ func _test_claws_and_canopy_choices() -> void:
 	var claws_health_before: int = f.u.get_current_health()
 	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "claws inverse strikes in extended weapon range")
 	_expect(f.u.get_current_health() > claws_health_before, "claws inverse heals its actual strike life loss")
-	_expect(f.u.get_available_mana() == 1 and f.u.mana_zone.has(f.card), "claws inverse gains one mana then explicitly enters mana")
+	_expect(f.u.get_available_mana() == 2 and f.u.mana_zone.has(f.card), "claws inverse gains one mana then explicitly enters mana")
 
 	f = _fixture("druid_channeling_claws", false)
 	_expect(f.c.play_card(f.u, f.card, []), "claws upright resolves with no draw pile")
@@ -124,26 +124,27 @@ func _test_claws_waits_for_draw_triggers_before_choice() -> void:
 	_expect(f.u.get_status("stun") != null and f.u.get_status("stun").stacks == 2, "draw trigger resolves before claws exposes its hand choice")
 	var selection: Array[CardData] = [selected]
 	_expect(f.c.resolution_runner.submit_hand_card_choice(selection), "claws selection resumes the original AP action")
-	_expect(not f.u.has_status("stun") and f.u.current_ap == 8, "the resumed same action spends two AP and removes the two drawn stun stacks")
+	_expect(f.u.has_status("stun") and f.u.current_ap == 8, "the resumed same action spends two AP and keeps stun until turn start")
 
 	f = _fixture("druid_canopy_cycle", false)
 	var first := _dummy_card("canopy first")
 	var second := _dummy_card("canopy second")
 	f.u.hand.append(first)
 	f.u.hand.append(second)
+	_add_draws(f.u, 3)
 	_expect(f.c.play_card(f.u, f.card, [f.u]), "canopy upright starts")
 	_expect(f.c.resolution_runner.has_pending_hand_card_choice(), "canopy asks before drawing")
 	var canopy_selection: Array[CardData] = [first, second]
 	_expect(f.c.resolution_runner.submit_hand_card_choice(canopy_selection), "canopy accepts zero to two other cards")
-	_expect(f.u.mana_zone.has(first) and f.u.mana_zone.has(second) and f.u.is_druid_transformed(), "canopy moves selection then transforms")
+	_expect(f.u.mana_zone.has(first) and f.u.mana_zone.has(second) and not f.u.is_druid_transformed() and f.u.hand.size() == 3, "canopy draws moved plus one")
 	f = _fixture("druid_canopy_cycle", true)
 	f.u.add_card_to_mana_zone(_dummy_card("existing mana"), {"controller": f.c})
 	_add_draws(f.u, 1)
 	_expect(f.c.play_card(f.u, f.card, [f.u]), "canopy inverse is a self skill without discard")
-	_expect(f.u.get_armor_stacks() == 5 and f.u.mana_zone.has(f.card), "canopy inverse counts existing mana cards, draws, and enters mana")
+	_expect(f.u.get_armor_stacks() == 6 and f.u.hand.is_empty() and f.u.mana_zone.has(f.card), "canopy inverse counts existing mana cards, skips draw, and enters mana")
 	f = _fixture("druid_canopy_cycle", false)
 	_expect(f.c.play_card(f.u, f.card, [f.u]), "canopy upright permits zero selections with no other hand cards")
-	_expect(not f.c.resolution_runner.has_pending_hand_card_choice() and f.u.is_druid_transformed() and f.u.mana_zone.is_empty(), "canopy zero selection transforms without moving itself to mana (transformed %s, mana %d)" % [f.u.is_druid_transformed(), f.u.mana_zone.size()])
+	_expect(not f.c.resolution_runner.has_pending_hand_card_choice() and not f.u.is_druid_transformed() and f.u.mana_zone.is_empty(), "canopy zero selection resolves without moving itself to mana (transformed %s, mana %d)" % [f.u.is_druid_transformed(), f.u.mana_zone.size()])
 
 
 # Catches current-mana covenant values, root use, global graft production, and the old two-strike graft shortcut.
@@ -189,7 +190,7 @@ func _test_graft_follow_up_boundaries() -> void:
 	var ordinary_strike: int = ordinary_profile.primary_base_damage + ordinary_profile.primary_damage_bonus
 	var ordinary_target_before: int = f.enemy.get_current_health()
 	var ordinary_health_before: int = f.u.get_current_health()
-	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "graft full three-strike ordinary weapon fixture resolves")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy], {"pay_resonance":true}), "graft full three-strike ordinary weapon fixture resolves")
 	_expect(ordinary_target_before - f.enemy.get_current_health() == ordinary_strike * 3, "graft deals exactly three ordinary weapon strikes with no attribute bonus (expected %d actual %d)" % [ordinary_strike * 3, ordinary_target_before - f.enemy.get_current_health()])
 	_expect(f.u.get_current_health() - ordinary_health_before == ordinary_strike, "graft heals exactly the third strike's actual damage, not all three strikes (expected %d actual %d)" % [ordinary_strike, f.u.get_current_health() - ordinary_health_before])
 
@@ -198,7 +199,7 @@ func _test_graft_follow_up_boundaries() -> void:
 	f.u.add_status(_root())
 	f.u.set_current_health(maxi(1, f.u.get_max_health() - 10))
 	var health_before: int = f.u.get_current_health()
-	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "graft inverse starts its chained strikes")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy], {"pay_resonance":true}), "graft inverse starts its chained strikes")
 	_expect(f.u.get_available_mana() == 0 and not f.u.has_status("druid_root"), "graft pays exactly two mana then consumes the nearest root")
 	_expect(f.u.get_current_health() > health_before and f.u.discard_pile.has(f.card), "only the completed third strike lifesteals and inverse graft discards")
 
@@ -206,7 +207,7 @@ func _test_graft_follow_up_boundaries() -> void:
 	f.u.gain_mana(2, {"controller": f.c})
 	f.u.add_status(_root())
 	f.enemy.set_current_health(1)
-	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "graft may kill on its first strike")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy], {"pay_resonance":true}), "graft may kill on its first strike")
 	_expect(f.u.get_available_mana() == 2 and f.u.has_status("druid_root"), "a dead target prevents later mana payment and root consumption")
 
 
@@ -216,7 +217,7 @@ func _test_graft_descendant_and_root_boundaries() -> void:
 	f.u.add_status(_root())
 	var killer := AfterStrikeTargetMutationStatus.new()
 	f.u.add_status(killer)
-	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "graft starts when a post-strike descendant kills target")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy], {"pay_resonance":true}), "graft starts when a post-strike descendant kills target")
 	_expect(f.u.get_available_mana() == 2 and f.u.has_status("druid_root"), "after-strike death settles before graft can pay or consume root")
 
 	f = _fixture("druid_overgrowth_graft", true)
@@ -225,7 +226,7 @@ func _test_graft_descendant_and_root_boundaries() -> void:
 	var mover := AfterStrikeTargetMutationStatus.new()
 	mover.move_target = true
 	f.u.add_status(mover)
-	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "graft starts when a post-strike descendant moves target")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy], {"pay_resonance":true}), "graft starts when a post-strike descendant moves target")
 	_expect(f.u.get_available_mana() == 2 and f.u.has_status("druid_root"), "after-strike movement outside range stops later graft costs")
 
 	f = _fixture("druid_overgrowth_graft", true)
@@ -234,7 +235,7 @@ func _test_graft_descendant_and_root_boundaries() -> void:
 	f.enemy.gain_armor(999)
 	f.u.set_current_health(maxi(1, f.u.get_max_health() - 8))
 	var armored_health_before: int = f.u.get_current_health()
-	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "graft continues through fully armored strikes")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy], {"pay_resonance":true}), "graft continues through fully armored strikes")
 	_expect(f.u.get_available_mana() == 0 and not f.u.has_status("druid_root") and f.u.get_current_health() == armored_health_before, "graft charges and consumes root despite zero damage; only actual third damage heals")
 
 	f = _fixture("druid_overgrowth_graft", true)
@@ -248,7 +249,7 @@ func _test_graft_descendant_and_root_boundaries() -> void:
 	f.enemy.add_status(_root())
 	tied.add_status(_root())
 	f.u.gain_mana(2, {"controller": f.c})
-	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "graft resolves deterministic equal-distance roots")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy], {"pay_resonance":true}), "graft resolves deterministic equal-distance roots")
 	var expected_removed: BattleUnitState = f.enemy if f.enemy.unit_id < tied.unit_id else tied
 	var expected_kept: BattleUnitState = tied if expected_removed == f.enemy else f.enemy
 	_expect(not expected_removed.has_status("druid_root") and expected_kept.has_status("druid_root"), "graft consumes the lowest unit ID among equally near roots")

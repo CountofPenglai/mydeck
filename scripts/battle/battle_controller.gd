@@ -14,7 +14,6 @@ const RangerBurnStatus = preload("res://scripts/status/ranger_burn_status.gd")
 const RangerBlindStatus = preload("res://scripts/status/ranger_blind_status.gd")
 const RangerCombatState = preload("res://scripts/ranger/ranger_combat_state.gd")
 const DruidTurnRules = preload("res://scripts/druid/druid_turn_rules.gd")
-const DruidTwinSpellService = preload("res://scripts/druid/druid_twin_spell_service.gd")
 const DruidElementRules = preload("res://scripts/druid/druid_element_rules.gd")
 const DruidBattleRules = preload("res://scripts/druid/druid_battle_rules.gd")
 const MageInfusionState = preload("res://scripts/mage/mage_infusion_state.gd")
@@ -83,10 +82,8 @@ var resolution_state_notification_active: bool = false
 var death_service := BattleDeathService.new()
 var resolution_runner := BattleResolutionRunner.new()
 var planning_queries: BattlePlanningQueries # 仅 AI 同步查询作用域持有，不能跨行动保存。
-var druid_twin_spell_service := DruidTwinSpellService.new()
 var druid_element_rules := DruidElementRules.new()
 var druid_battle_rules := DruidBattleRules.new()
-var druid_twin_spell_deck_viewed: Dictionary = {}
 var targeting := BattleTargeting.new()
 var strike_resolver := BattleStrikeResolver.new()
 var trap_controller := BattleTrapController.new()
@@ -113,7 +110,6 @@ func setup(new_scenario: BattleScenario) -> void:
 		_reset_runtime_state()
 		surface_state.setup(map_data)
 		resolution_runner.setup(self)
-		druid_twin_spell_service.setup(self)
 		druid_element_rules.setup(self)
 		druid_battle_rules.setup(self)
 		targeting.setup(self)
@@ -157,7 +153,6 @@ func setup(new_scenario: BattleScenario) -> void:
 		)
 		battle_objects.append_array(generated_objects)
 	resolution_runner.setup(self)
-	druid_twin_spell_service.setup(self)
 	druid_element_rules.setup(self)
 	druid_battle_rules.setup(self)
 	targeting.setup(self)
@@ -453,13 +448,14 @@ func _resolve_draw_phase(unit: BattleUnitState) -> void:
 	if phase != Phase.BATTLE or unit == null or current_unit != unit or not unit.is_alive():
 		return
 	var draw_count := unit.get_distortion_draw_count()
-	var drawn := unit.draw_cards(draw_count, rng, {
+	var drawn := unit.draw_cards_detailed(draw_count, rng, {
 		"controller": self,
 		"reason": "draw_phase",
 		"draw_source": "draw_phase",
 		"phase": "draw_phase",
 	})
-	_emit_log("%s 在抽牌阶段抽取 %d 张牌。" % [unit.get_display_name(), drawn])
+	_emit_log("%s 在抽牌阶段抽取 %d 张牌。" % [unit.get_display_name(), drawn.size()])
+	unit.notify_draw_phase_completed(drawn)
 
 
 func _resolve_distortion_post_draw(unit: BattleUnitState) -> void:
@@ -727,16 +723,16 @@ func _resolve_path_move_action(unit: BattleUnitState, path: Array[Vector2i]) -> 
 	var movement := BattleCardPathMovement.advance_path(self, unit, path)
 	if not movement.started:
 		return
-	enqueue_effect(Callable(self, "_complete_paid_movement"), [unit, start_cell, ap_cost], 0, "移动完成", null, 0.0)
+	enqueue_effect(Callable(self, "_complete_paid_movement"), [unit, start_cell, ap_cost, movement], 0, "移动完成", null, 0.0)
 
 
-func _complete_paid_movement(unit: BattleUnitState, start_cell: Vector2i, ap_cost: int) -> void:
+func _complete_paid_movement(unit: BattleUnitState, start_cell: Vector2i, ap_cost: int, movement: Dictionary) -> void:
 	_notify_opponents_movement_completed(unit)
 	unit.notify_movement_completed({
 		"controller": self,
 		"start_cell": start_cell,
 		"end_cell": unit.cell,
-		"distance": BattleHexGrid.distance(start_cell, unit.cell),
+		"distance": movement.steps,
 		"forced": false,
 		"card_movement": false,
 	})
@@ -2237,61 +2233,6 @@ func can_use_druid_prepare_transform(unit: BattleUnitState) -> bool:
 	return true
 
 
-func can_use_druid_twin_spell_entry(unit: BattleUnitState, card: CardData) -> bool:
-	return druid_twin_spell_service.can_begin(unit, card)
-
-
-func use_druid_twin_spell_entry(unit: BattleUnitState, card: CardData) -> bool:
-	if not can_use_druid_twin_spell_entry(unit, card):
-		return false
-	return push_action_frame(BattleActionFrame.create(
-		Callable(self, "_resolve_druid_twin_spell_entry"),
-		[unit, card],
-		0,
-		"%s 双生法术入区" % unit.get_display_name(),
-		{"unit": unit, "source_card": card, "druid_twin_spell_free_entry": true}
-	))
-
-
-func _resolve_druid_twin_spell_entry(unit: BattleUnitState, card: CardData) -> void:
-	if not druid_twin_spell_service.is_entry_available(unit, card):
-		return
-	var candidates := druid_twin_spell_service.get_candidates(unit, card)
-	if candidates.is_empty():
-		druid_twin_spell_service.execute(unit, card)
-		state_changed.emit()
-		return
-	druid_twin_spell_deck_viewed[card] = false
-	resolution_runner.request_zone_card_choice(
-		unit,
-		card,
-		PackedStringArray(["draw", "discard"]),
-		0,
-		1,
-		"双生法术：选择至多一张相反牌面卡牌",
-		Callable(self, "_resolve_druid_twin_spell_choice").bind(unit, card),
-		Callable(druid_twin_spell_service, "is_candidate_for").bind(card)
-	)
-
-
-func _resolve_druid_twin_spell_choice(selected: Array[CardData], unit: BattleUnitState, card: CardData) -> void:
-	var chosen: CardData = selected[0] as CardData if not selected.is_empty() else null
-	var searched_deck: bool = bool(druid_twin_spell_deck_viewed.get(card, false))
-	druid_twin_spell_deck_viewed.erase(card)
-	druid_twin_spell_service.execute(unit, card, chosen, searched_deck)
-	state_changed.emit()
-
-
-func mark_druid_twin_spell_deck_viewed(card: CardData) -> void:
-	if card != null:
-		druid_twin_spell_deck_viewed[card] = true
-
-
-func cancel_druid_twin_spell_entry(card: CardData) -> void:
-	if card != null:
-		druid_twin_spell_deck_viewed.erase(card)
-
-
 func use_druid_prepare_transform(unit: BattleUnitState, selected_card: CardData = null) -> bool:
 	if is_resolving_actions() or resolution_state_notification_active:
 		return false
@@ -2459,10 +2400,6 @@ func _is_druid_card_play_state_valid(user: BattleUnitState, card: CardData, writ
 
 	var orientation := int(options.get("druid_orientation", _get_druid_orientation_for_card(user, card)))
 	if not DruidTalentRules.valid_face(user, card, orientation):
-		return false
-	if card.get_twin_spell_face() == orientation and not card.allow_twin_face_play:
-		if write_log:
-			_emit_log("%s 是双生法术，不能以%s打出。" % [card.card_name, CardEnums.druid_orientation_label(orientation)])
 		return false
 	if orientation == CardEnums.DruidOrientation.INVERTED:
 		if not card.allow_inverted_play:
@@ -2854,8 +2791,8 @@ func _apply_burn(target: BattleUnitState, damage: int, turns: int) -> void:
 func get_surface_damage_bonus(unit: BattleUnitState) -> int:
 	if unit == null:
 		return 0
-	if druid_element_rules.is_surface_protected(unit) and surface_state.get_ground_effect(unit.cell) == BattleSurfaceState.Element.POISON_BOG:
-		return 2 if surface_state.get_air_effect(unit.cell) == BattleSurfaceState.Element.BLAZE else 0
+	if druid_element_rules.is_surface_protected(unit):
+		return 0
 	return surface_state.get_damage_bonus(unit.cell)
 
 
@@ -2867,7 +2804,7 @@ func get_surface_damage_reduction(unit: BattleUnitState, context: Dictionary = {
 		and not bool(damage_context.metadata.get("ignore_ranged_surface_reduction", false)) \
 		and int(damage_context.metadata.get("range_type", -1)) == EquipmentData.WeaponRangeType.RANGED
 	if druid_element_rules.is_surface_protected(unit):
-		return 1 if is_ranged and surface_state.get_air_effect(unit.cell) == BattleSurfaceState.Element.STEAM else 0
+		return 0
 	return surface_state.get_damage_reduction(unit.cell, is_ranged)
 
 
@@ -2934,40 +2871,10 @@ func _apply_surface_turn_start(unit: BattleUnitState) -> void:
 func _resolve_surface_reaction(cell: Vector2i, reaction: int, context: Dictionary) -> void:
 	var unit := get_unit_at_cell(cell)
 	var battle_object := get_battle_object_at_cell(cell)
-	match reaction:
-		BattleSurfaceState.Element.STEAM:
-			if unit != null and not unit.is_flying() and not druid_element_rules.is_surface_protected(unit):
-				force_move_away(
-					unit,
-					context.get("source_cell", cell) as Vector2i,
-					1,
-					context.get("source") as BattleUnitState
-				)
-		BattleSurfaceState.Element.LAVA:
-			if unit != null and not unit.is_flying() and not druid_element_rules.is_surface_protected(unit):
-				apply_environment_damage(unit, 3, "\u7194\u5ca9\u751f\u6210", {"surface_origin": true})
-			if battle_object != null:
-				apply_object_damage(null, battle_object, 3, "\u7194\u5ca9\u751f\u6210", {"environmental": true})
-		BattleSurfaceState.Element.BLAZE:
-			if unit != null and not unit.is_flying() and not druid_element_rules.is_surface_protected(unit):
-				apply_environment_damage(unit, 2, "\u70c8\u7130\u751f\u6210")
-			if battle_object != null:
-				apply_object_damage(null, battle_object, 2, "\u70c8\u7130\u751f\u6210", {"environmental": true})
-		BattleSurfaceState.Element.ICE:
-			if unit != null and not unit.is_flying() and not druid_element_rules.is_surface_protected(unit):
-				var surcharge := RangerMoveSurchargeStatus.new()
-				surcharge.stacks = 1
-				surcharge.surcharge = 1
-				unit.remove_status(surcharge.status_id)
-				unit.add_status(surcharge)
-		BattleSurfaceState.Element.SANDSTORM:
-			if unit != null and not unit.is_flying() and not druid_element_rules.is_surface_protected(unit):
-				var blind := RangerBlindStatus.new()
-				blind.stacks = 1
-				blind.maximum_range = 2
-				blind.remaining_turn_ends = 1
-				unit.remove_status(blind.status_id)
-				unit.add_status(blind)
+	druid_element_rules.apply_creation(unit, reaction, context)
+	if battle_object != null and reaction in [BattleSurfaceState.Element.LAVA, BattleSurfaceState.Element.BLAZE]:
+		var lava := reaction == BattleSurfaceState.Element.LAVA
+		apply_object_damage(null, battle_object, 3 if lava else 2, "熔岩生成" if lava else "烈焰生成", {"environmental":true})
 
 
 func apply_environment_damage(
@@ -3488,6 +3395,9 @@ func get_opposing_units(unit: BattleUnitState) -> Array[BattleUnitState]:
 	var source := enemy_units
 	if unit.faction == BattleUnitState.Faction.ENEMY:
 		source = player_units
+		for ally in units:
+			if ally is DruidGuardian and ally.is_alive():
+				result.append(ally)
 
 	for other in source:
 		if other.is_alive():
@@ -4067,7 +3977,7 @@ func _is_spawn_cell_valid(cell: Vector2i) -> bool:
 func _rebuild_turn_order() -> void:
 	turn_order.clear()
 	for unit in units:
-		if unit.is_alive() and EnemyRuleDispatcher.can_take_turn(unit):
+		if unit.is_alive() and not unit is DruidGuardian and EnemyRuleDispatcher.can_take_turn(unit):
 			turn_order.append(unit)
 
 	turn_order.sort_custom(Callable(self, "_compare_turn_order"))
@@ -4109,6 +4019,8 @@ func _check_battle_end() -> bool:
 	turn_flow_state = TurnFlowState.IDLE
 	cards_in_flight.clear()
 	resolution_runner.clear_pending_actions()
+	for unit in player_units:
+		unit.reset_outside_cards()
 	_commit_battle_result(players_alive)
 	push_action_frame(BattleActionFrame.create(Callable(self, "_publish_battle_result"), [players_alive], 0, "发布战斗结果").after_settlement())
 	return true

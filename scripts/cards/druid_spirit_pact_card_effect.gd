@@ -19,10 +19,11 @@ func requires_preplay_configuration(context: Dictionary = {}) -> bool:
 
 func get_preplay_configuration(_context: Dictionary = {}) -> Dictionary:
 	return {
-		"title": "灵契：选择效果与共鸣",
+		"title": "灵契：选择效果或发动法力共鸣",
 		"options": ["抽2张牌", "最近敌人吸血打击", "获得6点护甲"],
 		"minimum": 1,
 		"maximum": 3,
+		"resonance_all": true,
 		"resonance_cost": 2,
 	}
 
@@ -35,21 +36,10 @@ func is_unit_target_allowed(context: Dictionary = {}, target: BattleUnitState = 
 
 
 func can_pay_play_cost(context: Dictionary = {}) -> bool:
-	var choices := _choice_indices(context)
-	if _is_inverted(context):
+	if _is_inverted(context) or context.get("pay_resonance", false):
 		return true
-	if choices.is_empty() or choices.size() > 3:
-		return false
-	for choice in choices:
-		if choice < 0 or choice > 2:
-			return false
-	if choices.size() != choices.duplicate().size():
-		return false
-	if choices.size() > 1 and not bool(context.get("pay_resonance", false)):
-		return false
-	var user := context.get("user") as BattleUnitState
-	var card := context.get("card") as CardData
-	return user != null and card != null and (not bool(context.get("pay_resonance", false)) or user.can_pay_mana(user.get_card_resonance_cost(card, context)))
+	var choices := _choice_indices(context)
+	return choices.size() == 1 and choices[0] in [0, 1, 2]
 
 
 func play(context: Dictionary = {}, targets: Array = []) -> void:
@@ -65,7 +55,10 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			Callable(self, "_grant_assist").bind(controller, user)
 		)
 		return
-	for choice in _choice_indices(context):
+	var choices := _choice_indices(context)
+	if context.get("druid_resonance_paid", false):
+		choices.assign([0, 1, 2])
+	for choice in choices:
 		controller.enqueue_effect(Callable(self, "_resolve_choice"), [choice, controller, user, target, card, context], 0, "灵契效果", context)
 
 func _resolve_choice(choice: int, controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, context: Dictionary) -> void:

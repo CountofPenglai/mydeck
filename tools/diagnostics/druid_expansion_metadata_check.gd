@@ -7,96 +7,20 @@ var _exit_code := 0
 
 
 func _ready() -> void:
-	_test_twin_face_play_boundary()
-	_test_serialized_legacy_twin_resource()
-	_test_upright_form_exception()
-	_test_face_metadata_persists_and_classifies_without_text()
+	var card := CardRegistry.get_card(CardIds.DRUID_SPIRIT_WHISPER)
+	card.card_text = ""
+	card.inverted_card_text = ""
+	_expect(card.guidance({"druid_orientation":0}) == CardData.Guidance.MOON, "front metadata")
+	_expect(card.guidance({"druid_orientation":1}) == CardData.Guidance.DAWN, "reverse metadata")
+	var path := "user://druid_expansion_metadata_check.tres"
+	_expect(ResourceSaver.save(card, path) == OK, "metadata saves")
+	var saved := load(path) as CardData
+	_expect(saved.has_guidance(1) and saved.has_guidance(2), "both labels persist")
+	DirAccess.remove_absolute(path)
+	for key in [CardIds.DRUID_CANOPY_CYCLE, CardIds.DRUID_ROOT_OATH]:
+		_expect(not CardRegistry.get_card(key).is_transformation_for_context(), "form removed")
 	_test_new_cards_are_cataloged_with_top_level_counts()
-	if _exit_code == 0:
-		print("DRUID_EXPANSION_METADATA: PASS")
 	get_tree().quit(_exit_code)
-
-
-# Catches treating every twin spell as unplayable while transformed, even when its keyword face is explicitly allowed.
-func _test_twin_face_play_boundary() -> void:
-	var f := Fixture.make("druid_binding_enchantment", false)
-	if f.is_empty():
-		_fail("fixture could not create human druid")
-		return
-	f.card.twin_spell_face = CardEnums.DruidOrientation.UPRIGHT
-	var ap_before: int = f.u.current_ap
-	_expect(not f.c.play_card(f.u, f.card, [f.u]), "upright twin keyword face is not actively playable by default")
-	_expect(f.u.current_ap == ap_before and f.u.hand.has(f.card), "rejected upright twin keyword face costs nothing")
-	f = Fixture.make("druid_binding_enchantment", true)
-	if f.is_empty():
-		_fail("fixture could not create transformed druid")
-		return
-	f.card.twin_spell_face = CardEnums.DruidOrientation.INVERTED
-	ap_before = f.u.current_ap
-	_expect(not f.c.play_card(f.u, f.card, [f.u]), "twin keyword face is not actively playable by default")
-	_expect(f.u.current_ap == ap_before and f.u.hand.has(f.card), "rejected twin keyword face costs nothing")
-	f = Fixture.make("druid_binding_enchantment", true)
-	f.card.twin_spell_face = CardEnums.DruidOrientation.INVERTED
-	f.card.allow_twin_face_play = true
-	_expect(f.c.play_card(f.u, f.card, [f.u]), "explicit twin-face exception permits the keyword face")
-
-
-func _test_serialized_legacy_twin_resource() -> void:
-	var legacy := load("res://tools/diagnostics/fixtures/druid_legacy_twin_spell.tres") as CardData
-	_expect(legacy != null and legacy.get_twin_spell_face() == CardEnums.DruidOrientation.INVERTED, "serialized pre-field twin resource keeps the inverse keyword face")
-	if legacy == null:
-		return
-	var f := Fixture.make("druid_binding_enchantment", true)
-	if f.is_empty():
-		_fail("fixture could not create serialized legacy twin case")
-		return
-	f.u.hand.clear()
-	f.u.hand.append(legacy)
-	var ap_before: int = f.u.current_ap
-	_expect(not f.c.play_card(f.u, legacy, [f.u]), "serialized legacy twin keyword face remains blocked")
-	_expect(f.u.current_ap == ap_before and f.u.hand.has(legacy), "serialized legacy twin rejection costs nothing")
-	legacy.allow_twin_face_play = true
-	_expect(f.c.play_card(f.u, legacy, [f.u]), "serialized legacy twin honors the explicit play exception")
-
-
-# Catches resolving an explicit upright exception as the transformed face.
-func _test_upright_form_exception() -> void:
-	var f := Fixture.make("druid_binding_enchantment", true)
-	if f.is_empty():
-		_fail("fixture could not create upright exception case")
-		return
-	f.card.set("upright_play_ignores_form", true)
-	_expect(f.c.play_card(f.u, f.card, [f.u]), "upright form exception is playable while transformed")
-	_expect(f.u.discard_pile.has(f.card) and not f.u.mana_zone.has(f.card), "upright form exception resolves the upright destination")
-
-
-# Catches future card classification by prose and confirms new face metadata survives Resource serialization.
-func _test_face_metadata_persists_and_classifies_without_text() -> void:
-	var card := CardData.new()
-	card.set("twin_spell_face", CardEnums.DruidOrientation.INVERTED)
-	card.set("upright_is_transformation", true)
-	card.set("inverted_is_transformation", false)
-	card.is_druid_dual_card = true
-	card.card_text = "ordinary wording"
-	card.inverted_card_text = "ordinary wording"
-	_expect(card.has_method("get_twin_spell_face") and int(card.call("get_twin_spell_face")) == CardEnums.DruidOrientation.INVERTED, "explicit twin face is available to consumers")
-	_expect(card.has_method("is_transformation_for_context") and bool(card.call("is_transformation_for_context", {"druid_orientation": CardEnums.DruidOrientation.UPRIGHT})), "upright transformation classification ignores wording")
-	_expect(card.has_method("is_transformation_for_context") and not bool(card.call("is_transformation_for_context", {"druid_orientation": CardEnums.DruidOrientation.INVERTED})), "inverted transformation classification uses its own face")
-	_expect(RulesTextFormatter.format_card(card).contains("双生法术（逆位）"), "formatter exposes the twin keyword face")
-	var canopy := load("res://resources/cards/druid_canopy_cycle.tres") as CardData
-	var verdant := load("res://resources/cards/druid_verdant_strike.tres") as CardData
-	var wild_shape := load("res://resources/cards/druid_wild_shape.tres") as CardData
-	_expect(canopy != null and canopy.is_transformation_for_context({"druid_orientation": CardEnums.DruidOrientation.UPRIGHT}), "canopy upright is explicitly a transformation")
-	_expect(verdant != null and verdant.is_transformation_for_context({"druid_orientation": CardEnums.DruidOrientation.UPRIGHT}), "verdant upright is explicitly a transformation")
-	_expect(wild_shape != null and wild_shape.is_transformation_for_context({"druid_orientation": CardEnums.DruidOrientation.UPRIGHT}) and wild_shape.is_transformation_for_context({"druid_orientation": CardEnums.DruidOrientation.INVERTED}), "wild shape records both form-changing faces")
-	var save_path := "user://druid_expansion_metadata_check.tres"
-	_expect(ResourceSaver.save(card, save_path) == OK, "metadata resource saves")
-	var loaded := load(save_path) as CardData
-	if loaded == null:
-		_fail("serialized metadata reloads for consumers")
-	else:
-		_expect(int(loaded.get("twin_spell_face")) == CardEnums.DruidOrientation.INVERTED and bool(loaded.get("upright_is_transformation")), "serialized metadata reloads for consumers")
-	DirAccess.remove_absolute(save_path)
 
 
 func _test_new_cards_are_cataloged_with_top_level_counts() -> void:
@@ -125,7 +49,7 @@ func _test_new_cards_are_cataloged_with_top_level_counts() -> void:
 			elif card.rarity == CardEnums.Rarity.COMMON: common += 1
 			elif card.rarity == CardEnums.Rarity.RARE: rare += 1
 			elif card.rarity == CardEnums.Rarity.EPIC: epic += 1
-	_expect(top_level == 83 and druid_total == 21 and basic == 3 and common == 4 and rare == 8 and epic == 6, "top-level pool is 83 cards; druid is 21 (3 basic, 4 common, 8 rare, 6 epic)")
+	_expect(top_level == 95 and druid_total == 22 and basic == 3 and common == 5 and rare == 8 and epic == 6, "top-level pool is 95 cards; druid is 22 (3 basic, 5 common, 8 rare, 6 epic)")
 
 
 func _expect(condition: bool, label: String) -> void:

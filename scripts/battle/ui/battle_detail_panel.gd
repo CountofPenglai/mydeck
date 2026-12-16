@@ -115,6 +115,8 @@ func preview_unit(unit: BattleUnitState) -> void:
 		unit.get_current_health(), unit.get_max_health(), unit.get_armor_stacks(), unit.current_ap,
 		unit.get_strength(), unit.get_agility(), unit.get_intelligence(),
 	]
+	if unit is DruidGuardian:
+		body = "生命 %d/%d  ·  护甲 %d\n友方召唤单位，初始具有【根系】。\n【护卫】每轮限一次，代替相邻友军承受一次敌方单体武器打击。" % [unit.get_current_health(), unit.get_max_health(), unit.get_armor_stacks()]
 	var subtitle := "友方单位" if unit.faction == BattleUnitState.Faction.PLAYER else "敌方单位"
 	if unit.enemy_state != null and unit.enemy_state.enemy_data != null:
 		var data := unit.enemy_state.enemy_data

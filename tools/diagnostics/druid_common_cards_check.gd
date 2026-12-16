@@ -41,7 +41,7 @@ func _test_reserve_from_both_zones() -> void:
 		_expect(f.c.resolution_runner.submit_hand_card_choice(selection), "selected card accepted")
 		_expect(owner.mana_zone.has(selected) and not owner.get(zone).has(selected), "chosen entity moved")
 		_expect(owner.get(zone).has(twin) and not owner.mana_zone.has(twin), "same-name sibling untouched")
-		_expect(owner.get_available_mana() == 0, "entry does not immediately generate mana")
+		_expect(owner.get_available_mana() == 1, "entry immediately generates mana")
 		_expect(owner.discard_pile.has(f.card), "reserve itself discards after selection")
 
 func _test_reserve_empty_and_recall() -> void:
@@ -79,11 +79,11 @@ func _test_mana_damage() -> void:
 			f.u.character_state.flat_damage_bonus = 1
 			f.u.gain_mana(mana)
 			var profile: StrikeProfile = f.u.build_strike_profile_object("weapon")
-			var expected := profile.primary_base_damage + profile.primary_damage_bonus + (4 if mana > 0 else 0) if inverse else 7 + (2 if mana > 0 else 0)
+			var expected := profile.primary_base_damage + profile.primary_damage_bonus + (4 if mana > 0 else 0) if inverse else 7 + (4 if mana > 0 else 0)
 			if not inverse:
 				f.u.character_state.weapon_equipment = null
 			var hp: int = f.enemy.get_current_health()
-			_expect(f.c.play_card(f.u, f.card, [f.enemy], {"equipment_slot": "weapon"}), "mana damage face plays")
+			_expect(f.c.play_card(f.u, f.card, [f.enemy], {"equipment_slot": "weapon", "pay_resonance":mana > 0}), "mana damage face plays")
 			_expect(hp - f.enemy.get_current_health() == expected, "mana damage uses correct face value")
 			_expect(f.u.get_available_mana() == (1 if mana > 0 else 0), "at most one mana paid")
 			_expect(f.u.current_ap == (8 if inverse else 9) and f.u.discard_pile.has(f.card), "damage face cost and discard")
@@ -169,7 +169,7 @@ func _test_pounce() -> void:
 		var target_cell := Vector2i(7, 4) if mana == 0 else Vector2i(9, 4)
 		var landing := Vector2i(7, 5) if mana == 0 else Vector2i(9, 5)
 		f.enemy.set_hex_cell(target_cell, f.c.map_data)
-		var context := {"controller": f.c, "user": f.u, "card": f.card, "equipment_slot": "weapon"}
+		var context := {"controller": f.c, "user": f.u, "card": f.card, "equipment_slot": "weapon", "pay_resonance":mana > 0}
 		var cells: Array[Vector2i] = f.card.effect.get_landing_target_cells(context, [f.enemy])
 		_expect(cells.has(landing), "pounce previews R+1 back-side landing")
 		_expect(not cells.has(target_cell + Vector2i(1, 0)), "pounce rejects R+2 path")
@@ -177,7 +177,7 @@ func _test_pounce() -> void:
 		var profile: StrikeProfile = f.u.build_strike_profile_object("weapon")
 		var expected := profile.primary_base_damage + profile.primary_damage_bonus + (3 if mana == 1 else 0)
 		var hp: int = f.enemy.get_current_health()
-		_expect(f.c.play_card(f.u, f.card, [f.enemy], {"equipment_slot": "weapon", "landing_cell": landing}), "pounce plays")
+		_expect(f.c.play_card(f.u, f.card, [f.enemy], {"equipment_slot": "weapon", "landing_cell": landing, "pay_resonance":mana > 0}), "pounce plays")
 		_expect(f.u.cell == landing and f.u.current_ap == 8 and f.u.get_available_mana() == 0, "pounce payment and destination")
 		_expect(hp - f.enemy.get_current_health() == expected, "pounce +3 only, no warrior long-charge bonus")
 		_expect(f.u.discard_pile.has(f.card), "pounce discards")
@@ -186,10 +186,10 @@ func _test_pounce_mana_changes() -> void:
 	var f := _movement_fixture(true)
 	f.u.gain_mana(1)
 	f.enemy.set_hex_cell(Vector2i(9, 4), f.c.map_data)
-	var context := {"controller": f.c, "user": f.u, "card": f.card}
+	var context := {"controller": f.c, "user": f.u, "card": f.card, "pay_resonance":true}
 	_expect(f.card.effect.get_landing_target_cells(context, [f.enemy]).has(Vector2i(9, 5)), "mana permits distant target before selection")
 	f.u.clear_mana()
-	_expect(not f.c.play_card(f.u, f.card, [f.enemy], {"landing_cell": Vector2i(9, 5)}), "lost mana revalidates distant target before AP payment")
+	_expect(not f.c.play_card(f.u, f.card, [f.enemy], {"landing_cell": Vector2i(9, 5), "pay_resonance":true}), "lost mana revalidates distant target before AP payment")
 	_expect(f.u.current_ap == 10 and f.u.hand.has(f.card), "invalidated pounce does not consume card or AP")
 
 func _test_flying_pounce() -> void:
@@ -202,7 +202,7 @@ func _test_flying_pounce() -> void:
 	var context := {"controller": f.c, "user": f.u, "card": f.card, "equipment_slot": "weapon"}
 	_expect(f.card.effect.get_landing_target_cells(context, [f.enemy]).has(landing), "flying pounce previews landing beyond occupied target")
 	var hp: int = f.enemy.get_current_health()
-	_expect(f.c.play_card(f.u, f.card, [f.enemy], {"landing_cell": landing, "equipment_slot": "weapon"}), "flying pounce submits")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy], {"landing_cell": landing, "equipment_slot": "weapon", "pay_resonance":true}), "flying pounce submits")
 	_expect(f.u.cell == landing, "flying pounce traverses intermediate occupied target")
 	_expect(f.enemy.get_current_health() < hp and f.u.current_ap == 8 and f.u.get_available_mana() == 0, "flying pounce pays once and strikes")
 	var occupied := _movement_fixture(true)

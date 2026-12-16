@@ -89,7 +89,11 @@ func _test_shadow_secondary_body() -> void:
 	var slime := load("res://resources/items/druid_double_slime.tres") as EquipmentData
 	foe.character_state.weapon_equipment = slime
 	foe.equipment_runtime_states.clear()
-	foe.get_equipment_runtime_state(slime).set_data("slime_body_cell", Vector2i(4, 3))
+	var runtime := foe.get_equipment_runtime_state(slime)
+	DruidGuardian.deploy(foe, runtime)
+	var guard := runtime.get_data("guardian") as DruidGuardian
+	guard.set_hex_cell(Vector2i(4, 3), c.map_data)
+	c.enemy_units.append(guard)
 	f.e.set_hex_cell(Vector2i(7, 4), c.map_data)
 	ranger.set_hex_cell(Vector2i(2, 4), c.map_data)
 	ranger.is_deployed = true
@@ -99,9 +103,9 @@ func _test_shadow_secondary_body() -> void:
 	var landing := Vector2i(4, 4)
 	var card := CardRegistry.get_card(CardIds.RANGER_SHADOW_PASSAGE)
 	ranger.hand.assign([card])
-	_expect(BattleHexGrid.distance(foe.cell, landing) > 1 and BattleHexGrid.distance(Vector2i(4, 3), landing) == 1, "fixture uses adjacent secondary body only")
-	_expect(c.can_preview_card_targets(ranger, card, [landing], "", CardEnums.CardPlayMode.NORMAL, {}), "secondary body makes low-combo landing legal in preview")
-	_expect(c.play_card(ranger, card, [landing]) and ranger.cell == landing, "low-combo passage transfers adjacent to secondary body")
+	_expect(BattleHexGrid.distance(foe.cell, landing) > 1 and BattleHexGrid.distance(Vector2i(4, 3), landing) == 1, "fixture uses adjacent independent guardian only")
+	_expect(c.can_preview_card_targets(ranger, card, [landing], "", CardEnums.CardPlayMode.NORMAL, {}), "independent guardian makes low-combo landing legal in preview")
+	_expect(c.play_card(ranger, card, [landing]) and ranger.cell == landing, "low-combo passage transfers adjacent to independent guardian")
 
 
 func _test_rooted_card_submission() -> void:
@@ -140,14 +144,14 @@ func _test_rooted_card_tags() -> void:
 	unit.add_status(RangerRootedStatus.new())
 	var groups := {
 		CardEnums.CardTag.MOVE: [CardIds.DRUID_WILD_POUNCE, CardIds.ENEMY_RETREAT_SHOT, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.MONSTER_APPROACH_BITE, CardIds.ENEMY_CH1_PERILOUS_ASSAULT, CardIds.ENEMY_CH2_EVASIVE_STEP, CardIds.ENEMY_CH2_FORMATION_ADVANCE],
-		CardEnums.CardTag.TRANSFER: [CardIds.RANGER_SHADOW_PASSAGE, CardIds.RANGER_CROSS_HUNT_STEP, CardIds.DRUID_WILD_WANDER, CardIds.CURSE_INDUSTRY_CRIPPLE, CardIds.MONSTER_SUBMERGE],
+		CardEnums.CardTag.TRANSFER: [CardIds.RANGER_SHADOW_PASSAGE, CardIds.RANGER_CROSS_HUNT_STEP, CardIds.DRUID_WILD_WANDER, CardIds.MONSTER_SUBMERGE],
 		CardEnums.CardTag.CHARGE: [CardIds.BATTLE_CHARGE, CardIds.ENEMY_CH1_CHARGE],
 	}
 	for tag in groups:
 		for id in groups[tag]:
 			var card := CardRegistry.get_card(id)
 			_expect(card.has_card_tag(tag) and card.is_movement_blocked_for(unit), "root restricts printed movement tag: " + str(id))
-	for id in [CardIds.RANGER_CROSSBOW_TETHER, CardIds.RANGER_FOLLOWUP_SHOT, CardIds.ENEMY_CH2_FORCED_MARCH]:
+	for id in [CardIds.CURSE_INDUSTRY_CRIPPLE, CardIds.RANGER_CROSSBOW_TETHER, CardIds.RANGER_FOLLOWUP_SHOT, CardIds.ENEMY_CH2_FORCED_MARCH]:
 		_expect(not CardRegistry.get_card(id).is_movement_blocked_for(unit), "moving only others or improving later movement stays legal: " + str(id))
 	var charge := CardRegistry.get_card(CardIds.BATTLE_CHARGE)
 	var enemy: BattleUnitState = f.e
@@ -181,6 +185,6 @@ func _test_rooted_card_tags() -> void:
 	var wander := CardRegistry.get_card(CardIds.DRUID_WILD_WANDER)
 	c.current_unit = druid
 	druid.hand.assign([wander])
-	_expect(not c.can_use_druid_twin_spell_entry(druid, wander) and not c.use_druid_twin_spell_entry(druid, wander), "root disables the transfer card's free twin entry")
+	_expect(not c.can_play_card_with_mode(druid, wander, CardEnums.CardPlayMode.NORMAL), "root disables the transfer face")
 	druid.remove_status("ranger_rooted")
-	_expect(c.can_use_druid_twin_spell_entry(druid, wander), "free twin entry available again once the root expires")
+	_expect(not wander.is_movement_blocked_for(druid), "transfer available again once the root expires")

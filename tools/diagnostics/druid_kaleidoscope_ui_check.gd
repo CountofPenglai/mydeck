@@ -11,6 +11,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 
 	var controller := battle_scene.controller as BattleController
+	controller.resolution_runner.timing.enabled = false
 	var druid: BattleUnitState = null
 	for unit in controller.player_units:
 		if unit != null and unit.is_druid():
@@ -43,8 +44,15 @@ func _ready() -> void:
 	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	druid.notify_equipment_turn_start({"controller": controller, "phase": "turn_start"})
 	controller.resolve_effect_queue()
-	var runtime := druid.get_equipment_runtime_state(druid.character_state.weapon_equipment)
-	runtime.set_flag("wager_pending", true)
+	druid.hand.assign([CardRegistry.get_card(CardIds.DRUID_WILD_SHAPE)])
+	druid.current_ap = 4
+	if not controller.play_card(druid, druid.hand.front(), []):
+		_fail("DRUID_KALEIDOSCOPE_UI: cannot change form")
+	if controller.resolution_runner.has_pending_hand_card_choice():
+		var skip: Array[CardData] = []
+		controller.resolution_runner.submit_hand_card_choice(skip)
+	if druid.hand.is_empty() or not druid.should_exile_card_after_play(druid.hand.back()):
+		_fail("DRUID_KALEIDOSCOPE_UI: missing temporary copy")
 	battle_scene._refresh()
 	await get_tree().process_frame
 
@@ -71,24 +79,9 @@ func _ready() -> void:
 		_fail("DRUID_KALEIDOSCOPE_UI: end-turn button is outside the viewport")
 	elif end_button.disabled:
 		_fail("DRUID_KALEIDOSCOPE_UI: end-turn button is unexpectedly disabled")
-	elif not equipment_button.is_visible_in_tree() or not equipment_label.is_visible_in_tree():
-		_fail("DRUID_KALEIDOSCOPE_UI: multifunction equipment affordance is hidden")
-	elif not viewport_rect.encloses(equipment_button_rect) or not viewport_rect.encloses(equipment_label_rect):
-		_fail("DRUID_KALEIDOSCOPE_UI: multifunction equipment affordance is outside the viewport")
-	elif equipment_button.disabled:
-		_fail("DRUID_KALEIDOSCOPE_UI: multifunction equipment affordance is disabled")
-	elif not equipment_label.text.contains("展开"):
-		_fail("DRUID_KALEIDOSCOPE_UI: multifunction equipment has no expand affordance")
+	elif not druid.get_equipment_actions({"controller":controller}).is_empty():
+		_fail("DRUID_KALEIDOSCOPE_UI: legacy actions active")
 	else:
-		equipment_button.pressed.emit()
-		await get_tree().process_frame
-		if not bool(equipment_popup.call("is_open")):
-			_fail("DRUID_KALEIDOSCOPE_UI: multifunction equipment popup did not open")
-		elif int(equipment_popup.call("get_action_count")) < 6:
-			_fail("DRUID_KALEIDOSCOPE_UI: kaleidoscope actions were not rendered")
-		elif _contains_scroll_container(equipment_popup):
-			_fail("DRUID_KALEIDOSCOPE_UI: equipment popup must not contain scrolling")
-		equipment_popup.call("close")
 		battle_scene._on_end_turn_pressed()
 		if controller.current_unit != next_player \
 				or controller.turn_flow_state != BattleController.TurnFlowState.ACTIVE \

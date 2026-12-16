@@ -314,8 +314,7 @@ func _card_context(card: CardData) -> Dictionary:
 	if unit != null and controller != null:
 		context["effective_ap_cost"] = controller.get_card_ap_cost(unit, card, context)
 		var playable := controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.NORMAL) \
-			or controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.COMBO) \
-			or controller.can_use_druid_twin_spell_entry(unit, card)
+			or controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.COMBO)
 		context["playable"] = playable
 		if not playable:
 			context["unavailable_reason"] = "定身期间无法使用此牌" if card.is_movement_blocked_for(unit) else "当前条件不满足，无法打出"
@@ -352,6 +351,14 @@ func _refresh_equipment_actions(unit: BattleUnitState) -> void:
 		return
 	var phase_name := "deployment" if controller.phase == BattleController.Phase.DEPLOYMENT else "battle"
 	_equipment_actions = unit.get_equipment_actions({"controller": controller, "unit": unit, "phase": phase_name})
+	if not _equipment_actions.is_empty() and _equipment_actions[0].has("destination"):
+		# 同一武器有多个落点时只显示一个入口，点开后由棋盘选格。
+		var representative := _equipment_actions[0]
+		for candidate in _equipment_actions:
+			if candidate.enabled:
+				representative = candidate
+				break
+		_equipment_actions.assign([representative.merged({"label":str(representative.label).split(" · ")[0]}, true)])
 	if _equipment_actions.size() == 1:
 		var action := _equipment_actions[0]
 		var effect := action.get("effect") as EquipmentEffect

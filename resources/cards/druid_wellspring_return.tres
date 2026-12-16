@@ -8,9 +8,9 @@
 script = ExtResource("1_card")
 card_id = &"druid_018"
 card_name = "灵泉归流"
-description = "将至多5张法力区中的牌移回你的手牌，然后获得3点法力。"
-card_text = "将至多5张法力区中的牌移回你的手牌，然后获得3点法力。"
-resolution_rules = "选择0至5张自己的法力区卡牌移回手牌；离区效果立即停止，随后获得3点法力。"
+description = "将至多5张法力区中的牌移回你的手牌，然后获得3点临时法力。"
+card_text = "将至多5张法力区中的牌移回你的手牌，然后获得3点临时法力。"
+resolution_rules = "选择0至5张自己的法力区卡牌移回手牌；离区效果立即停止，随后获得3点临时法力。"
 artwork = ExtResource("2_art")
 rarity = 2
 card_class = 4

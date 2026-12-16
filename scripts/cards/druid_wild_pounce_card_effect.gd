@@ -1,7 +1,7 @@
 extends CardEffect
 class_name DruidWildPounceCardEffect
 
-# 逐野负责限步变形；掠袭复用冲锋几何，仅在确认后自动支付一次法力。
+# 逐野负责限步变形；掠袭复用冲锋几何，预览使用选择，结算读取已付费快照。
 func _init() -> void:
 	uses_strike = true
 
@@ -27,11 +27,11 @@ func provides_area_target_cells() -> bool:
 func provides_landing_target_cells() -> bool:
 	return true
 
-func modify_effective_range(user_value, _equipment_slot: String, current_range: int) -> int:
-	var u := user_value as BattleUnitState
-	if u == null or not u.druid_transformed:
-		return current_range
-	return 5 if u.can_pay_mana(1) else 3
+func effective_range_for_context(_user, _slot: String, current_range: int, context: Dictionary = {}) -> int:
+	if _inverse(context):
+		return 5 if context.get("druid_resonance_paid", context.get("pay_resonance", false)) else 3
+	return current_range
+
 
 func get_area_target_cells(context: Dictionary = {}) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
@@ -50,9 +50,9 @@ func get_area_target_cells(context: Dictionary = {}) -> Array[Vector2i]:
 func get_landing_target_cells(context: Dictionary = {}, targets: Array = []) -> Array[Vector2i]:
 	if not _inverse(context):
 		return []
-	var u := context.get("user") as BattleUnitState
+	var empowered := bool(context.get("druid_resonance_paid", context.get("pay_resonance", false)))
 	var target := targets[0] as BattleUnitState if targets.size() == 1 else null
-	return ChargeMovementRules.get_legal_landings(context, target, 5 if u != null and u.can_pay_mana(1) else 3)
+	return ChargeMovementRules.get_legal_landings(context, target, 5 if empowered else 3)
 
 func get_valid_targets(context: Dictionary = {}) -> Array:
 	var result: Array = []
@@ -77,14 +77,11 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var u := context.get("user") as BattleUnitState
 	if not _inverse(context):
 		BattleCardPathMovement.move_to_committed_cell(c, u, targets[0], 2, "逐野")
-		c.enqueue_effect(func():
-			if u.is_alive() and u.is_deployed:
-				c.request_druid_form_change(u, true, context), [], 0, "逐野变形", context)
 		return
 	if not context.get("landing_cell") is Vector2i:
 		return
 	# 支付后保留本次强化快照，不能用扣费后的余额重新缩减路径上限。
-	var empowered := u.pay_mana(1, context)
+	var empowered := bool(context.get("druid_resonance_paid", false))
 	var max_steps := 6 if empowered else 4
 	var moved := ChargeMovementRules.move_to_landing(context, context["landing_cell"], max_steps, "掠袭")
 	var target := targets[0] as BattleUnitState

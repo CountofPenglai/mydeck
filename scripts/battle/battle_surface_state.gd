@@ -283,6 +283,19 @@ func get_air_effect(cell: Vector2i) -> int:
 	return int(effect.get("element", Element.NONE))
 
 
+## 只清除元素来源、残留与地面／空中效果，不改地形和占格物件。
+func clear_elements(cell: Vector2i) -> void:
+	var state := _get_cell(cell)
+	if state.is_empty():
+		return
+	state["ground"] = {}
+	state["air"] = {}
+	state["sources"] = []
+	state["residues"] = {}
+	_store_or_erase(cell, state)
+	state_changed.emit(cell)
+
+
 func get_element(cell: Vector2i) -> int:
 	var ground := get_ground_effect(cell)
 	if ground != Element.NONE:

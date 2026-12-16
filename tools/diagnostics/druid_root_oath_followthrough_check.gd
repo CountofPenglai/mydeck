@@ -36,7 +36,7 @@ func _test_blood_tide_consumes_self_root_and_drops_live_incarnation_values() -> 
 	var blood_tide := (load("res://resources/cards/druid_overgrowth_graft.tres") as CardData).duplicate(true) as CardData
 	user.hand.append(blood_tide)
 	target.set_current_health(target.get_max_health())
-	_expect(controller.play_card(user, blood_tide, [target]), "inverse Blood Tide resolves against a live high-health target")
+	_expect(controller.play_card(user, blood_tide, [target], {"pay_resonance":true}), "inverse Blood Tide resolves against a live high-health target")
 	_expect(not user.has_status("druid_root"), "Blood Tide consumes the nearest root, which is the caster at distance zero")
 	user.set_druid_transformed(false)
 	var unrooted_weapon_damage := _weapon_damage(controller, user, target)

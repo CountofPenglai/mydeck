@@ -50,14 +50,6 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	attacker.reserve_weapon_strike(profile_context, component.range_type)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
 	profile_context = attacker.notify_before_strike(profile_context)
-	var spirit_whisper_bonus := int(profile_context.get("druid_spirit_whisper_next_strike_bonus", 0))
-	var druid_element := int(profile_context.get("druid_element", profile_context.get("surface_element", BattleSurfaceState.Element.NONE)))
-	if druid_element == BattleSurfaceState.Element.NONE and attacker.druid_transformed:
-		var foot_elements := controller.surface_state.get_readable_elements(attacker.cell)
-		if not foot_elements.is_empty():
-			druid_element = int(foot_elements[0])
-	profile_context["druid_element"] = druid_element
-	profile_context["druid_extra_earth"] = bool(profile_context.get("druid_extra_earth", false)) or controller.druid_element_rules.has_extra_earth(attacker)
 	var resolved_multiplier := damage_multiplier
 	var specified := float(options.get("ranger_attack_multiplier", 1.0))
 	if bool(options.get("equipment_automatic", false)):
@@ -71,7 +63,7 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 		resolved_multiplier *= maxf(bonus, specified)
 	resolved_multiplier *= float(profile_context.get("strike_damage_multiplier", 1.0))
 	var primary_weapon_damage := int(options.get("primary_base_damage_override", profile.primary_base_damage))
-	var primary_base_damage := maxi(0, primary_weapon_damage + profile.primary_damage_bonus + damage_modifier + spirit_whisper_bonus)
+	var primary_base_damage := maxi(0, primary_weapon_damage + profile.primary_damage_bonus + damage_modifier)
 	var primary_damage := _apply_damage_multiplier(primary_base_damage, resolved_multiplier)
 	var damage_metadata := {
 		"strike_equipment": profile_context.strike_equipment,
@@ -92,7 +84,7 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	]
 
 	if profile.add_offhand and target.can_receive_pending_effects():
-		var offhand_base_damage := maxi(0, profile.offhand_base_damage + profile.offhand_damage_bonus + damage_modifier + spirit_whisper_bonus)
+		var offhand_base_damage := maxi(0, profile.offhand_base_damage + profile.offhand_damage_bonus + damage_modifier)
 		var offhand_damage := _apply_damage_multiplier(offhand_base_damage, resolved_multiplier)
 		var offhand_actual := controller.apply_damage(attacker, target, offhand_damage, "%s（副手）" % label, {
 			"strike_id": profile_context.strike_id,
@@ -133,7 +125,6 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	trigger_context.merge(profile_context)
 	controller.resolution_runner.begin_trigger_event(&"after_strike")
 	attacker.notify_after_strike(trigger_context)
-	controller.resolution_runner.invoke_trigger(Callable(controller.druid_element_rules, "resolve_after_strike"), [attacker, target, trigger_context])
 	controller.resolution_runner.invoke_trigger(Callable(controller.druid_battle_rules, "notify_strike_finished"), [attacker, target, trigger_context])
 	controller.enqueue_trigger(Callable(controller, "_emit_basic_attack_trigger"), [trigger_context], 0, "普通攻击触发", trigger_context)
 	controller.resolution_runner.end_trigger_event()
@@ -171,14 +162,6 @@ func perform_object_strike_with_modifier(
 	attacker.reserve_weapon_strike(profile_context, component.range_type)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
 	profile_context = attacker.notify_before_strike(profile_context)
-	var spirit_whisper_bonus := int(profile_context.get("druid_spirit_whisper_next_strike_bonus", 0))
-	var druid_element := int(profile_context.get("druid_element", profile_context.get("surface_element", BattleSurfaceState.Element.NONE)))
-	if druid_element == BattleSurfaceState.Element.NONE and attacker.druid_transformed:
-		var foot_elements := controller.surface_state.get_readable_elements(attacker.cell)
-		if not foot_elements.is_empty():
-			druid_element = int(foot_elements[0])
-	profile_context["druid_element"] = druid_element
-	profile_context["druid_extra_earth"] = bool(profile_context.get("druid_extra_earth", false)) or controller.druid_element_rules.has_extra_earth(attacker)
 	var damage_multiplier := 1.0 if profile_context.goddess_followup else controller.consume_ranger_stealth_for_attack(
 		attacker,
 		0.0,
@@ -186,7 +169,7 @@ func perform_object_strike_with_modifier(
 	)
 	var primary_damage := maxi(
 		0,
-		profile.primary_base_damage + profile.primary_damage_bonus + damage_modifier + spirit_whisper_bonus
+		profile.primary_base_damage + profile.primary_damage_bonus + damage_modifier
 	)
 	primary_damage = _apply_damage_multiplier(primary_damage, damage_multiplier)
 	var actual_damage := controller.apply_object_damage(
@@ -216,7 +199,7 @@ func perform_object_strike_with_modifier(
 	if profile.add_offhand and target.can_be_damaged():
 		var offhand_damage := maxi(
 			0,
-			profile.offhand_base_damage + profile.offhand_damage_bonus + damage_modifier + spirit_whisper_bonus
+			profile.offhand_base_damage + profile.offhand_damage_bonus + damage_modifier
 		)
 		offhand_damage = _apply_damage_multiplier(offhand_damage, damage_multiplier)
 		var offhand_actual := controller.apply_object_damage(
@@ -267,7 +250,6 @@ func perform_object_strike_with_modifier(
 	trigger_context.merge(profile_context)
 	controller.resolution_runner.begin_trigger_event(&"after_strike")
 	attacker.notify_after_strike(trigger_context)
-	controller.resolution_runner.invoke_trigger(Callable(controller.druid_element_rules, "resolve_after_strike"), [attacker, null, trigger_context])
 	controller.enqueue_trigger(
 		Callable(controller, "_emit_basic_attack_trigger"),
 		[trigger_context],

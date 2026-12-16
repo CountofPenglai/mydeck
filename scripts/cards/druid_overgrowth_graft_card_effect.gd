@@ -55,7 +55,7 @@ func get_mana_production(_owner: BattleUnitState, _zone_card: CardData, context:
 
 
 func _after_first_strike(context: Dictionary, controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, equipment_slot: String) -> void:
-	if not _can_follow_up(controller, user, target, card, equipment_slot) or not user.pay_mana(2, context):
+	if not _can_follow_up(controller, user, target, card, equipment_slot) or not DruidResonance.pay(controller, user, card, context, true):
 		return
 	controller.perform_unit_strike_with_after_effects(
 		user, target, card, "血潮连击：第二击", equipment_slot,

@@ -143,8 +143,7 @@ func bind_hand(cards: Array[CardData], costs: Array[int], interactive: bool, sel
 			"effective_ap_cost": costs[index] if index < costs.size() else card.ap_cost}
 		var playable := interactive and bound_controller != null and (
 			bound_controller.can_play_card_with_mode(bound_unit, card, CardEnums.CardPlayMode.NORMAL)
-			or bound_controller.can_play_card_with_mode(bound_unit, card, CardEnums.CardPlayMode.COMBO)
-			or bound_controller.can_use_druid_twin_spell_entry(bound_unit, card))
+			or bound_controller.can_play_card_with_mode(bound_unit, card, CardEnums.CardPlayMode.COMBO))
 		context["unavailable_reason"] = "当前条件不满足，无法打出" if interactive else "当前不能行动"
 		if interactive and not playable and card.is_movement_blocked_for(bound_unit):
 			context["unavailable_reason"] = "定身期间无法使用此牌"
@@ -263,18 +262,6 @@ func _refresh_class_actions(unit: BattleUnitState, controller: BattleController,
 	if BattleTalentRules.has(unit, "endless_hunt"):
 		var hp := ceili(unit.get_current_health() / 2.0)
 		_add_class_action(&"endless_hunt", "无尽狩猎", "失去 %d 生命，回合结束后获得一个完整回合。每轮一次。" % hp, unit, interactive and RangerTalentRules.can_hunt(controller, unit))
-	for hand_card in unit.hand:
-		if hand_card != null and hand_card.get_twin_spell_face() >= 0:
-			var twin_hint := Label.new()
-			twin_hint.text = "双生：点选手牌"
-			twin_hint.add_theme_color_override("font_color", BattleTheme.INK)
-			twin_hint.add_theme_font_size_override("font_size",13)
-			twin_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			twin_hint.custom_minimum_size = Vector2(104,20)
-			twin_hint.tooltip_text = "从手牌点选双生法术，可免费置入法力区并检索相反牌面。仅实际查看牌库时洗牌；只查看弃牌堆不洗牌。"
-			twin_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			resource_action_list.add_child(twin_hint)
-			break
 	if interactive and controller.can_use_druid_prepare_transform(unit):
 		_add_class_action(
 			&"druid_transform",

@@ -8,8 +8,8 @@ func _ready() -> void:
 	await _test_mana_recovery_hand_picker()
 	await _test_overflow_zone_picker_is_scrollable()
 	await _test_continuous_strike_target_picker()
-	await _test_twin_card_detail_rulings()
-	_test_actual_twin_cross_zone_entry_and_whisper_exception()
+	await _test_guidance_card_detail_rulings()
+	await _test_surface_and_equipment_input()
 	if _exit_code == 0:
 		print("DRUID_EXPANSION_UI: PASS")
 	get_tree().quit(_exit_code)
@@ -37,7 +37,7 @@ func _test_mana_recovery_hand_picker() -> void:
 	_expect(popup != null and popup.visible, "mana recovery presents the mounted hand picker")
 	_expect(_fits_compact_picker(popup), "mana recovery's short picker stays below 80% of the viewport height")
 	var picker_list := popup.get("_list") as VBoxContainer if popup != null else null
-	_expect(picker_list != null and _has_button(picker_list, "随风入野"), "mana recovery picker names the live mana-zone card")
+	_expect(picker_list != null and _has_button(picker_list, "随风入野"), "mana recovery picker names the live shuffle card")
 	if popup != null and picker_list != null:
 		popup.call("_on_card_toggled", true, mana_card)
 		popup.call("_submit_selection")
@@ -118,70 +118,62 @@ func _test_continuous_strike_target_picker() -> void:
 	await _free_scene(scene)
 
 
-func _test_twin_card_detail_rulings() -> void:
+func _test_guidance_card_detail_rulings() -> void:
 	var encyclopedia := CardEncyclopedia.new()
 	add_child(encyclopedia)
 	await _frames(2)
 	var whisper := load("res://resources/cards/druid_spirit_whisper.tres") as CardData
 	var wander := load("res://resources/cards/druid_wild_wander.tres") as CardData
-	_expect(whisper != null and wander != null, "twin resources load for the detail panel")
+	_expect(whisper != null and wander != null, "guidance resources load for the detail panel")
 	if whisper != null:
 		encyclopedia.show_card(whisper, false)
-		_expect(encyclopedia.detail_title.text == "万灵低语" and encyclopedia.detail_rules.text.contains("支付2 AP"), "Whisper upright displays its active-play detailed ruling")
+		_expect(encyclopedia.detail_title.text == "万灵低语" and encyclopedia.detail_rules.text.contains("双词条"), "Whisper upright displays its active-play detailed ruling")
 		encyclopedia.show_card(whisper, true)
-		_expect(encyclopedia.detail_title.text == "盘根守望" and encyclopedia.detail_rules.text.contains("一次性响应"), "Whisper inverted displays its mana-zone detailed ruling")
+		_expect(encyclopedia.detail_title.text == "盘根守望" and encyclopedia.detail_rules.text.contains("只洗回一次"), "Whisper inverted displays its shuffle detailed ruling")
 	if wander != null:
 		encyclopedia.show_card(wander, false)
-		_expect(encyclopedia.detail_rules.text.contains("转移"), "Wander upright detail exposes its form-exception ruling")
+		_expect(encyclopedia.detail_rules.text.contains("转移"), "Wander upright detail exposes its immunity ruling")
 		encyclopedia.show_card(wander, true)
-		_expect(encyclopedia.detail_rules.text.contains("不能直接主动打出"), "Wander inverted detail exposes its twin-face restriction")
+		_expect(encyclopedia.detail_rules.text.contains("各列独立"), "Wander inverted detail exposes its lane blocking")
 	encyclopedia.queue_free()
 	await _frames(1)
 
 
-# Uses the shipped Wander and Whisper Resources in both directions rather
-# than metadata-only stand-ins. This catches face-based filtering drifting
-# from the actual resource flags, or a twin entry accidentally firing either
-# card's normal active effect.
-func _test_actual_twin_cross_zone_entry_and_whisper_exception() -> void:
-	var wander_fixture := DruidExpansionFixture.make("druid_wild_wander", false)
-	_expect(not wander_fixture.is_empty(), "actual Wander twin fixture loads")
-	if not wander_fixture.is_empty():
-		var controller := wander_fixture.c as BattleController
-		var owner := wander_fixture.u as BattleUnitState
-		var wander := wander_fixture.card as CardData
-		var whisper := _card_copy("druid_spirit_whisper")
-		owner.discard_pile.append(whisper)
-		var ap_before := owner.current_ap
-		var mana_before := owner.get_available_mana()
-		var cell_before: Vector2i = owner.cell
-		_expect(controller.use_druid_twin_spell_entry(owner, wander), "actual Wander begins its free twin entry")
-		var selected: Array[CardData] = [whisper]
-		_expect(controller.resolution_runner.submit_hand_card_choice(selected), "actual Whisper in discard is a reciprocal Wander candidate")
-		_expect(owner.mana_zone.has(wander) and owner.hand.has(whisper), "Wander enters mana and retrieves Whisper from discard")
-		_expect(owner.current_ap == ap_before and owner.get_available_mana() == mana_before + 1 and owner.cell == cell_before, "Wander twin entry is free and does not invoke its teleport")
-	var whisper_fixture := DruidExpansionFixture.make("druid_spirit_whisper", false)
-	_expect(not whisper_fixture.is_empty(), "actual Whisper twin fixture loads")
-	if not whisper_fixture.is_empty():
-		var controller := whisper_fixture.c as BattleController
-		var owner := whisper_fixture.u as BattleUnitState
-		var whisper := whisper_fixture.card as CardData
-		var wander := _card_copy("druid_wild_wander")
-		owner.draw_pile.append(wander)
-		var ap_before := owner.current_ap
-		_expect(controller.use_druid_twin_spell_entry(owner, whisper), "actual Whisper begins its free twin entry")
-		var selected: Array[CardData] = [wander]
-		_expect(controller.resolution_runner.submit_hand_card_choice(selected), "actual Wander in draw pile is a reciprocal Whisper candidate")
-		_expect(owner.mana_zone.has(whisper) and owner.hand.has(wander), "Whisper enters mana and retrieves Wander from draw pile")
-		_expect(owner.current_ap == ap_before, "Whisper twin entry is free and does not invoke its hand-rebuild effect")
-	var active_whisper := DruidExpansionFixture.make("druid_spirit_whisper", false)
-	_expect(not active_whisper.is_empty(), "actual active Whisper fixture loads")
-	if not active_whisper.is_empty():
-		var controller := active_whisper.c as BattleController
-		var owner := active_whisper.u as BattleUnitState
-		var whisper := active_whisper.card as CardData
-		_expect(controller.play_card(owner, whisper, []), "Whisper's explicit twin-face exception permits its upright active play")
-		_expect(owner.current_ap == 8 and owner.discard_pile.has(whisper) and not owner.mana_zone.has(whisper), "active Whisper pays two AP and resolves normally rather than entering mana")
+func _test_surface_and_equipment_input() -> void:
+	var scene := await _new_battle_scene()
+	var c := scene.controller
+	var u := c.current_unit
+	var enemy := c.enemy_units[0]
+	enemy.set_hex_cell(Vector2i(5, 4), c.map_data)
+	enemy.is_deployed = true
+	var card := CardRegistry.get_card(CardIds.DRUID_ELEMENT_INVOCATION)
+	u.hand.assign([card])
+	u.gain_temporary_mana(1)
+	scene._select_card(card)
+	var panel := scene._preplay_panel
+	var box := _find_button(panel, "法力共鸣")
+	_expect(box != null, "invocation offers resonance")
+	if box != null:
+		box.button_pressed = true
+		panel._submit()
+		scene._handle_card_target(u.cell, u)
+		scene._handle_card_target(enemy.cell, enemy)
+		_expect(u.current_ap == 10 and scene._get_pending_card_target_type() == CardEnums.TargetType.SINGLE, "two tiles then independent strike")
+		scene._handle_card_target(enemy.cell, enemy)
+		_expect(u.current_ap == 8 and u.get_available_mana() == 0 and u.discard_pile.has(card), "pay after all targets")
+	u.character_state.weapon_equipment = load("res://resources/items/druid_star_firefly.tres")
+	var point := Vector2i(3, 4)
+	var state := u.get_equipment_runtime_state(u.character_state.weapon_equipment)
+	DruidFirefly.place(state, point)
+	var action := u.get_equipment_actions({"controller":c})[0]
+	scene._on_equipment_action_pressed(u, action.effect, action.action_id)
+	_expect(scene.get_map_preview_context().equipment_cells.has(point) and u.cell != point, "show legal swap cells")
+	scene._clear_input()
+	_expect(state.get_counter("activated", -1) != u.turn_serial, "cancel swap")
+	scene._on_equipment_action_pressed(u, action.effect, action.action_id)
+	scene.handle_map_click(c.map_data.cell_to_map(point))
+	_expect(u.cell == point and scene.input_mode == BattleScene.InputMode.NONE, "click swap cell")
+	await _free_scene(scene)
 
 
 func _new_battle_scene() -> BattleScene:
