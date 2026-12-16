@@ -498,6 +498,8 @@ func _refresh_party() -> void:
 		talents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var ready := TalentCatalog.ready(hero, "curse") or TalentCatalog.ready(hero, "blessing")
 		talents.text = "天赋 · 可加点" if ready else "天赋树"
+		if hero.ritual_choices > 0:
+			talents.text = "轮回仪式 %d" % hero.ritual_choices
 		talents.pressed.connect(_show_talents.bind(hero.adventure_character_id))
 		growth.add_child(talents)
 		party_list.add_child(panel)
@@ -512,6 +514,7 @@ func _show_talents(hero_id: String) -> void:
 	_clear_children(modal_body)
 	var panel := AdventureTalentPanel.new()
 	modal_body.add_child(panel)
+	panel.ritual_started.connect(_show_event_battle_reward_modal)
 	panel.setup(session, hero)
 
 

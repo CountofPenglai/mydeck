@@ -14,6 +14,8 @@ static func learn(session: AdventureSessionService, hero_id: String, tier: int, 
 		if key in ["revelation", "forbidden_copy"] and not _bind_cards(hero, key, options):
 			return false
 		hero.learned_talents.append(key)
+		if key == "cycle_ritual":
+			hero.ritual_choices += 1
 		if route == "curse":
 			hero.curse_progress = 0
 		else:

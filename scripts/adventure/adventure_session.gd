@@ -462,6 +462,10 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 			if stack == null:
 				return _failure("所选卡牌资源无效。")
 			hero.deck.append(stack)
+			if reward.get("kind") == "cycle_ritual":
+				# 仪式不推进地图事件，领牌与释放冒险操作锁同时提交。
+				current_run.adventure_flags.erase("pending_event_reward")
+				return {"ok": true, "message": "轮回仪式完成。"}
 			claimed_cards[hero_id] = candidate_id
 			reward["claimed_cards"] = claimed_cards
 			_save_and_emit("%s 获得卡牌「%s」。" % [hero.get_character_name(), str(candidate.get("name", "卡牌"))])

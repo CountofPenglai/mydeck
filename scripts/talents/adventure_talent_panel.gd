@@ -2,6 +2,8 @@ extends VBoxContainer
 class_name AdventureTalentPanel
 
 ## 五层始终可浏览。只在确认按钮处提交，换路线或关闭面板不改变冒险。
+signal ritual_started
+
 const COLORS := [Color("ffaf99"), Color("f1d78c"), Color("9fdfda")]
 var session: AdventureSessionService
 var hero: CharacterState
@@ -29,7 +31,9 @@ func _refresh() -> void:
 		_label(self, "此职业尚无天赋树。")
 		return
 	if selected.is_empty():
-		selected = rows[mini(tier, rows.size() - 1)][1] if tier < rows.size() else hero.learned_talents[-1]
+		selected = rows[tier][1] if tier < rows.size() else hero.learned_talents[-1]
+		if hero.ritual_choices > 0:
+			selected = "cycle_ritual"
 	var next := "已完成全部五层" if tier == rows.size() else "第 %d 层需要任一侧达到 %d 点" % [tier + 1, TalentCatalog.COSTS[tier]]
 	_label(self, "诅咒 %d      净化 %d      ·      %s" % [hero.curse_progress, hero.blessing_progress, next], Color("f7e4ac"), 18)
 	var headers := _row()
@@ -67,7 +71,9 @@ func _detail() -> void:
 	if not message.is_empty():
 		_label(self, message, Color("ffce96"))
 	var routes := TalentCatalog.routes(hero, tier, selected)
-	if hero.learned_talents.has(selected):
+	if selected == "cycle_ritual" and hero.ritual_choices > 0:
+		_ritual()
+	elif hero.learned_talents.has(selected):
 		_label(self, "已习得此天赋。")
 	elif routes.is_empty():
 		_label(self, "选择当前层已达标的天赋，或稍后再来。")
@@ -87,6 +93,29 @@ func _detail() -> void:
 			button.text = "确认习得%s    ·    %s" % [TalentCatalog.DETAILS[selected].name, cost]
 			button.pressed.connect(_confirm.bind(route, tier, selected))
 			add_child(button)
+
+
+func _ritual() -> void:
+	_label(self, "还可调整 %d 次。移除后必须从三张职业牌中选一张。" % hero.ritual_choices)
+	_card_picker("永久移除")
+	var row := _row()
+	for skip in [false, true]:
+		var button := Button.new()
+		button.text = "放弃本次机会" if skip else "确认移除并选牌"
+		button.pressed.connect(_resolve_ritual.bind(hero.ritual_choices, skip))
+		row.add_child(button)
+
+
+func _resolve_ritual(count: int, skip: bool) -> void:
+	var id := "" if skip else str(choices[0].get_item_metadata(choices[0].selected))
+	if not AdventureRitualService.resolve(session, hero.adventure_character_id, count, id, skip):
+		message = "未能提交仪式，请检查所选牌和存档。"
+	elif not skip:
+		ritual_started.emit()
+		return
+	else:
+		message = "已放弃一次调整机会。"
+	_refresh()
 
 
 func _card_picker(title: String, optional := false) -> void:

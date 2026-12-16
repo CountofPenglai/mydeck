@@ -208,6 +208,31 @@ func get_card_candidates(card_class: int, rarity: int, run_seed: int, salt: int,
 	return result
 
 
+## 轮回仪式没有遭遇等级，沿用普通混合战的品质权重。仅抽职业本身的牌，每抽一张就移出候选池。
+func ritual_cards(run: PartyRunState, hero: CharacterState, removed_id: String) -> Array[Dictionary]:
+	_ensure_catalog()
+	var rng := run.random_streams.get_stream(&"card_rewards")
+	var pool := {}
+	for card in _card_pool:
+		if card.card_class == CardEnums.CardClass.DRUID and card.can_appear_in_rewards():
+			pool[card.card_id] = card
+	var result: Array[Dictionary] = []
+	if pool.size() < 3:
+		return result
+	for i in 3:
+		var rarity := _roll_normal_rarity(AdventureEnums.EncounterTier.MIXED, rng)
+		var matches := pool.values().filter(func(card): return card.rarity == rarity)
+		var options := matches if not matches.is_empty() else pool.values()
+		var chosen: CardData = options[rng.randi_range(0, options.size() - 1)]
+		pool.erase(chosen.card_id)
+		result.append({
+			"id": "ritual_%s_%d" % [removed_id, i], "hero_id": hero.adventure_character_id,
+			"card_id": str(chosen.card_id), "name": chosen.card_name, "rarity": chosen.rarity,
+			"description": RulesTextFormatter.format_card(chosen), "ap": chosen.ap_cost,
+		})
+	return result
+
+
 func get_equipment_candidates(run_state: PartyRunState, salt: int, count: int = 3, floor_override: int = -1) -> Array[Dictionary]:
 	_ensure_catalog()
 	var rng := run_state.random_streams.get_stream(&"equipment_rewards")

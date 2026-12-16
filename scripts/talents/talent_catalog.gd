@@ -112,4 +112,4 @@ static func available(key: String) -> bool:
 	return key in ["bloodlust", "protection", "forbidden_copy", "revelation",
 		"muster", "wrath", "swap_training", "holy_flame",
 		"initiative", "frenzy", "ambidextrous", "moon_hunter",
-		"inspiration", "blood_moon", "regrowth", "sun_moon"]
+		"inspiration", "blood_moon", "regrowth", "sun_moon", "cycle_ritual"]
