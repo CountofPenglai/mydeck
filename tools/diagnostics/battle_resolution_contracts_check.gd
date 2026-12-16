@@ -109,6 +109,7 @@ func _test_priest_death_order(reverse: bool) -> void:
 	var source := c.player_units[0]
 	var guard := _enemy(c, &"harpoon_fish", 501, Vector2i(4, 3))
 	var priest := _enemy(c, &"high_priest", 502, Vector2i(5, 3))
+	SoulLinkStatus.cast(c, priest, [priest, guard])
 	priest.add_status(TenacityStatus.new())
 	c.push_action_frame(BattleActionFrame.create(func():
 		for target in ([priest, guard] if reverse else [guard, priest]):
@@ -122,6 +123,7 @@ func _test_prevented_guard_death() -> void:
 	var c := _fixture()
 	var guard := _enemy(c, &"harpoon_fish", 501, Vector2i(4, 3))
 	var priest := _enemy(c, &"high_priest", 502, Vector2i(5, 3))
+	SoulLinkStatus.cast(c, priest, [priest, guard])
 	guard.add_status(TenacityStatus.new())
 	priest.gain_armor(3)
 	priest.curse_wave = 2
@@ -142,18 +144,18 @@ func _test_bottle_death_batch() -> void:
 	var center := Vector2i(4, 3)
 	var guard := _enemy(c, &"harpoon_fish", 601, center)
 	var priest := _enemy(c, &"high_priest", 602, Vector2i(5, 3))
+	SoulLinkStatus.cast(c, priest, [priest, guard])
 	priest.add_status(TenacityStatus.new())
 	ranger.set_hex_cell(Vector2i(1, 3), c.map_data)
 	ranger.current_ap = 10
 	c.current_unit = ranger
-	# 土元素载荷避免后续地表伤害掩盖死亡批次中的问题。
-	c.surface_state.add_residue(ranger.cell, BattleSurfaceState.Element.EARTH, c.battle_round)
+	# 空载投掷避免后续地表伤害掩盖死亡批次中的问题。
 	var card := CardRegistry.get_card(&"ranger_005")
 	# 使用实际卡牌ID，不让名称或路径改动改变测试所指的牌。
 	_check(card != null and card.effect is RangerExoticBottleCardEffect, "bottle card identity")
 	if card == null or not card.effect is RangerExoticBottleCardEffect: return
 	ranger.hand.append(card)
-	_check(c.play_card(ranger, card, [center], {"bottle_payload": [BattleSurfaceState.Element.EARTH]}), "bottle can play")
+	_check(c.play_card(ranger, card, [center], {"bottle_payload": []}), "bottle can play")
 	_check(guard.is_death_confirmed() and priest.is_death_confirmed(), "real area card preserves death protection then backlash order")
 
 func _test_damage_then_surface(card_id: StringName, mode: String) -> void:

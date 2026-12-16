@@ -16,7 +16,14 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 	d.target_source = EnemyIntentDeclaration.TargetSource.DECLARATION
 	if kind == EnemyIntentDeclaration.TargetKind.UNIT:
 		var targets := EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true))
-		var selected: Variant = FishFormationRules.cover_target(u, targets) if d.card_id == CardIds.ENEMY_GUARD_COVER else EnemyTargetSelectionService.select(c, u, targets)
+		var selected: Variant
+		match d.card_id:
+			CardIds.ENEMY_GUARD_COVER:
+				selected = FishFormationRules.cover_target(u, targets)
+			CardIds.ENEMY_LAKE_HEAL:
+				selected = HighPriestRules.heal_target(targets)
+			_:
+				selected = EnemyTargetSelectionService.select(c, u, targets)
 		if selected is BattleUnitState:
 			d.target_ids = PackedInt64Array([selected.unit_id])
 	elif d.card_id in [CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_ANCHOR_SLAM]:
@@ -30,6 +37,9 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 			d.target_cells = [center]
 			d.warning_origin = center
 			d.warning_cells = c.map_data.get_cells_in_range(center, 1)
+	elif d.card_id == CardIds.ENEMY_LAKE_WAVE:
+		d.warning_origin = u.cell
+		d.warning_cells = HighPriestRules.wave_cells(c, u)
 	elif d.card_id == CardIds.ENEMY_PHALANX_ECHO:
 		d.warning_origin = u.cell
 		d.warning_cells = PhalanxAttackEffect.rings(c.map_data, u.cell)

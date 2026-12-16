@@ -9,6 +9,8 @@ static func on_battle_started(controller: BattleController) -> void:
 	if controller == null:
 		return
 	for unit in controller.enemy_units:
+		if _id(unit) == &"high_priest":
+			SoulLinkStatus.cast(controller, unit, controller.enemy_units)
 		if _id(unit) == &"fish_guard":
 			unit.add_status(GuardStatus.new())
 		if _id(unit) == &"hungry_fish":
@@ -109,7 +111,7 @@ static func break_abyss_shared_armor(controller: BattleController, unit: BattleU
 static func on_death(controller: BattleController, target: BattleUnitState, context: Dictionary) -> void:
 	if controller == null or target == null or target.enemy_state == null:
 		return
-	_notify_high_priests_of_death(controller, context.get("source"), target, context)
+	SoulLinkStatus.on_confirmed_death(controller, target, context.get("source"))
 
 
 static func modify_agility(unit: BattleUnitState, current: int) -> int:
@@ -122,18 +124,6 @@ static func modify_agility(unit: BattleUnitState, current: int) -> int:
 
 static func modify_max_ap(unit: BattleUnitState, current: int) -> int:
 	return current
-
-
-static func _notify_high_priests_of_death(controller: BattleController, source: BattleUnitState, target: BattleUnitState, context: Dictionary) -> void:
-	if target.faction != BattleUnitState.Faction.ENEMY or _id(target) == &"high_priest":
-		return
-	for priest in controller.enemy_units:
-		if priest == null or not priest.is_alive() or _id(priest) != &"high_priest":
-			continue
-		priest.statuses.clear()
-		priest.curse_wave = 0
-		priest.enemy_state.runtime_state.clear()
-		controller.lose_life(source, priest, 5, "护卫死亡反噬", context)
 
 
 static func _id(unit: BattleUnitState) -> StringName:

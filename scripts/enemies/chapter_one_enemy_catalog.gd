@@ -163,7 +163,7 @@ static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: 
 		return {"encounter": ChapterOneEliteSelection.pick(ChapterOneEliteSelection.POOL, StringName(last_id), elite_rng), "remaining_ids": []}
 	if tier == AdventureEnums.EncounterTier.BOSS:
 		if (source_rng.randi_range(0, 1) if source_rng != null else absi(seed) % 2) == 0:
-			return {"encounter": {"id": "high_priest_boss", "enemies": [&"high_priest", &"harpoon_fish", &"hungry_fish", &"hungry_fish"]}, "remaining_ids": []}
+			return {"encounter": {"id": "high_priest_boss", "enemies": [&"high_priest", &"fish_champion", &"fish_guard"]}, "remaining_ids": []}
 		return {"encounter": {"id": "abyss_scale_boss", "enemies": [&"abyss_scale"]}, "remaining_ids": []}
 	var pool := _get_encounter_pool(tier)
 	var available: Array = remaining_ids.duplicate()
@@ -281,7 +281,7 @@ static func _get_spec(id: StringName) -> Dictionary:
 		&"unclean_one": {"name": "不洁者", "base_health": 15, "strength": 3, "agility": 4, "intelligence": 3, "weapon": {"strike_motion": 1, "name": "污化肢体", "damage": 2, "range": 1}, "basic": 8, "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "art_index": 5, "trait": "每当不洁者打出诅咒牌后，若污化少于 4 层，获得 1 层污化：本场战斗的生命上限提高 2，永久获得 +1 伤害加值，然后回复 2 生命。污化最多 4 层。"},
 		&"fish_champion": {"name": "鱼人冠军", "base_health": 16, "strength": 4, "agility": 4, "intelligence": 2, "weapon": {"name": "潮痕大剑", "damage": 4, "range": 2}, "reserve": {"strike_motion": 2, "name": "浪脊长枪", "damage": 2, "range": 3}, "class_profile": CardEnums.CardClass.WARRIOR, "trait": "大剑回合开始进入架势。破浪突刺换枪，收枪回斩换剑。招架强化下一回合的伤害。"},
 		&"kraken": {"name": "克拉肯", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 48, "strength": 3, "agility": 2, "intelligence": 3, "weapon": {"strike_motion": 1, "name": "群腕", "damage": 2, "range": 2}, "basic": 8, "mutation": 2, "art_index": 7, "trait": "出场生成3个腕足，每回合结束生成1个（本体范围4，生命7～9）。回合开始回收到4个，优先回收远离玩家的腕足；每回收1个获得永久+1伤害加值与3护甲。腕足周围一圈扩展武器攻击覆盖，所有者死亡后清理。"},
-		&"high_priest": {"name": "大湖主祭", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 66, "strength": 3, "agility": 5, "intelligence": 4, "weapon": {"name": "大湖权杖", "damage": 2, "range": 4, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "basic": 5, "mutation": 1, "class_profile": CardEnums.CardClass.DRUID, "class_cards": [CardIds.ENEMY_CH1_MOONLIGHT], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "art_index": 8, "trait": "大湖主祭的回合开始时，向其所在格施加水元素。每当除大湖主祭外的敌方单位最终死亡时，大湖主祭清除全部状态、全部咒波和全部敌人运行时状态，然后失去 5 生命。"},
+		&"high_priest": {"name": "大湖主祭", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 66, "strength": 3, "agility": 5, "intelligence": 4, "weapon": {"name": "大湖权杖", "damage": 2, "range": 4, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "class_profile": CardEnums.CardClass.DRUID, "art_index": 8, "trait": "开战施放兼爱之业。回合开始向脚下施水。每第4回合施放覆舟大潮。每名随从死亡时失去5点生命。"},
 		&"abyss_scale": {"name": "渊鳞", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 85, "strength": 5, "agility": 11, "intelligence": 3, "weapon": {"strike_motion": 1, "name": "渊鳞长躯", "damage": 3, "range": 3}, "reserve": {"strike_motion": 2, "name": "深渊利齿", "damage": 4, "range": 1}, "basic": 6, "mutation": 4, "art_index": 9, "trait": "战斗开始时，为所有存活冒险者建立一个共享的 16 点共有护甲池。冒险者受到伤害时，抵挡、伤害减免和个人护甲先结算，共有护甲再吸收剩余伤害；忽略护甲的伤害不消耗该池。护甲池归零时，渊鳞进入第二阶段：切换为深渊利齿，并将战场所有地形改为深渊。渊鳞每个回合结束时先失去 3 生命；若仍存活且处于第二阶段，再获得 3 护甲。"},
 	}
 	return (specs.get(id, {}) as Dictionary).duplicate(true)

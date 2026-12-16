@@ -10,6 +10,8 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 		var data := state.enemy_data
 		var costs := EnemyMovementCosts.new(c, u, true, true)
 		for move in data.moves:
+			if data.archetype_id == &"high_priest" and not HighPriestRules.scheduled(u, move.move_id):
+				continue
 			var weight := int(data.move_weights.get(move.move_id, 0))
 			if state.last_move_id == move.move_id:
 				weight = int(data.repeat_weights.get(move.move_id, weight))
@@ -20,6 +22,8 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 				weight += _bonus(c, u, move.move_id, targets)
 				weight = SunkenHuntCoordination.adjust_weight(c, u, move.move_id, targets, weight)
 				weight = FishFormationRules.adjust_weight(c, u, move.move_id, targets, weight)
+				if data.archetype_id == &"high_priest":
+					weight = HighPriestRules.weight(c, u, move.move_id, targets, weight)
 				if weight > 0:
 					root.children.append(EnemyDecisionNode.leaf(move.move_id, weight, {"move": move}))
 		return root)
@@ -112,7 +116,7 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 		if step.card_id in [CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_CHAMPION_PARRY, CardIds.ENEMY_GUARD_COVER]:
 			step.category = EnemyIntentCategory.Type.DEFEND
 			plan.primary_intents[i] = step.category
-		elif step.card_id in [CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL]:
+		elif step.card_id in [CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_LAKE_HEAL, CardIds.ENEMY_LAKE_BLESS]:
 			step.category = EnemyIntentCategory.Type.UTILITY
 			plan.primary_intents[i] = step.category
 		step.inherit_slot = move.inherit_from[i]

@@ -65,7 +65,7 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 				if card.card_id == CardIds.MONSTER_SEWAGE_SPIT:
 					# 只以主目标定朝向，能够命中时不为多喷人或规避落点代价而额外走位。
 					score = EnemyTargetSelectionService.score(c, u, option.targets[0]) - 0.01 * c.map_data.get_distance(u.cell, cell)
-			if card.card_id in [CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_CHAMPION_CLEAVE]:
+			if card.card_id in [CardIds.ENEMY_LAKE_SPRING, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_CHAMPION_CLEAVE]:
 				score += EnemyCardPositionRules.score(c, u, card, option.targets, option.context, cell)
 			if score > best_score:
 				best_score = score

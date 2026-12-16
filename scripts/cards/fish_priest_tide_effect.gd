@@ -18,4 +18,4 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log
 func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var c := context.controller as BattleController
 	for cell in c.map_data.get_cells_in_range(targets[0], 1):
-		c.enqueue_effect(c.apply_base_surface_element.bind(cell, BattleSurfaceState.Element.WATER), [], 0, "引潮祷告", context)
+		c.enqueue_effect(c.apply_base_surface_element.bind(cell, BattleSurfaceState.Element.WATER), [], 0, context.card.card_name, context)

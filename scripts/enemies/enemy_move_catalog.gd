@@ -3,6 +3,7 @@ class_name EnemyMoveCatalog
 
 ## 出场配置只保存稳定 ID。旧遭遇的牌组和招式配置互斥，重建不再洗牌或消耗敌人序列。
 const CHAPTER_ONE := {
+	&"high_priest": [&"lake_bless", &"lake_heal", &"lake_spring", &"lake_wave"],
 	&"fish_guard": [&"guard_cover", &"guard_bash", &"guard_stab"],
 	&"fish_priest": [&"priest_tide", &"priest_heal", &"priest_strike"],
 	&"fish_champion": [&"champion_cleave", &"champion_parry", &"champion_thrust", &"champion_charge", &"champion_double", &"champion_recall"],

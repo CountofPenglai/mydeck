@@ -3293,6 +3293,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	if bool(damage_context.metadata.get("converted_to_status", false)):
 		return 0
 
+	damage_context.amount = SoulLinkStatus.share(self, source, target, damage_context.amount)
 	var health_before := target.get_current_health()
 	var lethal_context := {
 		"controller": self,

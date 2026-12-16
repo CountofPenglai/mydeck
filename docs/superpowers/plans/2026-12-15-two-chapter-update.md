@@ -101,8 +101,9 @@
 
 - [x] 复用流寇样例迁移饥饿鱼人、鱼叉鱼人。全章接入【得水】，移除重复的旧水域被动。先完成沉湖猎团配合与法拉克斯，再将法拉克斯加入 `scripts/adventure/chapter_one_elite_selection.gd` 的真实候选池。
 - [x] 强怪池为冠军、祭司、护卫三选二，强化位置固定为两组冠军、另一组祭司。剑枪换招、引潮预警和按轮代受由 fish_formation_check 验证。护卫暂用生命25、力量3、敏捷3、智力2及冠军占位图。
-- [ ] 强化战读取固定位置，复用冠军与护卫进入大湖主祭战。
-- [ ] 独立落实主祭开场链接与四回合大潮、渊鳞的甲板和礁石地图、咬碎沉没、冲撞、追咬、潜渊与饕餮。战场通过 `scripts/battle/battle_map_template_service.gd` 接入布局快照。
+- [x] 大湖主祭、冠军和护卫固定出场。开战灵魂链接、随从死亡反噬、祝潮、舍身祈愈、涌泉与每四回合锁区的大潮已由 `chapter_one_boss_moves_check` 和死亡批次测试验证。
+- [ ] 强化战读取固定位置。
+- [ ] 独立落实渊鳞的甲板和礁石地图、咬碎沉没、冲撞、追咬、潜渊与饕餮。战场通过 `scripts/battle/battle_map_template_service.gd` 接入布局快照。
 - [ ] 验收用 `chapter_one_enemy_check`、`sunken_hunt_check`、`elite_entry_sequence_check`、`battle_template_save_check` 及新增 `chapter_one_boss_moves_check`。两组精英按实际进入顺序不重复。链接三人承受 10 点时为 6＋2＋2。随从确认死亡时主祭失去 5 生命且不分摊，主祭先死解除链接与增伤。大潮被打断不顺延，渊鳞撞礁取消追咬，饕餮未发动无反噬。
 
 ### 5 · 德鲁伊
