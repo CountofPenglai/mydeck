@@ -9,6 +9,7 @@ enum BackType {
 	CAMP,
 	SHOP,
 	BOSS,
+	ALTAR,
 }
 
 enum RoomType {
@@ -19,6 +20,7 @@ enum RoomType {
 	SHELTER,
 	SHOP,
 	EVENT,
+	ALTAR,
 }
 
 enum ShelterType {
@@ -61,6 +63,8 @@ static func room_type_label(value: int) -> String:
 			return "避难所"
 		RoomType.SHOP:
 			return "商店"
+		RoomType.ALTAR:
+			return "祭坛"
 		RoomType.EVENT:
 			return "事件"
 		_:
@@ -69,6 +73,8 @@ static func room_type_label(value: int) -> String:
 
 static func back_type_label(value: int) -> String:
 	match value:
+		BackType.ALTAR:
+			return "祭坛"
 		BackType.START:
 			return "起点"
 		BackType.MYSTERY:
@@ -101,6 +107,8 @@ static func room_symbol(value: int) -> String:
 			return "营"
 		RoomType.SHOP:
 			return "店"
+		RoomType.ALTAR:
+			return "祭"
 		RoomType.EVENT:
 			return "?"
 		_:

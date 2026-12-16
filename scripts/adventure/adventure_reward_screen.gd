@@ -8,7 +8,7 @@ signal save_requested
 const CARD_FACE := preload("res://scripts/battle/ui/card_face.gd")
 const CARD_DETAIL := preload("res://scripts/battle/ui/card_inspection_content.gd")
 const EQUIPMENT_FACE := preload("res://scripts/adventure/equipment_card_face.gd")
-const RESOURCE_LABELS := {"gold": "金币", "ritual_points": "仪式点", "camp_supplies": "扎营物资"}
+const RESOURCE_LABELS := {"gold": "金币", "camp_supplies": "扎营物资"}
 const SPECIAL_KINDS := ["sealed_reliquary", "arcanist", "remains_curse"]
 const CARD_SIZE := Vector2(180, 240)
 

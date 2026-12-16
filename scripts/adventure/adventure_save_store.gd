@@ -215,7 +215,6 @@ func _serialize_run(run_state: PartyRunState) -> Dictionary:
 		"camp_points": run_state.camp_points,
 		"camp_supplies": run_state.camp_supplies,
 		"scrap": run_state.scrap,
-		"ritual_points": run_state.ritual_points,
 		"card_removals_used": run_state.card_removals_used,
 		"enemy_health_percent": run_state.enemy_health_percent,
 		"run_complete": run_state.run_complete,
@@ -254,7 +253,6 @@ func _deserialize_run(data: Dictionary) -> PartyRunState:
 	result.scrap = int(data.get("scrap", 0))
 	if result.scrap < 0:
 		return null
-	result.ritual_points = int(data.get("ritual_points", PartyRunState.STARTING_RITUAL_POINTS))
 	result.card_removals_used = int(data.get("card_removals_used", 0))
 	result.enemy_health_percent = clampi(int(data.get("enemy_health_percent", 100)), 1, 1000)
 	result.run_complete = bool(data.get("run_complete", false))
@@ -377,6 +375,9 @@ func _serialize_character(hero: CharacterState) -> Dictionary:
 		"intelligence_bonus": hero.intelligence_bonus,
 		"curse_progress": hero.curse_progress,
 		"blessing_progress": hero.blessing_progress,
+		"learned_talents": Array(hero.learned_talents),
+		"next_battle_ap_penalty": hero.next_battle_ap_penalty,
+		"ritual_choices": hero.ritual_choices,
 		"persistent_max_health_modifier": hero.persistent_max_health_modifier,
 		"adventure_damage_bonus": hero.adventure_damage_bonus,
 	}
@@ -462,6 +463,9 @@ func _deserialize_character(data: Dictionary) -> CharacterState:
 	hero.intelligence_bonus = int(data.get("intelligence_bonus", hero.intelligence_bonus))
 	hero.curse_progress = int(data.curse_progress)
 	hero.blessing_progress = int(data.blessing_progress)
+	hero.learned_talents = PackedStringArray(data.learned_talents)
+	hero.next_battle_ap_penalty = int(data.next_battle_ap_penalty)
+	hero.ritual_choices = int(data.ritual_choices)
 	hero.persistent_max_health_modifier = int(data.get("persistent_max_health_modifier", 0))
 	hero.adventure_damage_bonus = int(data.get("adventure_damage_bonus", 0))
 	hero.ensure_initialized()

@@ -22,7 +22,6 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 		"max_cards": 2,
 		"max_equipment": 0,
 		"gold": 0,
-		"ritual_points": 0,
 		"camp_supplies": 0,
 		"settled": false,
 	}
@@ -34,7 +33,6 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 			run_state, run_state.random_streams.get_stream(&"equipment_rewards"), 3, -1, "battle:%d:%s" % [run_state.floor_index, room.room_id]
 		)
 		reward["max_equipment"] = 1
-		reward["ritual_points"] = 1 if run_state.random_streams.get_stream(&"map_events").randf() < 0.25 else 0
 	elif room.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
 		_add_elite_card_candidates(reward, run_state.get_active_party(), rng, 2)
 		if run_state.floor_index < run_state.floor_count - 1:
@@ -46,7 +44,6 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 				"battle:%d:%s" % [run_state.floor_index, room.room_id]
 			)
 			reward["max_equipment"] = 1
-			reward["ritual_points"] = 1
 			reward["camp_supplies"] = 1
 	# 判定与种类使用地图事件序列；已生成的具体结果进入奖励事务。
 	var loot_rng := run_state.random_streams.get_stream(&"map_events")

@@ -55,7 +55,9 @@ static func validate_instances(payload: Dictionary) -> bool:
 			return false
 		if not hero.get("curses") is Array:
 			return false
-		for key in ["curse_progress", "blessing_progress"]:
+		if not hero.get("learned_talents") is Array:
+			return false
+		for key in ["curse_progress", "blessing_progress", "next_battle_ap_penalty", "ritual_choices"]:
 			var amount: Variant = hero.get(key)
 			if not (amount is int or amount is float) or int(amount) != amount or amount < 0:
 				return false

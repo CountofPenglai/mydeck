@@ -4,7 +4,7 @@ class_name AdventureSaveSchema
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
 # 旧快照已固化撤下的遭遇、敌人牌组和商品，不能在加载时重新抽选。
-const VERSION := 15
+const VERSION := 16
 
 enum LoadStatus {
 	NONE,
@@ -135,9 +135,18 @@ static func _is_valid_floor(value: Variant) -> bool:
 		return false
 	var room_ids := {}
 	var cells := {}
+	var altars := 0
 	for room_value in floor["rooms"] as Array:
 		if not _is_valid_room(room_value, room_ids, cells):
 			return false
+		if int(room_value.type) == AdventureEnums.RoomType.ALTAR:
+			altars += 1
+			if int(room_value.back_type) != AdventureEnums.BackType.ALTAR or room_value.content_id != "altar":
+				return false
+			var used: Variant = room_value.runtime_data.get("purifications", 0)
+			var paid: Variant = room_value.runtime_data.get("substitutions", 0)
+			if not _is_integer(used) or not _is_integer(paid) or used < 0 or paid < 0 or paid > mini(2, int(used)) or (room_value.completed and used != 0):
+				return false
 		var pending_elite: bool = room_value.runtime_data.get("encounter_pending", false) == true
 		if room_value.runtime_data.has("encounter_pending") and not pending_elite:
 			return false
@@ -159,7 +168,7 @@ static func _is_valid_floor(value: Variant) -> bool:
 				return false
 			if not _is_integer(encounter.get("tier")) or not AdventureBattleDangerService.valid_lineup(encounter, int(encounter.tier)):
 				return false
-	return room_ids.has(floor["current_room_id"])
+	return altars == 1 and room_ids.has(floor["current_room_id"])
 
 
 static func _is_valid_room(value: Variant, room_ids: Dictionary, cells: Dictionary) -> bool:

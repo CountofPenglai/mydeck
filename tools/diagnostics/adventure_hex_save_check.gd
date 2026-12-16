@@ -303,7 +303,12 @@ func _make_complete_run(seed: int) -> PartyRunState:
 	room.shop_restock_count = 1
 	room.camp_visit_closed = true
 	room.runtime_data = {"marker": "runtime"}
-	floor.rooms = [room]
+	var altar := AdventureRoomState.new()
+	altar.room_id = "runtime_altar"
+	altar.back_type = AdventureEnums.BackType.ALTAR
+	altar.room_type = AdventureEnums.RoomType.ALTAR
+	altar.content_id = "altar"
+	floor.rooms = [room, altar]
 	floor.current_room_id = room.room_id
 	run.floor_state = floor
 	run.begin_transaction(AdventureEnums.TransactionType.SHOP, "shop_pending", {

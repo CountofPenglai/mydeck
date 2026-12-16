@@ -89,6 +89,9 @@ static func _validate_role_positions(floor: AdventureFloorState, start: Adventur
 
 static func _validate_back_and_content(room: AdventureRoomState, errors: PackedStringArray) -> void:
 	match room.back_type:
+		AdventureEnums.BackType.ALTAR:
+			if room.room_type != AdventureEnums.RoomType.ALTAR or room.content_id != "altar":
+				errors.append("altar must have a dedicated back and content")
 		AdventureEnums.BackType.START:
 			if room.room_type != AdventureEnums.RoomType.START or room.content_id != "start":
 				errors.append("start back must match start content")

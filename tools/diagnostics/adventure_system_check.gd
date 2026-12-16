@@ -889,7 +889,7 @@ func _test_repeatable_druid_infusion() -> void:
 
 func _test_event_choices_and_feedback() -> void:
 	var event_ids := [
-		"hermit_house", "fallen_altar", "adventurer_remains", "the_fall", "cursed_wanderer",
+		"hermit_house", "adventurer_remains", "the_fall",
 		"sealed_chapel", "wilderness_merchant", "creation_ascetic", "alchemy_lesson",
 		"nature_blessing", "trapped_arcanist", "master_forging", "chaos_gate",
 	]
@@ -901,51 +901,9 @@ func _test_event_choices_and_feedback() -> void:
 			if not (option is Dictionary) or str(option.get("preview", "")).is_empty():
 				_fail("ADVENTURE_DIAG: event %s has an option without effect preview" % event_id)
 
-	var altar_service := _create_event_service("fallen_altar", "event_altar_diagnostic")
-	var altar_run := altar_service.current_run
-	for hero in altar_run.party:
-		hero.current_health = maxi(1, hero.get_max_health() - 30)
-	var altar_selection := altar_service.get_event_selection("altar_resolve")
-	if str(altar_selection.get("kind", "")) != "altar" or (altar_selection.get("heroes", []) as Array).size() != altar_run.party.size():
-		_fail("ADVENTURE_DIAG: fallen altar did not expose one numeric choice per hero")
-	var counts := {
-		altar_run.party[0].adventure_character_id: 1,
-		altar_run.party[1].adventure_character_id: 0,
-		altar_run.party[2].adventure_character_id: 2,
-	}
-	var curse_counts_before := [_curse_count(altar_run.party[0]), _curse_count(altar_run.party[1]), _curse_count(altar_run.party[2])]
-	var health_before := [altar_run.party[0].current_health, altar_run.party[1].current_health, altar_run.party[2].current_health]
-	var altar_result := altar_service.resolve_current_event("altar_resolve", {"curse_counts": counts})
-	if not bool(altar_result.get("ok", false)) or not str(altar_result.get("message", "")).contains(altar_run.party[0].get_character_name()) \
-			or _curse_count(altar_run.party[0]) != curse_counts_before[0] + 1 \
-			or _curse_count(altar_run.party[1]) != curse_counts_before[1] \
-			or _curse_count(altar_run.party[2]) != curse_counts_before[2] + 2 \
-			or altar_run.party[0].current_health != mini(altar_run.party[0].get_max_health(), health_before[0] + 10) \
-			or altar_run.party[1].current_health != health_before[1] \
-			or altar_run.party[2].current_health != mini(altar_run.party[2].get_max_health(), health_before[2] + 20):
-		_fail("ADVENTURE_DIAG: fallen altar did not resolve explicit per-hero choices")
-	altar_service.save_store.delete_save()
-
-	var wanderer_service := _create_event_service("cursed_wanderer", "event_wanderer_diagnostic")
-	wanderer_service.current_run.ritual_points = 0
-	var aid_option: Dictionary
-	for option in wanderer_service.get_current_event_options():
-		if str(option.get("id", "")) == "aid":
-			aid_option = option
-			break
-	if aid_option.is_empty() or bool(aid_option.get("available", true)) or not str(aid_option.get("reason", "")).contains("仪式点"):
-		_fail("ADVENTURE_DIAG: unavailable event option did not expose its resource reason")
-	var map_scene := AdventureMapScene.new()
-	map_scene.session = wanderer_service
-	map_scene.run_state = wanderer_service.current_run
-	map_scene.selected_room_id = wanderer_service.current_run.floor_state.current_room_id
-	map_scene._build_ui()
-	map_scene._refresh()
-	map_scene._begin_event_option("share")
-	if not map_scene.modal_layer.visible or not map_scene.modal_title.text.contains("承担") or map_scene.modal_body.get_child_count() < wanderer_service.current_run.party.size() + 2:
-		_fail("ADVENTURE_DIAG: event hero choice UI did not expose selectable party members")
-	map_scene.free()
-	wanderer_service.save_store.delete_save()
+	for archived in ["fallen_altar", "cursed_wanderer"]:
+		if AdventureContentAllocator.EVENT_CONTENT_IDS.has(archived):
+			_fail("ADVENTURE_DIAG: retired ritual event in map pool")
 
 	var shop_service := AdventureSessionService.new()
 	shop_service.save_store = AdventureSaveStore.new("map_shop_event_diagnostic")

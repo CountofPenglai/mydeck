@@ -35,6 +35,9 @@ class_name CharacterState
 @export_group("Curses")
 @export var curse_progress := 0
 @export var blessing_progress := 0
+@export var learned_talents := PackedStringArray()
+@export var next_battle_ap_penalty := 0
+@export var ritual_choices := 0
 @export var curse_instances: Array[CurseInstance] = []
 @export var distortion_progress: int = 0
 @export var selected_distortion_fields: PackedStringArray = []

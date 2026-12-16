@@ -8,12 +8,6 @@ const EVENT_DEFINITIONS := {
 		"rules": "从锁定的消耗品候选中选择 1 件。获得者的背包必须有空位。",
 		"options": [{"id": "take_supply", "label": "挑选赠礼", "preview": "选择消耗品与获得者；不支付资源。"}, {"id": "leave", "label": "暂时离开", "preview": "保留事件，之后可以回访。"}],
 	},
-	"fallen_altar": {
-		"title": "堕落圣坛", "risk": "高", "reward": "全队治疗",
-		"summary": "圣坛回应每个人不同的渴望。每名冒险者都可以独立决定献上多少未来。",
-		"rules": "为每名冒险者选择 x=0 至 3：恢复 10x 生命，并获得 x 个随机普通业。",
-		"options": [{"id": "altar_resolve", "label": "分配献祭", "preview": "一次确认全队选择；选择 0 的角色不受影响。"}, {"id": "leave", "label": "拒绝献祭", "preview": "保留事件，之后可以回访。"}],
-	},
 	"adventurer_remains": {
 		"title": "冒险者遗骨", "risk": "中", "reward": "据点装备",
 		"summary": "腐朽行囊里留着一枚身份牌。带走它会占用背包，但下一座据点会认得这位死者。",
@@ -25,17 +19,6 @@ const EVENT_DEFINITIONS := {
 		"summary": "某种力量愿意把答案交给诅咒区牌数最多的人，但索取的代价也会落在同一人身上。",
 		"rules": "从当前诅咒区牌数最多的角色中选择 1 人；其获得 1 张本职业史诗牌和 2 个随机普通业。",
 		"options": [{"id": "accept_fall", "label": "接受堕落", "preview": "选择合法承受者。"}, {"id": "leave", "label": "拒绝力量", "preview": "保留事件，之后可以回访。"}],
-	},
-	"cursed_wanderer": {
-		"title": "受咒游荡者", "risk": "可选", "reward": "仪式点、消耗品或随机收益",
-		"summary": "游荡者不求怜悯，只把三种交易摆在你面前。选定一项后便不能改选。",
-		"rules": "分担：1 个业换 2 仪式点。援助：支付 1 仪式点并从 3 件消耗品中选 1。碰运气：d6 为 6 时继续从 3 张稀有牌中选 1；3-5 获得 5 金币。",
-		"options": [
-			{"id": "share", "label": "分担诅咒", "preview": "选择 1 名角色获得随机普通业；团队仪式点 +2。"},
-			{"id": "aid", "label": "援助游荡者", "preview": "支付 1 仪式点；选择 1 件消耗品和获得者。"},
-			{"id": "gamble", "label": "碰运气", "preview": "d6：1-2 获得业；3-5 金币 +5；6 为所选角色展示稀有牌三选一。"},
-			{"id": "leave", "label": "暂不交易", "preview": "保留事件，之后可以回访。"},
-		],
 	},
 	"sealed_chapel": {
 		"title": "锁闭圣堂", "risk": "精英专属战斗", "reward": "封印圣匣",

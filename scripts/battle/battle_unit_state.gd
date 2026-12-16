@@ -1163,7 +1163,7 @@ func get_battle_texture() -> Texture2D:
 
 func get_max_ap(config: BattleConfig) -> int:
 	if character_state != null:
-		return character_state.get_max_ap(config) + BattleReportRules.wings(self)
+		return maxi(0, character_state.get_max_ap(config) + BattleReportRules.wings(self) - character_state.next_battle_ap_penalty)
 	if enemy_state != null:
 		return EnemyRuleDispatcher.modify_max_ap(self, enemy_state.get_max_ap(config))
 

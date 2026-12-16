@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/curse_industry_universal_love.webp" id="2_art"]
+[ext_resource type="Script" path="res://scripts/cards/unplayable_card_effect.gd" id="3_effect"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3_effect")
+
+[resource]
+script = ExtResource("1_card")
+card_id = &"neutral_027"
+card_name = "废牌"
+description = "无法打出。"
+card_text = "无法打出。"
+resolution_rules = "非诅咒牌，可以正常移除。"
+artwork = ExtResource("2_art")
+rarity = 4
+reward_eligible = false
+card_type = 1
+target_type = 0
+ap_cost = 0
+effect = SubResource("Effect")

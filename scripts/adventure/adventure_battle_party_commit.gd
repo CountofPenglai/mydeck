@@ -22,6 +22,7 @@ static func apply(run: PartyRunState, result: BattleResult) -> bool:
 			return false
 		uses += count
 		hero.current_health = clampi(state.current_health, 1 if result.victory else 0, hero.get_max_health())
+		hero.next_battle_ap_penalty = 0
 		hero.consumable_slots.assign(state.consumable_slots)
 		hero.ranger_element_inventory = state.ranger_element_inventory.duplicate(true)
 	if uses > 0:

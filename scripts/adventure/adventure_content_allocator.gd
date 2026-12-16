@@ -8,11 +8,9 @@ const BASE_BACK_QUOTAS := {
 	AdventureEnums.BackType.MYSTERY: 17,
 }
 const EVENT_CONTENT_IDS := [
-	"fallen_altar",
 	"hermit_house",
 	"adventurer_remains",
 	"the_fall",
-	"cursed_wanderer",
 	"sealed_chapel",
 	"creation_ascetic",
 	"alchemy_lesson",
@@ -47,6 +45,9 @@ static func back_quotas(room_count: int) -> Dictionary:
 		var selected_type := int(fractions[0]["type"])
 		quotas[selected_type] = int(quotas[selected_type]) + 1
 		assigned += 1
+	# 先维持既有配额与隐藏战斗数量，再让一个普通事件改用祭坛背面。
+	quotas[AdventureEnums.BackType.MYSTERY] -= 1
+	quotas[AdventureEnums.BackType.ALTAR] = 1
 	return quotas
 
 
@@ -104,6 +105,8 @@ static func _set_role(room: AdventureRoomState, back_type: int) -> void:
 		AdventureEnums.BackType.SHOP:
 			room.room_type = AdventureEnums.RoomType.SHOP
 			room.high_value = true
+		AdventureEnums.BackType.ALTAR:
+			room.room_type = AdventureEnums.RoomType.ALTAR
 		AdventureEnums.BackType.BOSS:
 			room.room_type = AdventureEnums.RoomType.BOSS_BATTLE
 		_:
@@ -122,6 +125,7 @@ static func _assign_hidden_types(floor: AdventureFloorState, rng: RandomNumberGe
 	var event_count := int(roundi(float(mysteries.size()) * 0.75))
 	for index in range(mysteries.size()):
 		mysteries[index].room_type = AdventureEnums.RoomType.EVENT if index < event_count else AdventureEnums.RoomType.NORMAL_BATTLE
+	_set_role(mysteries[event_count - 1], AdventureEnums.BackType.ALTAR)
 
 
 static func _assign_fixed_content(floor: AdventureFloorState, rng: RandomNumberGenerator) -> void:
@@ -131,6 +135,8 @@ static func _assign_fixed_content(floor: AdventureFloorState, rng: RandomNumberG
 	var camp_index := 0
 	for room in floor.rooms:
 		match room.room_type:
+			AdventureEnums.RoomType.ALTAR:
+				room.content_id = "altar"
 			AdventureEnums.RoomType.START:
 				room.content_id = "start"
 			AdventureEnums.RoomType.BOSS_BATTLE:

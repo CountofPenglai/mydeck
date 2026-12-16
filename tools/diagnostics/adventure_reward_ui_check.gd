@@ -35,7 +35,6 @@ func _test_resources() -> void:
 	_check(run.gold == gold_before, "resource reward credited before being clicked")
 	var reward := run.adventure_flags.pending_reward as Dictionary
 	_check(int(reward.gold) > 0, "gold missing from reward list")
-	reward.ritual_points = 2
 	reward.camp_supplies = 3
 	_check(session.call("claim_reward_resource", "gold"), "gold cannot be claimed")
 	_check(run.gold == gold_before + int(reward.gold), "wrong gold grant")
@@ -46,9 +45,7 @@ func _test_resources() -> void:
 	if restored != null:
 		session.current_run = restored
 		_check(not session.call("claim_reward_resource", "gold"), "reload duplicates claimed gold")
-		var ritual_before := restored.ritual_points
-		_check(session.call("claim_reward_resource", "ritual_points"), "unclaimed resource lost on reload")
-		_check(restored.ritual_points == ritual_before + 2, "ritual grant wrong")
+		_check(not session.call("claim_reward_resource", "ritual_points"), "retired ritual points")
 		var supplies_before := restored.camp_supplies
 		session.settle_pending_reward()
 		_check(restored.camp_supplies == supplies_before, "skipped supplies were granted")
@@ -77,7 +74,6 @@ func _make_reward() -> Dictionary:
 			break
 	var reward := session.reward_service.create_battle_reward(session.current_run, room, AdventureEnums.EncounterTier.STRONG)
 	reward.gold = 42
-	reward.ritual_points = 1
 	reward.camp_supplies = 2
 	_check(not reward.has("gospel_offer"), "archived gospel must not be offered")
 	reward.equipment = []
@@ -107,7 +103,7 @@ func _test_ui() -> void:
 		await _settle()
 		screen.open(session)
 		await _settle()
-		_check(screen.resource_buttons.size() == 3, "overview omits actual resource rewards")
+		_check(screen.resource_buttons.size() == 2 and screen.resource_buttons.has("camp_supplies"), "overview omits actual resource rewards")
 		_check(screen.continue_button.text.contains("放弃"), "unclaimed rewards have no explicit skip warning")
 		_check_layout(screen, target)
 		await _capture("overview_%d" % target.x)

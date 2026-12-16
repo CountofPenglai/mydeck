@@ -485,7 +485,7 @@ func settle_pending_event_reward() -> Dictionary:
 
 
 func claim_reward_resource(resource_key: String) -> bool:
-	if not has_pending_reward() or resource_key not in ["gold", "ritual_points", "camp_supplies"]:
+	if not has_pending_reward() or resource_key not in ["gold", "camp_supplies"]:
 		return false
 	var reward := current_run.adventure_flags["pending_reward"] as Dictionary
 	var claimed := reward.get("claimed_resources", []) as Array
@@ -496,9 +496,8 @@ func claim_reward_resource(resource_key: String) -> bool:
 	reward["claimed_resources"] = claimed
 	match resource_key:
 		"gold": current_run.add_gold(amount)
-		"ritual_points": current_run.gain_ritual_points(amount)
 		"camp_supplies": current_run.camp_supplies += amount
-	var label: String = {"gold": "金币", "ritual_points": "仪式点", "camp_supplies": "扎营物资"}[resource_key]
+	var label: String = {"gold": "金币", "camp_supplies": "扎营物资"}[resource_key]
 	_save_and_emit("已领取%s ×%d。" % [label, amount])
 	return true
 
@@ -911,22 +910,18 @@ func get_event_selection(option_id: String) -> Dictionary:
 	if room == null or room.completed:
 		return {"kind": "none", "title": "事件已经结束", "choices": []}
 	match option_id:
-		"take_supply", "aid":
+		"take_supply":
 			return {
 				"kind": "hero_item",
 				"title": "选择消耗品与获得者",
 				"heroes": _event_hero_entries(true),
 				"items": _get_locked_event_consumables(room, option_id),
 			}
-		"altar_resolve":
-			return {"kind": "altar", "title": "为每名冒险者选择献祭数量", "heroes": _event_hero_entries(false)}
 		"take_remains":
 			return {"kind": "hero", "title": "选择遗骨携带者", "heroes": _event_hero_entries(true)}
 		"accept_fall":
 			return {"kind": "hero", "title": "选择诅咒区牌数最多的承受者", "heroes": _most_reports_hero_entries()}
-		"share":
-			return {"kind": "hero", "title": "选择承担普通业的角色", "heroes": _event_hero_entries(false)}
-		"gamble", "alchemy_roll":
+		"alchemy_roll":
 			return {"kind": "hero", "title": "选择可能获得卡牌或诅咒的角色", "heroes": _event_hero_entries(false)}
 		"remove_card":
 			return {"kind": "cards", "title": "选择同一角色的 1 至 2 张牌", "heroes": _event_card_entries()}
@@ -973,20 +968,6 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			hero.inventory.append(stack)
 			room.completed = true
 			message = "%s 将「%s」收入背包。背包现在为 %d/%d。" % [hero.get_character_name(), stack.item_data.item_name, hero.get_inventory_item_count(), hero.inventory_capacity]
-		"altar_resolve":
-			var curse_counts := selection.get("curse_counts", {}) as Dictionary
-			var result_lines := PackedStringArray()
-			for party_hero in current_run.party:
-				if party_hero == null:
-					continue
-				var count := clampi(int(curse_counts.get(party_hero.adventure_character_id, 0)), 0, 3)
-				var before_health := party_hero.current_health
-				party_hero.current_health = mini(party_hero.get_max_health(), party_hero.current_health + 10 * count)
-				for index in range(count):
-					_add_random_curse(party_hero, room.room_id.hash() + party_hero.adventure_character_id.hash() + index)
-				result_lines.append("%s：恢复 %d 生命，获得 %d 个普通业。" % [party_hero.get_character_name(), party_hero.current_health - before_health, count])
-			room.completed = true
-			message = "堕落圣坛完成结算：\n%s" % "\n".join(result_lines)
 		"take_remains":
 			var carrier := hero
 			if carrier == null:
@@ -1023,43 +1004,6 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			_add_random_curse(hero, room.room_id.hash() + 1)
 			room.completed = true
 			message = "%s 获得史诗牌「%s」并承受 2 个普通业。" % [hero.get_character_name(), card.card_name if card != null else "未生成"]
-		"share":
-			if hero == null:
-				return _failure("请选择承担普通业的角色。")
-			_add_random_curse(hero, room.room_id.hash())
-			current_run.gain_ritual_points(2)
-			room.completed = true
-			message = "%s 分担了 1 个随机普通业；团队仪式点 +2，现有 %d 点。" % [hero.get_character_name(), current_run.ritual_points]
-		"aid":
-			if not current_run.pay_ritual(1):
-				return _failure("仪式点不足。")
-			var aid_item_path := str(selection.get("item_path", ""))
-			if hero == null or hero.get_inventory_item_count() >= hero.inventory_capacity or not _event_candidate_path_is_valid(_get_locked_event_consumables(room, option_id), aid_item_path):
-				current_run.gain_ritual_points(1)
-				return _failure("请选择有背包空间的获得者和候选消耗品。")
-			var aid_stack := reward_service.create_item_stack(aid_item_path, hero.allocate_instance_id())
-			if aid_stack == null:
-				current_run.gain_ritual_points(1)
-				return _failure("所选消耗品资源无效。")
-			hero.inventory.append(aid_stack)
-			room.completed = true
-			message = "支付 1 仪式点援助游荡者；%s 获得「%s」。剩余仪式点：%d。" % [hero.get_character_name(), aid_stack.item_data.item_name, current_run.ritual_points]
-		"gamble":
-			if hero == null:
-				return _failure("请选择随机结果的承受者。")
-			var roll := _event_roll(room)
-			if roll <= 2:
-				_add_random_curse(hero, room.room_id.hash() + roll)
-				message = "掷骰结果：%d。%s 获得 1 个随机普通业。" % [roll, hero.get_character_name()]
-			elif roll <= 5:
-				current_run.add_gold(5)
-				message = "掷骰结果：%d。团队金币 +5，现有 %d。" % [roll, current_run.gold]
-			else:
-				_create_pending_card_event_reward(room, hero, CardEnums.Rarity.RARE, "受咒游荡者 · 稀有牌三选一", "掷骰结果为 6。为 %s 从 3 张本职业稀有牌中选择 1 张。" % hero.get_character_name(), true)
-				message = "掷骰结果：6。已锁定 %s 的 3 张稀有牌候选，请继续选择 1 张。" % hero.get_character_name()
-				_save_and_emit(message)
-				return {"ok": true, "message": message, "pending_event_reward": true, "completed": false}
-			room.completed = true
 		"alchemy_roll":
 			if hero == null:
 				return _failure("请选择首次史诗奖励的获得者。")
@@ -1382,25 +1326,19 @@ func _get_event_option_availability(room: AdventureRoomState, option_id: String)
 	var available := true
 	var reason := ""
 	match option_id:
-		"take_supply", "aid":
-			if option_id == "aid" and not current_run.can_pay_ritual(1):
-				available = false
-				reason = "需要 1 点仪式点。"
-			elif _first_inventory_receiver() == null:
+		"take_supply":
+			if _first_inventory_receiver() == null:
 				available = false
 				reason = "所有角色的背包都已满。"
 			elif _get_locked_event_consumables(room, option_id).is_empty():
 				available = false
 				reason = "当前资源中没有可用消耗品。"
-		"altar_resolve":
-			available = current_run != null and not current_run.party.is_empty()
-			reason = "队伍中没有可结算角色。" if not available else ""
 		"take_remains":
 			available = _first_inventory_receiver() != null
 			reason = "所有角色的背包都已满，无法携带遗骨。" if not available else ""
-		"accept_fall", "share":
+		"accept_fall":
 			available = not current_run.party.is_empty()
-		"gamble", "alchemy_roll":
+		"alchemy_roll":
 			available = current_run != null and not current_run.party.is_empty()
 			if option_id == "alchemy_roll" and available:
 				var price := int(room.runtime_data.get("alchemy_price", 20))

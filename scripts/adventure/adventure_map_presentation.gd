@@ -25,6 +25,8 @@ static func for_room(floor: AdventureFloorState, room: AdventureRoomState, selec
 
 static func _front_symbol_type(room: AdventureRoomState) -> int:
 	match room.room_type:
+		AdventureEnums.RoomType.ALTAR:
+			return AdventureEnums.BackType.ALTAR
 		AdventureEnums.RoomType.START:
 			return AdventureEnums.BackType.START
 		AdventureEnums.RoomType.NORMAL_BATTLE:
@@ -49,6 +51,7 @@ static func _title(room: AdventureRoomState, revealed: bool) -> String:
 
 static func _symbol_path(back_type: int) -> String:
 	var names := {
+		AdventureEnums.BackType.ALTAR: "altar",
 		AdventureEnums.BackType.START: "start",
 		AdventureEnums.BackType.MYSTERY: "mystery",
 		AdventureEnums.BackType.BATTLE: "battle",

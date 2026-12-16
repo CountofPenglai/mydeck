@@ -10,7 +10,6 @@ var selected_room_id: String = ""
 var floor_label: Label
 var gold_label: Label
 var camp_label: Label
-var ritual_label: Label
 var danger_label: Label
 var seed_edit: LineEdit
 var enemy_health_spin_box: SpinBox
@@ -34,7 +33,6 @@ const REWARD_SCREEN := preload("res://scripts/adventure/adventure_reward_screen.
 const DECK_VIEW := preload("res://scripts/adventure/adventure_deck_view.gd")
 var curse_hero_id: String = ""
 var syncing_enemy_health_control: bool = false
-var event_altar_controls: Dictionary = {}
 var event_card_controls: Dictionary = {}
 var event_nature_controls: Dictionary = {}
 var event_modal_feedback: Label
@@ -120,9 +118,8 @@ func _build_top_bar() -> Control:
 	floor_label = _top_label()
 	gold_label = _top_label()
 	camp_label = _top_label()
-	ritual_label = _top_label()
 	danger_label = _top_label()
-	for label in [floor_label, gold_label, camp_label, ritual_label, danger_label]:
+	for label in [floor_label, gold_label, camp_label, danger_label]:
 		row.add_child(label)
 	seed_edit = LineEdit.new()
 	seed_edit.custom_minimum_size = Vector2(130.0, 34.0)
@@ -289,7 +286,6 @@ func _refresh() -> void:
 	floor_label.text = "第 %d/%d 层" % [run_state.floor_index + 1, run_state.floor_count]
 	gold_label.text = "金币 %d" % run_state.gold
 	camp_label.text = "扎营 %d" % run_state.camp_points
-	ritual_label.text = "仪式 %d" % run_state.ritual_points
 	danger_label.text = "危险 %d" % run_state.floor_state.danger
 	var countdown := AdventureDangerService.countdown_text(run_state.floor_state)
 	if not countdown.is_empty():
@@ -328,6 +324,16 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 			lines.append("[color=#d7c797]侦察标记：高价值地点[/color]")
 	elif room.is_combat_room():
 		_append_encounter_preview(lines, room)
+	elif room.room_type == AdventureEnums.RoomType.ALTAR:
+		if room.completed:
+			lines.append("祭坛已摧毁。")
+		else:
+			var number := AdventureAltarService.next_number(room)
+			var cost := AdventureAltarService.cost(number)
+			lines.append("\n第 %d 次净化  ·  净化进度 +1\n失去 %d 生命，加入 %d 张废牌，危险 +%d。" % [number, cost.hp, cost.junk, cost.danger])
+			lines.append("本图替代净化还可使用 %d 次。" % AdventureAltarService.alternatives_left(run_state, room))
+			if number == 1:
+				lines.append("首次净化前可以摧毁祭坛，让一名队员获得两张随机诅咒。")
 	elif room.room_type == AdventureEnums.RoomType.SHELTER:
 		lines.append("\n[color=#d7c797]扎营活动[/color]")
 		for activity_id in ["bandage", "tactics", "scout", "workbench", "brew", "druid_infusion"]:
@@ -371,6 +377,11 @@ func _build_current_room_actions(room: AdventureRoomState) -> void:
 	match room.room_type:
 		AdventureEnums.RoomType.NORMAL_BATTLE, AdventureEnums.RoomType.ELITE_BATTLE, AdventureEnums.RoomType.BOSS_BATTLE:
 			_add_action("开始战斗", _start_battle)
+		AdventureEnums.RoomType.ALTAR:
+			if not room.completed:
+				_add_action("净化诅咒", _open_altar.bind(false))
+				if AdventureAltarService.next_number(room) == 1:
+					_add_action("摧毁祭坛", _open_altar.bind(true))
 		AdventureEnums.RoomType.SHELTER:
 			if room.camp_visit_closed:
 				return
@@ -400,6 +411,19 @@ func _build_current_room_actions(room: AdventureRoomState) -> void:
 				_add_action(str(option_data.get("label", "选择")), _begin_event_option.bind(option_id), not bool(option_data.get("available", true)), tooltip)
 			if room.content_id == "wilderness_merchant":
 				_build_shop_actions()
+
+
+func _open_altar(destroy: bool) -> void:
+	_open_modal(true)
+	modal_title.text = "摧毁祭坛" if destroy else "净化诅咒"
+	_clear_children(modal_body)
+	var panel := AdventureAltarPanel.new()
+	modal_body.add_child(panel)
+	panel.resolved.connect(func(message: String):
+		_hide_modal()
+		_refresh()
+		_show_status(message))
+	panel.open(session, destroy)
 
 
 func _build_shop_actions() -> void:
@@ -1159,8 +1183,6 @@ func _begin_event_option(option_id: String) -> void:
 			_show_event_hero_choice(option_id, selection)
 		"hero_item":
 			_show_event_hero_item_choice(option_id, selection)
-		"altar":
-			_show_event_altar_choice(option_id, selection)
 		"cards":
 			_show_event_card_choice(option_id, selection)
 		"nature":
@@ -1173,7 +1195,6 @@ func _prepare_event_modal(title: String, intro: String) -> void:
 	_open_modal()
 	modal_title.text = title
 	_clear_children(modal_body)
-	event_altar_controls.clear()
 	event_card_controls.clear()
 	event_nature_controls.clear()
 	var intro_label := Label.new()
@@ -1226,42 +1247,6 @@ func _show_event_hero_item_choice(option_id: String, selection: Dictionary) -> v
 			row.add_child(button)
 		modal_body.add_child(row)
 	_add_modal_close_button()
-
-
-func _show_event_altar_choice(option_id: String, selection: Dictionary) -> void:
-	_prepare_event_modal(str(selection.get("title", "分配献祭")), "每个 x 恢复 10 点生命并获得 1 个随机普通业。选择 0 不影响其他角色。")
-	for hero_data in selection.get("heroes", []):
-		if not (hero_data is Dictionary):
-			continue
-		var hero := hero_data as Dictionary
-		var row := HBoxContainer.new()
-		var label := Label.new()
-		label.text = "%s · 生命 %d/%d · 诅咒区 %d" % [str(hero.get("name", "角色")), int(hero.get("health", 0)), int(hero.get("max_health", 0)), int(hero.get("reports", 0))]
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
-		var spin := SpinBox.new()
-		spin.min_value = 0
-		spin.max_value = 3
-		spin.step = 1
-		spin.value = 0
-		spin.suffix = " 个业"
-		spin.custom_minimum_size = Vector2(130.0, 34.0)
-		row.add_child(spin)
-		event_altar_controls[str(hero.get("id", ""))] = spin
-		modal_body.add_child(row)
-	var confirm := Button.new()
-	confirm.text = "确认全队献祭选择"
-	confirm.pressed.connect(_confirm_event_altar.bind(option_id))
-	modal_body.add_child(confirm)
-	_add_modal_close_button()
-
-
-func _confirm_event_altar(option_id: String) -> void:
-	var counts := {}
-	for hero_id in event_altar_controls:
-		var spin := event_altar_controls[hero_id] as SpinBox
-		counts[hero_id] = roundi(spin.value) if spin != null else 0
-	_resolve_event_selection(option_id, {"curse_counts": counts})
 
 
 func _show_event_card_choice(option_id: String, selection: Dictionary) -> void:

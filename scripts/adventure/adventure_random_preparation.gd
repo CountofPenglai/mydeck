@@ -13,7 +13,7 @@ static func prepare(run: PartyRunState) -> void:
 	var rewards := AdventureRewardService.new()
 	for option in event.get("options", []):
 		var id := str(option.get("id", ""))
-		if id not in ["take_supply", "aid"]:
+		if id != "take_supply":
 			continue
 		var key := "event_consumables_%s" % id
 		if not room.runtime_data.has(key):
