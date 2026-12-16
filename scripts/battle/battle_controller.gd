@@ -101,7 +101,11 @@ var unbound_extra_ap: int = 0
 var unbound_extra_active: bool = false
 var unbound_force_end_after_action: bool = false
 
+var cathedral: CathedralBattle
+
+
 func setup(new_scenario: BattleScenario) -> void:
+	cathedral = null
 	scenario = new_scenario
 	if scenario == null:
 		config = BattleConfig.new()
@@ -2926,6 +2930,8 @@ func apply_object_damage(
 	if target.current_health <= 0 and not target.destruction_queued:
 		target.destruction_queued = true
 		target.destroyed = true
+		if cathedral != null and target.definition.kind == BattleObjectDefinition.Kind.SACRED_PILLAR:
+			cathedral.broken(self, target)
 		if target.definition.persistent_element != BattleSurfaceState.Element.NONE:
 			surface_state.remove_persistent_source(target.cell, "object:%d" % target.object_id)
 		var source_cell: Vector2i = metadata.get(
@@ -4091,6 +4097,8 @@ func _on_action_frames_cancelled(frames: Array) -> void:
 
 
 func _on_action_resolution_completed(action_id: int) -> void:
+	if cathedral != null:
+		cathedral.publish(self)
 	for unit in units:
 		if unit != null:
 			unit.finish_weapon_action_bonus(action_id)

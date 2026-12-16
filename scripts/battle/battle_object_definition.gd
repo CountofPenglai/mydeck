@@ -13,6 +13,8 @@ enum Kind {
 	SHOCK_TRAP,
 	BATTLE_STANDARD,
 	DORMANT_RELIC,
+	SACRED_PILLAR,
+	SLEEPING_REMAINS,
 }
 
 @export var kind: int = Kind.EXPLOSIVE_BARREL
@@ -32,6 +34,16 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 	var definition := BattleObjectDefinition.new()
 	definition.kind = object_kind
 	match object_kind:
+		Kind.SACRED_PILLAR, Kind.SLEEPING_REMAINS:
+			var altar := object_kind == Kind.SLEEPING_REMAINS
+			definition.display_name = "沉睡神骸" if altar else "圣徽廊柱"
+			definition.description = "圣骑死亡后在此复起。" if altar else "破坏后失去加护，后续对应奇迹扭曲。"
+			definition.max_health = 1 if altar else 8
+			definition.targetable = not altar
+			definition.destructible = not altar
+			definition.allows_flying_over = false
+			definition.blocks_line_of_sight = true
+			definition.map_color = Color("767070") if altar else Color("dba83e")
 		Kind.DORMANT_RELIC:
 			definition.display_name = "沉睡遗兵"
 			definition.targetable = false

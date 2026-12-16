@@ -367,9 +367,16 @@ func _render(model: Dictionary) -> void:
 		card_content.set_pinned(is_locked())
 
 
-func refresh_unit_inspection(_controller: BattleController) -> void:
+func refresh_unit_inspection(controller: BattleController) -> void:
 	var active := _locked_model if is_locked() else _preview_model
 	if visible and active.get("kind") == "unit" and active.get("identity") is BattleUnitState:
+		var old := active.identity as BattleUnitState
+		# 圣骸继承正在查看的首领详情，单位自身仍是独立的第二阶段实例。
+		if controller != null and controller.cathedral != null and old.is_death_confirmed() and old.enemy_state != null and old.enemy_state.enemy_data.archetype_id == CathedralBattle.PALADIN:
+			for u in controller.enemy_units:
+				if u.unit_id == controller.cathedral.holder_id:
+					active.identity = u
+					break
 		_render(active)
 
 

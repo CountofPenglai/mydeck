@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/cathedral_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_130"
+card_name = "圣翼降临"
+description = "【转移】至范围5内1名敌人的相邻格，对其进行1次伤害加值+2的武器打击。"
+card_text = "【转移】至范围5内1名敌人的相邻格，对其进行1次伤害加值+2的武器打击。"
+resolution_rules = "【转移】至范围5内1名敌人的相邻格，对其进行1次伤害加值+2的武器打击。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 0
+damage_type = 3
+target_type = 1
+ap_cost = 3
+card_tags = 8
+override_range = true
+card_range = 5
+effect = SubResource("Effect")

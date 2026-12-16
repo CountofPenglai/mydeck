@@ -8,6 +8,8 @@ func lock_intent(context: Dictionary = {}, enemy_state = null) -> void:
 	var unit := enemy_state as BattleUnitState
 	if controller == null or unit == null or unit.enemy_state == null:
 		return
+	if controller.cathedral != null and controller.cathedral.awakening and unit.enemy_state.enemy_data.archetype_id == CathedralBattle.REMAINS:
+		return
 	if SiegeOrders.member(unit):
 		SiegeOrders.finish(controller, unit)
 		return

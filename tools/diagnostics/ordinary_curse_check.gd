@@ -8,6 +8,16 @@ var behavior := TacticalEnemyBehavior.new()
 func _ready() -> void:
 	for key in ["blood", "cripple", "possession", "unrest", "drowning", "isolation", "scale"] + BattleMiracleRules.IDS:
 		_cast(key)
+	for id in BattleMiracleRules.IDS:
+		var fixture := _new(id)
+		var m := fixture.current_unit.enemy_state.curse_move
+		var card := CardRegistry.get_card(StringName(m.action_ids[0]))
+		for u in [fixture.current_unit, fixture.player_units[0]]:
+			var ctx := {"user": u, "controller": fixture, "card": card}
+			u.set_current_health(3)
+			_expect(not card.effect.can_pay_play_cost(ctx), "miracle cannot spend last 3 HP " + id)
+			u.set_current_health(4)
+			_expect(card.effect.can_pay_play_cost(ctx), "miracle payable at 4 HP " + id)
 	_interrupt()
 	_anchor()
 	var c := _new("ascension")

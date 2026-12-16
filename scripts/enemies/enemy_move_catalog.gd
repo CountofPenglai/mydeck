@@ -17,6 +17,8 @@ const CHAPTER_ONE := {
 	&"bandit_bow": [&"bow_cover", &"bow_retreat"],
 }
 const CHAPTER_TWO := {
+	&"gray_bastion_paladin": [&"paladin_press", &"paladin_double", &"paladin_guard", &"paladin_verdict", &"god_oracle"],
+	&"military_god_remains": [&"god_blades", &"god_wing", &"god_shield", &"god_cup", &"god_rain", &"god_fall", &"god_strip", &"god_thirst"],
 	&"siege_shield": [&"siege_brace", &"siege_flail", &"siege_watch", &"siege_cover", &"siege_pursue", &"siege_bash"],
 	&"holy_bastion_commander": [&"siege_press", &"siege_charge", &"siege_feint", &"siege_sweep"],
 	&"siege_hammer": [&"siege_leap", &"siege_crush", &"siege_retreat", &"siege_fury", &"siege_circle"],
@@ -28,7 +30,7 @@ const CHAPTER_TWO := {
 	&"holy_spearman": [&"holy_stab", &"holy_sweep", &"holy_bloom"],
 	&"field_priest": [&"martin_bandage", &"martin_pray"],
 }
-const INTERVAL := [&"wall_watch", &"martin_bandage", &"guard_bash", &"champion_parry", &"priest_heal", &"anchor_slam", &"phalanx_press", &"phalanx_hammer", &"phalanx_echo", &"blade_charge", &"bow_retreat", &"fish_pounce"]
+const INTERVAL := [&"paladin_verdict", &"paladin_guard", &"wall_watch", &"martin_bandage", &"guard_bash", &"champion_parry", &"priest_heal", &"anchor_slam", &"phalanx_press", &"phalanx_hammer", &"phalanx_echo", &"blade_charge", &"bow_retreat", &"fish_pounce"]
 
 
 static func ids(chapter: int, archetype: StringName) -> Array:
@@ -46,6 +48,8 @@ static func configure(data: EnemyData, chapter: int) -> void:
 		seen[id] = true
 		data.moves.append(move)
 		data.move_weights[id] = 30 if id == &"hunter_net" else 10
+		if id == &"god_oracle":
+			data.move_weights[id] = 0
 		if id in INTERVAL:
 			data.repeat_weights[id] = 0
 		for card_id in move.action_ids:

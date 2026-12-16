@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"paladin_press"
+label = "迫阵"
+description = "对正面范围2的扇形内所有敌人造成6点伤害，并击退1格。"
+action_ids = PackedStringArray("enemy_125")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)

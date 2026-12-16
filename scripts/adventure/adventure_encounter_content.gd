@@ -42,7 +42,7 @@ static func populate(floor: AdventureFloorState, source_rng: RandomNumberGenerat
 			continue
 		var encounter := EnemyCatalogRouter.pick_with_rng(chapter, tier, rng)
 		var fixed := encounter.duplicate(true)
-		fixed["enemy_configs"] = AdventureEnemySnapshot.generate(chapter, fixed.get("enemies", []), rng)
+		fixed["enemy_configs"] = AdventureEnemySnapshot.generate(chapter, fixed.get("enemies", []))
 		fixed["tier"] = tier
 		fixed["seed"] = seed
 		room.runtime_data[key] = fixed

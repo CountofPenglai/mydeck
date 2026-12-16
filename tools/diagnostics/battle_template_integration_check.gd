@@ -33,7 +33,7 @@ func _test_battle(chapter: int) -> void:
 	# 此诊断验证地图／移动／奖励衔接，不混入随机敌人的死亡召唤或变身阶段。
 	var fixed := AdventureEncounterContent.get_encounter(room)
 	fixed.enemies = ["bandit_bow" if chapter == 1 else "fortress_crossbow"]
-	fixed.enemy_configs = AdventureEnemySnapshot.generate(chapter, fixed.enemies, session.current_run.random_streams.get_stream(&"enemies"))
+	fixed.enemy_configs = AdventureEnemySnapshot.generate(chapter, fixed.enemies)
 	room.runtime_data.encounter = fixed
 	check(session._prepare_battle_transaction(room, AdventureEnums.EncounterTier.STRONG), "prepare authored adventure battle")
 	var payload := session.current_run.pending_transaction.payload.duplicate(true)
@@ -62,6 +62,8 @@ func _test_battle(chapter: int) -> void:
 		if other != u and other != target:
 			other.is_deployed = false
 	for object in c.battle_objects.duplicate():
+		if not object.is_active():
+			continue # 先前的破坏可能已引爆相邻物件。
 		check(object.can_be_damaged(), "random blocker can be destroyed")
 		c.apply_object_damage(u, object, 999, "integration destruction")
 		check(object.destroyed, "object destruction completes")
@@ -81,11 +83,17 @@ func _test_battle(chapter: int) -> void:
 	target.set_hex_cell(Vector2i(10, row), c.map_data)
 	check(c.can_basic_attack_target(u, target), "gap does not block shot")
 	target.set_hex_cell(Vector2i(10, 5), c.map_data)
+	# 飞行夹具替换整个角色资源，几何检查后恢复冒险来源，避免提交无身份的测试角色。
+	var original := u.character_state
 	BattleTemplateFixtures.set_flying(u, true)
 	u.current_ap = 20
 	check(c.move_unit_to_cell(u, Vector2i(10, row)) and u.cell == Vector2i(10, row), "flight crosses authored gap")
-	for enemy in c.enemy_units:
-		c.apply_environment_damage(enemy, 9999, "integration battle finish")
+	u.character_state = original
+	u.druid_transformed = false
+	u.equipment_runtime_states.clear()
+	c.push_action_frame(BattleActionFrame.create(func():
+		for enemy in c.enemy_units:
+			c.apply_environment_damage(enemy, 9999, "integration battle finish")))
 	c._check_battle_end()
 	check(c.phase == BattleController.Phase.ENDED, "battle reaches completion")
 	check(session.resolve_pending_battle_result(BattleResult.from_controller(c, true)), "victory resolves adventure transaction")

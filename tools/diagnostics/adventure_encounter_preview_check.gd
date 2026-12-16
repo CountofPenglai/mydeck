@@ -106,10 +106,24 @@ func _configure_adjacent_room(session: AdventureSessionService, room_type: int, 
 	if adjacent.is_empty():
 		_check(false, "preview fixture requires a room adjacent to the start")
 		return null
+	# 使用地图原有的诅咒事件，不能临时再造一份而破坏既定的供应量或隐藏宝箱数量。
+	for candidate in floor.rooms:
+		if candidate.room_type != room_type or candidate.content_id != content_id or candidate.visited:
+			continue
+		for past in floor.get_adjacent_rooms(candidate.room_id):
+			if past.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
+				continue
+			floor.current_room_id = past.room_id
+			past.visited = true
+			candidate.content_revealed = true
+			floor.danger = danger
+			return candidate
 	var room := adjacent[0]
 	room.room_type = room_type
 	room.content_id = content_id
 	room.runtime_data.clear()
+	if AdventureEventCurses.OFFERS.has(content_id):
+		AdventureEventCurses.freeze(room, 1, session.current_run.random_streams.get_stream(&"map_events"))
 	room.visited = false
 	room.content_revealed = true
 	room.completed = false
@@ -125,6 +139,9 @@ func _assert_preview_matches_pending_payload(preview: Dictionary, pending: Pendi
 	var payload: Dictionary = pending.payload
 	var snapshot: Dictionary = payload.get("danger_snapshot", {}) as Dictionary
 	_check(pending.transaction_type == AdventureEnums.TransactionType.BATTLE, "%s creates a battle transaction" % label)
+	if snapshot.is_empty():
+		_check(false, label + " missing danger snapshot")
+		return
 	_check(not snapshot.has("initial_assignments") and snapshot.source == "", "%s first battle after crossing has no mutation or forced curse" % label)
 	_check(int(preview.get("damage_bonus_percent", -1)) == int(snapshot.get("bonus_percent", -2)), "%s preview exposes the locked damage bonus" % label)
 	_check(_preview_healths(preview) == _runtime_healths(null, payload), "%s preview health matches actual battle" % label)

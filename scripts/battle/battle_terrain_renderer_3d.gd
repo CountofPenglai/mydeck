@@ -7,6 +7,11 @@ const KIT := "res://assets/art/environment_3d/hex_kit_v1/"
 const PITCH := PI / 3.0
 const GROUND_Y_SCALE := 0.8660254037844386 # sin(PITCH)
 const OBJECT_MODELS := {
+	# 正式战场美术前复用现有物件轮廓，物件名称与完整效果仍由战场详情读取。
+	BattleObjectDefinition.Kind.SACRED_PILLAR: "bastion_broken_pillar",
+	BattleObjectDefinition.Kind.SLEEPING_REMAINS: "bastion_ruined_wall",
+	BattleObjectDefinition.Kind.DORMANT_RELIC: "bastion_rubble",
+	BattleObjectDefinition.Kind.BATTLE_STANDARD: "wind_totem",
 	BattleObjectDefinition.Kind.EXPLOSIVE_BARREL: "explosive_barrel",
 	BattleObjectDefinition.Kind.WATER_CISTERN: "reef_water_cistern",
 	BattleObjectDefinition.Kind.WIND_TOTEM: "wind_totem",

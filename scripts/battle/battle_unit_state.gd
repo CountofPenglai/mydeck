@@ -278,6 +278,8 @@ func set_current_health(value: int) -> void:
 	elif enemy_state != null:
 		enemy_state.current_health = clampi(value, 0, get_max_health())
 		PenitentRules.check_health(self)
+		if battle_controller != null and battle_controller.cathedral != null:
+			battle_controller.cathedral.damaged(battle_controller, self)
 
 
 func apply_damage(amount: int) -> int:
@@ -2259,8 +2261,6 @@ func notify_after_strike(context: Dictionary = {}) -> void:
 	_notify_status_effects("on_after_strike", [], event_context)
 	_notify_zone_card_effects("on_zone_owner_after_strike", [], event_context)
 	_notify_equipment_effects("on_after_strike", [], event_context)
-	if enemy_state != null and battle_controller != null:
-		EnemyRuleDispatcher.on_after_strike(battle_controller, self, event_context)
 	_resolve_distortion_scorch_throat(event_context)
 	_finish_night_veil_action(int(event_context.get("action_id", 0)))
 

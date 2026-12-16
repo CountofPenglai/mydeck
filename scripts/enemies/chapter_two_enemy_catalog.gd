@@ -117,8 +117,6 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 			{"id": "blood_ranged", "weapon_index": 0, "modifiers": {4: 4, 3: 2}},
 			{"id": "blood_melee", "weapon_index": 1, "modifiers": {2: 4, 6: 2}},
 		]
-	elif archetype == &"military_god_remains":
-		data.distance_style_by_weapon = PackedStringArray(["melee", "ranged"])
 	if not data.moves.is_empty():
 		data.behavior_pool.clear()
 		data.intent_scheme_ids.clear()
@@ -386,9 +384,17 @@ static func _get_spec(id: StringName) -> Dictionary:
 		&"creation_shard": {"name": "造物裂片", "base_health": 13, "strength": 4, "agility": 4, "intelligence": 6, "weapon": {"name": "造物射线", "damage": 3, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "variant_pools": ["mage", "warlock", "ranger", "monster"], "variant_counts": {"monster": 2}, "tags": ["aberration"], "art_index": 7, "trait": "每次行动开始时，造物裂片随机放逐 1 张手牌，然后随机生成 1 张怪物化职业牌并加入手牌；没有手牌时不执行换牌。锁定意图时若当前生命不高于生命上限的一半，先进入过载：本回合获得 +3 伤害加值，并在回合结束时失去等同于当前生命的生命。"},
 		&"blood_construct": {"name": "魔血构造体", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 16, "strength": 3, "agility": 4, "intelligence": 4, "weapon": {"strike_motion": 1, "name": "魔血脉冲", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE}, "reserve": {"name": "血肉巨爪", "damage": 5, "range": 1}, "military": 4, "variant_pools": ["warlock"], "variant_extra": ["warlock"], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "tags": ["aberration"], "art_index": 8, "trait": "魔血构造体每打出一张诅咒牌，获得 2 点咒波。正位且拥有咒波时，优先消耗全部咒波并倒转：切换为血肉巨爪，将力量改为 4、敏捷改为 1、智力改为 4，并按消耗前咒波显化至多 4 张临时畸变牌。正位、生命高于 5 且战场上没有存活血肉衍生物时，尝试在相邻空格召唤血肉衍生物；成功时失去 5 生命，没有空格时不失去生命且不召唤。逆位时，若有相邻存活非首领友军，优先吞噬单位列表中的第一名：目标死亡，构造体的生命上限和当前生命各提高目标原当前生命，并永久获得等同于目标当前武器基础伤害的伤害加值。逆位、咒波为 0、没有吞噬目标且本场尚未发动往生时，回复 10 生命，将 1 张血之业洗入牌库；往生每场战斗限一次。"},
 		&"corrupt_heart_veil": {"name": "腐心帷幕", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 157, "strength": 4, "agility": 1, "intelligence": 2, "weapon": {"name": "腐心福音", "damage": 3, "range": 6, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "military": 4, "variant_pools": ["warlock"], "variant_counts": {"warlock": 2}, "variant_extra": ["warlock", "warlock"], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD, CardIds.CURSE_INDUSTRY_GREED, CardIds.CURSE_INDUSTRY_CRIPPLE, CardIds.CURSE_INDUSTRY_DISEASE], "tags": ["boss", "aberration"], "art_index": 9, "trait": "第一阶段中，腐心帷幕由第二章怪物牌直接造成的属性伤害改为攻击距离自身超过 1 格的所有其他存活单位；每名实际受到正数伤害的单位额外获得 2 点咒波。第一阶段回合结束时，将所有相邻冒险者推开至多 3 格；从第 3 轮起标记福音，并在下次行动开始时先结算福音。福音结算后进入第二阶段。第二阶段回合开始时，将最远的冒险者拉近至多 3 格；并列时优先当前生命较低、行动顺序较早者。腐心帷幕每次造成正数伤害后，对该行动中的每个目标至多触发一次额外固定伤害，数值等于目标当前咒波且不消耗咒波。第二阶段回合结束时，对距离 2 内每名冒险者造成等同于其诅咒区牌数的固定伤害。"},
-		&"gray_bastion_paladin": {"name": "灰垒圣骑", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 57, "strength": 6, "agility": 5, "intelligence": 3, "weapon": {"name": "圣骑重剑", "damage": 5, "range": 1}, "military": 8, "tags": military + ["boss"], "art_index": 10, "trait": "首次受到致命伤害时转化为军神圣骸。"},
+		&"gray_bastion_paladin": {
+			"name": "灰垒圣骑", "base_health": 57, "strength": 6, "agility": 5, "intelligence": 3,
+			"weapon": {"name": "圣骑重剑", "damage": 5, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "圣徽提供加护。首次破柱或生命降至半数时预告神谕，死亡后军神圣骸复起。", "rank": EnemyEnums.EnemyRank.BOSS, "tags": military + ["boss"], "art_index": 10,
+		},
 		&"triumph_statue": {"name": "凯旋圣像", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 47, "strength": 1, "agility": 1, "intelligence": 1, "weapon": {"strike_motion": 1, "name": "静默圣徽", "damage": 1, "range": 0}, "tags": ["support", "statue", "boss"], "art_index": 11, "trait": "凯旋圣像可以成为攻击目标，但不进入行动顺序。每次受到伤害后，生命降至 38、25、13、0 时分别熄灭灰垒圣骑的杯、盾、翼、剑圣徽；一次伤害跨越多个阈值时，依次熄灭所有被跨越的圣徽。"},
-		&"military_god_remains": {"name": "军神圣骸", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 77, "strength": 7, "agility": 6, "intelligence": 4, "weapon": {"name": "军神巨刃", "damage": 6, "range": 2}, "reserve": {"name": "圣骸辉光", "damage": 4, "range": 4, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "military": 8, "tags": military + ["boss"], "art_index": 10, "trait": "在近战巨刃与远程辉光之间切换武器。"},
+		&"military_god_remains": {
+			"name": "军神圣骸", "base_health": 77, "strength": 7, "agility": 6, "intelligence": 4,
+			"weapon": {"name": "军神巨刃", "damage": 6, "range": 2, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "破碎的圣徽会使对应的奇迹扭曲。已经公开的奇迹不改变。", "rank": EnemyEnums.EnemyRank.BOSS, "tags": military + ["boss"], "art_index": 10,
+		},
 		&"flesh_spawn": {"name": "血肉衍生物", "base_health": 2, "fixed_max_health": 2, "strength": 3, "agility": 4, "intelligence": 3, "weapon": {"name": "血肉齿爪", "damage": 2, "range": 1}, "tags": ["summon"], "art_index": 8, "trait": "由魔血构造体召唤时，血肉衍生物拥有固定 2 点生命上限，与召唤者共享牌库和弃牌堆，但拥有独立手牌；召唤后从共享牌库抽 2 张牌。"},
 	}
 	return (specs.get(id, {}) as Dictionary).duplicate(true)

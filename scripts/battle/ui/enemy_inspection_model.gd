@@ -39,6 +39,13 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	style += "。"
 	var p := u.enemy_state.intent_plan if not u.is_stealthed() else null
 	var intent_rows := EnemyIntentPresentation.rows(p)
+	var oracle := u.get_status("oracle") as OracleStatus
+	if oracle != null and oracle.warning != null and not oracle.attempted:
+		intent_rows.push_front({"move": true, "index": 0, "fallback": false, "label": "虔信之业·" + oracle.warning.card_label,
+			"category": EnemyIntentCategory.Type.CURSE, "base_cap": 0, "cap": 0, "allocated": false, "allocation": 0,
+			"remaining": 0, "status": "下回合追加", "reason": "", "target": "执行时选择", "declaration": oracle.warning})
+	if u.enemy_state.regular_plan != null:
+		intent_rows.append_array(EnemyIntentPresentation.rows(u.enemy_state.regular_plan))
 	var no_turn := data.archetype_id == &"triumph_statue"
 	if no_turn:
 		style = "不进入行动顺序；受到伤害会影响圣骑的圣徽。"
@@ -68,6 +75,12 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	for stat in stats:
 		lines.append("%s：%s" % [stat.label, stat.value])
 	lines.append("战斗风格\n" + style)
+	if c != null and c.cathedral != null and c.cathedral.holder_id == u.unit_id:
+		for i in CathedralBattle.BADGES.size():
+			if CathedralBattle.has_badge(u, CathedralBattle.BADGES[i]):
+				lines.append(CathedralBattle.NAMES[i] + " · " + CathedralBattle.DESCRIPTIONS[i])
+		if oracle != null:
+			lines.append(oracle.display_name)
 	if u.has_status("last_order"):
 		var command := u.get_status("last_order") as LastOrderStatus
 		lines.append(command.display_name + " · 友军死亡后，下个自身回合开始时施放" + u.enemy_state.curse_move.label + "（限一次）")

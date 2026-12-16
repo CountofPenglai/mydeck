@@ -48,7 +48,7 @@ static func resolve_pending(controller: BattleController, scope_id: int = 0) -> 
 			continue
 		service.pending.erase(target.get_instance_id())
 		target.pending_death_context.clear()
-		if try_prevent_death(target, context) or EnemyRuleDispatcher.try_handle_lethal(controller, context.get("source"), target, context):
+		if try_prevent_death(target, context):
 			continue
 		deaths.append(target)
 		contexts[target.get_instance_id()] = context

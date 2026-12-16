@@ -27,7 +27,7 @@ static func _create_legacy_payload(run: PartyRunState, room: AdventureRoomState,
 		else:
 			encounter = EnemyCatalogRouter.pick_with_rng(chapter, tier, run.random_streams.get_stream(&"enemies"))
 	if not encounter.has("enemy_configs"):
-		encounter["enemy_configs"] = AdventureEnemySnapshot.generate(chapter, encounter.get("enemies", []), run.random_streams.get_stream(&"enemies"))
+		encounter["enemy_configs"] = AdventureEnemySnapshot.generate(chapter, encounter.get("enemies", []))
 	if chapter == 1 and tier == AdventureEnums.EncounterTier.ELITE:
 		encounter["tier"] = tier
 		encounter["seed"] = seed

@@ -30,7 +30,7 @@ func _fixture(id: StringName) -> BattleController:
 func _test_snapshot() -> void:
 	var rng := RandomNumberGenerator.new()
 	var before := rng.state
-	var records := AdventureEnemySnapshot.generate(1, ["bandit_blade", "bandit_bow"], rng)
+	var records := AdventureEnemySnapshot.generate(1, ["bandit_blade", "bandit_bow"])
 	_check(before == rng.state and records.size() == 2 and not records[0].has("cards"), "no draw to generate move pool")
 	var restored := AdventureEnemySnapshot.restore(1, JSON.parse_string(JSON.stringify(records[0])))
 	_check(restored != null and restored.enemy_data.moves.size() == 2 and restored.deck.is_empty(), "restore moves")

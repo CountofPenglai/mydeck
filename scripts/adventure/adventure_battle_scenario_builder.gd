@@ -13,36 +13,21 @@ static func build(run: PartyRunState, payload: Dictionary) -> BattleScenario:
 		scenario.players.append(hero)
 	scenario.enemies.clear()
 	var tier := int(payload.get("encounter_tier", AdventureEnums.EncounterTier.WEAK))
-	var archetypes: Array = payload.get("enemy_archetypes", []) as Array
-	var configs: Array = payload.get("enemy_configs", []) as Array
-	if payload.has("enemy_configs") and configs.size() != archetypes.size():
+	var archetypes: Variant = payload.get("enemy_archetypes")
+	var configs: Variant = payload.get("enemy_configs")
+	var enemy_chapter := int(payload.get("enemy_chapter", 0))
+	if not AdventureEnemySnapshot.validate(archetypes, configs, enemy_chapter):
 		return null
-	var fallback_chapter := 1 if not archetypes.is_empty() else EnemyCatalogRouter.chapter_for_floor(run.floor_index)
-	var enemy_chapter := int(payload.get("enemy_chapter", fallback_chapter))
-	if archetypes.is_empty():
-		var encounter := EnemyCatalogRouter.pick_encounter(enemy_chapter, tier, int(payload.get("battle_seed", run.run_seed)))
-		archetypes = encounter.get("enemies", []) as Array
-	var birth_index := 0
 	var enemy_health_percent := clampi(
 		int(payload.get("enemy_health_percent", run.enemy_health_percent)), 1, 1000
 	)
-	for archetype in archetypes:
-		var enemy_seed := AdventureMapGenerator.derive_seed(int(payload.get("battle_seed", run.run_seed)), "enemy_deck", birth_index)
-		var enemy: EnemyState
-		if payload.has("enemy_configs"):
-			if not configs[birth_index] is Dictionary or str(configs[birth_index].get("archetype", "")) != str(archetype):
-				return null
-			enemy = AdventureEnemySnapshot.restore(enemy_chapter, configs[birth_index])
-		else:
-			# 独立战斗／旧战斗诊断兼容入口；新冒险 payload 必须携带快照。
-			enemy = EnemyCatalogRouter.create_enemy(enemy_chapter, StringName(archetype), enemy_seed)
+	for record in configs:
+		var enemy := AdventureEnemySnapshot.restore(enemy_chapter, record)
 		if enemy == null:
 			return null
-		if enemy != null:
-			enemy.max_health_percent = enemy_health_percent
-			enemy.current_health = enemy.get_max_health()
-			scenario.enemies.append(enemy)
-		birth_index += 1
+		enemy.max_health_percent = enemy_health_percent
+		enemy.current_health = enemy.get_max_health()
+		scenario.enemies.append(enemy)
 	scenario.seed = int(payload.get("battle_seed", run.run_seed))
 	scenario.battle_id = str(payload.get("battle_id", ""))
 	scenario.battle_rng_start = (payload.get("battle_rng_start", {}) as Dictionary).duplicate(true)

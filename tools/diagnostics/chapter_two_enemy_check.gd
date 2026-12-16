@@ -47,7 +47,6 @@ func _ready() -> void:
 	_test_tactical_turn()
 	_test_construct_shared_deck()
 	_test_solo_paladin()
-	_test_paladin_merge()
 	_test_veil_gospel()
 	_test_archived_gospel_and_load()
 	print("CHAPTER_TWO_ENEMY_DIAG: completed")
@@ -185,6 +184,8 @@ func _test_chapter_router() -> void:
 	session.current_run = run
 	var scenario := session._build_battle_scenario({
 		"enemy_chapter": 2,
+		"enemy_archetypes": ["gray_shield_guard"],
+		"enemy_configs": AdventureEnemySnapshot.generate(2, ["gray_shield_guard"]),
 		"encounter_tier": AdventureEnums.EncounterTier.WEAK,
 		"battle_seed": 7712,
 	})
@@ -196,9 +197,8 @@ func _test_chapter_router() -> void:
 		"encounter_tier": AdventureEnums.EncounterTier.WEAK,
 		"battle_seed": 7713,
 	})
-	if legacy == null or legacy.enemies.is_empty() \
-			or legacy.enemies[0].enemy_data.chapter != 1:
-		_fail("legacy pending encounter did not default to chapter one")
+	if legacy != null:
+		_fail("an incomplete battle snapshot must never create new enemies")
 
 
 func _test_formation_and_distortion() -> void:
@@ -323,36 +323,8 @@ func _test_solo_paladin() -> void:
 		return
 	ChapterTwoEnemyRules.on_battle_started(controller)
 	var paladin: BattleUnitState = controller.enemy_units[0]
-	if not paladin.enemy_state.runtime_state.badges.is_empty() or ChapterTwoEnemyRules.modify_damage_reduction(paladin, 0) != 0 or ChapterTwoEnemyRules.modify_max_ap(paladin, 4) != 4:
-		_fail("statue-free paladin started with badge bonuses")
-	var origin := paladin.cell
-	ChapterTwoEnemyRules.resolve_paladin_merge(controller, paladin)
-	if paladin.cell != origin or paladin.get_max_health() != 75 or not paladin.enemy_state.runtime_state.badges.is_empty():
-		_fail("statue-free phase change moved, gained health bonus or inherited badges")
-
-
-func _test_paladin_merge() -> void:
-	var controller := _make_controller([&"gray_bastion_paladin", &"triumph_statue"])
-	if controller == null:
-		return
-	ChapterTwoEnemyRules.on_battle_started(controller)
-	var paladin: BattleUnitState = controller.enemy_units[0]
-	var statue: BattleUnitState = controller.enemy_units[1]
-	controller.push_action_frame(BattleActionFrame.create(func(): controller.apply_damage(null, statue, 13, "diagnostic", {"fixed_damage": true})))
-	var badges: PackedStringArray = paladin.enemy_state.runtime_state.get("badges", PackedStringArray())
-	if badges.has("cup"):
-		_fail("statue threshold did not extinguish cup badge")
-	ChapterTwoEnemyRules.resolve_paladin_merge(controller, paladin)
-	if paladin.enemy_state.enemy_data.archetype_id != &"military_god_remains":
-		_fail("paladin did not become military god remains")
-	if controller.enemy_units.has(statue):
-		_fail("statue remained after merge")
-	if paladin.get_max_health() != 112:
-		_fail("merge health did not include remaining statue health")
-	_assert_generic_runtime_plan(controller, paladin)
-	paladin.enemy_state.active_weapon_index = 1
-	if EnemyTendencyRules.distance_style(paladin) != &"ranged":
-		_fail("merged military god weapon switch did not update range style")
+	if controller.cathedral == null or controller.cathedral.pillars.size() != 4 or paladin.get_damage_reduction() != 2 or ChapterTwoEnemyRules.modify_max_ap(paladin, 4) != 5:
+		_fail("paladin must receive the four pillar passives")
 
 
 func _assert_generic_runtime_plan(controller: BattleController, unit: BattleUnitState) -> void:

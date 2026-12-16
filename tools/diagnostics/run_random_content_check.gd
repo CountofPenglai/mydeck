@@ -3,16 +3,12 @@ extends Node
 var failures := 0
 
 func _ready() -> void:
-	_check(load("res://scripts/enemies/enemy_catalog_router.gd").has_method("create_deck_rule"), "snapshot-only deck rule entry point")
-	for fixture in [[1, "hungry_fish"], [2, "gray_shield_guard"], [2, "blood_construct"], [2, "triumph_statue"]]:
-		var first_rng := RunRandomStreams.create(9123).get_stream(&"enemies")
-		var second_rng := RunRandomStreams.create(9123).get_stream(&"enemies")
-		var records := AdventureEnemySnapshot.generate(fixture[0], [fixture[1]], first_rng)
-		var enemy := EnemyCatalogRouter.create_enemy(fixture[0], StringName(fixture[1]), 0, second_rng)
+	for fixture in [[1, "hungry_fish"], [2, "gray_shield_guard"], [2, "gray_bastion_paladin"], [2, "spectral_knight"]]:
+		var records := AdventureEnemySnapshot.generate(fixture[0], [fixture[1]])
 		var copy := AdventureEnemySnapshot.restore(fixture[0], records[0])
-		_check(copy != null, "snapshot restores including passive empty-deck enemies: " + fixture[1])
-		if copy != null:
-			_check(_deck_ids(copy.deck) == _deck_ids(enemy.deck) and first_rng.state == second_rng.state, "deck-only generation keeps recipe and RNG consumption: " + fixture[1])
+		_check(copy != null and copy.deck.is_empty() and copy.enemy_data.moves.size() == records[0].moves.size(), "restore moves " + fixture[1])
+	for archived in ["blood_construct", "triumph_statue", "military_god_remains"]:
+		_check(not AdventureEnemySnapshot.validate([archived], [{"archetype": archived, "cards": []}], 2), "reject retired roster " + archived)
 	var run := AdventureRunLifecycle.build_run(7441, AdventureDefinition.new())
 	_check(run != null, "build run")
 	var twin := AdventureRunLifecycle.build_run(7441, AdventureDefinition.new())
@@ -24,10 +20,10 @@ func _ready() -> void:
 			room = candidate
 		if normal == null and candidate.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:
 			normal = candidate
-	# 第一章精英在实际入场时抽选。普通遭遇仍须在生成地图时冻结真实牌组。
+	# 第一章精英在实际入场时抽选。普通遭遇仍须在生成地图时冻结招式。
 	_check(room != null and ChapterOneEliteSelection.is_pending(run, room), "elite identity deferred until entry")
 	var fixed := AdventureEncounterContent.get_encounter(normal)
-	_check(AdventureEnemySnapshot.validate(fixed.get("enemies"), fixed.get("enemy_configs"), 1), "frozen ordinary enemy decks")
+	_check(AdventureEnemySnapshot.validate(fixed.get("enemies"), fixed.get("enemy_configs"), 1), "frozen ordinary move sets")
 	var before := run.random_streams.to_dict()
 	var service := AdventureRewardService.new()
 	# 额外商店抽取不能改变本次卡牌／装备奖励的实际内容。
@@ -53,7 +49,7 @@ func _ready() -> void:
 		if value.runtime_data.has("encounter"):
 			value.runtime_data.encounter.erase("enemy_configs")
 			break
-	_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing frozen deck is corrupt, never rerolled")
+	_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing frozen moves is corrupt, never rerolled")
 	broken = encoded.duplicate(true)
 	for value in broken.floor.rooms:
 		if value.runtime_data.has("encounter"):
@@ -73,10 +69,10 @@ func _ready() -> void:
 			_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing danger encounter rejected: %s/%d" % [event_id, danger])
 	broken = encoded.duplicate(true)
 	for value in broken.floor.rooms:
-		if value.runtime_data.has("encounter") and not value.runtime_data.encounter.enemy_configs[0].get("cards", []).is_empty():
-			value.runtime_data.encounter.enemy_configs[0].cards[0].count = 1.5
+		if value.runtime_data.has("encounter"):
+			value.runtime_data.encounter.enemy_configs[0].moves[0] = "missing_move"
 			break
-	_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "fractional deck count rejected")
+	_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "changed move rejected")
 	room.content_revealed = true
 	before = run.random_streams.to_dict()
 	for i in range(3):
@@ -86,15 +82,16 @@ func _ready() -> void:
 	_check(prepared.ok, "battle payload")
 	_check(prepared.payload.has("enemy_configs"), "battle keeps enemy snapshots")
 	var scenario := AdventureBattleScenarioBuilder.build(run, prepared.payload)
-	_check(scenario != null and scenario.get_enemy_states()[0].adventure_deck_locked, "builder restores locked deck")
+	_check(scenario != null and not scenario.get_enemy_states()[0].enemy_data.moves.is_empty(), "builder restores moves")
 	run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "check_battle", prepared.payload)
 	broken = store._serialize_run(run)
 	broken.pending.payload.erase("enemy_configs")
-	_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing pending battle deck rejected")
+	_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing pending battle moves rejected")
 	var controller := BattleController.new()
 	controller.setup(scenario)
 	for i in range(scenario.enemies.size()):
-		_check(_deck_ids(controller.units.filter(func(u): return u.enemy_state != null)[i].enemy_state.deck) == _deck_ids(scenario.enemies[i].deck), "runtime keeps exact deck multiset")
+		var unit := controller.enemy_units[i]
+		_check(unit.enemy_state.deck.is_empty() and unit.hand.is_empty() and unit.draw_pile.is_empty(), "runtime has no enemy deck")
 	controller = null
 	var state_before := run.random_streams.to_dict()
 	AdventureBattleScenarioBuilder.build(run, prepared.payload)
@@ -107,9 +104,3 @@ func _check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("RUN_RANDOM_CONTENT: FAIL " + message)
-
-func _deck_ids(deck: Array) -> Dictionary:
-	var result := {}
-	for stack in deck:
-		result[str(stack.card_data.card_id)] = int(result.get(str(stack.card_data.card_id), 0)) + stack.count
-	return result

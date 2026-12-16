@@ -36,6 +36,8 @@ static func options(c: BattleController, u: BattleUnitState, card: CardData, ori
 
 
 static func opening_options(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, card: CardData, cell: Vector2i, d: EnemyIntentDeclaration = null) -> Array[Dictionary]:
+	if move.move_id in [&"god_blades", &"paladin_press"] and CathedralMoves.coverage(c, u, move.move_id, cell) == 0:
+		return []
 	var result := options(c, u, card, cell, d)
 	if move.move_id in [&"hunter_cut", &"hunter_net"]:
 		var projected := result.filter(func(choice): return SunkenHuntCoordination.permits(c, u, move.move_id, cell, choice.targets[0]))
@@ -75,6 +77,8 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 					score = EnemyTargetSelectionService.score(c, u, option.targets[0]) - 0.01 * c.map_data.get_distance(u.cell, cell)
 			if card.card_id in [CardIds.ENEMY_LAKE_SPRING, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_CHAMPION_CLEAVE]:
 				score += EnemyCardPositionRules.score(c, u, card, option.targets, option.context, cell)
+			if move.move_id in [&"god_blades", &"paladin_press", &"paladin_guard"]:
+				score += CathedralMoves.positioning(c, u, move.move_id, cell)
 			if move.move_id == &"siege_watch":
 				score += 10.0 * BastionInfantry.adjacent_count(c, u, cell)
 			if u.enemy_state.enemy_data.chapter == 2:

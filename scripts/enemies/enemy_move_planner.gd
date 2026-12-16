@@ -11,6 +11,8 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 		var costs := EnemyMovementCosts.new(c, u, true, true)
 		var plant := data.archetype_id == &"standard_bearer" and BattleStandard.should_plant(c, u)
 		for move in data.moves:
+			if data.archetype_id == CathedralBattle.REMAINS and not CathedralMoves.permits(u, move.move_id):
+				continue
 			if data.archetype_id == &"spectral_knight" and not SpectralKnightRules.permits(u, move):
 				continue
 			if data.archetype_id == &"standard_bearer" and plant != (move.move_id == &"banner_plant"):
@@ -47,6 +49,8 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 					final_weight = SpectralKnightRules.weight(c, u, move.move_id)
 				if data.archetype_id == &"abyss_scale":
 					final_weight = AbyssScaleRules.weight(c, u, move.move_id, targets, final_weight)
+				if data.archetype_id in [CathedralBattle.PALADIN, CathedralBattle.REMAINS]:
+					final_weight = CathedralMoves.weight(c, u, move.move_id, final_weight)
 				if final_weight > 0:
 					root.children.append(EnemyDecisionNode.leaf(move.move_id, final_weight, {"move": move}))
 		return root)
@@ -143,10 +147,10 @@ static func commit(c: BattleController, u: BattleUnitState, move: EnemyMoveDefin
 		step.declaration_serial = state.intent_serial
 		step.card_id = StringName(move.action_ids[i])
 		step.card_label = CardRegistry.get_card(step.card_id).card_name
-		if step.card_id == CardIds.ENEMY_ABYSS_GLUTTONY or (move == state.curse_move and i == 0):
+		if step.card_id in [CardIds.ENEMY_ABYSS_GLUTTONY, CardIds.ENEMY_GOD_ORACLE] or (move == state.curse_move and i == 0):
 			step.category = EnemyIntentCategory.Type.CURSE
 			plan.primary_intents[i] = step.category
-		elif step.card_id in [CardIds.ENEMY_SIEGE_BRACE, CardIds.ENEMY_SIEGE_COVER, CardIds.ENEMY_SIEGE_WATCH, CardIds.ENEMY_PENITENT_MARCH, CardIds.ENEMY_BANNER_RETURN, CardIds.ENEMY_WALL_WATCH, CardIds.ENEMY_FORTRESS_LOAD, CardIds.ENEMY_ABYSS_HIDE, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_CHAMPION_PARRY, CardIds.ENEMY_GUARD_COVER]:
+		elif step.card_id in [CardIds.ENEMY_PALADIN_GUARD, CardIds.ENEMY_GOD_SHIELD, CardIds.ENEMY_GOD_STRIP, CardIds.ENEMY_SIEGE_BRACE, CardIds.ENEMY_SIEGE_COVER, CardIds.ENEMY_SIEGE_WATCH, CardIds.ENEMY_PENITENT_MARCH, CardIds.ENEMY_BANNER_RETURN, CardIds.ENEMY_WALL_WATCH, CardIds.ENEMY_FORTRESS_LOAD, CardIds.ENEMY_ABYSS_HIDE, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_CHAMPION_PARRY, CardIds.ENEMY_GUARD_COVER]:
 			step.category = EnemyIntentCategory.Type.DEFEND
 			plan.primary_intents[i] = step.category
 		elif step.card_id in [CardIds.ENEMY_SPECTRAL_ORDER, CardIds.ENEMY_BANNER_ADVANCE, CardIds.ENEMY_BANNER_PLANT, CardIds.ENEMY_MARTIN_BANDAGE, CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_LAKE_HEAL, CardIds.ENEMY_LAKE_BLESS]:

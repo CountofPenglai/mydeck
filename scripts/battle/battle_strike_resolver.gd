@@ -47,6 +47,7 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	profile_context.merge(_strike_identity(attacker, equipment_slot))
 	var judgment := BattleReportRules.claim_judgment(controller, attacker)
 	damage_modifier += (judgment + BattleReportRules.claim_judgment(controller, attacker, true)) * 3
+	damage_modifier += CathedralBattle.claim_sword(attacker)
 	attacker.reserve_weapon_strike(profile_context, component.range_type)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
 	profile_context = attacker.notify_before_strike(profile_context)
@@ -160,6 +161,7 @@ func perform_object_strike_with_modifier(
 	if not attacker.can_use_attack_mode(equipment_slot, profile_context):
 		return 0
 	profile_context.merge(_strike_identity(attacker, equipment_slot))
+	damage_modifier += CathedralBattle.claim_sword(attacker)
 	attacker.reserve_weapon_strike(profile_context, component.range_type)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
 	profile_context = attacker.notify_before_strike(profile_context)

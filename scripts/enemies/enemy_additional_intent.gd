@@ -23,5 +23,7 @@ static func resume(u: BattleUnitState) -> void:
 		# 未付费的追加行动也已经错过本次窗口，撤下状态栏预告。
 		if state.intent_plan.move == state.curse_move and u.has_status("last_order"):
 			u.remove_status("last_order")
+		if state.intent_plan.move.move_id == &"god_oracle":
+			u.remove_status("oracle")
 		state.intent_plan = state.regular_plan
 		state.regular_plan = null

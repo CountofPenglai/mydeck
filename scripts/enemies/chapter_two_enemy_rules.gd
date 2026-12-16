@@ -31,9 +31,7 @@ static func on_battle_started(controller: BattleController) -> void:
 				unit.enemy_state.runtime_state["inverted"] = false
 				unit.enemy_state.runtime_state["rebirth_used"] = false
 			&"gray_bastion_paladin":
-				# 旧圣徽依赖可被击破的圣像。正式遭遇撤下圣像后，圣骑与圣骸都没有这组增益。
-				var has_statue := _find_enemy(controller, &"triumph_statue") != null
-				unit.enemy_state.runtime_state["badges"] = PackedStringArray(["cup", "shield", "wing", "sword"]) if has_statue else PackedStringArray()
+				CathedralBattle.prepare(controller, unit)
 			&"triumph_statue":
 				unit.enemy_state.runtime_state["support_no_turn"] = true
 				unit.enemy_state.runtime_state["last_badge_health"] = unit.get_current_health()
@@ -76,8 +74,8 @@ static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -
 				for player in controller.player_units:
 					if player != null and player.is_alive() and unit.cell_distance_to(player) <= 2:
 						controller.apply_damage(unit, player, player.curse_zone.size(), "诅咒共振", {"fixed_damage": true})
-		&"gray_bastion_paladin":
-			if _has_badge(unit, "cup"):
+		&"gray_bastion_paladin", &"military_god_remains":
+			if CathedralBattle.has_badge(unit, "cup"):
 				controller.heal_unit(unit, unit, 4, "圣杯徽记")
 
 
@@ -92,8 +90,6 @@ static func on_movement_completed(_controller: BattleController, unit: BattleUni
 	if unit == null or unit.enemy_state == null or bool(context.get("forced", false)):
 		return
 	unit.enemy_state.runtime_state.erase("forced_march_move_bonus")
-	if _id(unit) == &"military_god_remains" and bool(unit.enemy_state.runtime_state.get("wing_miracle_pending", false)):
-		unit.enemy_state.runtime_state.erase("wing_miracle_pending")
 
 
 static func on_armor_changed(_controller: BattleController, _unit: BattleUnitState, _previous: int, _current: int) -> void:
@@ -118,26 +114,8 @@ static func on_after_damage_dealt(controller: BattleController, unit: BattleUnit
 
 
 static func on_after_damage_taken(controller: BattleController, unit: BattleUnitState, _context: Dictionary) -> void:
-	if controller == null or _id(unit) != &"triumph_statue":
-		return
-	var paladin := _find_enemy(controller, &"gray_bastion_paladin")
-	if paladin == null:
-		return
-	var previous := int(unit.enemy_state.runtime_state.get("last_badge_health", 50))
-	var current := unit.get_current_health()
-	unit.enemy_state.runtime_state["last_badge_health"] = current
-	for threshold in [38, 25, 13, 0]:
-		if previous > threshold and current <= threshold:
-			var badge: String = str({38: "cup", 25: "shield", 13: "wing", 0: "sword"}[threshold])
-			_remove_badge(paladin, badge)
-			controller._emit_log("凯旋圣像的%s圣徽熄灭。" % _badge_label(badge))
-
-
-static func on_after_strike(_controller: BattleController, unit: BattleUnitState, _context: Dictionary) -> void:
-	if unit == null or unit.enemy_state == null:
-		return
-	if _id(unit) == &"gray_bastion_paladin":
-		unit.enemy_state.runtime_state["sword_strike_turn"] = unit.turn_serial
+	if controller.cathedral != null:
+		controller.cathedral.damaged(controller, unit)
 
 
 static func modify_agility(_unit: BattleUnitState, current: int) -> int:
@@ -149,9 +127,6 @@ static func modify_damage_bonus(unit: BattleUnitState, current: int, context: Di
 		return current
 	var target := context.get("target") as BattleUnitState
 	match _id(unit):
-		&"gray_bastion_paladin":
-			if _has_badge(unit, "sword") and int(unit.enemy_state.runtime_state.get("sword_strike_turn", -1)) != unit.turn_serial:
-				current += 3
 		&"creation_shard":
 			if bool(unit.enemy_state.runtime_state.get("overloaded", false)):
 				current += 3
@@ -162,13 +137,13 @@ static func modify_damage_reduction(unit: BattleUnitState, current: int, _contex
 	if unit == null or unit.enemy_state == null:
 		return current
 	current += BattleStandard.aura(unit)
-	if _id(unit) == &"gray_bastion_paladin" and _has_badge(unit, "shield"):
+	if CathedralBattle.has_badge(unit, "shield"):
 		current += 2
 	return current
 
 
 static func modify_max_ap(unit: BattleUnitState, current: int) -> int:
-	if _id(unit) == &"gray_bastion_paladin" and _has_badge(unit, "wing"):
+	if CathedralBattle.has_badge(unit, "wing"):
 		return current + 1
 	return current
 
@@ -177,7 +152,7 @@ static func modify_move_distance(unit: BattleUnitState, current: int) -> int:
 	if unit == null or unit.enemy_state == null:
 		return current
 	current += int(unit.enemy_state.runtime_state.get("forced_march_move_bonus", 0))
-	if _id(unit) == &"gray_bastion_paladin" and _has_badge(unit, "wing"):
+	if CathedralBattle.has_badge(unit, "wing"):
 		current += 1
 	return current
 
@@ -203,11 +178,6 @@ static func decorate_intent_plan(controller: BattleController, unit: BattleUnitS
 				plan.forced_steps.push_front(_special_step("construct_devour", "吞噬相邻非首领友军"))
 			elif inverted and unit.curse_wave == 0 and not bool(unit.enemy_state.runtime_state.get("rebirth_used", false)):
 				plan.forced_steps.push_front(_special_step("construct_rebirth", "往生"))
-		&"military_god_remains":
-			plan.forced_steps.push_front(_special_step("remains_switch", "切换军神武器"))
-			var badges: PackedStringArray = unit.enemy_state.runtime_state.get("badges", PackedStringArray())
-			if not badges.is_empty():
-				plan.forced_steps.push_front(_special_step("remains_miracle", "%s圣徽奇迹" % _badge_label(badges[0])))
 
 
 static func execute_intent_step(controller: BattleController, unit: BattleUnitState, step: Dictionary) -> bool:
@@ -229,69 +199,10 @@ static func execute_intent_step(controller: BattleController, unit: BattleUnitSt
 			_try_devour(controller, unit)
 		"construct_rebirth":
 			_resolve_construct_rebirth(controller, unit)
-		"remains_switch":
-			unit.enemy_state.switch_weapon()
-			controller._emit_log("%s 切换了公开武器模式。" % unit.get_display_name())
-		"remains_miracle":
-			_resolve_next_badge_miracle(controller, unit)
 		_:
 			return false
 	controller.state_changed.emit()
 	return true
-
-
-static func try_handle_lethal(controller: BattleController, _source: BattleUnitState, target: BattleUnitState, _context: Dictionary) -> bool:
-	if controller == null or target == null or target.enemy_state == null:
-		return false
-	if _id(target) == &"gray_bastion_paladin" and not bool(target.enemy_state.runtime_state.get("merge_queued", false)):
-		target.set_current_health(1)
-		target.enemy_state.runtime_state["merge_queued"] = true
-		controller.enqueue_effect(
-			Callable(ChapterTwoEnemyRules, "resolve_paladin_merge"),
-			[controller, target],
-			-1000,
-			"灰垒圣骑转阶段"
-		)
-		return true
-	return false
-
-
-static func resolve_paladin_merge(controller: BattleController, paladin: BattleUnitState) -> void:
-	if controller == null or paladin == null or not paladin.is_alive():
-		return
-	var statue := _find_enemy_any(controller, &"triumph_statue")
-	var statue_health := statue.get_current_health() if statue != null and statue.is_alive() else 0
-	var badges: PackedStringArray = paladin.enemy_state.runtime_state.get("badges", PackedStringArray())
-	var state := ChapterTwoEnemyCatalog.create_enemy(&"military_god_remains", controller.rng.randi())
-	if state == null:
-		return
-	BattleDangerService.transfer_form(paladin.enemy_state, state)
-	state.runtime_state["max_health_override"] = 75
-	state.runtime_state["danger_unscaled_health_bonus"] = statue_health
-	state.runtime_state["badges"] = badges.duplicate()
-	state.current_health = state.get_max_health()
-	var previous_distortion := paladin.distortion_state.snapshot()
-	paladin.enemy_state = state
-	paladin.statuses.clear()
-	paladin.clear_armor({"controller": controller, "reason": "paladin_merge"})
-	paladin.hand.clear()
-	paladin.draw_pile.clear()
-	paladin.discard_pile.clear()
-	paladin.exiled_pile.clear()
-	paladin.enchant_zone.clear()
-	paladin.distortion_state.reset_for_battle()
-	paladin.distortion_state.permanent_fields = state.enemy_data.permanent_distortion_fields.duplicate()
-	paladin.distortion_state.battle_flags = (previous_distortion.get("battle_flags", {}) as Dictionary).duplicate(true)
-	paladin.ensure_initialized(controller.config, controller.rng)
-	if statue != null:
-		paladin.set_hex_cell(statue.cell, controller.map_data)
-		statue.set_current_health(0)
-		statue.battle_action_flags["death_notified"] = true
-		controller.units.erase(statue)
-		controller.enemy_units.erase(statue)
-		controller.turn_order.erase(statue)
-	controller._emit_log("灰垒圣骑化为军神圣骸。")
-	controller.state_changed.emit()
 
 
 static func resolve_gospel(controller: BattleController, unit: BattleUnitState, card: CardData) -> void:
@@ -426,49 +337,6 @@ static func _has_devour_target(controller: BattleController, unit: BattleUnitSta
 	return false
 
 
-static func _resolve_next_badge_miracle(controller: BattleController, unit: BattleUnitState) -> void:
-	var badges: PackedStringArray = unit.enemy_state.runtime_state.get("badges", PackedStringArray())
-	if badges.is_empty():
-		return
-	var badge := badges[0]
-	badges.remove_at(0)
-	unit.enemy_state.runtime_state["badges"] = badges
-	match badge:
-		"cup":
-			controller.heal_unit(unit, unit, 12, "圣杯奇迹")
-		"shield":
-			unit.gain_armor(12, {"controller": controller, "reason": "shield_miracle"})
-		"wing":
-			unit.enemy_state.runtime_state["wing_miracle_pending"] = true
-			_move_toward_nearest(controller, unit, 3)
-			controller.enqueue_effect(func():
-				if not unit.is_alive(): return
-				for target in controller.player_units:
-					if target != null and target.is_alive() and unit.cell_distance_to(target) <= 1:
-						controller.force_move_away(target, unit.cell, 1, unit), [], 0, "圣翼奇迹击退", null, 0.0)
-		"sword":
-			for target in controller.player_units:
-				if target != null and target.is_alive() and unit.cell_distance_to(target) <= unit.get_attack_range():
-					controller.perform_strike(unit, target, null, "巨刃奇迹")
-
-
-static func _move_toward_nearest(controller: BattleController, unit: BattleUnitState, max_distance: int) -> void:
-	var target := controller.get_nearest_opponent(unit)
-	if target == null:
-		return
-	var best := unit.cell
-	var best_distance := unit.cell_distance_to(target)
-	for cell in controller.map_data.get_cells_in_range(unit.cell, max_distance):
-		if not controller.targeting.is_unit_cell_clear(unit, cell, false):
-			continue
-		var distance := controller.map_data.get_distance(cell, target.cell)
-		if distance < best_distance:
-			best = cell
-			best_distance = distance
-	if best != unit.cell:
-		controller.apply_card_path_movement_to_cell(unit, best, -1, true, "圣翼奇迹")
-
-
 static func _pull_farthest_player(controller: BattleController, unit: BattleUnitState, distance: int) -> void:
 	var targets: Array[BattleUnitState] = []
 	for player in controller.player_units:
@@ -511,13 +379,6 @@ static func _find_enemy(controller: BattleController, archetype: StringName) -> 
 	return null
 
 
-static func _find_enemy_any(controller: BattleController, archetype: StringName) -> BattleUnitState:
-	for unit in controller.enemy_units:
-		if unit != null and _id(unit) == archetype:
-			return unit
-	return null
-
-
 static func _find_adjacent_clear_cell(controller: BattleController, unit: BattleUnitState) -> Vector2i:
 	for cell in controller.map_data.get_cells_in_range(unit.cell, 1):
 		if cell != unit.cell and controller.targeting.is_unit_cell_clear(null, cell, false):
@@ -542,25 +403,6 @@ static func _special_step(action: String, label: String) -> Dictionary:
 static func _has_tag(unit: BattleUnitState, tag: String) -> bool:
 	return unit != null and unit.enemy_state != null and unit.enemy_state.enemy_data != null \
 		and unit.enemy_state.enemy_data.unit_tags.has(tag)
-
-
-static func _has_badge(unit: BattleUnitState, badge: String) -> bool:
-	if unit == null or unit.enemy_state == null:
-		return false
-	var badges: PackedStringArray = unit.enemy_state.runtime_state.get("badges", PackedStringArray())
-	return badges.has(badge)
-
-
-static func _remove_badge(unit: BattleUnitState, badge: String) -> void:
-	if unit == null or unit.enemy_state == null:
-		return
-	var badges: PackedStringArray = unit.enemy_state.runtime_state.get("badges", PackedStringArray())
-	badges.erase(badge)
-	unit.enemy_state.runtime_state["badges"] = badges
-
-
-static func _badge_label(badge: String) -> String:
-	return {"cup": "杯", "shield": "盾", "wing": "翼", "sword": "剑"}.get(badge, badge)
 
 
 static func _id(unit: BattleUnitState) -> StringName:

@@ -14,7 +14,9 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 	d.target_kind = kind
 	d.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
 	d.target_source = EnemyIntentDeclaration.TargetSource.DECLARATION
-	if d.card_id == CardIds.ENEMY_MARTIN_BANDAGE:
+	if d.card_id in [CardIds.ENEMY_PALADIN_VERDICT, CardIds.ENEMY_GOD_WING, CardIds.ENEMY_GOD_RAIN, CardIds.ENEMY_GOD_FALL]:
+		CathedralMoves.warn(c, u, d, d.card_id)
+	elif d.card_id == CardIds.ENEMY_MARTIN_BANDAGE:
 		for ally in BastionInfantry.bandages(c, u):
 			d.target_ids.append(ally.unit_id)
 	elif d.card_id in [CardIds.ENEMY_PENITENT_RIDE, CardIds.ENEMY_PENITENT_STAMPEDE]:

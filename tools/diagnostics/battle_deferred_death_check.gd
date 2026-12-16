@@ -173,14 +173,14 @@ func _test_rollback() -> void:
 class EndEffect extends CurseEffect:
 	func on_battle_finished(owner: BattleUnitState, _curse: CurseInstance, _victory: bool, context: Dictionary = {}) -> void:
 		var c: BattleController = context.controller
-		c.enqueue_trigger(func(): owner.character_state.persistent_max_health_modifier += 7)
+		c.enqueue_trigger(func(): owner.set_current_health(owner.get_current_health() - 1))
 
 func _test_battle_result_boundary() -> void:
 	var f := _fixture()
 	var c: BattleController = f.c
 	c.phase = BattleController.Phase.BATTLE
 	var owner: BattleUnitState = c.player_units[0]
-	var original := owner.character_state.persistent_max_health_modifier
+	var original := owner.get_current_health()
 	var stored := CharacterState.new()
 	c.runtime_character_sources[owner.character_state] = stored
 	var definition := CurseDefinition.new()
@@ -188,12 +188,13 @@ func _test_battle_result_boundary() -> void:
 	definition.effect = EndEffect.new()
 	var curse := CurseInstance.new()
 	curse.definition = definition
-	curse.state = CurseInstance.State.FRUIT
+	curse.state = CurseInstance.State.REPORT
+	curse.report_active = true
 	owner.curse_zone.append(curse)
 	var published: Array[int] = []
-	c.battle_finished.connect(func(_result): published.append(stored.persistent_max_health_modifier))
+	c.battle_finished.connect(func(_result): published.append(stored.current_health))
 	c.push_action_frame(BattleActionFrame.create(func():
 		for enemy in c.enemy_units:
 			c.lose_life(owner, enemy, 999)))
-	_check(published == [original + 7], "battle-finished descendants persist before publishing result exactly once")
+	_check(published == [original - 1], "battle-finished descendants persist before publishing result exactly once")
 	_check(not c.resolution_runner.has_pending_effects() and not c.is_resolving_actions(), "battle result leaves no deferred callbacks")

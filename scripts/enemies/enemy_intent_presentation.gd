@@ -57,6 +57,11 @@ static func area_warnings(c: BattleController) -> Array[Dictionary]:
 		var p := unit.enemy_state.intent_plan
 		if unit.is_stealthed() or not unit.is_alive() or p == null or p.is_finished():
 			continue
+		var oracle := unit.get_status("oracle") as OracleStatus
+		if oracle != null and oracle.warning != null:
+			var extra := EnemyMoveWarning.cells(c, unit, oracle.warning)
+			if not extra.is_empty():
+				result.append(extra)
 		if p.order != null:
 			result.append_array(SiegeOrders.warnings(c, unit, p))
 		for d in p.declarations:

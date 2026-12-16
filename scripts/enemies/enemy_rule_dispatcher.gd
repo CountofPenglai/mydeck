@@ -41,10 +41,6 @@ static func on_after_damage_taken(controller: BattleController, unit: BattleUnit
 	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_after_damage_taken"), [controller, unit, context])
 
 
-static func on_after_strike(controller: BattleController, unit: BattleUnitState, context: Dictionary) -> void:
-	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_after_strike"), [controller, unit, context])
-
-
 static func modify_agility(unit: BattleUnitState, current: int) -> int:
 	return ChapterTwoEnemyRules.modify_agility(
 		unit,
@@ -77,15 +73,13 @@ static func on_death(controller: BattleController, target: BattleUnitState, cont
 		BattleStandard.on_death(controller, target)
 		SpectralRelics.on_death(controller, target)
 		SiegeOrders.on_death(controller, target)
+		if controller.cathedral != null:
+			controller.cathedral.revive(controller, target)
 		controller.enqueue_trigger(Callable(ChapterOneEnemyRules, "on_death"), [controller, target, context], BattleEffectPriority.PENALTY, "护卫死亡反噬", context)
 	if target.enemy_state != null and target.enemy_state.enemy_data.archetype_id == &"hungry_fish":
 		controller.resolution_runner.invoke_trigger(Callable(HungryFishAbility, "on_death"), [controller, target, context])
 	if target.enemy_state != null and target.enemy_state.enemy_data.archetype_id == &"kraken":
 		KrakenAbility.clear_owned(controller, target)
-
-static func try_handle_lethal(controller: BattleController, source: BattleUnitState, target: BattleUnitState, context: Dictionary) -> bool:
-	return ChapterTwoEnemyRules.try_handle_lethal(controller, source, target, context)
-
 
 static func execute_intent_step(controller: BattleController, unit: BattleUnitState, step: Dictionary) -> bool:
 	return ChapterTwoEnemyRules.execute_intent_step(controller, unit, step)
