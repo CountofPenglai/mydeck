@@ -110,6 +110,6 @@ static func routes(hero: CharacterState, tier: int, key: String) -> PackedString
 ## 对未接入的效果只开放预览，防止玩家提前花掉永久进度。
 static func available(key: String) -> bool:
 	return key in ["bloodlust", "protection", "forbidden_copy", "revelation",
-		"muster", "wrath", "swap_training", "holy_flame",
+		"muster", "wrath", "swap_training", "holy_flame", "forge",
 		"initiative", "frenzy", "ambidextrous", "moon_hunter",
 		"inspiration", "blood_moon", "regrowth", "sun_moon", "cycle_ritual"]

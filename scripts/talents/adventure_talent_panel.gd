@@ -82,6 +82,11 @@ func _detail() -> void:
 	elif session._loadout_change_is_blocked() or session.pending_battle_scenario != null:
 		_label(self, "请先完成战斗和奖励领取。")
 	else:
+		if selected == "forge":
+			_option_picker("重铸武器", AdventureReforge.weapons(session.current_run))
+			_option_picker("重铸效果", AdventureReforge.NAMES)
+			for key in AdventureReforge.NAMES:
+				_label(self, AdventureReforge.NAMES[key] + "  " + AdventureReforge.EFFECTS[key])
 		if selected in ["revelation", "forbidden_copy"]:
 			_card_picker("绑定牌" if selected == "revelation" else "保留原牌")
 			if selected == "forbidden_copy":
@@ -118,6 +123,20 @@ func _resolve_ritual(count: int, skip: bool) -> void:
 	_refresh()
 
 
+func _option_picker(title: String, entries: Dictionary) -> void:
+	var row := _row()
+	_label(row, title).custom_minimum_size.x = 108
+	var picker := OptionButton.new()
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picker.add_item("请选择")
+	picker.set_item_metadata(0, "")
+	for id in entries:
+		picker.add_item(entries[id])
+		picker.set_item_metadata(picker.item_count - 1, id)
+	row.add_child(picker)
+	choices.append(picker)
+
+
 func _card_picker(title: String, optional := false) -> void:
 	var row := _row()
 	_label(row, title).custom_minimum_size.x = 108
@@ -144,7 +163,9 @@ func _confirm(route: String, expected: int, key: String) -> void:
 	var options := {"targets": []}
 	for i in choices.size():
 		var id := str(choices[i].get_item_metadata(choices[i].selected))
-		if i == 0:
+		if key == "forge":
+			options["weapon" if i == 0 else "effect"] = id
+		elif i == 0:
 			options["source"] = id
 		elif not id.is_empty():
 			options.targets.append(id)

@@ -28,7 +28,7 @@ func _refresh(feedback: String = "") -> void:
 	var count := 0
 	for index in smith.inventory.size():
 		var stack := smith.inventory[index]
-		var value := AdventureSalvageService.salvage_value(stack)
+		var value := AdventureSalvageService.salvage_value(stack, smith)
 		if value == 0:
 			continue
 		count += 1
@@ -59,6 +59,25 @@ func _polish_button(row: Container, gear: EquipmentData, id: String) -> void:
 	var polished := bool(mods.get("polished", false))
 	var text := "已打磨　基础伤害 %d" % (gear.base_damage + 1) if polished else "打磨　%d → %d　消耗 4 废料" % [gear.base_damage, gear.base_damage + 1]
 	_button(text, _submit.bind(&"polish", id), polished or run.scrap < AdventureSalvageService.POLISH_COST, row)
+	var smith := AdventureSalvageService.warrior(run)
+	if not smith.learned_talents.has("forge"):
+		return
+	var actions := HBoxContainer.new()
+	add_child(actions)
+	var active := str(mods.get("reforge", ""))
+	for key in AdventureReforge.NAMES:
+		var text_value := ("已重铸  " if active == key else "重铸  ") + str(AdventureReforge.NAMES[key])
+		_button(text_value, _confirm_reforge.bind(id, gear.item_name, key), active == key or run.scrap < AdventureReforge.PRICE, actions)
+
+
+func _confirm_reforge(id: String, item: String, effect: String) -> void:
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_label("消耗 4 废料，将重铸转移到%s，替换此前的重铸效果。打磨保留。" % item)
+	_label(AdventureReforge.NAMES[effect] + "  " + AdventureReforge.EFFECTS[effect])
+	_button("确认重铸", _submit.bind(StringName("reforge_" + effect), id))
+	_button("取消", _refresh)
 
 
 func _confirm(id: String, description: String, value: int) -> void:

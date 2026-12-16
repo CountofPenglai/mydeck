@@ -10,13 +10,14 @@ const SUPPLY_COST := 3
 const POLISH_COST := 4
 
 
-static func salvage_value(stack: InventoryStack) -> int:
+static func salvage_value(stack: InventoryStack, smith: CharacterState = null) -> int:
 	if stack == null or stack.count != 1 or stack.stack_id.is_empty():
 		return 0
 	var equipment := stack.item_data as EquipmentData
 	if equipment == null or not (equipment.is_weapon() or equipment.is_accessory()):
 		return 0
-	return int(YIELDS.get(equipment.rarity, 0))
+	var amount := int(YIELDS.get(equipment.rarity, 0))
+	return amount + 1 if amount > 0 and smith != null and smith.learned_talents.has("forge") else amount
 
 
 static func warrior(run: PartyRunState) -> CharacterState:
@@ -30,12 +31,14 @@ static func perform(run: PartyRunState, operation: StringName, instance_id: Stri
 	var smith := warrior(run)
 	if smith == null:
 		return false
+	if str(operation).begins_with("reforge_"):
+		return AdventureReforge.apply(run, smith, instance_id, str(operation).trim_prefix("reforge_"))
 	match operation:
 		&"salvage":
 			for stack in smith.inventory:
 				if stack.stack_id != instance_id:
 					continue
-				var value := salvage_value(stack)
+				var value := salvage_value(stack, smith)
 				if value <= 0:
 					return false
 				smith.inventory.erase(stack)

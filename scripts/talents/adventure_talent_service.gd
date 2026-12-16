@@ -13,6 +13,9 @@ static func learn(session: AdventureSessionService, hero_id: String, tier: int, 
 			return false
 		if key in ["revelation", "forbidden_copy"] and not _bind_cards(hero, key, options):
 			return false
+		if key == "forge" and not AdventureReforge.apply(session.current_run, hero,
+				str(options.get("weapon", "")), str(options.get("effect", "")), true):
+			return false
 		hero.learned_talents.append(key)
 		if key == "cycle_ritual":
 			hero.ritual_choices += 1

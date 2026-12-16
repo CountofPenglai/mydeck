@@ -633,6 +633,8 @@ func get_card_ap_cost(card: CardData, context: Dictionary = {}) -> int:
 	for status in statuses:
 		if status != null and status.has_method("modify_card_ap_cost"):
 			cost = status.modify_card_ap_cost(self, card, cost, merged_context)
+	if BattleReforge.quick(self, card, merged_context):
+		cost -= 1
 	if runtime_state.get("revelation", false):
 		cost -= 1
 	if BattleReportRules.discounted(self, card):
@@ -655,6 +657,7 @@ func get_card_resonance_cost(card: CardData, context: Dictionary = {}) -> int:
 
 
 func notify_card_ap_cost_paid(card: CardData, context: Dictionary = {}) -> void:
+	BattleReforge.quick(self, card, context, true)
 	get_card_runtime_state(card, false).erase("revelation")
 	var event_context := _with_unit_context(context)
 	_notify_status_effects("on_card_ap_cost_paid", [card], event_context)
@@ -2190,6 +2193,7 @@ func notify_after_strike(context: Dictionary = {}) -> void:
 	var event_context := _with_unit_context(context)
 	ranger_state.record_strike(event_context)
 	BattleTalentRules.after_strike(self)
+	BattleReforge.after_strike(self, event_context)
 	_notify_status_effects("on_after_strike", [], event_context)
 	_notify_zone_card_effects("on_zone_owner_after_strike", [], event_context)
 	_notify_equipment_effects("on_after_strike", [], event_context)
@@ -2997,6 +3001,7 @@ func _publish_defense_gain(status: StatusEffect, amount: int) -> void:
 
 func notify_attacked(context: Dictionary = {}) -> void:
 	var event_context := _with_unit_context(context)
+	BattleReforge.attacked(self, event_context)
 	_notify_status_effects("on_attacked", [], event_context)
 	_notify_equipment_effects("on_attacked", [], event_context)
 

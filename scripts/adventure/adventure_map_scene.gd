@@ -916,6 +916,9 @@ func _equipment_detail_text(
 	var lines := PackedStringArray([RulesTextFormatter.format_equipment(panel)])
 	if adventure_modifiers.get("polished", false):
 		lines.append("已打磨，主手基础伤害已计入加值。")
+	var reforge := str(adventure_modifiers.get("reforge", ""))
+	if AdventureReforge.NAMES.has(reforge):
+		lines.append(AdventureReforge.NAMES[reforge] + "  " + AdventureReforge.EFFECTS[reforge])
 	return "\n".join(lines)
 
 

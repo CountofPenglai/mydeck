@@ -3548,7 +3548,7 @@ func get_nearest_legal_hostile_attack_target(unit: BattleUnitState):
 
 
 # origin 仅供只读可达性评估；假想起点同样受攻击权限、地表遮蔽、射程与视线约束。
-func can_basic_attack_target(attacker: BattleUnitState, target, origin: Vector2i = BattleHexGrid.INVALID_CELL) -> bool:
+func can_basic_attack_target(attacker: BattleUnitState, target, origin: Vector2i = BattleHexGrid.INVALID_CELL, slot: String = "") -> bool:
 	if attacker == null or target == null or not attacker.is_alive():
 		return false
 	if origin == BattleHexGrid.INVALID_CELL:
@@ -3558,11 +3558,11 @@ func can_basic_attack_target(attacker: BattleUnitState, target, origin: Vector2i
 		if not target.is_alive() or (attacker.faction != target.faction and is_unit_concealed(target)):
 			return false
 		target_cell = target.cell
-		if not attacker.can_use_attack_mode("", {"controller": self, "target": target}):
+		if not attacker.can_use_attack_mode(slot, {"controller": self, "target": target}):
 			return false
-		if BattleTargetProjection.distance(self, attacker, target, origin, {"controller": self, "equipment_slot": ""}) > BattleTargetProjection.attack_range(self, attacker, target.cell, "", origin, target):
+		if BattleTargetProjection.distance(self, attacker, target, origin, {"controller": self, "equipment_slot": slot}) > BattleTargetProjection.attack_range(self, attacker, target.cell, slot, origin, target):
 			return false
-		var unit_profile := attacker.build_strike_profile_object()
+		var unit_profile := attacker.build_strike_profile_object(slot)
 		return unit_profile.primary_range_type != EquipmentData.WeaponRangeType.RANGED \
 			or BattleTargetProjection.has_sight(self, attacker, target, origin)
 	elif target is BattleObjectState:
@@ -3571,11 +3571,11 @@ func can_basic_attack_target(attacker: BattleUnitState, target, origin: Vector2i
 		target_cell = target.cell
 	else:
 		return false
-	if not attacker.can_use_attack_mode("", {"controller": self, "target_object": target}):
+	if not attacker.can_use_attack_mode(slot, {"controller": self, "target_object": target}):
 		return false
-	if not BattleAttackCoverage.contains_cell(self, attacker, target_cell, {"targeting_origin": origin}):
+	if not BattleAttackCoverage.contains_cell(self, attacker, target_cell, {"targeting_origin": origin, "equipment_slot": slot}):
 		return false
-	var profile := attacker.build_strike_profile_object()
+	var profile := attacker.build_strike_profile_object(slot)
 	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
 		return targeting.has_line_of_sight(origin, target_cell)
 	return true
