@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"siege_cover"
+label = "结盾掩护"
+description = "获得6点护甲与护卫，持续至下个自身回合开始。【收尾·驻足】"
+action_ids = PackedStringArray("enemy_115")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+stand_after = true

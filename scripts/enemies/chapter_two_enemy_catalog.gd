@@ -70,10 +70,9 @@ const STRONG_ENCOUNTERS := [
 	{"id": "crossbow_square", "empowered_slot": 0, "enemies": [&"standard_bearer", &"gray_shield_guard", &"fortress_crossbow", &"fortress_crossbow"]},
 	{"id": "punishment_banner", "empowered_slot": 0, "enemies": [&"punishment_knight", &"standard_bearer", &"fortress_crossbow"]},
 ]
-const COMMANDER_ESCORTS := [
-	[&"gray_shield_guard", &"holy_spearman"],
-	[&"gray_shield_guard", &"fortress_crossbow"],
-	[&"holy_spearman", &"fortress_crossbow"],
+const ELITE_ENCOUNTERS := [
+	{"id": "holy_bastion_commander_elite", "empowered_slot": 1, "enemies": [&"siege_shield", &"holy_bastion_commander", &"siege_hammer"]},
+	{"id": "spectral_knight_elite", "empowered_slot": 0, "enemies": [&"spectral_knight"]},
 ]
 
 
@@ -150,7 +149,9 @@ static func get_art_texture(
 ) -> Texture2D:
 	if art_kind != "portrait" and art_kind != "battle":
 		return null
-	var variants := ENEMY_ART.get(archetype, {}) as Dictionary
+	# 专属立绘未制作前使用同章的占位图。
+	var art_id: StringName = {&"spectral_knight": &"punishment_knight", &"siege_shield": &"gray_shield_guard", &"siege_hammer": &"punishment_knight"}.get(archetype, archetype)
+	var variants := ENEMY_ART.get(art_id, {}) as Dictionary
 	if variants.is_empty():
 		return null
 	var selected := variants.get(variant, variants.get(&"base", {})) as Dictionary
@@ -186,16 +187,6 @@ static func draw_encounter(tier: int, seed: int, remaining_ids: Array, last_id: 
 	if rng == null:
 		rng = RandomNumberGenerator.new()
 		rng.seed = seed
-	if tier == AdventureEnums.EncounterTier.ELITE:
-		var escorts: Array = COMMANDER_ESCORTS[rng.randi_range(0, COMMANDER_ESCORTS.size() - 1)]
-		return {
-			"encounter": {
-				"id": "holy_bastion_commander_elite",
-				"empowered_slot": 0,
-				"enemies": [&"holy_bastion_commander"] + escorts,
-			},
-			"remaining_ids": [],
-		}
 	if tier == AdventureEnums.EncounterTier.BOSS:
 		return {"encounter": {"id": "gray_bastion_paladin_boss", "enemies": [&"gray_bastion_paladin"]}, "remaining_ids": []}
 	var pool := _get_encounter_pool(tier)
@@ -230,6 +221,8 @@ static func create_variant_card(pool_id: String, seed: int) -> CardData:
 static func _get_encounter_pool(tier: int) -> Array:
 	if tier in [AdventureEnums.EncounterTier.MIXED, AdventureEnums.EncounterTier.AMBUSH]:
 		return MIXED_ENCOUNTERS
+	if tier == AdventureEnums.EncounterTier.ELITE:
+		return ELITE_ENCOUNTERS
 	if tier == AdventureEnums.EncounterTier.STRONG:
 		return STRONG_ENCOUNTERS
 	return WEAK_ENCOUNTERS
@@ -340,6 +333,21 @@ static func _make_weapon(spec: Dictionary) -> EquipmentData:
 static func _get_spec(id: StringName) -> Dictionary:
 	var military := ["military"]
 	var specs := {
+		&"siege_shield": {
+			"name": "架盾兵", "base_health": 14, "strength": 4, "agility": 7, "intelligence": 2,
+			"weapon": {"name": "铁链连枷＋塔盾", "damage": 3, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "先行架盾，清路、借机攻击或护卫相邻友军。", "rank": EnemyEnums.EnemyRank.ELITE,
+		},
+		&"siege_hammer": {
+			"name": "攻城手", "base_health": 10, "strength": 6, "agility": 2, "intelligence": 2,
+			"weapon": {"name": "破城重锤", "damage": 6, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "重甲。开场获得10护甲，借已架好的盾起跳砸击。", "rank": EnemyEnums.EnemyRank.ELITE,
+		},
+		&"spectral_knight": {
+			"name": "鬼灵骑士", "base_health": 52, "strength": 4, "agility": 8, "intelligence": 4,
+			"weapon": {"name": "幽魂长剑", "damage": 4, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "声明时唤醒遗兵。每件4生命，命令每件需1 AP，被击破后沉睡。断枪于本轮最后齐刺。", "rank": EnemyEnums.EnemyRank.ELITE,
+		},
 		&"gray_shield_guard": {
 			"name": "灰垒盾卫", "base_health": 21, "strength": 4, "agility": 3, "intelligence": 2,
 			"weapon": {"name": "灰垒重盾", "damage": 3, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
@@ -370,7 +378,11 @@ static func _get_spec(id: StringName) -> Dictionary:
 			"weapon": {"name": "军旗", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.MELEE},
 			"trait": "战旗范围3内友军伤害与减伤各+1。友军阵亡或出现斩杀机会时插旗，拔剑参战。", "reserve": {"name": "军官佩剑", "damage": 5, "range": 1, "damage_type": CardEnums.DamageType.AGILITY},
 		},
-		&"holy_bastion_commander": {"name": "圣垒军团长", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 35, "strength": 5, "agility": 5, "intelligence": 3, "weapon": {"name": "军团长战戟", "damage": 5, "range": 2}, "military": 6, "mutation": 2, "fields": ["empty_eye"], "tags": military + ["commander"], "art_index": 6, "trait": "锁定意图时，圣垒军团长依战斗轮次交替公开“固守”或“推进”，并在下次行动开始时先执行。固守：军团长及所有处于军阵的存活军事友军各获得 4 护甲。推进：这些单位的下一次移动距离加值至少变为 +1，并使其下一次攻击获得 +2 伤害加值。每有一名与军团长相邻的存活军事友军，军团长获得 1 点伤害减免，至多 2 点。"},
+		&"holy_bastion_commander": {
+			"name": "军士长", "base_health": 29, "strength": 5, "agility": 5, "intelligence": 4,
+			"weapon": {"name": "军士长战戟", "damage": 5, "range": 2, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "统一发布军令。跟进冲锋或掩护同伴撤回。", "rank": EnemyEnums.EnemyRank.ELITE,
+		},
 		&"creation_shard": {"name": "造物裂片", "base_health": 13, "strength": 4, "agility": 4, "intelligence": 6, "weapon": {"name": "造物射线", "damage": 3, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "variant_pools": ["mage", "warlock", "ranger", "monster"], "variant_counts": {"monster": 2}, "tags": ["aberration"], "art_index": 7, "trait": "每次行动开始时，造物裂片随机放逐 1 张手牌，然后随机生成 1 张怪物化职业牌并加入手牌；没有手牌时不执行换牌。锁定意图时若当前生命不高于生命上限的一半，先进入过载：本回合获得 +3 伤害加值，并在回合结束时失去等同于当前生命的生命。"},
 		&"blood_construct": {"name": "魔血构造体", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 16, "strength": 3, "agility": 4, "intelligence": 4, "weapon": {"strike_motion": 1, "name": "魔血脉冲", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE}, "reserve": {"name": "血肉巨爪", "damage": 5, "range": 1}, "military": 4, "variant_pools": ["warlock"], "variant_extra": ["warlock"], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "tags": ["aberration"], "art_index": 8, "trait": "魔血构造体每打出一张诅咒牌，获得 2 点咒波。正位且拥有咒波时，优先消耗全部咒波并倒转：切换为血肉巨爪，将力量改为 4、敏捷改为 1、智力改为 4，并按消耗前咒波显化至多 4 张临时畸变牌。正位、生命高于 5 且战场上没有存活血肉衍生物时，尝试在相邻空格召唤血肉衍生物；成功时失去 5 生命，没有空格时不失去生命且不召唤。逆位时，若有相邻存活非首领友军，优先吞噬单位列表中的第一名：目标死亡，构造体的生命上限和当前生命各提高目标原当前生命，并永久获得等同于目标当前武器基础伤害的伤害加值。逆位、咒波为 0、没有吞噬目标且本场尚未发动往生时，回复 10 生命，将 1 张血之业洗入牌库；往生每场战斗限一次。"},
 		&"corrupt_heart_veil": {"name": "腐心帷幕", "rank": EnemyEnums.EnemyRank.BOSS, "base_health": 157, "strength": 4, "agility": 1, "intelligence": 2, "weapon": {"name": "腐心福音", "damage": 3, "range": 6, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "military": 4, "variant_pools": ["warlock"], "variant_counts": {"warlock": 2}, "variant_extra": ["warlock", "warlock"], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD, CardIds.CURSE_INDUSTRY_GREED, CardIds.CURSE_INDUSTRY_CRIPPLE, CardIds.CURSE_INDUSTRY_DISEASE], "tags": ["boss", "aberration"], "art_index": 9, "trait": "第一阶段中，腐心帷幕由第二章怪物牌直接造成的属性伤害改为攻击距离自身超过 1 格的所有其他存活单位；每名实际受到正数伤害的单位额外获得 2 点咒波。第一阶段回合结束时，将所有相邻冒险者推开至多 3 格；从第 3 轮起标记福音，并在下次行动开始时先结算福音。福音结算后进入第二阶段。第二阶段回合开始时，将最远的冒险者拉近至多 3 格；并列时优先当前生命较低、行动顺序较早者。腐心帷幕每次造成正数伤害后，对该行动中的每个目标至多触发一次额外固定伤害，数值等于目标当前咒波且不消耗咒波。第二阶段回合结束时，对距离 2 内每名冒险者造成等同于其诅咒区牌数的固定伤害。"},

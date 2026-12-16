@@ -75,6 +75,8 @@ static func on_death(controller: BattleController, target: BattleUnitState, cont
 	# 与其他死亡派生共同入树，不能在逐个尝试防止死亡时提前触发反噬。
 	if target.enemy_state != null:
 		BattleStandard.on_death(controller, target)
+		SpectralRelics.on_death(controller, target)
+		SiegeOrders.on_death(controller, target)
 		controller.enqueue_trigger(Callable(ChapterOneEnemyRules, "on_death"), [controller, target, context], BattleEffectPriority.PENALTY, "护卫死亡反噬", context)
 	if target.enemy_state != null and target.enemy_state.enemy_data.archetype_id == &"hungry_fish":
 		controller.resolution_runner.invoke_trigger(Callable(HungryFishAbility, "on_death"), [controller, target, context])

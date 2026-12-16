@@ -57,6 +57,8 @@ static func area_warnings(c: BattleController) -> Array[Dictionary]:
 		var p := unit.enemy_state.intent_plan
 		if unit.is_stealthed() or not unit.is_alive() or p == null or p.is_finished():
 			continue
+		if p.order != null:
+			result.append_array(SiegeOrders.warnings(c, unit, p))
 		for d in p.declarations:
 			if d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT or d.status not in [&"pending", &"executing"]:
 				continue

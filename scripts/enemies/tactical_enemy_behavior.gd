@@ -8,6 +8,9 @@ func lock_intent(context: Dictionary = {}, enemy_state = null) -> void:
 	var unit := enemy_state as BattleUnitState
 	if controller == null or unit == null or unit.enemy_state == null:
 		return
+	if SiegeOrders.member(unit):
+		SiegeOrders.finish(controller, unit)
+		return
 	unit.enemy_state.intent_plan = EnemyIntentPlanner.build_plan(controller, unit, controller.battle_round + 1)
 	controller.state_changed.emit()
 
@@ -26,7 +29,11 @@ func choose_action(context: Dictionary = {}, enemy_state = null) -> Dictionary:
 		return {"action_started": false}
 	var plan := unit.enemy_state.intent_plan
 	if plan != null and plan.move != null:
-		return EnemyMoveExecutor.choose(controller, unit, self)
+		var result := EnemyMoveExecutor.choose(controller, unit, self)
+		if not result.action_started and unit.enemy_state.regular_plan != null:
+			EnemyAdditionalIntent.resume(unit)
+			return EnemyMoveExecutor.choose(controller, unit, self)
+		return result
 	while plan != null and not plan.forced_steps.is_empty():
 		var step: Dictionary = plan.forced_steps.pop_front()
 		var started := _execute_step(controller, unit, step)

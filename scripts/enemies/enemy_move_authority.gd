@@ -27,6 +27,8 @@ static func authorized(unit: BattleUnitState, card: CardData, context: Dictionar
 static func paid(unit: BattleUnitState, card: CardData) -> void:
 	var state := unit.enemy_state
 	state.intent_plan.move_paid = true
+	if state.intent_plan.move == state.curse_move and unit.has_status("last_order"):
+		unit.remove_status("last_order")
 	state.action_uses[card.card_id] = int(state.action_uses.get(card.card_id, 0)) + 1
 
 

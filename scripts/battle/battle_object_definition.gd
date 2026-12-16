@@ -12,6 +12,7 @@ enum Kind {
 	TRIPWIRE_TRAP,
 	SHOCK_TRAP,
 	BATTLE_STANDARD,
+	DORMANT_RELIC,
 }
 
 @export var kind: int = Kind.EXPLOSIVE_BARREL
@@ -31,6 +32,12 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 	var definition := BattleObjectDefinition.new()
 	definition.kind = object_kind
 	match object_kind:
+		Kind.DORMANT_RELIC:
+			definition.display_name = "沉睡遗兵"
+			definition.targetable = false
+			definition.destructible = false
+			definition.blocks_movement = false
+			definition.map_color = Color(0.22, 0.73, 0.72)
 		Kind.BATTLE_STANDARD:
 			definition.display_name = "圣垒战旗"
 			definition.description = "范围3内的灰垒友军伤害加值和伤害减免各+1。可被摧毁。"

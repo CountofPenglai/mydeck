@@ -11,16 +11,21 @@ func life_cost() -> int:
 	return 3 if curse_id in BattleMiracleRules.IDS else 0
 
 
+## 只有已受命的法典实体可免除原牌生命代价，玩家传入的上下文字段不能代替授权。
+func _copy(u: BattleUnitState) -> bool:
+	return u != null and u.combat_tags.has("spectral_relic") and u.enemy_state.runtime_state.get("role") == &"codex" and u.enemy_state.runtime_state.get("ordered", false)
+
+
 func can_pay_play_cost(context: Dictionary = {}) -> bool:
 	var user := context.get("user") as BattleUnitState
-	return user != null and user.get_current_health() > life_cost()
+	return _copy(user) or (user != null and user.get_current_health() > life_cost())
 
 
 func pay_play_cost(context: Dictionary = {}) -> bool:
 	var cost := life_cost()
 	if not can_pay_play_cost(context):
 		return false
-	if cost == 0:
+	if cost == 0 or _copy(context.user):
 		return true
 	return context.controller.lose_life(context.user, context.user, cost, context.card.card_name, {"curse_source": true}) == cost
 

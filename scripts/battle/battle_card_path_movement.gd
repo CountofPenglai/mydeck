@@ -114,6 +114,7 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 	state.stopped = c.process_surface_entry(unit, unit.cell)
 	if c.trap_controller.on_unit_moved(unit, previous, unit.cell):
 		state.stopped = true
+	result.stopped = state.stopped
 
 
 ## 六向冲锋可以跨越角色，仍不得停在角色身上或穿越障碍。

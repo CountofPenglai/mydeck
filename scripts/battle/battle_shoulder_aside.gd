@@ -1,0 +1,48 @@
+extends RefCounted
+class_name BattleShoulderAside
+
+## 根据当前这一步的方向求左右侧格。预览和实际执行共用，结算时重新检查占格。
+static func landing(c: BattleController, start: Vector2i, next: Vector2i, avoid: Vector2i) -> Vector2i:
+	var dir := BattleHexGrid.direction_index(start, next)
+	var best := BattleHexGrid.INVALID_CELL
+	var score := -1
+	for side in [-1, 1]:
+		var offset := BattleHexGrid.AXIAL_DIRECTIONS[posmod(dir + side, 6)]
+		var cell := BattleForcedMovement.next_cell(next, offset)
+		if not c.map_data.is_valid_cell(cell) or not c.targeting.is_unit_cell_clear(null, cell, false):
+			continue
+		var d := c.map_data.get_distance(cell, avoid)
+		if d > score:
+			best = cell
+			score = d
+	return best
+
+
+static func follow(c: BattleController, u: BattleUnitState, path: Array[Vector2i], avoid: Vector2i, damage: int) -> void:
+	var state := {"stopped": false}
+	for index in range(1, path.size()):
+		c.enqueue_effect(Callable(BattleShoulderAside, "_step"), [c, u, path[index-1], path[index], avoid, damage, state], 0, "撞开")
+
+
+static func _step(c: BattleController, u: BattleUnitState, start: Vector2i, next: Vector2i, avoid: Vector2i, damage: int, state: Dictionary) -> void:
+	if state.stopped or not u.is_alive() or u.cell != start or not u.can_start_voluntary_movement():
+		state.stopped = true
+		return
+	var blocker := c.get_unit_at_cell(next)
+	if blocker != null:
+		var cell := landing(c, start, next, avoid)
+		if blocker.faction == u.faction or cell == BattleHexGrid.INVALID_CELL:
+			state.stopped = true
+			return
+		var reference := BattleForcedMovement.next_cell(next, BattleForcedMovement.direction_to(next, cell, true))
+		c.force_move_away(blocker, reference, 1, u)
+		c.enqueue_effect(func():
+			if blocker.cell != next and blocker.is_alive():
+				c.apply_damage(u, blocker, damage, "撞开", {"attack": true}), [], 0, "撞开伤害")
+	c.enqueue_effect(func():
+		if not BattlePathfinder.can_land(c, u, next) or u.cell != start:
+			state.stopped = true
+			return
+		var result := BattleCardPathMovement.execute(c, u, [start, next], "撞开前进")
+		c.enqueue_effect(func():
+			state.stopped = not result.reached or result.get("stopped", false), [], 0, "撞开前进结束"), [], 0, "检查让路")

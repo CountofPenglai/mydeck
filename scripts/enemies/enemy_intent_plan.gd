@@ -29,6 +29,8 @@ const MAX_ACTIONS_PER_GROUP := 8
 
 # 新招式复用公开步骤和行动完成记录。进度仅属于当前敌人的本次声明。
 var move: EnemyMoveDefinition
+var order: SiegeOrder
+var command_units: Array[int] = []
 var move_step := 0
 ## 每次新声明使用新方案，前步可以明确取消此次后续招式。
 var followup_cancelled := false

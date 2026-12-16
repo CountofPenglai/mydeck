@@ -11,6 +11,8 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 		var costs := EnemyMovementCosts.new(c, u, true, true)
 		var plant := data.archetype_id == &"standard_bearer" and BattleStandard.should_plant(c, u)
 		for move in data.moves:
+			if data.archetype_id == &"spectral_knight" and not SpectralKnightRules.permits(u, move):
+				continue
 			if data.archetype_id == &"standard_bearer" and plant != (move.move_id == &"banner_plant"):
 				continue
 			if data.archetype_id == &"punishment_knight" and move != state.curse_move and not PenitentRules.permits(u, move.move_id):
@@ -41,6 +43,8 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 						_:
 							weight = BastionInfantry.weight(c, u, move, targets, costs, weight)
 				var final_weight := float(EnemyCurseRules.weight(u)) if move == state.curse_move else float(weight)
+				if data.archetype_id == &"spectral_knight" and move != state.curse_move:
+					final_weight = SpectralKnightRules.weight(c, u, move.move_id)
 				if data.archetype_id == &"abyss_scale":
 					final_weight = AbyssScaleRules.weight(c, u, move.move_id, targets, final_weight)
 				if final_weight > 0:
@@ -108,7 +112,11 @@ static func _bonus(c: BattleController, u: BattleUnitState, id: StringName, targ
 
 static func declare(c: BattleController, u: BattleUnitState, round_number: int) -> EnemyIntentPlan:
 	var chosen := EnemyDecisionTree.choose(candidates(c, u), {}, c.rng)
-	var move := chosen.payload.get("move") as EnemyMoveDefinition
+	return commit(c, u, chosen.payload.get("move") as EnemyMoveDefinition, round_number)
+
+
+## 随机选招、协同军令和召唤物指定招式统一登记公开承诺。
+static func commit(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, round_number: int) -> EnemyIntentPlan:
 	if move == null:
 		move = EnemyMoveDefinition.new()
 		move.move_id = &"wander"
@@ -138,10 +146,10 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 		if step.card_id == CardIds.ENEMY_ABYSS_GLUTTONY or (move == state.curse_move and i == 0):
 			step.category = EnemyIntentCategory.Type.CURSE
 			plan.primary_intents[i] = step.category
-		elif step.card_id in [CardIds.ENEMY_PENITENT_MARCH, CardIds.ENEMY_BANNER_RETURN, CardIds.ENEMY_WALL_WATCH, CardIds.ENEMY_FORTRESS_LOAD, CardIds.ENEMY_ABYSS_HIDE, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_CHAMPION_PARRY, CardIds.ENEMY_GUARD_COVER]:
+		elif step.card_id in [CardIds.ENEMY_SIEGE_BRACE, CardIds.ENEMY_SIEGE_COVER, CardIds.ENEMY_SIEGE_WATCH, CardIds.ENEMY_PENITENT_MARCH, CardIds.ENEMY_BANNER_RETURN, CardIds.ENEMY_WALL_WATCH, CardIds.ENEMY_FORTRESS_LOAD, CardIds.ENEMY_ABYSS_HIDE, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_CHAMPION_PARRY, CardIds.ENEMY_GUARD_COVER]:
 			step.category = EnemyIntentCategory.Type.DEFEND
 			plan.primary_intents[i] = step.category
-		elif step.card_id in [CardIds.ENEMY_BANNER_ADVANCE, CardIds.ENEMY_BANNER_PLANT, CardIds.ENEMY_MARTIN_BANDAGE, CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_LAKE_HEAL, CardIds.ENEMY_LAKE_BLESS]:
+		elif step.card_id in [CardIds.ENEMY_SPECTRAL_ORDER, CardIds.ENEMY_BANNER_ADVANCE, CardIds.ENEMY_BANNER_PLANT, CardIds.ENEMY_MARTIN_BANDAGE, CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_LAKE_HEAL, CardIds.ENEMY_LAKE_BLESS]:
 			step.category = EnemyIntentCategory.Type.UTILITY
 			plan.primary_intents[i] = step.category
 		step.inherit_slot = move.inherit_from[i]
@@ -149,4 +157,6 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 			step.target_source = EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL
 			step.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
 	EnemyMoveWarning.publish(c, u, plan)
+	if state.enemy_data.archetype_id == &"spectral_knight":
+		SpectralRelics.wake(c, u, plan)
 	return plan

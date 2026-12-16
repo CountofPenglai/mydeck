@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"siege_retreat"
+label = "铁壁突围"
+description = "沿预告路线回撤至多2格，撞开挡路者并造成2点伤害。【收尾·驻足】"
+action_ids = PackedStringArray("enemy_122")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+allow_opening = false
+stand_after = true

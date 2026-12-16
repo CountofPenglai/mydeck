@@ -22,6 +22,10 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 		d.warning_origin = u.cell
 		d.warning_cells.assign(lane.area)
 		d.warning_direction = lane.direction
+	elif d.card_id == CardIds.ENEMY_RELIC_LANCE:
+		d.warning_direction = SpectralRelics.direction(c, u, u.cell)
+		d.warning_origin = u.cell
+		d.warning_cells = BattleHexLines.cells(c.map_data, u.cell, d.warning_direction, 4)
 	elif d.card_id == CardIds.ENEMY_HOLY_BLOOM:
 		d.warning_origin = u.cell
 		d.warning_cells = HolySpearEffect.aim(c, u, u.cell, true)
@@ -72,4 +76,8 @@ static func cells(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclara
 					return {"owner": u, "center": target.cell, "target": target, "cells": c.map_data.get_cells_in_range(target.cell, 1), "label": d.card_label, "tracking": true}
 				var area: Array[Vector2i] = BattleHexCharge.towards(c, u, target, 6).cells if d.card_id == CardIds.ENEMY_ABYSS_CHARGE else PhalanxAttackEffect.aimed(c.map_data, u.cell, target.cell, d.card_id)
 				return {"owner": u, "center": target.cell, "target": target, "cells": area, "label": d.card_label, "tracking": true}
+	if d.target_kind == EnemyIntentDeclaration.TargetKind.UNIT and d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
+		for target in c.units:
+			if target.is_alive() and target.is_deployed and d.target_ids.has(target.unit_id):
+				return {"owner": u, "center": target.cell, "target": target, "cells": [target.cell], "label": d.card_label, "tracking": true}
 	return {}

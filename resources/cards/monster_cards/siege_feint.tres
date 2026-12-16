@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/siege_order_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_118"
+card_name = "掩护撤退"
+description = "对范围2内1名敌人造成4点力量伤害并击退1格，向集合点回撤至多2格。【收尾·驻足】"
+card_text = "对范围2内1名敌人造成4点力量伤害并击退1格，向集合点回撤至多2格。【收尾·驻足】"
+resolution_rules = "对范围2内1名敌人造成4点力量伤害并击退1格，向集合点回撤至多2格。【收尾·驻足】"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 0
+damage_type = 3
+target_type = 0
+ap_cost = 2
+card_tags = 4
+effect = SubResource("Effect")

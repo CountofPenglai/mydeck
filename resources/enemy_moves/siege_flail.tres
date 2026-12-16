@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"siege_flail"
+label = "连枷清路"
+description = "将范围2内的指定目标牵引1格。【收尾·驻足】"
+action_ids = PackedStringArray("enemy_113")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+allow_opening = false
+stand_after = true

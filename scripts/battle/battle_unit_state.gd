@@ -989,6 +989,8 @@ func modify_outgoing_damage(damage_context: DamageContext) -> void:
 
 
 func is_flying() -> bool:
+	if combat_tags.has("flying"):
+		return true
 	if has_status("consumable_flight") or BattleTalentRules.has(self, "hunt_goddess") or BattleTalentRules.has(self, "nature_god"):
 		return true
 	for entry in _get_equipment_effect_entries():

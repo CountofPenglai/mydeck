@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"spectral_volley"
+label = "幽冥齐射"
+description = "获得6点护甲，转移至范围4内空格。命令朽弩。"
+action_ids = PackedStringArray("enemy_107", "enemy_108", "enemy_108")
+base_caps = PackedInt32Array(2, 1, 1)
+inherit_from = PackedInt32Array(-1, -1, -1)
+allow_opening = false

@@ -400,7 +400,13 @@ func advance_turn() -> void:
 			if not BattleTurnPhaseService.begin_turn(self, current_unit):
 				turn_flow_state = TurnFlowState.IDLE
 			return
-		current_turn_index = (current_turn_index + 1) % turn_order.size()
+		current_turn_index += 1
+		# 队尾召唤物在行动前被击破，越过它们仍须换轮，不能绕回本轮队首。
+		if current_turn_index >= turn_order.size():
+			current_turn_index = -1
+			if not _check_battle_end() and not units.filter(func(t): return t.is_alive() and EnemyRuleDispatcher.can_take_turn(t) and not t is DruidGuardian).is_empty():
+				advance_turn()
+			return
 
 	_check_battle_end()
 
@@ -3987,6 +3993,8 @@ func _rebuild_turn_order() -> void:
 
 
 func _compare_turn_order(a: BattleUnitState, b: BattleUnitState) -> bool:
+	if a.combat_tags.has("last_in_round") != b.combat_tags.has("last_in_round"):
+		return b.combat_tags.has("last_in_round")
 	if a.get_agility() == b.get_agility():
 		return a.turn_order_index < b.turn_order_index
 

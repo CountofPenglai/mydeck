@@ -17,6 +17,10 @@ const CHAPTER_ONE := {
 	&"bandit_bow": [&"bow_cover", &"bow_retreat"],
 }
 const CHAPTER_TWO := {
+	&"siege_shield": [&"siege_brace", &"siege_flail", &"siege_watch", &"siege_cover", &"siege_pursue", &"siege_bash"],
+	&"holy_bastion_commander": [&"siege_press", &"siege_charge", &"siege_feint", &"siege_sweep"],
+	&"siege_hammer": [&"siege_leap", &"siege_crush", &"siege_retreat", &"siege_fury", &"siege_circle"],
+	&"spectral_knight": [&"spectral_dance", &"spectral_rank", &"spectral_volley"],
 	&"punishment_knight": [&"penitent_march", &"penitent_verdict", &"penitent_ride", &"penitent_blood", &"penitent_sentence", &"penitent_stampede"],
 	&"standard_bearer": [&"banner_advance", &"banner_signal", &"banner_plant", &"banner_lead", &"banner_surround", &"banner_return"],
 	&"gray_shield_guard": [&"wall_advance", &"wall_watch"],

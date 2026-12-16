@@ -24,7 +24,7 @@ const EXPECTED_HEALTH := {
 	&"field_priest": 25,
 	&"punishment_knight": 42,
 	&"standard_bearer": 29,
-	&"holy_bastion_commander": 50,
+	&"holy_bastion_commander": 44,
 	&"creation_shard": 25,
 	&"blood_construct": 25,
 	&"flesh_spawn": 2,

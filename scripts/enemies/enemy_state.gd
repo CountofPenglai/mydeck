@@ -12,6 +12,7 @@ class_name EnemyState
 @export var curse_health_bonus := 0
 @export var curse_damage_bonus := 0
 @export var battle_curse_id := ""
+var regular_plan: EnemyIntentPlan
 var curse_move: EnemyMoveDefinition
 var curse_weight := 10
 @export var deck: Array[CardStack] = []
@@ -234,6 +235,7 @@ func remember_seen_card(card: CardData) -> void:
 
 
 func reset_battle_runtime() -> void:
+	regular_plan = null
 	behavior_state_id = &"normal"
 	intent_serial = 0
 	last_move_id = &""

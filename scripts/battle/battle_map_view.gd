@@ -794,6 +794,15 @@ func _draw_enemy_area_warnings(warnings: Array[Dictionary]) -> void:
 			if warning.get("tracking", false) != tracking:
 				continue
 			var color := Color("ffda59") if tracking else Color("f2564b")
+			if warning.get("conditional", false):
+				color = Color("ed8e36")
+			var arrows: Dictionary = warning.get("arrows", {})
+			for origin in arrows:
+				var from := controller.map_data.cell_to_map(origin)
+				var to := controller.map_data.cell_to_map(arrows[origin])
+				draw_line(from, to, color, 3.0)
+				for side in [-1, 1]:
+					draw_line(to, to + (from - to).normalized().rotated(side * 0.5) * 12.0, color, 3.0)
 			var cells: Array[Vector2i] = warning.cells
 			for cell in cells:
 				draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color(color, 0.14))

@@ -54,6 +54,8 @@ static func _select_action(c: BattleController, u: BattleUnitState, step: EnemyI
 			return null
 	if not EnemyMoveAuthority.available(u, step.card_id):
 		return null
+	if step.card_id == CardIds.ENEMY_SPECTRAL_ORDER and SpectralRelics.recipient(c, u) == null:
+		return null
 	var card := CardRegistry.get_card(step.card_id)
 	var actions: Array[EnemyIntentAction] = []
 	var plan := u.enemy_state.intent_plan

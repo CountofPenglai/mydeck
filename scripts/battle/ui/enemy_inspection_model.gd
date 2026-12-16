@@ -68,6 +68,11 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	for stat in stats:
 		lines.append("%s：%s" % [stat.label, stat.value])
 	lines.append("战斗风格\n" + style)
+	if u.has_status("last_order"):
+		var command := u.get_status("last_order") as LastOrderStatus
+		lines.append(command.display_name + " · 友军死亡后，下个自身回合开始时施放" + u.enemy_state.curse_move.label + "（限一次）")
+	if u.enemy_state.regular_plan != null:
+		lines.append("追加行动后继续 " + u.enemy_state.regular_plan.get_headline())
 	lines.append("实时意图 · " + scheme)
 	var summary := p.get_summary() if p != null and p.move != null else ""
 	if not summary.is_empty():

@@ -19,6 +19,10 @@ static func on_battle_started(controller: BattleController) -> void:
 		if unit == null or unit.enemy_state == null:
 			continue
 		ChapterTwoEnemyCatalog.apply_art_variant(unit.enemy_state, &"base")
+		if SiegeOrders.member(unit):
+			SiegeOrders.prepare(controller, unit)
+		if _id(unit) == &"spectral_knight":
+			SpectralRelics.prepare(controller, unit)
 		match _id(unit):
 			&"corrupt_heart_veil":
 				unit.enemy_state.runtime_state["phase"] = 1
@@ -39,6 +43,9 @@ static func on_turn_started(controller: BattleController, unit: BattleUnitState)
 	if controller == null or unit == null or not unit.is_alive() or unit.enemy_state == null:
 		return
 	match _id(unit):
+		&"siege_shield":
+			unit.remove_status("guard")
+			unit.enemy_state.runtime_state.erase("braced")
 		&"standard_bearer":
 			BattleStandard.expire_mark(controller, unit)
 		&"corrupt_heart_veil":
@@ -50,6 +57,9 @@ static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -
 	if controller == null or unit == null or unit.enemy_state == null:
 		return
 	match _id(unit):
+		&"spectral_relic":
+			if unit.is_alive():
+				controller.lose_life(null, unit, unit.get_current_health(), "遗兵沉睡")
 		&"holy_spearman":
 			if unit.is_alive() and unit.turn_serial > int(unit.enemy_state.runtime_state.get("bloom_turn", 99999)):
 				controller.lose_life(unit, unit, 3, "血绽")
@@ -152,8 +162,6 @@ static func modify_damage_reduction(unit: BattleUnitState, current: int, _contex
 	if unit == null or unit.enemy_state == null:
 		return current
 	current += BattleStandard.aura(unit)
-	if _id(unit) == &"holy_bastion_commander":
-		current += mini(2, _adjacent_military_allies(unit.battle_controller, unit).size())
 	if _id(unit) == &"gray_bastion_paladin" and _has_badge(unit, "shield"):
 		current += 2
 	return current
@@ -178,9 +186,6 @@ static func decorate_intent_plan(controller: BattleController, unit: BattleUnitS
 	if controller == null or unit == null or unit.enemy_state == null or plan == null:
 		return
 	match _id(unit):
-		&"holy_bastion_commander":
-			var command := "hold" if (controller.battle_round + 1) % 2 == 0 else "advance"
-			plan.forced_steps.push_front(_special_step(command, "固守" if command == "hold" else "推进"))
 		&"creation_shard":
 			plan.forced_steps.push_front(_special_step("shard_exchange", "放逐手牌并生成怪物化职业牌"))
 			if unit.get_current_health() <= unit.get_max_health() / 2:
@@ -209,10 +214,6 @@ static func execute_intent_step(controller: BattleController, unit: BattleUnitSt
 	if str(step.get("type", "")) != "chapter_two_special":
 		return false
 	match str(step.get("action", "")):
-		"hold":
-			_resolve_commander_order(controller, unit, true)
-		"advance":
-			_resolve_commander_order(controller, unit, false)
 		"shard_exchange":
 			_resolve_shard_exchange(controller, unit)
 		"shard_overload":
@@ -331,20 +332,6 @@ static func is_in_formation(controller: BattleController, unit: BattleUnitState)
 
 static func is_support_unit(unit: BattleUnitState) -> bool:
 	return _has_tag(unit, "support")
-
-
-static func _resolve_commander_order(controller: BattleController, unit: BattleUnitState, hold: bool) -> void:
-	var affected: Array[BattleUnitState] = [unit]
-	for ally in controller.enemy_units:
-		if ally != null and ally != unit and ally.is_alive() and _has_tag(ally, "military") and is_in_formation(controller, ally):
-			affected.append(ally)
-	for ally in affected:
-		if hold:
-			ally.gain_armor(4, {"controller": controller, "reason": "commander_hold"})
-		else:
-			ally.enemy_state.runtime_state["forced_march_move_bonus"] = maxi(1, int(ally.enemy_state.runtime_state.get("forced_march_move_bonus", 0)))
-			ally.gain_next_attack_damage_bonus(2)
-	controller._emit_log("%s 发布%s命令。" % [unit.get_display_name(), "固守" if hold else "推进"])
 
 
 static func _resolve_shard_exchange(controller: BattleController, unit: BattleUnitState) -> void:

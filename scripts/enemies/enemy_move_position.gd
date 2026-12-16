@@ -50,6 +50,8 @@ static func opening_options(c: BattleController, u: BattleUnitState, move: Enemy
 
 
 static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition) -> EnemyIntentAction:
+	if move.move_id in [&"siege_brace", &"siege_cover"] and u.enemy_state.intent_plan.order != null:
+		return SiegeOrders.opening(c, u, u.enemy_state.intent_plan)
 	if not move.allow_opening or move.action_ids.is_empty():
 		return null
 	var card := CardRegistry.get_card(StringName(move.action_ids[0]))
@@ -73,6 +75,8 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 					score = EnemyTargetSelectionService.score(c, u, option.targets[0]) - 0.01 * c.map_data.get_distance(u.cell, cell)
 			if card.card_id in [CardIds.ENEMY_LAKE_SPRING, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_CHAMPION_CLEAVE]:
 				score += EnemyCardPositionRules.score(c, u, card, option.targets, option.context, cell)
+			if move.move_id == &"siege_watch":
+				score += 10.0 * BastionInfantry.adjacent_count(c, u, cell)
 			if u.enemy_state.enemy_data.chapter == 2:
 				score += BastionInfantry.opening_score(c, u, move.move_id, cell, option.targets)
 			if score > best_score:
@@ -94,6 +98,8 @@ static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAc
 		return null
 	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
 	var ideal := u.get_attack_range() if ranged else 1
+	if u.enemy_state.intent_plan.move.move_id == &"spectral_rank":
+		ideal = 3
 	var costs := EnemyMovementCosts.new(c, u)
 	var cells := costs.reachable_cells(u.current_ap)
 	cells.push_front(u.cell)

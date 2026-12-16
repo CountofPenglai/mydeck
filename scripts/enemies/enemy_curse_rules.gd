@@ -17,6 +17,13 @@ static func install(state: EnemyState) -> void:
 		return
 	var move := authored.duplicate(true) as EnemyMoveDefinition
 	match data.archetype_id:
+		&"spectral_knight":
+			move.allow_opening = false
+			move.action_ids.append(String(CardIds.ENEMY_SPECTRAL_ORDER))
+			move.base_caps.append(1)
+			move.inherit_from.append(-1)
+			move.description += "。随后支付1 AP命令法典复制本次诅咒。"
+			data.trait_summary += "第4回合施放" + authored.label + "，法典可复制一次。"
 		&"phalanx":
 			move.label = "送葬钟声"
 			move.description = authored.label + "。 " + authored.description
