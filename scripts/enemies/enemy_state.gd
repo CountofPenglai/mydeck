@@ -102,7 +102,7 @@ func get_damage_bonus(context: Dictionary = {}) -> int:
 	# 武器面板和直接伤害都走此入口，与角色共用同一套状态加值。
 	var unit := context.get("unit") as BattleUnitState
 	if unit != null:
-		bonus += unit.get_status_damage_bonus(context)
+		bonus += unit.get_status_damage_bonus(context) + BattleStandard.aura(unit)
 	match _resolve_damage_type(context):
 		CardEnums.DamageType.AGILITY:
 			bonus += CharacterAttributeRules.get_damage_bonus(unit.get_agility() if unit != null else get_agility())

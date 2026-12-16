@@ -100,6 +100,10 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 		if not _can_cross(c, unit, path[step], state.pass_units):
 			state.stopped = true
 			return
+	# 收费和落点结算分离。中断只拦截本步和后续路径，不退还整次行动的费用。
+	var resume := Callable(BattleCardPathMovement, "_advance_one_landing").bind(c, unit, path, state, result)
+	if OpportunityStatus.interrupt(c, unit, path[end], state, resume):
+		return
 	# 飞越不能落脚的格子是一次原子跨越，不在空隙／被占格触发站立地表。
 	var previous := unit.cell
 	unit.set_hex_cell(path[end], c.map_data)

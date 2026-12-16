@@ -11,6 +11,7 @@ enum Kind {
 	KRAKEN_ARM,
 	TRIPWIRE_TRAP,
 	SHOCK_TRAP,
+	BATTLE_STANDARD,
 }
 
 @export var kind: int = Kind.EXPLOSIVE_BARREL
@@ -30,6 +31,11 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 	var definition := BattleObjectDefinition.new()
 	definition.kind = object_kind
 	match object_kind:
+		Kind.BATTLE_STANDARD:
+			definition.display_name = "圣垒战旗"
+			definition.description = "范围3内的灰垒友军伤害加值和伤害减免各+1。可被摧毁。"
+			definition.max_health = 12
+			definition.map_color = Color(0.92, 0.64, 0.16)
 		Kind.EXPLOSIVE_BARREL:
 			definition.display_name = "\u70b8\u836f\u6876"
 			definition.description = "被摧毁或受到火元素时爆炸，对本格及距离 1 内所有单位和可破坏对象造成 4 点环境伤害，并向这些格施加火元素。"

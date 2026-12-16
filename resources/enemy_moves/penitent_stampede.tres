@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"penitent_stampede"
+label = "无赦奔踏"
+description = "六向冲锋4格。对中心线和两侧的其他角色分别造成10点和6点力量伤害。【收尾·驻足】"
+action_ids = PackedStringArray("enemy_099")
+base_caps = PackedInt32Array(4)
+inherit_from = PackedInt32Array(-1)
+allow_opening = false
+stand_after = true
+warning_kind = 2

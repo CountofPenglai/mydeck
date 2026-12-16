@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/bastion_support_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_088"
+card_name = "装填"
+description = "获得3点护甲并装填重弩。"
+card_text = "获得3点护甲并装填重弩。"
+resolution_rules = "获得3点护甲并装填重弩。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 1
+attack_mode = 0
+damage_type = 3
+target_type = 4
+ap_cost = 2
+effect = SubResource("Effect")

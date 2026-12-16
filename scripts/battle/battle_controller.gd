@@ -3163,6 +3163,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	for key in metadata:
 		damage_context.metadata[key] = metadata[key]
 	if source != null and not bool(metadata.get("fixed_damage", false)) and not bool(metadata.get("environmental", false)):
+		damage_context.amount += 2 * BastionCrossfire.stacks(self, source, target)
 		source.modify_outgoing_damage(damage_context)
 	damage_context.amount = BattleDangerService.scale_damage(damage_context.amount, source, metadata.merged({"target": target}))
 	damage_context.metadata["danger_scaled"] = source != null and source.enemy_state != null and source.enemy_state.danger_damage_bonus_percent > 0
@@ -3209,6 +3210,8 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	var health_floor := target.get_lethal_health_floor(lethal_context)
 	target.set_current_health(maxi(health_floor, health_before - damage_context.amount))
 	var actual := health_before - target.get_current_health()
+	if not bool(metadata.get("environmental", false)):
+		BastionCrossfire.record(self, source, target, actual)
 	BattleEffectEvent.publish_damage(self, source, target, actual, metadata)
 	if actual > 0 and (bool(metadata.get("environmental", false)) or bool(metadata.get("trap_damage", false)) or bool(metadata.get("collision_damage", false))):
 		for observer in units:

@@ -73,6 +73,8 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 					score = EnemyTargetSelectionService.score(c, u, option.targets[0]) - 0.01 * c.map_data.get_distance(u.cell, cell)
 			if card.card_id in [CardIds.ENEMY_LAKE_SPRING, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_CHAMPION_CLEAVE]:
 				score += EnemyCardPositionRules.score(c, u, card, option.targets, option.context, cell)
+			if u.enemy_state.enemy_data.chapter == 2:
+				score += BastionInfantry.opening_score(c, u, move.move_id, cell, option.targets)
 			if score > best_score:
 				best_score = score
 				best = cell
@@ -106,6 +108,8 @@ static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAc
 			var shot := CardRegistry.get_card(CardIds.ENEMY_STRIKE_RANGED)
 			if not c._targets_are_valid(u, shot, [target], false, "", CardEnums.CardPlayMode.NORMAL, {"targeting_origin": cell}):
 				score -= 5.0
+		if u.enemy_state.enemy_data.chapter == 2:
+			score += BastionInfantry.spacing(c, u, cell, distance)
 		score -= c.map_data.get_distance(cell, u.cell) * 0.01
 		if score > best_score:
 			best = cell

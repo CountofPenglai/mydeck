@@ -40,6 +40,9 @@ var curse_runtime_states: Dictionary = {}
 var curse_suppression := BattleCurseSuppression.new()
 var distortion_state := DistortionBattleState.new()
 var statuses: Array[StatusEffect] = []
+var standard_mark_turn := -1
+var crossfire_round := -1
+var crossfire_sources := {}
 var battle_action_flags := {}
 var card_runtime_states: Dictionary = {}
 var equipment_runtime_states: Dictionary = {}
@@ -81,7 +84,7 @@ var trap_limit_modifier: int = 0
 
 
 func get_threat_level() -> int:
-	var modifier := threat_level_modifier + BattleReportRules.count(self, "martyrdom")
+	var modifier := threat_level_modifier + BattleReportRules.count(self, "martyrdom") + int(standard_mark_turn >= 0)
 	for entry in _get_equipment_effect_entries():
 		modifier += entry.effect.get_threat_level_bonus(self, entry.root, entry.component, entry.runtime)
 	if is_stealthed():
@@ -104,6 +107,9 @@ func setup_player(id: int, state: CharacterState, default_token_radius: float) -
 	is_deployed = false
 	cell = BattleHexGrid.INVALID_CELL
 	battle_action_flags.clear()
+	standard_mark_turn = -1
+	crossfire_round = -1
+	crossfire_sources.clear()
 	card_runtime_states.clear()
 	equipment_runtime_states.clear()
 	outside_cards.clear()
@@ -146,6 +152,9 @@ func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> voi
 	cell = BattleHexGrid.INVALID_CELL
 	is_deployed = true
 	battle_action_flags.clear()
+	standard_mark_turn = -1
+	crossfire_round = -1
+	crossfire_sources.clear()
 	card_runtime_states.clear()
 	equipment_runtime_states.clear()
 	outside_cards.clear()
@@ -268,6 +277,7 @@ func set_current_health(value: int) -> void:
 		character_state.current_health = clampi(value, 0, get_max_health())
 	elif enemy_state != null:
 		enemy_state.current_health = clampi(value, 0, get_max_health())
+		PenitentRules.check_health(self)
 
 
 func apply_damage(amount: int) -> int:

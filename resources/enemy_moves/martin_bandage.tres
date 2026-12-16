@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"martin_bandage"
+label = "分头包扎"
+description = "为范围3内至多2名指定的其他友军各恢复4点生命。"
+action_ids = PackedStringArray("enemy_092")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+allow_opening = false
+warning_kind = 1

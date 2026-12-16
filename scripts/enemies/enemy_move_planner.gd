@@ -9,7 +9,14 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 		var state := u.enemy_state
 		var data := state.enemy_data
 		var costs := EnemyMovementCosts.new(c, u, true, true)
+		var plant := data.archetype_id == &"standard_bearer" and BattleStandard.should_plant(c, u)
 		for move in data.moves:
+			if data.archetype_id == &"standard_bearer" and plant != (move.move_id == &"banner_plant"):
+				continue
+			if data.archetype_id == &"punishment_knight" and move != state.curse_move and not PenitentRules.permits(u, move.move_id):
+				continue
+			if data.chapter == 2 and not BastionInfantry.permits(u, move):
+				continue
 			if data.archetype_id == &"high_priest" and not HighPriestRules.scheduled(u, move.move_id):
 				continue
 			var weight := int(data.move_weights.get(move.move_id, 0))
@@ -24,6 +31,15 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 				weight = FishFormationRules.adjust_weight(c, u, move.move_id, targets, weight)
 				if data.archetype_id == &"high_priest":
 					weight = HighPriestRules.weight(c, u, move.move_id, targets, weight)
+				if data.chapter == 2:
+					match data.archetype_id:
+						&"punishment_knight":
+							if move != state.curse_move:
+								weight = PenitentRules.weight(c, u, move.move_id, targets)
+						&"standard_bearer":
+							weight = BattleStandard.weight(c, u, move.move_id, targets, weight)
+						_:
+							weight = BastionInfantry.weight(c, u, move, targets, costs, weight)
 				var final_weight := float(EnemyCurseRules.weight(u)) if move == state.curse_move else float(weight)
 				if data.archetype_id == &"abyss_scale":
 					final_weight = AbyssScaleRules.weight(c, u, move.move_id, targets, final_weight)
@@ -101,6 +117,8 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 	var state := u.enemy_state
 	state.intent_serial += 1
 	state.last_move_id = move.move_id
+	if move.move_id == &"fortress_snipe":
+		state.runtime_state.unloaded = true
 	FishMoveRules.record(state, move.move_id)
 	EnemyCurseRules.record(u, move)
 	var plan := EnemyIntentPlan.new()
@@ -120,10 +138,10 @@ static func declare(c: BattleController, u: BattleUnitState, round_number: int) 
 		if step.card_id == CardIds.ENEMY_ABYSS_GLUTTONY or (move == state.curse_move and i == 0):
 			step.category = EnemyIntentCategory.Type.CURSE
 			plan.primary_intents[i] = step.category
-		elif step.card_id in [CardIds.ENEMY_ABYSS_HIDE, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_CHAMPION_PARRY, CardIds.ENEMY_GUARD_COVER]:
+		elif step.card_id in [CardIds.ENEMY_PENITENT_MARCH, CardIds.ENEMY_BANNER_RETURN, CardIds.ENEMY_WALL_WATCH, CardIds.ENEMY_FORTRESS_LOAD, CardIds.ENEMY_ABYSS_HIDE, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_CHAMPION_PARRY, CardIds.ENEMY_GUARD_COVER]:
 			step.category = EnemyIntentCategory.Type.DEFEND
 			plan.primary_intents[i] = step.category
-		elif step.card_id in [CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_LAKE_HEAL, CardIds.ENEMY_LAKE_BLESS]:
+		elif step.card_id in [CardIds.ENEMY_BANNER_ADVANCE, CardIds.ENEMY_BANNER_PLANT, CardIds.ENEMY_MARTIN_BANDAGE, CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_LAKE_HEAL, CardIds.ENEMY_LAKE_BLESS]:
 			step.category = EnemyIntentCategory.Type.UTILITY
 			plan.primary_intents[i] = step.category
 		step.inherit_slot = move.inherit_from[i]

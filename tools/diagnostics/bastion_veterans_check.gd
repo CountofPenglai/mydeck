@@ -1,0 +1,141 @@
+extends Node
+
+## 按公开招式驱动实际执行，验证受击归属、声明间隔、武器切换与真实费用。
+var failures := 0
+var behavior := TacticalEnemyBehavior.new()
+
+
+func _weights(c: BattleController) -> Dictionary:
+	var before := c.rng.state
+	var weights := {}
+	for node in EnemyMovePlanner.candidates(c, c.current_unit).children:
+		weights[node.node_id] = node.base_weight
+	_expect(c.rng.state == before, "read-only decision")
+	return weights
+
+
+func _declare(c: BattleController, key: StringName) -> void:
+	var u := c.current_unit
+	var data := u.enemy_state.enemy_data
+	var weights := data.move_weights
+	data.move_weights = {key: 10}
+	c._lock_enemy_intent(u)
+	data.move_weights = weights
+	_expect(u.enemy_state.last_move_id == key, "declaration " + key)
+
+
+func _step(c: BattleController) -> bool:
+	return behavior.choose_action({"controller": c}, c.current_unit).action_started
+
+
+func _expect(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("BASTION: FAIL " + label)
+
+
+func _new(ids: Array[StringName], distance := 1) -> BattleController:
+	var c := EnemyReworkFixture.create(ids, 2)
+	var t := c.player_units[0]
+	t.set_hex_cell(Vector2i(3 + distance, 4), c.map_data)
+	c.player_units.assign([t])
+	c.units.assign([t])
+	c.units.append_array(c.enemy_units)
+	c._rebuild_turn_order()
+	return c
+
+
+func _ready() -> void:
+	_knight()
+	_charge()
+	_banner()
+	_defend()
+	print("BASTION_VETERANS: %d failures" % failures)
+	get_tree().quit(failures)
+
+
+func _knight() -> void:
+	var c := _new([&"punishment_knight"])
+	var u := c.current_unit
+	var t := c.player_units[0]
+	_expect(u.get_max_health() == 42 and u.get_attack() == 7, "knight stats")
+	var hp := t.get_current_health()
+	_declare(c, &"penitent_verdict")
+	u.set_current_health(21)
+	u.set_current_health(40)
+	_expect(_step(c) and t.get_current_health() == hp - 10, "committed normal strike")
+	_expect(_weights(c).has(&"penitent_sentence") and not _weights(c).has(&"penitent_verdict"), "permanent phase")
+	c = _new([&"punishment_knight", &"gray_shield_guard"])
+	u = c.current_unit
+	t = c.player_units[0]
+	u.set_current_health(19)
+	t.gain_armor(30, {"controller": c})
+	_declare(c, &"penitent_sentence")
+	var step := u.enemy_state.intent_plan.declarations[0]
+	_expect(EnemyMoveWarning.cells(c, u, step).get("tracking", false), "yellow warning")
+	_expect(_step(c) and c.enemy_units[1].get_current_health() == 27 and t.get_armor_stacks() == 20, "splash after absorbed strike")
+	c = _new([&"punishment_knight"], 4)
+	_declare(c, &"penitent_march")
+	_expect(_step(c) and c.current_unit.get_armor_stacks() == 5 and c.current_unit.cell_distance_to(c.player_units[0]) == 2, "march")
+
+
+func _charge() -> void:
+	for wide in [false, true]:
+		var c := _new([&"punishment_knight", &"gray_shield_guard"], 3)
+		var u := c.current_unit
+		var t := c.player_units[0]
+		if wide:
+			u.set_current_health(21)
+		_declare(c, &"penitent_stampede" if wide else &"penitent_ride")
+		var step := u.enemy_state.intent_plan.declarations[0]
+		_expect(step.warning_cells.has(t.cell) and step.warning_cells.size() == (12 if wide else 4), "ride preview")
+		if wide:
+			c.enemy_units[1].set_hex_cell(step.warning_cells[5], c.map_data)
+		var hp := t.get_current_health()
+		_expect(_step(c) and hp - t.get_current_health() == (12 if wide else 10) and u.current_ap == 0, "ride center damage")
+		_expect(c.enemy_units[1].get_current_health() == (25 if wide else 33), "ride side target")
+		u.set_current_health(20)
+		_expect(not _weights(c).has(&"penitent_stampede"), "ride shared cooldown")
+
+
+func _banner() -> void:
+	var c := _new([&"standard_bearer", &"gray_shield_guard"], 3)
+	var u := c.current_unit
+	var ally := c.enemy_units[1]
+	var t := c.player_units[0]
+	_expect(u.get_attack() == 6 and ally.get_attack() == 6 and ally.get_damage_reduction() == 1, "mobile aura")
+	var threat := t.get_threat_level()
+	t.gain_armor(4, {"controller": c})
+	_declare(c, &"banner_signal")
+	_expect(_step(c) and t.get_armor_stacks() == 0 and t.get_threat_level() == threat + 1 and t.crossfire_sources.is_empty(), "mark despite armor")
+	ChapterTwoEnemyRules.on_turn_started(c,u)
+	_expect(t.get_threat_level() == threat, "mark expiry")
+	u.current_ap = 4
+	_declare(c, &"banner_advance")
+	_expect(_step(c) and u.get_armor_stacks() == 3 and ally.has_status("standard_march"), "march benefits")
+	t.set_current_health(4)
+	_expect(_weights(c).keys() == [&"banner_plant"], "finisher forces plant")
+	u.current_ap = 4
+	_declare(c, &"banner_plant")
+	_expect(_step(c) and not t.is_alive() and u.get_attack_range() == 1, "plant then strike")
+
+
+func _defend() -> void:
+	var c := _new([&"standard_bearer", &"gray_shield_guard"], 6)
+	var u := c.current_unit
+	var ally := c.enemy_units[1]
+	BattleStandard.on_death(c, ally)
+	_declare(c, &"banner_plant")
+	_expect(_step(c) and u.enemy_state.active_weapon_index == 1, "plant even without a target")
+	var flag := BattleStandard.placed(c, u)
+	_expect(flag != null and flag.current_health == 12 and not flag.blocks_line_of_sight() and flag.blocks_movement(), "standard object")
+	_expect(not _weights(c).has(&"banner_return"), "first sword turn")
+	u.turn_serial += 1
+	u.current_ap = 4
+	_declare(c, &"banner_return")
+	var ok := _step(c)
+	_expect(ok and u.get_armor_stacks() == 4, "defend standard " + str([ok, u.get_armor_stacks(), u.current_ap, flag.cell, u.cell, u.enemy_state.intent_plan.declarations[0].failure_reason, u.enemy_state.action_uses]))
+	u.set_current_health(0)
+	_expect(ally.get_attack() == 6, "standard persists")
+	flag.current_health = 0
+	_expect(ally.get_attack() == 5, "standard destroyed")

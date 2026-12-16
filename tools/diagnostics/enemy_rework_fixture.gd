@@ -2,11 +2,14 @@ extends RefCounted
 class_name EnemyReworkFixture
 
 ## 专项诊断使用固定空战场，避免随机出生、地形和抽牌掩盖规则断言。
-static func create(archetypes: Array[StringName]) -> BattleController:
+static func create(archetypes: Array[StringName], chapter := 1) -> BattleController:
 	var scenario := load("res://resources/battle/sample_battle_scenario.tres").duplicate(true) as BattleScenario
+	# 战后提交会写回角色来源。每次新建场景也要隔离外部角色资源。
+	for index in scenario.players.size():
+		scenario.players[index] = scenario.players[index].duplicate(true)
 	scenario.enemies.clear()
 	for id in archetypes:
-		scenario.enemies.append(ChapterOneEnemyCatalog.create_enemy(id, 17))
+		scenario.enemies.append(EnemyCatalogRouter.create_enemy(chapter, id, 17))
 	var c := BattleController.new()
 	c.setup(scenario)
 	c.map_data = BattleMapData.new()

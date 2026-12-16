@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/penitent_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_095"
+card_name = "血路"
+description = "向敌人移动至多3格。对相邻的所有其他角色造成5点力量伤害。"
+card_text = "向敌人移动至多3格。对相邻的所有其他角色造成5点力量伤害。"
+resolution_rules = "向敌人移动至多3格。对相邻的所有其他角色造成5点力量伤害。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 0
+damage_type = 3
+target_type = 0
+ap_cost = 2
+card_tags = 4
+effect = SubResource("Effect")

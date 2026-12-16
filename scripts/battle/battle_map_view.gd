@@ -181,7 +181,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 
 
 func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
-	if battle_scene != null and battle_scene.input_mode in [BattleScene.InputMode.CONSUMABLE_CELL, BattleScene.InputMode.CARD_TARGET]:
+	if battle_scene != null and battle_scene.input_mode in [BattleScene.InputMode.CONSUMABLE_CELL, BattleScene.InputMode.CARD_TARGET, BattleScene.InputMode.CARD_LANDING]:
 		queue_redraw()
 	if not _pointer_down:
 		_update_movement_hover(event.position)
@@ -461,6 +461,7 @@ func _draw_move_preview() -> void:
 				drawn_edges[edge] = true
 				draw_line(a, b, color, 1.6 / view_zoom, true)
 	if _move_preview_costs.has(_move_hover_cell):
+		_draw_opportunities(_move_hover_path)
 		for index in range(1, _move_hover_path.size()):
 			draw_dashed_line(
 				controller.map_data.cell_to_map(_move_hover_path[index - 1]),
@@ -473,6 +474,23 @@ func _draw_move_preview() -> void:
 		var extent := 7.0 / view_zoom
 		draw_line(center - Vector2(extent, extent), center + Vector2(extent, extent), Color(0.85, 0.43, 0.32), 2.0 / view_zoom, true)
 		draw_line(center - Vector2(extent, -extent), center + Vector2(extent, -extent), Color(0.85, 0.43, 0.32), 2.0 / view_zoom, true)
+
+
+func _draw_opportunities(path: Array[Vector2i]) -> void:
+	var warned := {}
+	var previous := controller.current_unit.cell
+	for index in range(1, path.size()):
+		var next := path[index]
+		if BattlePathfinder.can_land(controller, controller.current_unit, next):
+			for guard in OpportunityStatus.sources(controller, controller.current_unit, previous, next):
+				if warned.has(guard.unit_id):
+					continue
+				warned[guard.unit_id] = true
+				var warning := Color(1.0, 0.49, 0.16)
+				_draw_hex_cell(previous, Color(warning, 0.32), warning)
+				draw_dashed_line(controller.map_data.cell_to_map(guard.cell), controller.map_data.cell_to_map(previous), warning, 3.0 / view_zoom)
+				_draw_hex_cell(guard.cell, Color(warning, 0.12), warning)
+			previous = next
 
 
 func _draw_movement_labels() -> void:
@@ -689,6 +707,8 @@ func _draw_area_card_preview(unit: BattleUnitState, card: CardData, equipment_sl
 	var hovered := controller.map_data.map_to_cell(screen_to_map(get_local_mouse_position()))
 	if card.effect != null and _card_area_preview_cells.has(hovered):
 		var info := _build_effect_preview_context(unit, card, equipment_slot, play_mode, extra_context)
+		if card.has_card_tag(CardEnums.CardTag.MOVE, info):
+			_draw_opportunities(BattleCardPathMovement.query_path(controller, unit, unit.cell, hovered, 999))
 		for point in card.effect.preview_affected_cells(info, hovered):
 			_draw_hex_cell(point, Color(0.9, 0.35, 0.2, 0.25), Color(0.95, 0.55, 0.35, 0.8))
 
@@ -715,6 +735,11 @@ func _draw_card_landing_preview(preview: Dictionary) -> void:
 		_card_landing_preview_valid = true
 	for cell in _card_landing_preview_cells:
 		_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
+	var hovered := controller.map_data.map_to_cell(screen_to_map(get_local_mouse_position()))
+	if _card_landing_preview_cells.has(hovered):
+		var info := _build_effect_preview_context(unit, card, equipment_slot, play_mode, extra_context)
+		if card.has_card_tag(CardEnums.CardTag.CHARGE | CardEnums.CardTag.MOVE, info):
+			_draw_opportunities(BattleCardPathMovement.query_path(controller, unit, unit.cell, hovered, 999))
 
 
 func _build_effect_preview_context(unit: BattleUnitState, card: CardData, equipment_slot: String, play_mode: int, extra_context: Dictionary) -> Dictionary:

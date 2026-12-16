@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/bastion_support_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_092"
+card_name = "分头包扎"
+description = "为范围3内至多2名指定的其他友军各恢复4点生命。"
+card_text = "为范围3内至多2名指定的其他友军各恢复4点生命。"
+resolution_rules = "为范围3内至多2名指定的其他友军各恢复4点生命。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 1
+attack_mode = 0
+damage_type = 3
+target_type = 0
+ap_cost = 2
+effect = SubResource("Effect")

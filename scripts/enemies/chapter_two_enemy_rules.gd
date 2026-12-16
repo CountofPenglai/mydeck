@@ -39,23 +39,8 @@ static func on_turn_started(controller: BattleController, unit: BattleUnitState)
 	if controller == null or unit == null or not unit.is_alive() or unit.enemy_state == null:
 		return
 	match _id(unit):
-		&"gray_shield_guard":
-			if is_in_formation(controller, unit):
-				unit.gain_armor(4, {"controller": controller, "reason": "formation_shield"})
-		&"field_priest":
-			if is_in_formation(controller, unit):
-				for ally in _adjacent_military_allies(controller, unit):
-					controller.heal_unit(unit, ally, 2, "战地祷告")
 		&"standard_bearer":
-			var allies := _adjacent_military_allies(controller, unit)
-			if not allies.is_empty():
-				allies.sort_custom(func(a: BattleUnitState, b: BattleUnitState) -> bool: return a.get_current_health() < b.get_current_health())
-				var target: BattleUnitState = allies[0]
-				target.gain_armor(3, {"controller": controller, "reason": "standard_bearer"})
-				target.draw_cards(1, controller.rng, {"controller": controller, "reason": "standard_bearer"})
-		&"punishment_knight":
-			if is_in_formation(controller, unit):
-				unit.enemy_state.runtime_state["formation_move_bonus"] = 2
+			BattleStandard.expire_mark(controller, unit)
 		&"corrupt_heart_veil":
 			if int(unit.enemy_state.runtime_state.get("phase", 1)) == 2:
 				_pull_farthest_player(controller, unit, 3)
@@ -65,6 +50,9 @@ static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -
 	if controller == null or unit == null or unit.enemy_state == null:
 		return
 	match _id(unit):
+		&"holy_spearman":
+			if unit.is_alive() and unit.turn_serial > int(unit.enemy_state.runtime_state.get("bloom_turn", 99999)):
+				controller.lose_life(unit, unit, 3, "血绽")
 		&"creation_shard":
 			if bool(unit.enemy_state.runtime_state.get("overloaded", false)) and unit.is_alive():
 				unit.enemy_state.runtime_state["overloaded"] = false
@@ -93,7 +81,6 @@ static func on_card_played(controller: BattleController, unit: BattleUnitState, 
 static func on_movement_completed(_controller: BattleController, unit: BattleUnitState, context: Dictionary) -> void:
 	if unit == null or unit.enemy_state == null or bool(context.get("forced", false)):
 		return
-	unit.enemy_state.runtime_state.erase("formation_move_bonus")
 	unit.enemy_state.runtime_state.erase("forced_march_move_bonus")
 	if _id(unit) == &"military_god_remains" and bool(unit.enemy_state.runtime_state.get("wing_miracle_pending", false)):
 		unit.enemy_state.runtime_state.erase("wing_miracle_pending")
@@ -108,11 +95,6 @@ static func on_after_damage_dealt(controller: BattleController, unit: BattleUnit
 		return
 	var target := context.get("target") as BattleUnitState
 	match _id(unit):
-		&"fortress_crossbow":
-			if is_in_formation(controller, unit) and target != null \
-					and int(unit.enemy_state.runtime_state.get("crossbow_wave_turn", -1)) != unit.turn_serial:
-				unit.enemy_state.runtime_state["crossbow_wave_turn"] = unit.turn_serial
-				target.gain_curse_wave(2, {"controller": controller, "reason": "fortress_crossbow"})
 		&"corrupt_heart_veil":
 			if int(unit.enemy_state.runtime_state.get("phase", 1)) == 2 and target != null:
 				var action_id := int(context.get("action_id", 0))
@@ -144,8 +126,6 @@ static func on_after_damage_taken(controller: BattleController, unit: BattleUnit
 static func on_after_strike(_controller: BattleController, unit: BattleUnitState, _context: Dictionary) -> void:
 	if unit == null or unit.enemy_state == null:
 		return
-	if _id(unit) == &"holy_spearman":
-		unit.enemy_state.runtime_state["spear_strike_turn"] = unit.turn_serial
 	if _id(unit) == &"gray_bastion_paladin":
 		unit.enemy_state.runtime_state["sword_strike_turn"] = unit.turn_serial
 
@@ -159,11 +139,6 @@ static func modify_damage_bonus(unit: BattleUnitState, current: int, context: Di
 		return current
 	var target := context.get("target") as BattleUnitState
 	match _id(unit):
-		&"holy_spearman":
-			if target != null and is_in_formation(unit.battle_controller, unit) \
-					and unit.cell_distance_to(target) == unit.get_attack_range() \
-					and int(unit.enemy_state.runtime_state.get("spear_strike_turn", -1)) != unit.turn_serial:
-				current += 2
 		&"gray_bastion_paladin":
 			if _has_badge(unit, "sword") and int(unit.enemy_state.runtime_state.get("sword_strike_turn", -1)) != unit.turn_serial:
 				current += 3
@@ -176,6 +151,7 @@ static func modify_damage_bonus(unit: BattleUnitState, current: int, context: Di
 static func modify_damage_reduction(unit: BattleUnitState, current: int, _context: Dictionary = {}) -> int:
 	if unit == null or unit.enemy_state == null:
 		return current
+	current += BattleStandard.aura(unit)
 	if _id(unit) == &"holy_bastion_commander":
 		current += mini(2, _adjacent_military_allies(unit.battle_controller, unit).size())
 	if _id(unit) == &"gray_bastion_paladin" and _has_badge(unit, "shield"):
@@ -192,7 +168,6 @@ static func modify_max_ap(unit: BattleUnitState, current: int) -> int:
 static func modify_move_distance(unit: BattleUnitState, current: int) -> int:
 	if unit == null or unit.enemy_state == null:
 		return current
-	current += int(unit.enemy_state.runtime_state.get("formation_move_bonus", 0))
 	current += int(unit.enemy_state.runtime_state.get("forced_march_move_bonus", 0))
 	if _id(unit) == &"gray_bastion_paladin" and _has_badge(unit, "wing"):
 		current += 1

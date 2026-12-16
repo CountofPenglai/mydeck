@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/standard_bearer_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_102"
+card_name = "确立阵地"
+description = "在相邻空格放置战旗，切换武器。向敌人移动至多2格并打击。"
+card_text = "在相邻空格放置战旗，切换武器。向敌人移动至多2格并打击。"
+resolution_rules = "在相邻空格放置战旗，切换武器。向敌人移动至多2格并打击。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 1
+attack_mode = 0
+damage_type = 3
+target_type = 0
+ap_cost = 3
+card_tags = 4
+effect = SubResource("Effect")

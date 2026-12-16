@@ -16,11 +16,19 @@ const CHAPTER_ONE := {
 	&"bandit_blade": [&"blade_pursuit", &"blade_charge"],
 	&"bandit_bow": [&"bow_cover", &"bow_retreat"],
 }
-const INTERVAL := [&"guard_bash", &"champion_parry", &"priest_heal", &"anchor_slam", &"phalanx_press", &"phalanx_hammer", &"phalanx_echo", &"blade_charge", &"bow_retreat", &"fish_pounce"]
+const CHAPTER_TWO := {
+	&"punishment_knight": [&"penitent_march", &"penitent_verdict", &"penitent_ride", &"penitent_blood", &"penitent_sentence", &"penitent_stampede"],
+	&"standard_bearer": [&"banner_advance", &"banner_signal", &"banner_plant", &"banner_lead", &"banner_surround", &"banner_return"],
+	&"gray_shield_guard": [&"wall_advance", &"wall_watch"],
+	&"fortress_crossbow": [&"fortress_snipe", &"fortress_load"],
+	&"holy_spearman": [&"holy_stab", &"holy_sweep", &"holy_bloom"],
+	&"field_priest": [&"martin_bandage", &"martin_pray"],
+}
+const INTERVAL := [&"wall_watch", &"martin_bandage", &"guard_bash", &"champion_parry", &"priest_heal", &"anchor_slam", &"phalanx_press", &"phalanx_hammer", &"phalanx_echo", &"blade_charge", &"bow_retreat", &"fish_pounce"]
 
 
 static func ids(chapter: int, archetype: StringName) -> Array:
-	return CHAPTER_ONE.get(archetype, []) if chapter == 1 else []
+	return CHAPTER_ONE.get(archetype, []) if chapter == 1 else CHAPTER_TWO.get(archetype, [])
 
 
 static func configure(data: EnemyData, chapter: int) -> void:

@@ -22,7 +22,7 @@ const EXPECTED_HEALTH := {
 	&"holy_spearman": 28,
 	&"fortress_crossbow": 23,
 	&"field_priest": 25,
-	&"punishment_knight": 35,
+	&"punishment_knight": 42,
 	&"standard_bearer": 29,
 	&"holy_bastion_commander": 50,
 	&"creation_shard": 25,
@@ -66,7 +66,10 @@ func _test_catalog() -> void:
 			_fail("%s has no real weapon" % ARCHETYPES[index])
 		if state.get_max_health() != int(EXPECTED_HEALTH[ARCHETYPES[index]]):
 			_fail("%s health mismatch: %d" % [ARCHETYPES[index], state.get_max_health()])
-		if ARCHETYPES[index] not in [&"triumph_statue", &"flesh_spawn"] and state.deck.is_empty():
+		if not EnemyMoveCatalog.ids(2, ARCHETYPES[index]).is_empty():
+			if not state.deck.is_empty() or state.enemy_data.moves.is_empty() or state.enemy_data.deck_rule != null:
+				_fail("%s must use only its moves" % ARCHETYPES[index])
+		elif ARCHETYPES[index] not in [&"triumph_statue", &"flesh_spawn"] and state.deck.is_empty():
 			_fail("%s generated an empty deck" % ARCHETYPES[index])
 		_assert_art_contract(ARCHETYPES[index], state)
 		var expected_deck_size: int = int({
@@ -205,14 +208,12 @@ func _test_formation_and_distortion() -> void:
 	var shield: BattleUnitState = controller.enemy_units[0]
 	var spear: BattleUnitState = controller.enemy_units[1]
 	_place_adjacent(controller, shield, spear)
-	if not ChapterTwoEnemyRules.is_in_formation(controller, shield):
-		_fail("adjacent military units did not form formation")
-	if not shield.distortion_state.has_field("rock_scale") or not spear.distortion_state.has_field("lashing"):
-		_fail("permanent military distortion fields were not injected")
+	if shield.distortion_state.has_field("rock_scale") or spear.distortion_state.has_field("lashing"):
+		_fail("removed military distortion returned")
 	var before := shield.get_armor_stacks()
 	ChapterTwoEnemyRules.on_turn_started(controller, shield)
-	if shield.get_armor_stacks() - before != 4:
-		_fail("shield formation did not grant 4 armor")
+	if shield.get_armor_stacks() != before:
+		_fail("obsolete formation still grants free armor")
 
 
 func _test_watchful_stance_zone_move() -> void:

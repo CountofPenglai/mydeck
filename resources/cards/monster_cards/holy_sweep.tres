@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/holy_spear_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_090"
+card_name = "横扫千军"
+description = "近战。打击所有相邻敌人。血绽后改为正面范围2的扇形。【收尾·驻足】"
+card_text = "近战。打击所有相邻敌人。血绽后改为正面范围2的扇形。【收尾·驻足】"
+resolution_rules = "近战。打击所有相邻敌人。血绽后改为正面范围2的扇形。【收尾·驻足】"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 1
+damage_type = 3
+target_type = 0
+ap_cost = 3
+effect = SubResource("Effect")

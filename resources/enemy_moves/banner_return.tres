@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"banner_return"
+label = "回防军旗"
+description = "移动至多4格至战旗相邻格。抵达时旗下友军获得4点护甲。"
+action_ids = PackedStringArray("enemy_104")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+allow_opening = false
+weapon_index = 1

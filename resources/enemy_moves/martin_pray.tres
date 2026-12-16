@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"martin_pray"
+label = "齐声祷告"
+description = "对范围3内1名敌人造成4点智力伤害。自身及范围3内友军获得2点护甲。"
+action_ids = PackedStringArray("enemy_093")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)

@@ -15,7 +15,7 @@ static func is_hostile(unit: BattleUnitState, target: Variant) -> bool:
 static func score(controller: BattleController, unit: BattleUnitState, target: Variant, origin: Vector2i = BattleHexGrid.INVALID_CELL) -> float:
 	var source := unit.cell if origin == BattleHexGrid.INVALID_CELL else origin
 	return 20.0 * target.get_threat_level() - 2.0 * controller.map_data.get_distance(source, target.cell) \
-		+ EnemyTendencyRules.target_modifier(unit, target)
+		+ EnemyTendencyRules.target_modifier(unit, target) + 4.0 * BastionCrossfire.stacks(controller, unit, target)
 
 
 static func precedes(controller: BattleController, unit: BattleUnitState, a: Variant, b: Variant, a_origin: Vector2i = BattleHexGrid.INVALID_CELL, b_origin: Vector2i = BattleHexGrid.INVALID_CELL) -> bool:

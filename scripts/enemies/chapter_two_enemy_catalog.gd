@@ -100,7 +100,9 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 	data.innate_base_damage = data.weapon_equipment.base_damage
 	data.innate_damage_type = data.weapon_equipment.damage_type
 	data.base_attack_range = data.weapon_equipment.attack_range
-	data.deck_rule = _make_deck_rule(spec)
+	EnemyMoveCatalog.configure(data, 2)
+	if data.moves.is_empty():
+		data.deck_rule = _make_deck_rule(spec)
 	data.ai_profile = EnemyTacticalCardCatalog.create_profile(int(spec.get("ai_profile", EnemyAIProfile.Preset.BALANCED)))
 	var intent_config: Array = INTENT_CONFIG.get(archetype, [["balanced"], GENERIC_BEHAVIORS])
 	data.intent_tags = PackedStringArray(intent_config[0])
@@ -118,6 +120,10 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 		]
 	elif archetype == &"military_god_remains":
 		data.distance_style_by_weapon = PackedStringArray(["melee", "ranged"])
+	if not data.moves.is_empty():
+		data.behavior_pool.clear()
+		data.intent_scheme_ids.clear()
+		data.intent_category_modifiers.clear()
 	data.behavior = TacticalEnemyBehavior.new()
 	data.behavior.behavior_label = "第二章公开意图"
 	data.portrait = get_art_texture(archetype, "portrait")
@@ -126,7 +132,7 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 	state.enemy_data = data
 	if spec.has("fixed_max_health"):
 		state.fixed_max_health_override = int(spec.fixed_max_health)
-	if build_deck:
+	if build_deck and data.moves.is_empty():
 		state.generate_deck(seed, source_rng)
 	state.current_health = state.get_max_health()
 	return state
@@ -135,7 +141,7 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 ## 与实际敌人共用配方；生成快照时不加载角色美术和战斗状态。
 static func create_deck_rule(archetype: StringName) -> EnemyDeckRule:
 	var spec := _get_spec(archetype)
-	return null if spec.is_empty() else _make_deck_rule(spec)
+	return null if spec.is_empty() or not EnemyMoveCatalog.ids(2, archetype).is_empty() else _make_deck_rule(spec)
 
 static func get_art_texture(
 		archetype: StringName,
@@ -334,12 +340,36 @@ static func _make_weapon(spec: Dictionary) -> EquipmentData:
 static func _get_spec(id: StringName) -> Dictionary:
 	var military := ["military"]
 	var specs := {
-		&"gray_shield_guard": {"name": "灰垒盾卫", "base_health": 21, "strength": 4, "agility": 3, "intelligence": 2, "weapon": {"strike_motion": 1, "name": "灰垒重盾", "damage": 3, "range": 1}, "military": 6, "mutation": 1, "fields": ["rock_scale"], "tags": military, "ai_profile": EnemyAIProfile.Preset.LOW_HEALTH_GUARD, "art_index": 0, "trait": "回合开始时，若灰垒盾卫处于军阵，获得 4 护甲。"},
-		&"holy_spearman": {"name": "圣枪兵", "base_health": 16, "strength": 4, "agility": 5, "intelligence": 2, "weapon": {"strike_motion": 2, "name": "圣垒长枪", "damage": 4, "range": 2}, "military": 6, "mutation": 1, "fields": ["lashing"], "tags": military, "art_index": 1, "trait": "每回合第一次武器打击结算前，若圣枪兵处于军阵，且目标与圣枪兵的距离等于其当前攻击范围，该打击获得 +2 伤害加值。无论是否满足条件，本回合后续武器打击均不再触发。"},
-		&"fortress_crossbow": {"name": "要塞弩手", "base_health": 17, "strength": 2, "agility": 6, "intelligence": 3, "weapon": {"name": "要塞重弩", "damage": 4, "range": 4, "damage_type": CardEnums.DamageType.AGILITY, "range_type": EquipmentData.WeaponRangeType.RANGED}, "military": 6, "mutation": 1, "fields": ["scorch_throat"], "tags": military, "ai_profile": EnemyAIProfile.Preset.RANGED_CONTROL, "art_index": 2, "trait": "每个自身回合至多一次，要塞弩手在军阵中造成正数伤害后，向该次伤害的目标施加 2 点咒波。离开军阵时造成的伤害不会消耗本回合次数。"},
-		&"field_priest": {"name": "战地司祭", "base_health": 19, "strength": 2, "agility": 4, "intelligence": 5, "weapon": {"name": "战地圣杖", "damage": 3, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "military": 6, "mutation": 1, "fields": ["mud_lung"], "tags": military, "art_index": 3, "trait": "回合开始时，若战地司祭处于军阵，使每名与其相邻的存活军事友军回复 2 生命。没有合法友军时不执行。"},
-		&"punishment_knight": {"name": "刑罚骑士", "base_health": 20, "strength": 5, "agility": 5, "intelligence": 2, "weapon": {"name": "刑罚巨刃", "damage": 5, "range": 1}, "military": 6, "mutation": 2, "fields": ["stampede"], "tags": military, "ai_profile": EnemyAIProfile.Preset.LOW_HEALTH_BERSERK, "art_index": 4, "trait": "回合开始时，若刑罚骑士处于军阵，使其下一次非强制移动的移动距离 +2。该加值在完成该次移动后移除；未移动时不会自动到期。"},
-		&"standard_bearer": {"name": "执旗官", "base_health": 20, "strength": 3, "agility": 4, "intelligence": 4, "weapon": {"strike_motion": 1, "name": "圣旗辉光", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE}, "military": 6, "mutation": 1, "fields": ["enlightenment"], "tags": military, "art_index": 5, "trait": "回合开始时，从相邻的存活军事友军中选择当前生命最低的一名；该友军获得 3 护甲并抽 1 张牌。没有合法友军时不执行。"},
+		&"gray_shield_guard": {
+			"name": "灰垒盾卫", "base_health": 21, "strength": 4, "agility": 3, "intelligence": 2,
+			"weapon": {"name": "灰垒重盾", "damage": 3, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "推进至前排，举盾保护身边友军。警戒时主动离开其射程会触发借机攻击，受伤则停步。",
+		},
+		&"holy_spearman": {
+			"name": "圣枪兵", "base_health": 16, "strength": 4, "agility": 5, "intelligence": 2,
+			"weapon": {"name": "圣垒长枪", "damage": 4, "range": 2, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "与相邻近战友军共同打击。第3回合发动殉圣，血绽后持续失去生命。", "reserve": {"name": "猩红花冠", "damage": 6, "range": 3},
+		},
+		&"fortress_crossbow": {
+			"name": "要塞弩手", "base_health": 17, "strength": 2, "agility": 4, "intelligence": 3,
+			"weapon": {"name": "要塞重弩", "damage": 6, "range": 5, "damage_type": CardEnums.DamageType.AGILITY, "range_type": EquipmentData.WeaponRangeType.RANGED},
+			"trait": "开场已装填。狙击点名后原地发射，靠近至相邻或利用遮挡可使狙击落空。",
+		},
+		&"field_priest": {
+			"name": "马丁弟兄", "base_health": 19, "strength": 2, "agility": 4, "intelligence": 5,
+			"weapon": {"name": "圣杖", "damage": 3, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED},
+			"trait": "一哄而散。每轮首次受到近战打击后远离攻击者至多2格，护甲完全吸收也触发。",
+		},
+		&"punishment_knight": {
+			"name": "刑罚骑士", "base_health": 27, "strength": 5, "agility": 5, "intelligence": 2,
+			"weapon": {"name": "刑罚巨刃", "damage": 5, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "生命首次降至21或以下后失控。下次起招式扩大范围，可能伤及友军。",
+		},
+		&"standard_bearer": {
+			"name": "执旗官", "base_health": 20, "strength": 3, "agility": 7, "intelligence": 4,
+			"weapon": {"name": "军旗", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "战旗范围3内友军伤害与减伤各+1。友军阵亡或出现斩杀机会时插旗，拔剑参战。", "reserve": {"name": "军官佩剑", "damage": 5, "range": 1, "damage_type": CardEnums.DamageType.AGILITY},
+		},
 		&"holy_bastion_commander": {"name": "圣垒军团长", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 35, "strength": 5, "agility": 5, "intelligence": 3, "weapon": {"name": "军团长战戟", "damage": 5, "range": 2}, "military": 6, "mutation": 2, "fields": ["empty_eye"], "tags": military + ["commander"], "art_index": 6, "trait": "锁定意图时，圣垒军团长依战斗轮次交替公开“固守”或“推进”，并在下次行动开始时先执行。固守：军团长及所有处于军阵的存活军事友军各获得 4 护甲。推进：这些单位的下一次移动距离加值至少变为 +1，并使其下一次攻击获得 +2 伤害加值。每有一名与军团长相邻的存活军事友军，军团长获得 1 点伤害减免，至多 2 点。"},
 		&"creation_shard": {"name": "造物裂片", "base_health": 13, "strength": 4, "agility": 4, "intelligence": 6, "weapon": {"name": "造物射线", "damage": 3, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "variant_pools": ["mage", "warlock", "ranger", "monster"], "variant_counts": {"monster": 2}, "tags": ["aberration"], "art_index": 7, "trait": "每次行动开始时，造物裂片随机放逐 1 张手牌，然后随机生成 1 张怪物化职业牌并加入手牌；没有手牌时不执行换牌。锁定意图时若当前生命不高于生命上限的一半，先进入过载：本回合获得 +3 伤害加值，并在回合结束时失去等同于当前生命的生命。"},
 		&"blood_construct": {"name": "魔血构造体", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 16, "strength": 3, "agility": 4, "intelligence": 4, "weapon": {"strike_motion": 1, "name": "魔血脉冲", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE}, "reserve": {"name": "血肉巨爪", "damage": 5, "range": 1}, "military": 4, "variant_pools": ["warlock"], "variant_extra": ["warlock"], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "tags": ["aberration"], "art_index": 8, "trait": "魔血构造体每打出一张诅咒牌，获得 2 点咒波。正位且拥有咒波时，优先消耗全部咒波并倒转：切换为血肉巨爪，将力量改为 4、敏捷改为 1、智力改为 4，并按消耗前咒波显化至多 4 张临时畸变牌。正位、生命高于 5 且战场上没有存活血肉衍生物时，尝试在相邻空格召唤血肉衍生物；成功时失去 5 生命，没有空格时不失去生命且不召唤。逆位时，若有相邻存活非首领友军，优先吞噬单位列表中的第一名：目标死亡，构造体的生命上限和当前生命各提高目标原当前生命，并永久获得等同于目标当前武器基础伤害的伤害加值。逆位、咒波为 0、没有吞噬目标且本场尚未发动往生时，回复 10 生命，将 1 张血之业洗入牌库；往生每场战斗限一次。"},

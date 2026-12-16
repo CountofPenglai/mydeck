@@ -23,7 +23,7 @@ func perform_strike_with_multiplier(attacker: BattleUnitState, target: BattleUni
 
 
 func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, target: BattleUnitState, source = null, damage_modifier: int = 0, damage_multiplier: float = 1.0, label: String = "打击", equipment_slot: String = "", options: Dictionary = {}) -> int:
-	if controller == null or attacker == null or target == null or not attacker.is_alive() or (not target.is_alive() and not (bool(options.get("allow_pending_death_target", false)) and target.can_receive_pending_effects())):
+	if controller == null or attacker == null or target == null or (not attacker.is_alive() and not (options.get("committed_sacrifice", false) and attacker.can_receive_pending_effects())) or (not target.is_alive() and not (bool(options.get("allow_pending_death_target", false)) and target.can_receive_pending_effects())):
 		return 0
 	var component := AttackComponentRules.resolve(attacker, source as CardData, {"controller": controller, "user": attacker, "equipment_slot": equipment_slot})
 	if not component.ok:
@@ -125,6 +125,7 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	trigger_context.merge(profile_context)
 	controller.resolution_runner.begin_trigger_event(&"after_strike")
 	attacker.notify_after_strike(trigger_context)
+	BastionInfantry.struck(controller, target, attacker, profile.primary_range_type)
 	controller.resolution_runner.invoke_trigger(Callable(controller.druid_battle_rules, "notify_strike_finished"), [attacker, target, trigger_context])
 	controller.enqueue_trigger(Callable(controller, "_emit_basic_attack_trigger"), [trigger_context], 0, "普通攻击触发", trigger_context)
 	controller.resolution_runner.end_trigger_event()
