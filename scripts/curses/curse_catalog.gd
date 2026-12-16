@@ -15,6 +15,7 @@ const ORDINARY_PATHS := [
 	"res://resources/curses/judgment.tres",
 ]
 const BOSS_PATHS := [
+	"res://resources/curses/devotion.tres",
 	"res://resources/curses/universal_love.tres",
 	"res://resources/curses/gluttony.tres",
 ]

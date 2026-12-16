@@ -36,6 +36,12 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 	for key in ["party", "equipment_reward_drawn_paths", "shared_inventory"]:
 		if not (payload.get(key, null) is Array):
 			return PayloadStatus.CORRUPT
+	var reward: Variant = payload.adventure_flags.get("pending_reward", {})
+	if not reward is Dictionary:
+		return PayloadStatus.CORRUPT
+	if reward.has("curse_id") and (not reward.curse_id is String or CurseCatalog.find(reward.curse_id) == null \
+			or not reward.get("curse_battle") is String or reward.curse_battle.is_empty() or not reward.get("curse_recipient") is String):
+		return PayloadStatus.CORRUPT
 	var random_data: Variant = payload.get("random_streams")
 	if random_data is Dictionary and random_data.get("version") != RunRandomStreams.VERSION:
 		return PayloadStatus.UNSUPPORTED

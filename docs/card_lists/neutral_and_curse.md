@@ -259,9 +259,13 @@
 - 在首次打击对应的死亡结算完成后判定。目标因【坚韧】存活视为失败。整个自身回合没有进行武器打击时，不触发奖励或惩罚。
 - 同名报共用一次首击判定，伤害加值、成功获得的 AP 和失败失去的生命分别按份数相加。
 
+### 饕餮之报（2026-12-16 确认）
+
+你的回合结束时，失去 2 点生命。你击杀单位时，恢复 6 点生命并获得 1 AP。每份独立结算，坚韧等阻止死亡时不计击杀。
+
 <a id="devotion-industry"></a>
 
-### 虔信之业（2026-12-15 定稿，待实现）
+### 虔信之业（玩家版已实现）
 
 **0 AP · 灰垒圣骑专属诅咒 · 玩家版**
 
@@ -271,7 +275,7 @@
 
 <a id="devotion-report"></a>
 
-### 虔信之报（2026-12-15 定稿，待实现）
+### 虔信之报（已实现）
 
 > 你的生命上限降低 6 点。获得你所选圣徽对应的加护。
 
@@ -297,7 +301,7 @@
 | 名称 | 类型 | AP | 目标/射程 | 特殊 | 说明 | 资源 |
 | --- | --- | ---: | --- | --- | --- | --- |
 | 不休之业 | 诅咒 | 0 | 无需目标 | — | 将你的当前生命设为 1。直到本回合结束，对你的致命伤害或生命损失最低将生命降至 1。你获得 2+D AP，然后抽 D 张牌。 | [curse_industry_unrest.tres](../../resources/cards/curse_industry_unrest.tres) |
-| 兼爱之业 | 诅咒 | 0 | 无需目标 | — | 你弃置所有其他手牌。令其他存活队友合计抽取队友数量 +D 张牌，每次由当前手牌最少的队友抽 1 张；然后每名其他队友获得 2D 护甲。<br>[已定稿的多人分摊与开场施放规则，待实现](enemy_intent_moves.md#high-priest-trio)。 | [curse_industry_universal_love.tres](../../resources/cards/curse_industry_universal_love.tres) |
+| 兼爱之业 | 诅咒 | 0 | 无需目标 | — | 你弃置所有其他手牌。令其他存活队友合计抽取队友数量 +1 张牌，每次由当前手牌最少的队友抽 1 张；然后每名其他队友获得 2 护甲。<br>[已定稿的多人分摊与开场施放规则](enemy_intent_moves.md#high-priest-trio)。 | [curse_industry_universal_love.tres](../../resources/cards/curse_industry_universal_love.tres) |
 | 凭依之业 | 诅咒 | 0 | 单体；范围 3 | — | 令范围 3 内 1 名敌人立即对距离最近的另一名同阵营单位进行 1 次获得 +2D 伤害加值的武器打击；若没有合法目标，令该敌人对自己造成等同于其当前攻击值的伤害。 | [curse_industry_possession.tres](../../resources/cards/curse_industry_possession.tres) |
 | 孽生之业 | 诅咒 | 0 | 指定范围；范围 3 | — | 你在范围 3 内选择 1 个空格，召唤具有 10+5D 生命的友方活根；召唤失败时效果结束。召唤成功后，以每名其他友方各 1 次、该活根 2 次为原点，对各原点范围 1 内每名敌人造成 3+D 点固定伤害，然后你恢复等同于这些伤害造成的实际生命损失总和的生命。 | [curse_industry_offspring.tres](../../resources/cards/curse_industry_offspring.tres) |
 | 守成之业 | 诅咒 | 0 | 单体；范围 3 | — | 你选择另一张深度低于 3 的诅咒并将其加深 1，然后令范围 3 内 1 名敌人获得该诅咒当前深度的报效果，持续到该敌人的下回合结束。所有其他存活敌人获得 2+D 层眩晕。 | [curse_industry_preservation.tres](../../resources/cards/curse_industry_preservation.tres) |
@@ -308,5 +312,5 @@
 | 赝作之业（废案） | 诅咒 | 0 | 无需目标 | — | 你选择另一张深度低于 3 的诅咒和 1 张非诅咒手牌。将所选诅咒加深 1，然后复制所选手牌并将副本加入你的手牌；副本 AP 消耗 -D，最低为 0，打出后或本回合结束时放逐。 | [curse_industry_counterfeit.tres](../../resources/cards/curse_industry_counterfeit.tres) |
 | 跛行之业 | 诅咒 | 0 | 指定范围；范围 6 | — | 你获得 4 层眩晕，并选择距你不超过 3+D 格的目标格。若目标格合法且空置，你转移至该格；否则留在原位。然后你获得 2+D AP。 | [curse_industry_cripple.tres](../../resources/cards/curse_industry_cripple.tres) |
 | 遗逝之业（废案） | 诅咒 | 0 | 无需目标 | — | 你弃置所有其他手牌，然后从任意单位当前弃牌堆选择至多 D+1 张牌，在你的手牌中生成其 0 AP 副本；副本打出后或本回合结束时放逐。 | [curse_industry_passing.tres](../../resources/cards/curse_industry_passing.tres) |
-| 饕餮之业 | 诅咒 | 0 | 单体；范围 1 | — | 选择范围 1 内 1 名敌人。若其当前生命不高于你的当前生命 +5×（D-1），令其失去全部生命，并使你恢复等同于其实际生命损失的生命；否则你失去全部生命。<br>[渊鳞版范围 4、突进至多 3 格，详见斩杀与反噬裁定（待实现）](enemy_intent_moves.md#abyss-gluttony)。 | [curse_industry_gluttony.tres](../../resources/cards/curse_industry_gluttony.tres) |
+| 饕餮之业 | 诅咒 | 0 | 单体；范围 1 | — | 选择范围 1 内 1 名敌人。若其当前生命不高于你的当前生命，令其失去全部生命，并使你恢复等同于其实际生命损失的生命；否则你失去全部生命。<br>[渊鳞版范围 4、突进至多 3 格，详见斩杀与反噬裁定](enemy_intent_moves.md#abyss-gluttony)。 | [curse_industry_gluttony.tres](../../resources/cards/curse_industry_gluttony.tres) |
 | 鲜血之业 | 诅咒 | 0 | 无需目标 | — | 你须拥有多于 3+2D 点生命才能打出。你失去 3+2D 点生命，然后对范围 3 内每名敌人造成 8+4D 点固定伤害；每名敌人实际损失多少生命，你便恢复多少生命。 | [curse_industry_blood.tres](../../resources/cards/curse_industry_blood.tres) |

@@ -54,4 +54,8 @@ func transform_to_report() -> bool:
 func get_summary() -> String:
 	if state == State.INDUSTRY:
 		return get_display_name() + "之业 · 牌库"
-	return get_display_name() + "之报 · " + ("本图生效" if report_active else "留在诅咒区")
+	var label := get_display_name() + "之报"
+	var badge := str(persistent_data.get("miracle", ""))
+	if get_curse_id() == "devotion" and DevotionEffect.OPTIONS.has(badge):
+		label += " · " + str(DevotionEffect.OPTIONS[badge][0])
+	return label + " · " + ("本图生效" if report_active else "留在诅咒区")

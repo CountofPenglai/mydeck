@@ -7,7 +7,7 @@ class_name OrdinaryReportEffect
 
 func get_trigger_priority(method_name: String, owner: BattleUnitState, curse: CurseInstance) -> int:
 	if method_name == "on_turn_end":
-		if curse_id == "possession" or (curse_id == "drowning" and not BattleCombatConditions.on_water(owner.battle_controller, owner.cell)):
+		if curse_id in ["possession", "gluttony"] or (curse_id == "drowning" and not BattleCombatConditions.on_water(owner.battle_controller, owner.cell)):
 			return BattleEffectPriority.PENALTY
 	if method_name == "on_movement_completed" and curse_id == "cripple":
 		return BattleEffectPriority.PENALTY
@@ -40,6 +40,8 @@ func modify_damage_bonus(owner: BattleUnitState, curse: CurseInstance, _context:
 
 
 func modify_damage_reduction(owner: BattleUnitState, _curse: CurseInstance, _context: Dictionary = {}) -> int:
+	if BattleReportRules.has_badge(_curse, "martyrdom"):
+		return 2
 	if curse_id == "scale":
 		return 1
 	if curse_id == "isolation" and not BattleReportRules.is_alone(owner):
@@ -75,9 +77,22 @@ func on_action_phase_started(owner: BattleUnitState, curse: CurseInstance, _cont
 		state.turn_discount = pool[c.rng.randi_range(0, pool.size() - 1)]
 
 
+func on_turn_start(owner: BattleUnitState, curse: CurseInstance, _context: Dictionary = {}) -> void:
+	if BattleReportRules.has_badge(curse, "alms"):
+		owner.battle_controller.heal_unit(owner, owner, 4, "圣杯加护")
+
+
+func on_kill(owner: BattleUnitState, _curse: CurseInstance, _target: BattleUnitState, _context: Dictionary = {}) -> void:
+	if curse_id == "gluttony":
+		owner.battle_controller.heal_unit(owner, owner, 6, "饕餮之报")
+		owner.current_ap += 1
+
+
 func on_turn_end(owner: BattleUnitState, curse: CurseInstance, _context: Dictionary = {}) -> void:
 	var c := owner.battle_controller
 	match curse_id:
+		"gluttony":
+			c.lose_life(owner, owner, 2, "饕餮之报", {"curse_source": true})
 		"possession":
 			var state := owner.get_curse_runtime_state(curse)
 			var selected := state.get("turn_discount") as CardData

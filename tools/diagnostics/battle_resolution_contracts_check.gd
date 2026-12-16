@@ -269,7 +269,7 @@ func _add_curse(unit: BattleUnitState, id: String, state: int) -> CurseInstance:
 	var curse := PriorityFixture.new()
 	var original := load("res://resources/curses/%s.tres" % id) as CurseDefinition
 	curse.definition = original.duplicate(true)
-	if id in ["possession", "unrest"]:
+	if id in ["possession", "unrest", "gluttony"]:
 		var effect := CoreCurseEffect.new()
 		effect.curse_id = id
 		if id == "possession":

@@ -74,11 +74,13 @@ func _test_session_cards_only() -> void:
 		room.content_revealed = true
 		run.floor_state.current_room_id = room.room_id
 		run.floor_state.danger = 18
+		run.floor_state.curse_countdowns = PackedInt32Array([1])
 		AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
 		session.current_run = run
 		_check(session._prepare_battle_transaction(room, AdventureEnums.EncounterTier.WEAK, {
 			"event_id": event_id, "event_battle": true, "reward_mode": "cards_only",
 		}), "freeze actual event payload")
+		var curse_id := str(run.pending_transaction.payload.danger_snapshot.curse_id)
 		var pending := session.save_store._serialize_run(run)
 		_check(session.pending_battle_grants_reward(), "danger event card-choice preview enabled")
 		var gold_before := run.gold
@@ -88,6 +90,7 @@ func _test_session_cards_only() -> void:
 		result.battle_rng_after = run.pending_transaction.payload.battle_rng_start
 		_check(session.resolve_pending_battle_result(result), "danger event victory accepted")
 		_check(session.has_pending_reward(), "victory creates card choice")
+		_check(not curse_id.is_empty() and session.get_pending_reward().get("curse_id") == curse_id, "cards-only includes frozen curse")
 		_check(run.pending_transaction.transaction_type == AdventureEnums.TransactionType.REWARD, "reward transaction retained")
 		_check(not room.completed, "card choice precedes event completion")
 		_check(run.gold == gold_before and hero.current_health == 7, "no fixed loot or original healing")

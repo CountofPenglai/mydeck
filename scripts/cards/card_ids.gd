@@ -60,6 +60,7 @@ const CURSE_INDUSTRY_MARTYRDOM: StringName = &"neutral_022" # 殉道之业
 const CURSE_INDUSTRY_ALMS: StringName = &"neutral_023" # 施舍之业
 const CURSE_INDUSTRY_ASCENSION: StringName = &"neutral_024" # 升天之业
 const CURSE_INDUSTRY_JUDGMENT: StringName = &"neutral_025" # 裁决之业
+const CURSE_INDUSTRY_DEVOTION: StringName = &"neutral_026" # 虔信之业
 const CURSE_INDUSTRY_BLOOD: StringName = &"neutral_002" # 鲜血之业
 const CURSE_INDUSTRY_COUNTERFEIT: StringName = &"neutral_003" # 赝作之业
 const CURSE_INDUSTRY_CRIPPLE: StringName = &"neutral_004" # 跛行之业

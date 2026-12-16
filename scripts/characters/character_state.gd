@@ -187,7 +187,7 @@ func get_max_health() -> int:
 		return 0
 
 	var level_growth := maxi(0, level - 1) * get_strength() * HEALTH_GROWTH_PER_STRENGTH_LEVEL
-	return maxi(1, character_data.base_max_health + get_strength() * MAX_HEALTH_PER_STRENGTH + level_growth + persistent_max_health_modifier - 12 * count_active_reports("unrest"))
+	return maxi(1, character_data.base_max_health + get_strength() * MAX_HEALTH_PER_STRENGTH + level_growth + persistent_max_health_modifier - 12 * count_active_reports("unrest") - 6 * count_active_reports("devotion"))
 
 
 func get_attack() -> int:

@@ -695,6 +695,7 @@ func notify_zone_turn_end(context: Dictionary = {}) -> void:
 
 
 func notify_zone_turn_start(context: Dictionary = {}) -> void:
+	_notify_curse_effects("on_turn_start", [], _with_unit_context(context))
 	_notify_zone_card_effects("on_zone_owner_turn_start", [], _with_unit_context(context))
 
 
@@ -1162,7 +1163,7 @@ func get_battle_texture() -> Texture2D:
 
 func get_max_ap(config: BattleConfig) -> int:
 	if character_state != null:
-		return character_state.get_max_ap(config)
+		return character_state.get_max_ap(config) + BattleReportRules.wings(self)
 	if enemy_state != null:
 		return EnemyRuleDispatcher.modify_max_ap(self, enemy_state.get_max_ap(config))
 
@@ -1171,7 +1172,7 @@ func get_max_ap(config: BattleConfig) -> int:
 
 func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0, next_turn: bool = false) -> int:
 	var effective_agility := maxi(0, get_agility() + agility_modifier)
-	var distance := config.base_move_cells_per_ap + BattleReportRules.count(self, "ascension")
+	var distance := config.base_move_cells_per_ap + BattleReportRules.count(self, "ascension") + BattleReportRules.wings(self)
 	if config.agility_per_move_cell > 0:
 		distance += floori(float(effective_agility) / float(config.agility_per_move_cell))
 	var context := {

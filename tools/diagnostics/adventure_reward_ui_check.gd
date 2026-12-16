@@ -263,7 +263,7 @@ func _test_events(screen: AdventureRewardScreen) -> void:
 		_check(screen.continue_button.disabled, "special event can be skipped: " + kind)
 		screen._continue()
 		_check(session.has_pending_event_reward(), "special event skipped: " + kind)
-		var action: String = "arcanist_load" if kind == "arcanist" else kind
+		var action: String = "arcanist_pendant" if kind == "arcanist" else kind
 		screen._show_special(action)
 		await _settle()
 		_check_layout(screen, Vector2i(1280,720))

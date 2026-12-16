@@ -157,6 +157,11 @@ func show_overview() -> void:
 	var bag := _overview_row(rows, "共享背包", "整理与装配  ›")
 	bag.pressed.connect(func() -> void: inventory_requested.emit())
 	if not event_mode:
+		if _reward.has("curse_id"):
+			var curse := CurseCatalog.find(_reward.curse_id)
+			var hero_id := str(_reward.curse_recipient)
+			var state := "选择接收者  ›" if hero_id.is_empty() else _hero_name(hero_id) + " 已领取"
+			_overview_row(rows, curse.display_name + "之业 · 诅咒", state, not hero_id.is_empty()).pressed.connect(_show_special.bind("battle_curse"))
 		for item in _reward.get("consumables", []):
 			var taken := bool(_reward.get("potion_taken", false))
 			var button := _overview_row(rows, str(item.name), "已选择" if taken else "选择1件", taken)
@@ -455,6 +460,11 @@ func _show_special(action: String) -> void:
 	stack.add_theme_constant_override("separation", 16)
 	center.add_child(stack)
 	var description := str(_reward.get("instructions", ""))
+	if action == "battle_curse":
+		var curse := CurseCatalog.find(_reward.curse_id)
+		title.text = curse.display_name + "之业"
+		hint.text = "领取后加入牌库，不占普通选牌次数。打出时危险度和个人诅咒进度各加 1。"
+		description = "业　%s\n\n报　本图后续战斗生效\n%s" % [curse.industry_description, curse.report_description]
 
 	var label := _label(description)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -488,6 +498,12 @@ func _claim_card(entry: Dictionary) -> void:
 func _claim_for_hero(action: String, hero_id: String) -> void:
 	if event_mode:
 		_after_event_claim(session.claim_pending_event_reward(action, hero_id, str(_selected.get("id", ""))))
+	elif action == "battle_curse":
+		if not session.claim_reward_curse(_reward.curse_battle, _reward.curse_id, hero_id):
+			feedback.text = "未能领取，请重新查看奖励。"
+			return
+		feedback.text = "诅咒已加入 %s 的牌库。" % _hero_name(hero_id)
+		show_overview()
 	elif session.claim_reward_candidate(str(_selected.get("id", "")), hero_id):
 		feedback.text = "装备已放入 %s 的背包。" % _hero_name(hero_id)
 		show_overview()
@@ -519,7 +535,9 @@ func _continue() -> void:
 		hide()
 		completed.emit(bool(result.get("battle", false)))
 	else:
-		session.settle_pending_reward()
+		if not session.settle_pending_reward():
+			feedback.text = "未能保存，奖励仍可领取。"
+			return
 		hide()
 		completed.emit(false)
 
@@ -556,6 +574,8 @@ func _equipment_unavailable(entry: Dictionary) -> bool:
 
 
 func _has_unclaimed() -> bool:
+	if _reward.has("curse_id") and _reward.get("curse_recipient") == "":
+		return true
 	if not (_reward.get("consumables", []) as Array).is_empty() and not _reward.get("potion_taken", false):
 		return true
 	for key: String in RESOURCE_LABELS:

@@ -757,7 +757,7 @@ func _begin_card_targeting(card: CardData, play_mode: int = CardEnums.CardPlayMo
 	pending_card = card
 	pending_play_mode = play_mode
 	input_mode = InputMode.CARD_TARGET
-	var target_type := _get_card_target_type(card, play_mode)
+	var target_type := _get_pending_card_target_type()
 	_append_log("选择%s：%s，请点击%s。" % [CardEnums.play_mode_label(play_mode), card.card_name, "位置" if target_type == CardEnums.TargetType.AREA else "目标"])
 	if (card.effect is RangerExoticSamplingCardEffect or card.effect is RangerWaitingPreyCardEffect or card.effect is RangerHuntingGroundLockdownCardEffect) and controller.current_unit != null \
 			and controller.get_active_trap_count(controller.current_unit) >= controller.get_trap_limit(controller.current_unit):
@@ -1041,8 +1041,9 @@ func _get_pending_card_target_type() -> int:
 	return _get_card_target_type(pending_card, pending_play_mode, pending_extra_context)
 
 
-func _is_direct_card_target(card: CardData, play_mode: int) -> bool:
-	var target_type := _get_card_target_type(card, play_mode)
+func _is_direct_card_target(card: CardData, play_mode: int, extra_context: Dictionary = {}) -> bool:
+	# 同一张牌的不同选项可以分别为直接结算或先选格，预览和提交必须读同一次选择。
+	var target_type := _get_card_target_type(card, play_mode, extra_context)
 	return target_type == CardEnums.TargetType.NONE or target_type == CardEnums.TargetType.SELF or target_type == CardEnums.TargetType.ALL
 
 
@@ -1100,7 +1101,7 @@ func _play_direct_card(card: CardData, play_mode: int, extra_context: Dictionary
 		return false
 
 	var targets := []
-	if _get_card_target_type(card, play_mode) == CardEnums.TargetType.SELF:
+	if _get_card_target_type(card, play_mode, extra_context) == CardEnums.TargetType.SELF:
 		targets.append(controller.current_unit)
 
 	var play_context := extra_context.duplicate()
@@ -1827,7 +1828,7 @@ func _continue_card_with_extra_context(card: CardData, play_mode: int, extra_con
 		_refresh()
 		return
 
-	if _is_direct_card_target(card, play_mode):
+	if _is_direct_card_target(card, play_mode, extra_context):
 		_play_direct_card(card, play_mode, extra_context)
 		_refresh()
 		return

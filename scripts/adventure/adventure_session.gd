@@ -291,7 +291,8 @@ func pending_battle_grants_reward() -> bool:
 	if not has_pending_battle():
 		return false
 	var payload := current_run.pending_transaction.payload
-	return (not bool(payload.get("event_battle", false)) or str(payload.get("reward_mode", "")) == "cards_only") \
+	return (not bool(payload.get("event_battle", false)) or str(payload.get("reward_mode", "")) == "cards_only" \
+			or not str(payload.get("danger_snapshot", {}).get("curse_id", "")).is_empty()) \
 		and current_run.floor_state != null \
 		and current_run.floor_state.get_room(str(payload.get("room_id", ""))) != null
 
@@ -325,6 +326,7 @@ func _resolve_pending_battle_result(result: BattleResult) -> bool:
 	var room := current_run.floor_state.get_room(str(payload.get("room_id", ""))) \
 		if current_run.floor_state != null else null
 	var event_battle := bool(payload.get("event_battle", false))
+	var curse_id := str(payload.get("danger_snapshot", {}).get("curse_id", ""))
 	pending_battle_scenario = null
 	if not result.victory:
 		current_run.run_failed = true
@@ -352,8 +354,14 @@ func _resolve_pending_battle_result(result: BattleResult) -> bool:
 		current_run.begin_transaction(AdventureEnums.TransactionType.REWARD, "reward_%s" % room.room_id, {"room_id": room.room_id})
 	else:
 		current_run.commit_transaction()
+	if not AdventureCurseReward.attach(current_run, room, result.battle_id, curse_id):
+		return false
 	_save_only()
 	return true
+
+
+func claim_reward_curse(battle_id: String, id: String, hero_id: String) -> bool:
+	return bool(AdventureRunCommand.execute(self, AdventureCurseReward.claim.bind(self, battle_id, id, hero_id)))
 
 
 func has_pending_reward() -> bool:
@@ -541,9 +549,13 @@ func claim_reward_candidate(candidate_id: String, receiver_id: String = "") -> b
 	return false
 
 
-func settle_pending_reward() -> void:
+func settle_pending_reward() -> bool:
+	return bool(AdventureRunCommand.execute(self, _settle_pending_reward))
+
+
+func _settle_pending_reward() -> bool:
 	if not has_pending_reward():
-		return
+		return false
 	var reward := current_run.adventure_flags["pending_reward"] as Dictionary
 	reward["settled"] = true
 	var room := current_run.floor_state.get_room(str(reward.get("room_id", "")))
@@ -556,6 +568,7 @@ func settle_pending_reward() -> void:
 		else:
 			current_run.adventure_flags["interfloor_camp"] = true
 	_save_and_emit("奖励结算完成。")
+	return true
 
 
 func enter_next_floor() -> bool:

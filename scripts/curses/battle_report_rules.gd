@@ -10,6 +10,18 @@ static func count(u: BattleUnitState, key: String) -> int:
 	return total
 
 
+static func has_badge(curse: CurseInstance, badge: String) -> bool:
+	return curse.get_curse_id() == "devotion" and curse.persistent_data.get("miracle") == badge
+
+
+static func wings(u: BattleUnitState) -> int:
+	var total := 0
+	for curse in u.curse_zone:
+		if has_badge(curse, "ascension") and u.is_curse_effect_active(curse):
+			total += 1
+	return total
+
+
 static func _other_ally(u: BattleUnitState, ally: BattleUnitState) -> bool:
 	return ally != u and ally.faction == u.faction and ally.is_alive() and ally.is_deployed
 
@@ -39,12 +51,13 @@ static func discounted(u: BattleUnitState, card: CardData) -> bool:
 
 
 ## 只在正式打击取得编号后调用，双持的主副手共享同一个名额。
-static func claim_judgment(c: BattleController, u: BattleUnitState) -> int:
+static func claim_judgment(c: BattleController, u: BattleUnitState, blessing := false) -> int:
 	if c.current_unit != u or u.curse_zone.is_empty():
 		return 0
 	var copies := 0
 	for curse in u.curse_zone:
-		if curse.get_curse_id() != "judgment" or not u.is_curse_effect_active(curse):
+		var eligible := has_badge(curse, "judgment") if blessing else curse.get_curse_id() == "judgment"
+		if not eligible or not u.is_curse_effect_active(curse):
 			continue
 		var state := u.get_curse_runtime_state(curse)
 		if not state.has("turn_struck"):

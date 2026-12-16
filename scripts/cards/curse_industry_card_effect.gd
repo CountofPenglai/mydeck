@@ -177,9 +177,9 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		"counterfeit":
 			_play_counterfeit(user, depth, context)
 		"universal_love":
-			_play_universal_love(user, depth, controller, context)
+			_play_universal_love(user, 1, controller, context)
 		"gluttony":
-			_play_gluttony(user, depth, controller, targets)
+			_play_gluttony(user, 1, controller, targets)
 		"offspring":
 			_play_offspring(user, depth, controller, targets)
 		"preservation":

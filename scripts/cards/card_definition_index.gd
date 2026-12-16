@@ -61,6 +61,7 @@ const PATHS := {
 	CardIds.CURSE_INDUSTRY_ALMS: "res://resources/cards/curse_industry_alms.tres",
 	CardIds.CURSE_INDUSTRY_ASCENSION: "res://resources/cards/curse_industry_ascension.tres",
 	CardIds.CURSE_INDUSTRY_JUDGMENT: "res://resources/cards/curse_industry_judgment.tres",
+	CardIds.CURSE_INDUSTRY_DEVOTION: "res://resources/cards/curse_industry_devotion.tres",
 	CardIds.CURSE_INDUSTRY_BLOOD: "res://resources/cards/curse_industry_blood.tres",
 	CardIds.CURSE_INDUSTRY_COUNTERFEIT: "res://resources/cards/curse_industry_counterfeit.tres",
 	CardIds.CURSE_INDUSTRY_CRIPPLE: "res://resources/cards/curse_industry_cripple.tres",
