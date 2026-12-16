@@ -954,6 +954,8 @@ func modify_outgoing_damage(damage_context: DamageContext) -> void:
 
 
 func is_flying() -> bool:
+	if BattleTalentRules.has(self, "hunt_goddess"):
+		return true
 	for entry in _get_equipment_effect_entries():
 		var effect := entry.get("effect") as EquipmentEffect
 		if effect != null and effect.grants_flying(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, {"unit": self}):
@@ -2195,6 +2197,7 @@ func notify_after_strike(context: Dictionary = {}) -> void:
 	ranger_state.record_strike(event_context)
 	BattleTalentRules.after_strike(self)
 	BattleReforge.after_strike(self, event_context)
+	RangerTalentRules.after_strike(self, event_context)
 	_notify_status_effects("on_after_strike", [], event_context)
 	_notify_zone_card_effects("on_zone_owner_after_strike", [], event_context)
 	_notify_equipment_effects("on_after_strike", [], event_context)

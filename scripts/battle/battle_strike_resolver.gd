@@ -160,6 +160,7 @@ func perform_object_strike_with_modifier(
 		"controller": controller,
 		"source": source,
 		"target_object": target,
+		"goddess_followup": attacker.ranger_state.followup_slot == equipment_slot and not equipment_slot.is_empty(),
 		"label": label,
 		"equipment_slot": equipment_slot,
 		"strike": true,
@@ -178,7 +179,7 @@ func perform_object_strike_with_modifier(
 			druid_element = int(foot_elements[0])
 	profile_context["druid_element"] = druid_element
 	profile_context["druid_extra_earth"] = bool(profile_context.get("druid_extra_earth", false)) or controller.druid_element_rules.has_extra_earth(attacker)
-	var damage_multiplier := controller.consume_ranger_stealth_for_attack(
+	var damage_multiplier := 1.0 if profile_context.goddess_followup else controller.consume_ranger_stealth_for_attack(
 		attacker,
 		0.0,
 		profile_context

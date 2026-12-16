@@ -43,7 +43,9 @@ static func requires_usable_component(card: CardData) -> bool:
 		card.attack_mode != CardEnums.AttackMode.THROWN or (card.effect != null and card.effect.uses_strike))
 
 
-static func needs_sight(attack_mode: int, range_type: int) -> bool:
+static func needs_sight(attack_mode: int, range_type: int, user: BattleUnitState = null) -> bool:
+	if BattleTalentRules.has(user, "hunt_goddess"):
+		return false
 	return range_type == EquipmentData.WeaponRangeType.RANGED and attack_mode != CardEnums.AttackMode.THROWN
 
 

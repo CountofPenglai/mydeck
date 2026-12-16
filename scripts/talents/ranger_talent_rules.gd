@@ -50,3 +50,41 @@ static func begin_extra_turn(c: BattleController, u: BattleUnitState) -> bool:
 		return true
 	c.turn_flow_state = BattleController.TurnFlowState.IDLE
 	return false
+
+
+static func melee_lifesteal(u: BattleUnitState, data: Dictionary) -> bool:
+	return data.get("strike", false) and data.get("range_type", -1) == EquipmentData.WeaponRangeType.MELEE \
+		and BattleTalentRules.has(u, "hunt_goddess")
+
+
+static func after_strike(u: BattleUnitState, context: Dictionary) -> void:
+	if not BattleTalentRules.has(u, "hunt_goddess") or u.battle_controller == null:
+		return
+	var c := u.battle_controller
+	if c.current_unit != u or u.turn_serial < 1 or context.get("goddess_followup", false):
+		return
+	var slot := str(context.get("equipment_slot", "weapon"))
+	var weapon := context.get("strike_equipment") as EquipmentData
+	if weapon == null:
+		return
+	var key := "goddess_%d_%s" % [weapon.get_instance_id(), slot]
+	if u.battle_action_flags.get(key, -1) == u.turn_serial:
+		return
+	u.battle_action_flags[key] = u.turn_serial
+	var target: Variant = context.get("original_target", context.get("target_object", context.get("target")))
+	c.enqueue_trigger(Callable(RangerTalentRules, "_follow"), [u, weapon, slot, target],
+		BattleEffectPriority.BENEFIT, "狩猎女神", context)
+
+
+static func _follow(u: BattleUnitState, weapon: EquipmentData, slot: String, target: Variant) -> void:
+	var c := u.battle_controller
+	if c == null or u.character_state.weapon_equipment != weapon:
+		return
+	# 仅在这次追击的同步选点与打击内绕过弹药和冷却。派生效果从打击快照读取标记。
+	u.ranger_state.followup_slot = slot
+	if c.can_basic_attack_target(u, target, u.cell, slot):
+		if target is BattleUnitState:
+			c.perform_strike_with_options(u, target, null, 0, 1.0, "狩猎女神", slot, {"goddess_followup": true, "skip_ranger_ambush": true})
+		elif target is BattleObjectState:
+			c.perform_object_strike_with_modifier(u, target, null, 0, "狩猎女神", slot)
+	u.ranger_state.followup_slot = ""

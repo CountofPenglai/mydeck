@@ -7,6 +7,8 @@ func _ready() -> void:
 	_traps()
 	_combo()
 	_extra_turn()
+	_goddess(false)
+	_goddess(true)
 	print("TALENT_RANGER: %d failures" % failures)
 	get_tree().quit(failures)
 
@@ -96,3 +98,48 @@ func _extra_turn() -> void:
 	c.end_current_turn()
 	_check(c.current_unit == u and u.turn_serial == turn + 1 and c.current_turn_index == index and c.battle_round == round_before, "same round")
 	_check(u.hand.size() > hand and u.current_ap == u.get_max_ap(c.config) and not RangerTalentRules.can_hunt(c, u), "extra full turn")
+
+
+func _goddess(heavy: bool) -> void:
+	var c := _new()
+	var u := c.current_unit
+	var e := c.enemy_units[0]
+	e.enemy_state.fixed_max_health_override = 1000
+	e.set_current_health(400)
+	u.character_state.weapon_equipment = load("res://resources/items/ranger_sea_dragon_pair.tres" if heavy else "res://resources/items/ranger_beloved_pair.tres").duplicate(true)
+	u.equipment_runtime_states.clear()
+	u.notify_equipment_battle_started({"controller": c})
+	c.resolve_effect_queue()
+	var runtime := u.get_equipment_runtime_state(u.character_state.weapon_equipment)
+	var hits := []
+	c.basic_attack_triggered.connect(func(ctx): hits.append(ctx))
+	e.set_hex_cell(Vector2i(5, 4), c.map_data)
+	var pillar := c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(3, 4))
+	if pillar == null:
+		pillar = c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(4, 4))
+	_check(pillar != null and not c.can_basic_attack_target(u, e, u.cell, "paired"), "blocked before")
+	u.character_state.learned_talents = PackedStringArray(["hunt_goddess"])
+	_check(u.is_flying() and c.can_basic_attack_target(u, e, u.cell, "paired"), "thrown range")
+	if not heavy:
+		runtime.set_data("preloaded_ammo", [{"final": true}])
+	var ap := u.current_ap
+	_check(c.basic_attack(u, e, "paired"), "ranged")
+	_check(u.current_ap == ap - c.config.basic_attack_ap_cost and hits.size() == 2, "exactly two strikes one cost")
+	_check(not u.can_use_attack_mode("paired"), "cooldown or broken")
+	if not heavy and hits.size() == 2:
+		var final := 0
+		var follow := 0
+		for ctx in hits:
+			if ctx.get("beloved_final", false):
+				final += 1
+			if ctx.get("goddess_followup", false) and not ctx.get("beloved_final", false):
+				follow += 1
+		_check(final == 1 and follow == 1 and u.is_stealthed() and runtime.get_data("preloaded_ammo").is_empty(), "only original is final")
+	c.battle_objects.clear()
+	e.set_hex_cell(Vector2i(3, 4), c.map_data)
+	u.set_current_health(2)
+	var before := e.get_current_health()
+	c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(u, e, null, "近战", "weapon")))
+	_check(hits.size() == 4 and u.get_current_health() == mini(u.get_max_health(), 2 + before - e.get_current_health()), "independent melee and lifesteal")
+	c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(u, e, null, "近战", "weapon")))
+	_check(hits.size() == 5, "once per weapon")

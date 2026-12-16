@@ -113,5 +113,5 @@ static func available(key: String) -> bool:
 		"muster", "wrath", "swap_training", "holy_flame", "forge",
 		"blood_finisher", "immortal", "veteran", "blood_throne", "war_god", "master_arms",
 		"initiative", "frenzy", "ambidextrous", "moon_hunter",
-		"eternal_hunt", "trap_master", "moon_favor", "endless_hunt", "chameleon",
+		"eternal_hunt", "trap_master", "moon_favor", "endless_hunt", "chameleon", "hunt_goddess",
 		"inspiration", "blood_moon", "regrowth", "sun_moon", "cycle_ritual"]

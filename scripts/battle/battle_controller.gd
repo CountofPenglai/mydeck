@@ -1339,7 +1339,7 @@ func basic_attack(attacker: BattleUnitState, target: BattleUnitState, equipment_
 		_emit_log("距离 %.0f 超出 %s 的攻击距离 %.0f。" % [distance, attacker.get_display_name(), attack_range])
 		return false
 	var profile := attacker.build_strike_profile_object(equipment_slot)
-	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
+	if AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, profile.primary_range_type, attacker) \
 			and not targeting.has_line_of_sight_between_units(attacker, target):
 		_emit_log("攻击路径被战场对象阻挡。")
 		return false
@@ -1372,7 +1372,7 @@ func _resolve_basic_attack_action(attacker: BattleUnitState, target: BattleUnitS
 		_emit_log("距离 %.0f 超出 %s 的攻击距离 %.0f。" % [distance, attacker.get_display_name(), attack_range])
 		return
 	var profile := attacker.build_strike_profile_object(equipment_slot)
-	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
+	if AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, profile.primary_range_type, attacker) \
 			and not targeting.has_line_of_sight_between_units(attacker, target):
 		_emit_log("攻击路径被战场对象阻挡。")
 		return
@@ -1403,7 +1403,7 @@ func basic_attack_object(
 	if distance > attack_range:
 		return false
 	var profile := attacker.build_strike_profile_object(equipment_slot)
-	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
+	if AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, profile.primary_range_type, attacker) \
 			and not targeting.has_line_of_sight(attacker.cell, target.cell):
 		_emit_log("\u653b\u51fb\u8def\u5f84\u88ab\u6218\u573a\u5bf9\u8c61\u963b\u6321\u3002")
 		return false
@@ -1428,7 +1428,7 @@ func _resolve_basic_attack_object_action(
 	if map_data.get_distance(attacker.cell, target.cell) > attack_range:
 		return
 	var profile := attacker.build_strike_profile_object(equipment_slot)
-	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
+	if AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, profile.primary_range_type, attacker) \
 			and not targeting.has_line_of_sight(attacker.cell, target.cell):
 		return
 	if attacker.current_ap < config.basic_attack_ap_cost:
@@ -3314,7 +3314,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	}
 	if source != null and actual > 0 and not is_environmental:
 		source.notify_after_damage_dealt(event_context)
-		if source.card_has_active_lifesteal(source_card):
+		if source.card_has_active_lifesteal(source_card) or RangerTalentRules.melee_lifesteal(source, metadata):
 			heal_unit(source, source, actual, "吸血")
 		if surface_state.get_air_effect(source.cell) == BattleSurfaceState.Element.BLAZE:
 			var backlash_key := "ranger_blaze_backlash_%d" % get_current_action_id()
@@ -3569,7 +3569,7 @@ func can_basic_attack_target(attacker: BattleUnitState, target, origin: Vector2i
 		if BattleTargetProjection.distance(self, attacker, target, origin, {"controller": self, "equipment_slot": slot}) > BattleTargetProjection.attack_range(self, attacker, target.cell, slot, origin, target):
 			return false
 		var unit_profile := attacker.build_strike_profile_object(slot)
-		return unit_profile.primary_range_type != EquipmentData.WeaponRangeType.RANGED \
+		return not AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, unit_profile.primary_range_type, attacker) \
 			or BattleTargetProjection.has_sight(self, attacker, target, origin)
 	elif target is BattleObjectState:
 		if not target.is_targetable() or not target.can_be_damaged():
@@ -3582,7 +3582,7 @@ func can_basic_attack_target(attacker: BattleUnitState, target, origin: Vector2i
 	if not BattleAttackCoverage.contains_cell(self, attacker, target_cell, {"targeting_origin": origin, "equipment_slot": slot}):
 		return false
 	var profile := attacker.build_strike_profile_object(slot)
-	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
+	if AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, profile.primary_range_type, attacker):
 		return targeting.has_line_of_sight(origin, target_cell)
 	return true
 
@@ -3904,7 +3904,7 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 					{"controller": self}
 				)
 				object_range += BattleTargetProjection.attack_range(self, user, target_object.cell, equipment_slot, origin) - targetless_weapon_range
-				if AttackComponentRules.needs_sight(card.attack_mode, object_profile.primary_range_type) \
+				if AttackComponentRules.needs_sight(card.attack_mode, object_profile.primary_range_type, user) \
 						and not targeting.has_line_of_sight(origin, target_object.cell):
 					return false
 			if map_data.get_distance(origin, target_object.cell) > object_range and not BattleAttackCoverage.extended_cell(self, user, target_object.cell, object_context):
@@ -3950,7 +3950,7 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 			var effective_weapon_range := BattleTargetProjection.attack_range(self, user, projected_cell, equipment_slot, origin, target)
 			var targetless_weapon_range := user.get_attack_range(equipment_slot, {"controller": self})
 			card_range += effective_weapon_range - targetless_weapon_range
-			if AttackComponentRules.needs_sight(card.attack_mode, profile.primary_range_type) \
+			if AttackComponentRules.needs_sight(card.attack_mode, profile.primary_range_type, user) \
 					and not BattleTargetProjection.has_sight(self, user, target, origin, target_context):
 				if write_log:
 					_emit_log("%s \u4e0e %s \u4e4b\u95f4\u7684\u89c6\u7ebf\u88ab\u963b\u6321\u3002" % [

@@ -581,12 +581,12 @@ func _draw_basic_attack_preview() -> void:
 	for cell in controller.map_data.get_all_cells():
 		var attack_range := controller.get_effective_attack_range_at_cell(unit, cell, equipment_slot)
 		if BattleAttackCoverage.contains_cell(controller, unit, cell, {"equipment_slot": equipment_slot, "range": attack_range}) \
-				and (profile.primary_range_type != EquipmentData.WeaponRangeType.RANGED \
+				and (not AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, profile.primary_range_type, unit) \
 				or controller.targeting.has_line_of_sight(unit.cell, cell)):
 			_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
 	for target in controller.get_opposing_units(unit):
 		if unit.get_range_distance_to(target, {"equipment_slot": equipment_slot}) <= controller.get_effective_attack_range_against(unit, target, equipment_slot) \
-				and (profile.primary_range_type != EquipmentData.WeaponRangeType.RANGED \
+				and (not AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, profile.primary_range_type, unit) \
 				or controller.targeting.has_line_of_sight_between_units(unit, target)):
 			_draw_target_marker(target)
 	for battle_object in controller.battle_objects:
@@ -598,7 +598,7 @@ func _draw_basic_attack_preview() -> void:
 			equipment_slot
 		)
 		if BattleAttackCoverage.contains_cell(controller, unit, battle_object.cell, {"equipment_slot": equipment_slot, "range": attack_range}):
-			if profile.primary_range_type != EquipmentData.WeaponRangeType.RANGED \
+			if not AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, profile.primary_range_type, unit) \
 					or controller.targeting.has_line_of_sight(unit.cell, battle_object.cell):
 				_draw_object_target_marker(battle_object)
 

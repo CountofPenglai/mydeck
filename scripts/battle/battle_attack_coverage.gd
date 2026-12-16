@@ -45,7 +45,7 @@ static func contains_cell(controller: BattleController, attacker: BattleUnitStat
 	var card := context.get("card") as CardData
 	var mode := card.attack_mode if card != null else CardEnums.AttackMode.UNRESTRICTED
 	var range_type := attacker.build_strike_profile_object(slot).primary_range_type
-	return not AttackComponentRules.needs_sight(mode, range_type) or controller.targeting.has_line_of_sight(origin, cell)
+	return not AttackComponentRules.needs_sight(mode, range_type, attacker) or controller.targeting.has_line_of_sight(origin, cell)
 
 static func get_cells(controller: BattleController, attacker: BattleUnitState, context: Dictionary = {}) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []

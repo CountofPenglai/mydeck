@@ -17,6 +17,7 @@ func _ready() -> void:
 	for rows in TalentCatalog.TREES.values():
 		var seen := {}
 		for row in rows:
+			_check(row.size() == 3, "exactly three options per tier")
 			for key in row:
 				seen[key] = true
 				all[key] = true

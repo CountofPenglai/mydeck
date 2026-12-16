@@ -17,6 +17,7 @@ var used_consumable_this_turn: bool = false
 var universal_combo_ready: bool = false
 var universal_combo_expires_turn_serial: int = -1
 var no_place_recall_charges: int = 3
+var followup_slot := ""
 var active_weapon_lock_slot: String = ""
 var weapon_lock_expires_turn_serial: int = -1
 
@@ -34,6 +35,7 @@ func reset_for_battle() -> void:
 	universal_combo_ready = false
 	universal_combo_expires_turn_serial = -1
 	no_place_recall_charges = 3
+	followup_slot = ""
 	active_weapon_lock_slot = ""
 	weapon_lock_expires_turn_serial = -1
 

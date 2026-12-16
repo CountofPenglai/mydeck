@@ -71,7 +71,7 @@ func modify_ranger_ambush_multiplier(_owner: BattleUnitState, _root: EquipmentDa
 
 
 func can_use_attack_mode(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, equipment_slot: String, _context: Dictionary = {}) -> bool:
-	if equipment_slot != "paired":
+	if equipment_slot != "paired" or owner.ranger_state.followup_slot == equipment_slot:
 		return true
 	if weapon_kind == WeaponKind.SEA_DRAGON:
 		return owner.turn_serial > runtime.get_counter(HEAVY_COOLDOWN_UNTIL, -1)
@@ -138,6 +138,8 @@ func reserve_strike(owner: BattleUnitState, _root: EquipmentData, _component: Eq
 	if _context_slot(context) != "paired":
 		return
 	if weapon_kind == WeaponKind.BELOVED:
+		if context.get("goddess_followup", false):
+			return
 		var ammo := _ammo(runtime)
 		if not ammo.is_empty():
 			var entry: Dictionary = ammo.pop_front()
@@ -172,7 +174,8 @@ func on_after_strike(owner: BattleUnitState, _root: EquipmentData, _component: E
 				_add_mark(runtime, target.unit_id, 1, not melee)
 		WeaponKind.SEA_DRAGON:
 			if not melee:
-				runtime.set_counter(HEAVY_COOLDOWN_UNTIL, owner.turn_serial + 1)
+				if not context.get("goddess_followup", false):
+					runtime.set_counter(HEAVY_COOLDOWN_UNTIL, owner.turn_serial + 1)
 			elif owner.ranger_state.ranged_struck_this_turn and owner.turn_serial <= runtime.get_counter(HEAVY_COOLDOWN_UNTIL, -1) and runtime.get_counter(HEAVY_RELOAD_TURN, -1) != owner.turn_serial:
 				runtime.set_counter(HEAVY_RELOAD_TURN, owner.turn_serial)
 				var controller := context.get("controller") as BattleController
