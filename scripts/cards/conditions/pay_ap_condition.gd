@@ -10,7 +10,7 @@ func _init() -> void:
 
 func can_pay(context: Dictionary = {}) -> bool:
 	var user := _get_user(context)
-	return user != null and user.current_ap >= amount
+	return WarriorTalentRules.veteran(user, int(context.get("play_mode", -1))) or WarriorTalentRules.affordable(user, amount)
 
 
 func pay(context: Dictionary = {}) -> bool:
@@ -18,7 +18,10 @@ func pay(context: Dictionary = {}) -> bool:
 		return false
 
 	var user := _get_user(context)
-	user.current_ap -= amount
+	if WarriorTalentRules.veteran(user, int(context.get("play_mode", -1))):
+		return true
+	if not WarriorTalentRules.pay(user, amount):
+		return false
 
 	var controller := _get_controller(context)
 	if controller != null:

@@ -210,6 +210,8 @@ func get_strength() -> int:
 
 func get_damage_bonus(context: Dictionary = {}) -> int:
 	var bonus := _get_attribute_damage_bonus(context)
+	# 武器打击主副手与直接伤害都从这里取值，避免只给技能加伤。
+	bonus += BattleTalentRules.damage_bonus(context.get("unit") as BattleUnitState)
 	bonus += flat_damage_bonus + adventure_damage_bonus + _get_equipment_damage_bonus()
 	var unit = context.get("unit")
 	if unit != null and unit.has_method("get_status_damage_bonus"):
@@ -422,6 +424,8 @@ func get_equipped_items() -> Array[EquipmentData]:
 	var result: Array[EquipmentData] = []
 	if weapon_equipment != null:
 		result.append_array(weapon_equipment.get_active_components(weapon_face))
+	if learned_talents.has("master_arms") and reserve_weapon_equipment != null:
+		result.append_array(reserve_weapon_equipment.get_active_components(reserve_weapon_face))
 	if armor_equipment != null:
 		result.append(armor_equipment)
 	if accessory_equipment_1 != null:

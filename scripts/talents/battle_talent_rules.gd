@@ -6,6 +6,12 @@ static func has(u: BattleUnitState, key: String) -> bool:
 	return u != null and u.character_state != null and u.character_state.learned_talents.has(key)
 
 
+static func damage_bonus(u: BattleUnitState) -> int:
+	if has(u, "war_god") or (has(u, "sun_moon") and u.is_druid_transformed()):
+		return 2
+	return 0
+
+
 static func claim_turn(u: BattleUnitState, key: String) -> bool:
 	if not has(u, key) or u.battle_controller == null or u.battle_controller.current_unit != u or u.turn_serial <= 0:
 		return false
@@ -44,7 +50,13 @@ static func _apply(u: BattleUnitState, key: String) -> void:
 					break
 		"protection":
 			u.gain_armor(6, ctx)
-		"muster":
+		"blood_finisher":
+			c.lose_life(u, u, 2, label)
+			u.current_ap += 1
+			u.draw_cards(1, c.rng, ctx)
+		"immortal":
+			c.heal_unit(u, u, 4)
+		"muster", "war_god":
 			WarriorStanceService.enter_stance(c, u, ctx)
 		"initiative":
 			c.gain_ranger_combo(u, 3, ctx)

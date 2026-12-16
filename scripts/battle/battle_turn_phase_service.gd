@@ -8,7 +8,7 @@ static func collect_opening(c: BattleController) -> void:
 	c.resolution_runner.begin_trigger_event(&"battle_start")
 	for unit in c.units:
 		initialize_current_weapon(c, unit)
-		BattleTalentRules.collect(unit, ["revelation", "protection", "muster", "initiative"])
+		BattleTalentRules.collect(unit, ["revelation", "protection", "muster", "war_god", "initiative"])
 		unit.notify_equipment_battle_started({"controller": c, "phase": "battle_start"})
 		unit.notify_curse_battle_started({"controller": c, "phase": "battle_start"})
 	EnemyRuleDispatcher.on_battle_started(c)

@@ -877,7 +877,7 @@ func _build_card_play_context(user: BattleUnitState, card: CardData, targets: Ar
 	var effective_ap_cost := get_card_ap_cost_for_mode(user, card, play_mode, card_context_seed)
 	if effective_strike_context.has("ap_cost_override"):
 		effective_ap_cost = maxi(0, int(effective_strike_context["ap_cost_override"]))
-	if user.current_ap < effective_ap_cost:
+	if not WarriorTalentRules.affordable(user, effective_ap_cost):
 		if write_log:
 			_emit_log("%s AP不足，%s 需要 %d AP。" % [user.get_display_name(), card.card_name, effective_ap_cost])
 		return null
@@ -936,8 +936,7 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 
 	var payment_snapshot := _snapshot_card_payment_state(frame.user)
 	var payment_queue_size := resolution_runner.create_effect_checkpoint()
-	frame.user.current_ap -= effective_ap_cost
-	if not frame.card.pay_play_cost(condition_context):
+	if not WarriorTalentRules.pay(frame.user, effective_ap_cost) or not frame.card.pay_play_cost(condition_context):
 		_rollback_card_payment(frame.user, payment_snapshot, payment_queue_size)
 		_emit_log("%s 的额外费用支付失败。" % frame.card.card_name)
 		return
@@ -978,6 +977,8 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 	if frame.user.uses_enemy_moves():
 		EnemyMoveAuthority.paid(frame.user, frame.card)
 		frame.discard_after_play = false
+	refreshed_context.extra.erase("return_momentum")
+	WarriorTalentRules.mark_momentum(refreshed_context)
 	WarriorStanceService.lock_card_mode(refreshed_context)
 	context_dict = refreshed_context.to_dict()
 	_record_action_ap_spent(
@@ -1112,6 +1113,7 @@ func _finish_card_play_frame(frame: BattleCardFrame) -> void:
 				"source_card": frame.card,
 				"card_context": frame.context,
 			})
+	WarriorTalentRules.return_momentum(frame)
 	frame.user.finish_next_card_damage_bonus(frame.card)
 	var actual_ap_cost := int(frame.context.extra.get("actual_ap_cost", frame.card.ap_cost))
 	frame.user.notify_after_card_played(frame.card, {
@@ -1532,7 +1534,7 @@ func can_play_card_with_mode(user: BattleUnitState, card: CardData, play_mode: i
 		"druid_orientation": _get_druid_orientation_for_card(user, card),
 	}
 	context["equipment_slot"] = card.resolve_equipment_slot(context)
-	if user.current_ap < get_card_ap_cost_for_mode(user, card, play_mode, context):
+	if not WarriorTalentRules.affordable(user, get_card_ap_cost_for_mode(user, card, play_mode, context)):
 		return false
 	if not card.can_play(context):
 		return false
@@ -2131,10 +2133,7 @@ func _resolve_equipment_switch(
 		"switch_result": result,
 		"action_id": get_current_action_id(),
 	}
-	if old_equipment != null:
-		unit.notify_equipment_switched_out(old_equipment, int(result.get("old_face", 0)), switch_context)
-	if new_equipment != null:
-		unit.notify_equipment_switched_in(new_equipment, int(result.get("new_face", 0)), switch_context)
+	WarriorTalentRules.switch_effects(unit, old_equipment, new_equipment, switch_context)
 	if old_equipment != null:
 		enqueue_trigger(Callable(self, "_emit_equipment_switched_out"), [result], 0, "切换掉当前装备", result)
 	if new_equipment != null:

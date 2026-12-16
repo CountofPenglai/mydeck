@@ -703,7 +703,8 @@ func _select_card(card: CardData) -> void:
 	if play_modes.is_empty():
 		_append_log("%s 当前无法打出。" % card.card_name)
 		return
-	if play_modes.size() > 1 or controller.can_use_druid_twin_spell_entry(controller.current_unit, card):
+	var life_payment := BattleTalentRules.has(controller.current_unit, "blood_throne") and controller.get_card_ap_cost(controller.current_unit, card) > controller.current_unit.current_ap
+	if play_modes.size() > 1 or life_payment or controller.can_use_druid_twin_spell_entry(controller.current_unit, card):
 		_show_play_choice(card, play_modes)
 		return
 
@@ -952,7 +953,17 @@ func _refresh_discard_popup() -> void:
 func _discard_card_button_text(card: CardData) -> String:
 	var text := "%s | %s" % [card.card_name, card.get_card_type_label()]
 	if card.has_momentum:
-		text += "\n余势：%s" % card.get_special_condition_text(CardEnums.CardPlayMode.MOMENTUM)
+		var unit := controller.current_unit
+		var mode := CardEnums.CardPlayMode.MOMENTUM
+		text += "\n余势：%s" % card.get_special_condition_text(mode)
+		if WarriorTalentRules.veteran(unit, mode):
+			text += "  ·  百战武艺免 AP，结算后回手"
+		elif BattleTalentRules.has(unit, "blood_throne"):
+			for condition in card.get_special_conditions(mode):
+				if condition is PayAPCondition:
+					var hp := WarriorTalentRules.life_cost(unit, condition.amount)
+					if hp > 0:
+						text += "  ·  血铸王座消耗 %d 生命" % hp
 	return text
 
 
@@ -2235,7 +2246,11 @@ func _show_play_choice(card: CardData, play_modes: Array[int]) -> void:
 func _play_choice_button_text(card: CardData, play_mode: int) -> String:
 	match play_mode:
 		CardEnums.CardPlayMode.NORMAL:
-			return "普通打出：%d AP" % controller.get_card_ap_cost(controller.current_unit, card)
+			var cost := controller.get_card_ap_cost(controller.current_unit, card)
+			var hp := WarriorTalentRules.life_cost(controller.current_unit, cost)
+			if hp > 0 and BattleTalentRules.has(controller.current_unit, "blood_throne"):
+				return "血铸王座  ·  支付 %d AP 和 %d 生命" % [controller.current_unit.current_ap, hp]
+			return "普通打出：%d AP" % cost
 		CardEnums.CardPlayMode.COMBO:
 			return "连击打出：0 AP；%s" % card.get_special_condition_text(play_mode)
 		_:

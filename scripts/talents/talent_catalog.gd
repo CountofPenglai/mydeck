@@ -111,5 +111,6 @@ static func routes(hero: CharacterState, tier: int, key: String) -> PackedString
 static func available(key: String) -> bool:
 	return key in ["bloodlust", "protection", "forbidden_copy", "revelation",
 		"muster", "wrath", "swap_training", "holy_flame", "forge",
+		"blood_finisher", "immortal", "veteran", "blood_throne", "war_god", "master_arms",
 		"initiative", "frenzy", "ambidextrous", "moon_hunter",
 		"inspiration", "blood_moon", "regrowth", "sun_moon", "cycle_ritual"]

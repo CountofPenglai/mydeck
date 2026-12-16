@@ -70,7 +70,6 @@ static func finish_action(controller: BattleController, root: BattleActionRootSt
 	return false
 
 static func _finish_scope(controller: BattleController, scope: WarriorFinisherScope) -> void:
-	end_stance(controller, scope.owner, scope.context)
-	BattleTalentRules.collect(scope.owner, ["wrath"])
+	WarriorTalentRules.finish(controller, scope)
 	for reward in scope.rewards:
 		controller.enqueue_effect(reward, [], 0, "终势完成收益", null, 0.0)

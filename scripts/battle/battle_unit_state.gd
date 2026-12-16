@@ -305,8 +305,6 @@ func get_damage_bonus(context: Dictionary = {}) -> int:
 	var result := 0
 	if character_state != null:
 		result = character_state.get_damage_bonus(merged_context)
-		if is_druid_transformed() and BattleTalentRules.has(self, "sun_moon"):
-			result += 2
 	elif enemy_state != null:
 		result = enemy_state.get_damage_bonus(merged_context)
 	if battle_controller != null:
@@ -324,6 +322,8 @@ func get_damage_reduction(context: Dictionary = {}) -> int:
 	var result := get_status_damage_reduction(merged_context) + get_zone_damage_reduction(merged_context)
 	if character_state != null:
 		result += character_state.get_damage_reduction(merged_context)
+		if BattleTalentRules.has(self, "war_god"):
+			result += 2
 		if BattleTalentRules.has(self, "holy_flame") or (is_druid_transformed() and BattleTalentRules.has(self, "sun_moon")):
 			result += 1
 	elif enemy_state != null:
@@ -536,7 +536,7 @@ func get_equipment_runtime_summary(context: Dictionary = {}) -> String:
 
 func get_equipment_actions(context: Dictionary = {}) -> Array[Dictionary]:
 	var actions: Array[Dictionary] = []
-	for entry in _get_equipment_effect_entries():
+	for entry in _current_weapon_entries():
 		var effect := entry.get("effect") as EquipmentEffect
 		var root := entry.get("root") as EquipmentData
 		var component := entry.get("component") as EquipmentData
@@ -554,7 +554,7 @@ func get_equipment_actions(context: Dictionary = {}) -> Array[Dictionary]:
 
 
 func is_equipment_setup_ready(context: Dictionary = {}) -> bool:
-	for entry in _get_equipment_effect_entries():
+	for entry in _current_weapon_entries():
 		var effect := entry.get("effect") as EquipmentEffect
 		if effect != null and not effect.is_battle_setup_ready(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, context):
 			return false
@@ -564,7 +564,7 @@ func is_equipment_setup_ready(context: Dictionary = {}) -> bool:
 func is_equipment_action_active(effect: EquipmentEffect) -> bool:
 	if effect == null:
 		return false
-	for entry in _get_equipment_effect_entries():
+	for entry in _current_weapon_entries():
 		if entry.get("effect") == effect:
 			return true
 	return false
@@ -1045,7 +1045,7 @@ func _get_attack_range(equipment_slot: String, context: Dictionary, range_only: 
 	for status in statuses:
 		if status != null:
 			result = status.modify_attack_range(self, result, range_context)
-	for entry in _get_equipment_effect_entries():
+	for entry in _current_weapon_entries():
 		var effect := entry.get("effect") as EquipmentEffect
 		if effect != null:
 			result = effect.modify_attack_range(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, result, range_context)
@@ -1135,7 +1135,7 @@ func can_use_attack_mode(equipment_slot: String, context: Dictionary = {}) -> bo
 		return false
 	if not ranger_state.active_weapon_lock_slot.is_empty() and ranger_state.active_weapon_lock_slot != equipment_slot:
 		return false
-	for entry in _get_equipment_effect_entries():
+	for entry in _current_weapon_entries():
 		var effect := entry.get("effect") as EquipmentEffect
 		if effect != null and not effect.can_use_attack_mode(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, equipment_slot, context):
 			return false
@@ -2715,9 +2715,21 @@ func _invoke_status_hook(status: StatusEffect, method_name: String, args: Array)
 	remove_expired_statuses()
 
 
+func _current_weapon_entries() -> Array[Dictionary]:
+	if character_state == null or character_state.weapon_equipment == null:
+		return []
+	return _get_equipment_effect_entries(character_state.weapon_equipment, get_active_weapon_face_index())
+
+
 func _get_equipment_effect_entries(root: EquipmentData = null, face_index: int = -1) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if character_state == null:
+		return result
+	# 仅未指定武器的被动查询展开备战槽。显式武器通知、攻击模式、射程和启动仍取指定对象。
+	if root == null and WarriorTalentRules.dual_passives(self):
+		if character_state.weapon_equipment != null:
+			result.append_array(_get_equipment_effect_entries(character_state.weapon_equipment, get_active_weapon_face_index()))
+		result.append_array(_get_equipment_effect_entries(character_state.reserve_weapon_equipment, character_state.reserve_weapon_face))
 		return result
 	var resolved_root := root if root != null else character_state.weapon_equipment
 	if resolved_root == null:
@@ -3051,7 +3063,7 @@ func reserve_weapon_strike(context: Dictionary, range_type: int) -> void:
 	context["next_strike_damage_bonus"] = pending_next_strike_damage_bonus
 	pending_next_strike_damage_bonus = 0
 	for entry in _get_equipment_effect_entries():
-		if entry.root == context.get("strike_equipment"):
+		if entry.root == context.get("strike_equipment") or WarriorTalentRules.dual_passives(self):
 			entry.effect.reserve_strike(self, entry.root, entry.component, entry.runtime, context)
 
 func notify_equipment_block_spent(context: Dictionary) -> void:

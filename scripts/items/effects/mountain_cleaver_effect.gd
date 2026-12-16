@@ -4,7 +4,7 @@ class_name MountainCleaverEffect
 const STARTUP_USED := "mountain_startup_used"
 
 func get_damage_bonus(owner: BattleUnitState, _root: EquipmentData, component: EquipmentData, _runtime: EquipmentRuntimeState, context: Dictionary = {}) -> int:
-	return 3 if context.get("equipment") == component and WarriorStanceService.has_stance(owner) else 0
+	return 3 if (context.get("equipment") == component or (context.get("equipment") != null and WarriorTalentRules.dual_passives(owner))) and WarriorStanceService.has_stance(owner) else 0
 
 func modify_incoming_damage(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, damage: DamageContext) -> void:
 	if WarriorStanceService.has_stance(owner) and not damage.prevented and damage.amount > 0:

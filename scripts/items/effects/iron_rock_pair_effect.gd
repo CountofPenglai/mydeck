@@ -18,21 +18,23 @@ func on_switched_out(_owner: BattleUnitState, _root: EquipmentData, _component: 
 func reserve_strike(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary) -> void:
 	# 双持只预留一次，主副手读取同一个快照；三连击不能等全部完成才扣次数。
 	var boosted := runtime.get_counter(REMAINING) > 0
-	context["iron_burst_bonus"] = 3 if boosted else 0
+	var bursts: Dictionary = context.get("iron_bursts", {})
+	bursts[runtime.get_instance_id()] = 3 if boosted else 0
+	context["iron_bursts"] = bursts
 	if boosted:
 		runtime.add_counter(REMAINING, -1)
 
 func get_damage_bonus(owner: BattleUnitState, root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> int:
-	if context.get("equipment") != root and context.get("equipment") != root.paired_component:
+	if context.get("equipment") == null or (context.get("equipment") != root and context.get("equipment") != root.paired_component and not WarriorTalentRules.dual_passives(owner)):
 		return 0
-	var bonus := int(context.get("iron_burst_bonus", 3 if runtime.get_counter(REMAINING) > 0 else 0))
+	var bonus := int(context.get("iron_bursts", {}).get(runtime.get_instance_id(), 3 if runtime.get_counter(REMAINING) > 0 else 0))
 	return bonus + (1 if WarriorStanceService.has_stance(owner) else 0)
 
 func modify_attribute(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, attribute: String, current_value: int, _context: Dictionary = {}) -> int:
 	return current_value + (2 if attribute == "agility" and WarriorStanceService.has_stance(owner) else 0)
 
 func on_after_strike(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
-	if int(context.get("iron_burst_bonus", 0)) > 0:
+	if int(context.get("iron_bursts", {}).get(runtime.get_instance_id(), 0)) > 0:
 		runtime.add_counter(COMPLETED, 1, 2)
 
 func get_activated_actions(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> Array[Dictionary]:
