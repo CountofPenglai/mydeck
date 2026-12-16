@@ -180,9 +180,6 @@ func setup(new_scenario: BattleScenario) -> void:
 		if character_template == null:
 			continue
 		character_template.ensure_initialized()
-		if character_template.is_curse_overloaded():
-			_emit_log("%s 的诅咒负荷超出上限，无法参加战斗。" % character_template.get_character_name())
-			continue
 		var character_state := _create_runtime_character_state(character_template)
 		if character_state == null:
 			continue
@@ -1182,28 +1179,8 @@ func finish_core_curse_to_zone(frame: BattleCardFrame) -> void:
 	if index >= 0:
 		frame.user.hand.remove_at(index)
 	frame.user.clear_card_runtime_state(frame.card)
-	var curse_owner := _find_report_interceptor(frame.user, curse)
-	if curse_owner != frame.user and frame.user.character_state != null and curse_owner.character_state != null:
-		frame.user.character_state.curse_instances.erase(curse)
-		curse_owner.character_state.curse_instances.append(curse)
-	curse_owner.add_curse_to_zone(curse, {
-		"controller": self,
-		"reason": "industry_resolved",
-		"source_card": frame.card,
-	})
-	_emit_log("%s 的诅咒“%s”由业转化为报并进入%s的诅咒区。" % [frame.user.get_display_name(), curse.get_display_name(), curse_owner.get_display_name()])
-
-
-func _find_report_interceptor(original_owner: BattleUnitState, incoming: CurseInstance) -> BattleUnitState:
-	for candidate in player_units:
-		if candidate == null or candidate == original_owner or not candidate.is_alive():
-			continue
-		for active_curse in candidate.curse_zone:
-			if not candidate.is_curse_effect_active(active_curse) or active_curse.definition == null or active_curse.definition.effect == null:
-				continue
-			if active_curse.definition.effect.can_intercept_report(candidate, active_curse, original_owner, incoming, {"controller": self}):
-				return candidate
-	return original_owner
+	frame.user.add_curse_to_zone(curse, {"controller": self, "reason": "industry_resolved", "source_card": frame.card})
+	_emit_log("%s 的%s进入诅咒区。本图后续战斗生效，战后危险度 +1。" % [frame.user.get_display_name(), curse.get_display_name()])
 
 
 func _snapshot_card_payment_state(user: BattleUnitState) -> Dictionary:
@@ -3486,32 +3463,6 @@ func gain_life(source: BattleUnitState, target: BattleUnitState, amount: int, la
 	return result
 
 
-func can_resolve_rebirth(unit: BattleUnitState) -> bool:
-	return unit != null and unit.is_alive() and unit.character_state != null \
-		and not CurseCatalog.get_rebirth_candidates(unit.character_state).is_empty()
-
-
-func resolve_rebirth(unit: BattleUnitState) -> CurseInstance:
-	if not can_resolve_rebirth(unit):
-		return null
-	var candidates := CurseCatalog.get_rebirth_candidates(unit.character_state)
-	var definition := candidates[rng.randi_range(0, candidates.size() - 1)]
-	var existing := unit.character_state.get_curse(definition.curse_id)
-	gain_life(unit, unit, 20 if unit.is_warlock_adventurer() else 10, "往生")
-	var acquired := unit.character_state.acquire_curse(definition)
-	if acquired == null:
-		return null
-	if existing == null and definition.industry_card != null:
-		var industry_card := definition.industry_card.duplicate(true) as CardData
-		if industry_card != null:
-			industry_card.bound_curse_instance = acquired
-			unit.draw_pile.append(industry_card)
-			unit.shuffle_draw_pile(rng)
-	_emit_log("%s 通过往生获得了诅咒“%s”。" % [unit.get_display_name(), acquired.get_display_name()])
-	state_changed.emit()
-	return acquired
-
-
 func get_opposing_units(unit: BattleUnitState) -> Array[BattleUnitState]:
 	var result: Array[BattleUnitState] = []
 	if unit == null:
@@ -4158,29 +4109,6 @@ func _commit_battle_result(victory: bool) -> void:
 		return
 	battle_result_committed = true
 	BattleResultResolutionService.begin(self, victory)
-
-
-func _resolve_unrest_transfers() -> void:
-	for unit in player_units:
-		if unit == null or unit.character_state == null:
-			continue
-		for curse in unit.character_state.curse_instances.duplicate():
-			if curse == null or curse.get_curse_id() != "unrest" or curse.state != CurseInstance.State.REPORT:
-				continue
-			if not bool(curse.persistent_data.get("transfer_after_battle", false)):
-				continue
-			curse.persistent_data.erase("transfer_after_battle")
-			var candidates: Array[BattleUnitState] = []
-			for candidate in player_units:
-				if candidate != unit and candidate != null and candidate.is_alive() and candidate.character_state != null and candidate.character_state.get_curse("unrest") == null:
-					candidates.append(candidate)
-			if candidates.is_empty():
-				continue
-			var target := candidates[rng.randi_range(0, candidates.size() - 1)]
-			unit.character_state.curse_instances.erase(curse)
-			curse.deepen()
-			target.character_state.curse_instances.append(curse)
-			_emit_log("%s 的不休之报转移给 %s，并加深1。" % [unit.get_display_name(), target.get_display_name()])
 
 
 func _emit_log(message: String) -> void:

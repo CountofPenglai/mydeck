@@ -404,32 +404,18 @@ func _test_archived_gospel_and_load() -> void:
 		session.free()
 		return
 	var hero := session.current_run.party[0]
-	var base_limit := hero.get_curse_load_limit()
 	if CurseCatalog.load_definitions().has(gospel):
 		_fail("archived gospel is still in the live curse catalog")
-	# 仅在隔离样本中直接装入归档原稿，保留旧效果的序列化验证。
+	# 原稿仅供离线复核，新存档拒绝已下架的定义。
 	if hero.acquire_curse(gospel) != null and session.save_store.save_run(session.current_run) == OK:
-		var restored := session.save_store.load_run()
-		if restored == null or restored.party.is_empty() or restored.party[0].get_curse("gospel") == null:
-			_fail("gospel reward did not survive save round trip")
-		var instance := hero.get_curse("gospel")
-		if instance == null or instance.depth != 1 or instance.state != CurseInstance.State.INDUSTRY:
-			_fail("gospel reward did not create depth-one industry")
-		else:
-			instance.state = CurseInstance.State.REPORT
-			if hero.get_curse_load_limit() != base_limit + 1:
-				_fail("gospel report did not increase curse load limit")
-			instance.state = CurseInstance.State.FRUIT
-			if hero.get_curse_load_limit() != base_limit + 2:
-				_fail("gospel fruit did not increase curse load limit")
-	else:
-		_fail("archived gospel fixture failed to load or save")
+		_fail("archived gospel entered a live save")
 	var controller := _make_controller([&"gray_shield_guard"])
 	if controller != null:
 		var owner: BattleUnitState = controller.player_units[0]
 		owner.ensure_initialized(controller.config, controller.rng)
 		var battle_curse := CurseInstance.new()
 		battle_curse.definition = gospel
+		battle_curse.report_active = true
 		battle_curse.state = CurseInstance.State.REPORT
 		battle_curse.depth = 1
 		owner.curse_zone.append(battle_curse)

@@ -41,25 +41,16 @@ func _ready() -> void:
 	var restored := store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
 	for id in RunRandomStreams.IDS:
 		_check(restored.random_streams.get_stream(id).randi() == original.random_streams.get_stream(id).randi(), "reload resumes " + str(id))
-	# Preparation is a write boundary, but a failed save must not publish its choices.
-	hero.distortion_progress = 100
-	before = store._serialize_run(original)
-	store.reject = true
-	_check(not session._save_only(), "preparation save failure reported")
-	_check(store._serialize_run(original) == before, "failed preparation does not consume map RNG or cache choices")
-	store.reject = false
-	_check(session._save_only(), "preparation save succeeds")
-	before = store._serialize_run(original)
-	var options := session.get_distortion_reward_options(hero.adventure_character_id)
-	_check(not options.is_empty(), "milestone choices prepared before display")
-	for i in range(3):
-		_check(session.get_distortion_reward_options(hero.adventure_character_id) == options, "repeat choices identical")
-	_check(store._serialize_run(original) == before, "getters preserve every stream and cache")
+	# 使用真实可领取的补给事件检查准备阶段写入与回滚。
 	# 使用正式生成的危险事件，保留地图阶段冻结的遭遇快照。
 	var event_room: AdventureRoomState = original.floor_state.rooms.filter(func(r): return r.runtime_data.has("danger_encounter"))[0]
 	event_room.content_id = "hermit_house"
 	original.floor_state.current_room_id = event_room.room_id
 	event_room.completed = false
+	store.reject = true
+	before = store._serialize_run(original)
+	_check(not session._save_only() and store._serialize_run(original) == before, "failed event preparation rolls back choices and RNG")
+	store.reject = false
 	_check(session._save_only(), "event candidates prepared and saved")
 	before = store._serialize_run(original)
 	var choices := session._get_locked_event_consumables(event_room, "take_supply")
@@ -70,66 +61,39 @@ func _ready() -> void:
 	restored = store._deserialize_run(JSON.parse_string(JSON.stringify(before)))
 	_check(restored.floor_state.get_current_room().runtime_data.event_consumables_take_supply == choices, "event candidates survive reload")
 	session.free()
-	_check_camp_milestone_atomicity(false)
-	_check_camp_milestone_atomicity(true)
+	_check_curse_atomicity()
 	print("RUN_RANDOM_TRANSACTION: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)
 
-func _check_camp_milestone_atomicity(transfer: bool) -> void:
-	var label := "transfer" if transfer else "seal"
+func _check_curse_atomicity() -> void:
 	var session := AdventureSessionService.new()
-	var store := MemoryStore.new("rng_camp_diagnostic")
+	var store := MemoryStore.new("rng_curse_diagnostic")
 	session.save_store = store
 	session.current_run = AdventureRunLifecycle.build_run(7441, AdventureDefinition.new())
 	var run := session.current_run
-	run.adventure_flags["interfloor_camp"] = true
-	run.camp_points = 5
-	run.ritual_points = 5
 	var hero := run.party[0]
-	var receiver := run.party[1]
-	for character in [hero, receiver]:
-		character.curse_instances.clear()
-		character.sealed_curse_id = ""
-		character.claimed_distortion_milestones.clear()
-		character.distortion_progress = 0
-	hero.distortion_progress = 2
-	var curse := CurseInstance.new()
-	curse.definition = load("res://resources/curses/counterfeit.tres")
-	curse.state = CurseInstance.State.REPORT
-	curse.depth = 1
-	hero.curse_instances.append(curse)
-	var operation := session.transfer_curse_at_camp.bind(hero.adventure_character_id, "counterfeit", receiver.adventure_character_id) if transfer else session.seal_curse_at_camp.bind(hero.adventure_character_id, "counterfeit")
+	run.floor_state.danger = 5
+	hero.acquire_curse(CurseCatalog.find("blood"))
+	hero.acquire_curse(CurseCatalog.find("blood"))
 	var before := store._serialize_run(run)
-	_check(not hero.has_pending_distortion_reward(), label + " fixture has not reached raised threshold")
-	_check(not bool(operation.call()), label + " reports failed save")
-	_check(store._serialize_run(run) == before, label + " failed save preserves both heroes, costs, caches and RNG")
-	# 从同一输入一次成功，和失败后重试必须得到完全相同的结果。
-	var twin := AdventureSessionService.new()
-	var twin_store := MemoryStore.new("rng_camp_twin_diagnostic")
-	twin_store.reject = false
-	twin.save_store = twin_store
-	twin.current_run = twin_store._deserialize_run(before)
-	var twin_ok := twin.transfer_curse_at_camp(hero.adventure_character_id, "counterfeit", receiver.adventure_character_id) if transfer else twin.seal_curse_at_camp(hero.adventure_character_id, "counterfeit")
-	_check(twin_ok, label + " clean attempt succeeds")
+	var result := BattleResult.new()
+	result.victory = true
+	var snapshot := hero.duplicate(true) as CharacterState
+	snapshot.curse_instances[1].transform_to_report()
+	result.hero_states.append(snapshot)
+	var operation := func(): return AdventureBattlePartyCommit.apply(session.current_run, result)
+	_check(not AdventureRunCommand.execute(session, operation), "failed write")
+	_check(store._serialize_run(run) == before, "rollback includes danger, reports and random cursor")
 	store.reject = false
-	_check(bool(operation.call()), label + " retry succeeds")
-	_check(store._serialize_run(run) == twin_store._serialize_run(twin.current_run), label + " retry matches clean attempt including RNG and choices")
-	_check(run.party[0] == hero and run.party[1] == receiver, label + " keeps live hero references")
-	_check(hero.has_pending_distortion_reward(), label + " unlocks milestone")
-	_check(run.camp_points == (4 if transfer else 3) and run.ritual_points == (4 if transfer else 3), label + " charges exactly once")
-	if transfer:
-		_check(hero.get_curse("counterfeit") == null and receiver.get_curse("counterfeit") != null, "transfer publishes both owners")
-	else:
-		_check(hero.get_curse("counterfeit").sealed, "seal publishes curse state")
-	var options := session.get_distortion_reward_options(hero.adventure_character_id)
-	_check(options.size() == 3, label + " prepares all random milestone options")
+	_check(AdventureRunCommand.execute(session, operation), "retry succeeds")
+	_check(hero.curse_progress == 1 and run.floor_state.danger == 6 and run.floor_state.curse_countdowns == PackedInt32Array([2]), "one progress and one threshold")
+	_check(hero.curse_instances[1].report_active and hero.create_industry_cards().size() == 1, "same-name copy remains")
 	before = store._serialize_run(run)
-	_check(not bool(operation.call()) and store._serialize_run(run) == before, label + " repeated invalid action does not charge or draw")
-	twin.current_run = twin_store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
-	_check(twin.get_distortion_reward_options(hero.adventure_character_id) == options, label + " saved options survive reload")
-	_check(store._serialize_run(run) == before, label + " query does not consume RNG")
-	twin.free()
+	_check(AdventureRunCommand.execute(session, operation) and store._serialize_run(run) == before, "duplicate commit adds nothing")
+	var twin := store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
+	_check(twin != null and twin.party[0].curse_instances[1].instance_id == hero.curse_instances[1].instance_id and twin.party[0].get_active_curses().size() == 1, "active copy survives reload")
 	session.free()
+
 
 func _check(ok: bool, message: String) -> void:
 	if not ok:

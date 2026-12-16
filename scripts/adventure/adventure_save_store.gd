@@ -339,11 +339,10 @@ func _serialize_character(hero: CharacterState) -> Dictionary:
 	for curse in hero.curse_instances:
 		if curse != null and curse.definition != null:
 			curse_data.append({
-				"definition": curse.definition.resource_path,
+				"id": curse.instance_id,
+				"curse_id": curse.get_curse_id(),
 				"state": curse.state,
-				"depth": curse.depth,
-				"maturity": curse.maturity,
-				"sealed": curse.sealed,
+				"report_active": curse.report_active,
 				"persistent_data": curse.persistent_data.duplicate(true),
 			})
 	var pool_values := {}
@@ -373,16 +372,11 @@ func _serialize_character(hero: CharacterState) -> Dictionary:
 		"ranger_elements": hero.ranger_element_inventory.duplicate(true),
 		"extra_ap_bonus": hero.extra_ap_bonus,
 		"curses": curse_data,
-		"base_curse_load_limit": hero.base_curse_load_limit,
-		"curse_load_limit_bonus": hero.curse_load_limit_bonus,
-		"sealed_curse_id": hero.sealed_curse_id,
-		"distortion_progress": hero.distortion_progress,
-		"selected_distortion_fields": Array(hero.selected_distortion_fields),
-		"claimed_distortion_milestones": Array(hero.claimed_distortion_milestones),
-		"distortion_grace_count": hero.distortion_grace_count,
 		"strength_bonus": hero.strength_bonus,
 		"agility_bonus": hero.agility_bonus,
 		"intelligence_bonus": hero.intelligence_bonus,
+		"curse_progress": hero.curse_progress,
+		"blessing_progress": hero.blessing_progress,
 		"persistent_max_health_modifier": hero.persistent_max_health_modifier,
 		"adventure_damage_bonus": hero.adventure_damage_bonus,
 	}
@@ -454,29 +448,20 @@ func _deserialize_character(data: Dictionary) -> CharacterState:
 	for curse_data in data.get("curses", []):
 		if not (curse_data is Dictionary):
 			continue
-		var definition := load(str(curse_data.get("definition", ""))) as CurseDefinition
-		if definition == null:
-			continue
 		var curse := CurseInstance.new()
-		curse.definition = definition
-		curse.state = int(curse_data.get("state", CurseInstance.State.INDUSTRY))
-		curse.depth = int(curse_data.get("depth", 1))
-		curse.maturity = int(curse_data.get("maturity", 0))
-		curse.sealed = bool(curse_data.get("sealed", false))
+		curse.definition = CurseCatalog.find(curse_data.curse_id)
+		curse.instance_id = curse_data.id
+		curse.state = int(curse_data.state)
+		curse.report_active = curse_data.report_active
 		curse.persistent_data = (curse_data.get("persistent_data", {}) as Dictionary).duplicate(true)
 		hero.curse_instances.append(curse)
 	hero.ranger_element_inventory = _integer_key_dictionary(data.get("ranger_elements", {}) as Dictionary)
 	hero.extra_ap_bonus = int(data.get("extra_ap_bonus", 0))
-	hero.base_curse_load_limit = int(data.get("base_curse_load_limit", 3))
-	hero.curse_load_limit_bonus = int(data.get("curse_load_limit_bonus", 0))
-	hero.sealed_curse_id = str(data.get("sealed_curse_id", ""))
-	hero.distortion_progress = int(data.get("distortion_progress", 0))
-	hero.selected_distortion_fields = PackedStringArray(data.get("selected_distortion_fields", []))
-	hero.claimed_distortion_milestones = PackedInt32Array(data.get("claimed_distortion_milestones", []))
-	hero.distortion_grace_count = int(data.get("distortion_grace_count", 0))
 	hero.strength_bonus = int(data.get("strength_bonus", hero.strength_bonus))
 	hero.agility_bonus = int(data.get("agility_bonus", hero.agility_bonus))
 	hero.intelligence_bonus = int(data.get("intelligence_bonus", hero.intelligence_bonus))
+	hero.curse_progress = int(data.curse_progress)
+	hero.blessing_progress = int(data.blessing_progress)
 	hero.persistent_max_health_modifier = int(data.get("persistent_max_health_modifier", 0))
 	hero.adventure_damage_bonus = int(data.get("adventure_damage_bonus", 0))
 	hero.ensure_initialized()

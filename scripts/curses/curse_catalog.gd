@@ -6,12 +6,17 @@ const ORDINARY_PATHS := [
 	"res://resources/curses/cripple.tres",
 	"res://resources/curses/possession.tres",
 	"res://resources/curses/unrest.tres",
+	"res://resources/curses/drowning.tres",
+	"res://resources/curses/isolation.tres",
+	"res://resources/curses/scale.tres",
+	"res://resources/curses/martyrdom.tres",
+	"res://resources/curses/alms.tres",
+	"res://resources/curses/ascension.tres",
+	"res://resources/curses/judgment.tres",
 ]
 const BOSS_PATHS := [
 	"res://resources/curses/universal_love.tres",
 	"res://resources/curses/gluttony.tres",
-	"res://resources/curses/offspring.tres",
-	"res://resources/curses/preservation.tres",
 ]
 
 
@@ -27,12 +32,8 @@ static func load_definitions(include_boss: bool = true) -> Array[CurseDefinition
 	return result
 
 
-static func get_rebirth_candidates(character: CharacterState) -> Array[CurseDefinition]:
-	var result: Array[CurseDefinition] = []
-	if character == null:
-		return result
-	for definition in load_definitions(false):
-		var existing := character.get_curse(definition.curse_id)
-		if existing == null or existing.depth < 3:
-			result.append(definition)
-	return result
+static func find(id: String) -> CurseDefinition:
+	var path := "res://resources/curses/%s.tres" % id
+	if path not in ORDINARY_PATHS and path not in BOSS_PATHS:
+		return null
+	return load(path) as CurseDefinition

@@ -11,7 +11,7 @@ const EVENT_DEFINITIONS := {
 	"fallen_altar": {
 		"title": "堕落圣坛", "risk": "高", "reward": "全队治疗",
 		"summary": "圣坛回应每个人不同的渴望。每名冒险者都可以独立决定献上多少未来。",
-		"rules": "为每名冒险者选择 x=0 至 3：恢复 10x 生命，并获得 x 个随机普通业。确认前显示最终负荷。",
+		"rules": "为每名冒险者选择 x=0 至 3：恢复 10x 生命，并获得 x 个随机普通业。",
 		"options": [{"id": "altar_resolve", "label": "分配献祭", "preview": "一次确认全队选择；选择 0 的角色不受影响。"}, {"id": "leave", "label": "拒绝献祭", "preview": "保留事件，之后可以回访。"}],
 	},
 	"adventurer_remains": {
@@ -22,9 +22,9 @@ const EVENT_DEFINITIONS := {
 	},
 	"the_fall": {
 		"title": "堕落", "risk": "两个普通业", "reward": "职业史诗牌",
-		"summary": "某种力量愿意把答案交给负荷最沉重的人，但索取的代价也会落在同一人身上。",
-		"rules": "从当前未封印负荷最高的角色中选择 1 人；其获得 1 张本职业史诗牌和 2 个随机普通业。",
-		"options": [{"id": "accept_fall", "label": "接受堕落", "preview": "选择合法承受者，并预览结算后的负荷。"}, {"id": "leave", "label": "拒绝力量", "preview": "保留事件，之后可以回访。"}],
+		"summary": "某种力量愿意把答案交给诅咒区牌数最多的人，但索取的代价也会落在同一人身上。",
+		"rules": "从当前诅咒区牌数最多的角色中选择 1 人；其获得 1 张本职业史诗牌和 2 个随机普通业。",
+		"options": [{"id": "accept_fall", "label": "接受堕落", "preview": "选择合法承受者。"}, {"id": "leave", "label": "拒绝力量", "preview": "保留事件，之后可以回访。"}],
 	},
 	"cursed_wanderer": {
 		"title": "受咒游荡者", "risk": "可选", "reward": "仪式点、消耗品或随机收益",
@@ -62,15 +62,15 @@ const EVENT_DEFINITIONS := {
 		"options": [{"id": "alchemy_roll", "label": "支付并投掷", "preview": "当前费用会显示在按钮上；结果由事件随机流锁定。"}, {"id": "leave", "label": "停止实验", "preview": "保留当前价格和参与次数，可以回访。"}],
 	},
 	"nature_blessing": {
-		"title": "大自然的恩惠", "risk": "超负荷者失血", "reward": "恢复与诅咒处理",
-		"summary": "生长并不区分治愈与剥落。枝叶会抚平尚有余地的人，也会撕开负荷已满的伤口。",
-		"rules": "负荷达到上限者失去 10% 最大生命，并选择移除 1 个业或令 1 个报成熟 +1；其他角色恢复 10%。",
-		"options": [{"id": "nature_resolve", "label": "接受恩惠", "preview": "为每名超负荷角色选择可用的诅咒处理方式后统一结算。"}],
+		"title": "大自然的恩惠", "risk": "无", "reward": "全队恢复",
+		"summary": "一株老树在风中垂下枝条。柔软的嫩叶拂过每个人的伤口，血迹逐渐淡去。",
+		"rules": "接受恩惠后，每名队员恢复自身生命上限的 10%，不超过生命上限。",
+		"options": [{"id": "nature_resolve", "label": "接受恩惠", "preview": "全队恢复 10% 生命。"}],
 	},
 	"trapped_arcanist": {
-		"title": "受困的奥术师", "risk": "专属战斗", "reward": "负荷上限 +2 或奥能坠饰",
+		"title": "受困的奥术师", "risk": "专属战斗", "reward": "奥能坠饰",
 		"summary": "奥术师被困在失控的法阵中央。救援成功后，他会用知识或饰品偿还人情。",
-		"rules": "胜利后选择：指定 1 名角色本次冒险负荷上限 +2；或获得智力 +2 的奥能坠饰。",
+		"rules": "胜利后选择一名队员接收奥能坠饰。装备后，该队员的智力提高 2 点。",
 		"options": [{"id": "event_battle", "label": "援助奥术师", "preview": "立即进入专属战斗；胜利后继续选择回报。"}, {"id": "leave", "label": "稍后再来", "preview": "保留事件，之后可以回访。"}],
 	},
 	"master_forging": {

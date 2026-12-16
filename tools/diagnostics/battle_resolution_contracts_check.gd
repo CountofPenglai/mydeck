@@ -57,6 +57,11 @@ class PriorityWitness extends CurseEffect:
 	func on_action_category_used(_owner: BattleUnitState, _curse: CurseInstance, _category: int, _context: Dictionary = {}) -> void:
 		values.append(read_value.call())
 
+# 独立的历史时序样例仍可覆盖正负分支，不通过冒险目录发放旧牌。
+class PriorityFixture extends CurseInstance:
+	func is_active_in_curse_zone() -> bool:
+		return true
+
 class ActionBenefit extends CurseEffect:
 	func on_action_phase_started(owner: BattleUnitState, _curse: CurseInstance, _context: Dictionary = {}) -> void:
 		owner.current_ap += 1
@@ -261,8 +266,15 @@ func _test_stateful_curse_priorities() -> void:
 
 
 func _add_curse(unit: BattleUnitState, id: String, state: int) -> CurseInstance:
-	var curse := CurseInstance.new()
-	curse.definition = load("res://resources/curses/%s.tres" % id)
+	var curse := PriorityFixture.new()
+	var original := load("res://resources/curses/%s.tres" % id) as CurseDefinition
+	curse.definition = original.duplicate(true)
+	if id in ["possession", "unrest"]:
+		var effect := CoreCurseEffect.new()
+		effect.curse_id = id
+		if id == "possession":
+			effect.trigger_priorities = {"on_action_phase_started": BattleEffectPriority.PENALTY}
+		curse.definition.effect = effect
 	curse.state = state
 	curse.depth = 1
 	unit.curse_zone.append(curse)
@@ -276,6 +288,7 @@ func _add_test_curse(unit: BattleUnitState, effect: CurseEffect, label: String) 
 	var curse := CurseInstance.new()
 	curse.definition = definition
 	curse.state = CurseInstance.State.REPORT
+	curse.report_active = true
 	unit.curse_zone.append(curse)
 
 func _check(ok: bool, message: String) -> void:

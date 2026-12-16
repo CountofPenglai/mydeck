@@ -58,9 +58,7 @@ func pay_play_cost(context: Dictionary = {}) -> bool:
 		"unrest":
 			user.set_current_health(1)
 		"counterfeit", "preservation":
-			var selected := context.get("selected_curse") as CurseInstance
-			if selected == null or not selected.deepen():
-				return false
+			return false
 	return true
 
 

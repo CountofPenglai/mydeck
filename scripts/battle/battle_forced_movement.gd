@@ -10,6 +10,7 @@ static func start(c: BattleController, unit: BattleUnitState, reference: Vector2
 	var direction := direction_to(unit.cell, reference, away)
 	if direction == Vector2i.ZERO:
 		return 0
+	steps += BattleReportRules.count(unit, "ascension")
 	var state := {"unit": unit, "source": source, "direction": direction, "remaining": steps, "moved": 0, "start": unit.cell, "bonus": collision_bonus}
 	var run := func(): _step(c, state)
 	if c.resolution_runner.action_active:
@@ -35,7 +36,7 @@ static func next_cell(cell: Vector2i, direction: Vector2i) -> Vector2i:
 static func projected_pull(c: BattleController, target: BattleUnitState, origin: Vector2i, steps: int, source: BattleUnitState = null) -> Vector2i:
 	var cell := target.cell
 	var direction := direction_to(cell, origin, false)
-	for i in steps:
+	for i in steps + BattleReportRules.count(target, "ascension"):
 		var next := next_cell(cell, direction)
 		if next == origin or not c.map_data.is_valid_cell(next):
 			break

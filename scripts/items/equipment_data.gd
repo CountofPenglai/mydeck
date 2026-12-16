@@ -37,7 +37,6 @@ enum PairedAttackMode {
 @export_enum("力量", "敏捷", "智力") var damage_type: int = CardEnums.DamageType.STRENGTH
 @export var damage_bonus: int = 0
 @export var damage_reduction: int = 0
-@export var curse_load_limit_bonus: int = 0
 
 @export_group("Presentation")
 @export_enum("自动:-1", "斩击:0", "打击:1", "突刺:2") var strike_motion: int = -1

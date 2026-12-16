@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CurseDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/curses/curse_definition.gd" id="1_definition"]
+[ext_resource type="Resource" path="res://resources/cards/curse_industry_judgment.tres" id="2_card"]
+[ext_resource type="Script" path="res://scripts/curses/ordinary_report_effect.gd" id="3_effect"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3_effect")
+curse_id = "judgment"
+
+[resource]
+script = ExtResource("1_definition")
+curse_id = "judgment"
+display_name = "裁决"
+industry_description = "失去3点生命，施展【圣剑奇迹】。"
+report_description = "你的每个回合中，首次武器打击获得 +3 伤害加值。若该次打击击杀目标，获得 1 AP，否则失去 2 点生命。"
+industry_card = ExtResource("2_card")
+effect = SubResource("Effect")

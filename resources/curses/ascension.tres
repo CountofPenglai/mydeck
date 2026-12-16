@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CurseDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/curses/curse_definition.gd" id="1_definition"]
+[ext_resource type="Resource" path="res://resources/cards/curse_industry_ascension.tres" id="2_card"]
+[ext_resource type="Script" path="res://scripts/curses/ordinary_report_effect.gd" id="3_effect"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3_effect")
+curse_id = "ascension"
+
+[resource]
+script = ExtResource("1_definition")
+curse_id = "ascension"
+display_name = "升天"
+industry_description = "失去3点生命，施展【圣翼奇迹】。"
+report_description = "你的移动距离 +1。你受到的【击退】和【牵引】距离 +1。"
+industry_card = ExtResource("2_card")
+effect = SubResource("Effect")

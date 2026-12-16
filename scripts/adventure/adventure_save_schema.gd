@@ -4,7 +4,7 @@ class_name AdventureSaveSchema
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
 # 旧快照已固化撤下的遭遇、敌人牌组和商品，不能在加载时重新抽选。
-const VERSION := 14
+const VERSION := 15
 
 enum LoadStatus {
 	NONE,

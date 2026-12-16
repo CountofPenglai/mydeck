@@ -53,7 +53,14 @@ func bind_hero(hero: CharacterState) -> void:
 	_stacks.clear()
 	card_list.clear()
 	var count := 0
-	for card_stack in hero.deck:
+	# 只在查看时组装牌库投影，业不能通过普通删牌或改牌服务操作。
+	var displayed := hero.deck.duplicate()
+	for card in hero.create_industry_cards():
+		var entry := CardStack.new()
+		entry.card_data = card
+		entry.stack_id = card.bound_curse_instance.instance_id
+		displayed.append(entry)
+	for card_stack in displayed:
 		if card_stack == null or card_stack.card_data == null or card_stack.count <= 0:
 			continue
 		_stacks.append(card_stack)

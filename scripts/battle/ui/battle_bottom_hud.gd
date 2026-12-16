@@ -118,7 +118,9 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 	equipment_label.text = _build_equipment_summary(unit)
 	equipment_button.tooltip_text = equipment_label.text
 	enchant_label.text = _build_zone_summary(unit.enchant_zone)
-	curse_label.text = "%s\n咒波 %d" % [_build_zone_summary(unit.curse_zone), unit.curse_wave]
+	curse_label.text = _build_zone_summary(unit.curse_zone)
+	if unit.is_warlock_adventurer():
+		curse_label.text += "\n咒波 %d" % unit.curse_wave
 	_set_interactive(interactive)
 	deck_button.call("set_pile", "牌库", unit.draw_pile.size(), ALLY_ACCENT)
 	discard_button.call("set_pile", "弃牌", unit.discard_pile.size(), EQUIPMENT_ACCENT)

@@ -43,6 +43,8 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	profile_context["equipment_slot"] = equipment_slot
 	profile_context["strike"] = true
 	profile_context.merge(_strike_identity(attacker, equipment_slot))
+	var judgment := BattleReportRules.claim_judgment(controller, attacker)
+	damage_modifier += judgment * 3
 	attacker.reserve_weapon_strike(profile_context, component.range_type)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
 	profile_context = attacker.notify_before_strike(profile_context)
@@ -133,6 +135,7 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	controller.resolution_runner.invoke_trigger(Callable(controller.druid_battle_rules, "notify_strike_finished"), [attacker, target, trigger_context])
 	controller.enqueue_trigger(Callable(controller, "_emit_basic_attack_trigger"), [trigger_context], 0, "普通攻击触发", trigger_context)
 	controller.resolution_runner.end_trigger_event()
+	BattleReportRules.finish_judgment(controller, attacker, target, profile_context.strike_id, judgment)
 	return actual_damage
 
 

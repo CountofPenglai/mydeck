@@ -2072,10 +2072,9 @@ func _refresh_curse_popup(force: bool = false) -> void:
 		if display_curses.is_empty() and unit.curse_wave <= 0 and distortion_fields.is_empty():
 			continue
 		var heading := Label.new()
-		var load_text := ""
-		if unit.character_state != null:
-			load_text = " · 负荷 %d/%d" % [unit.character_state.get_curse_load(), unit.character_state.get_curse_load_limit()]
-		heading.text = "%s%s · 咒波 %d" % [unit.get_display_name(), load_text, unit.curse_wave]
+		heading.text = "%s · 诅咒区 %d" % [unit.get_display_name(), display_curses.size()]
+		if unit.is_warlock_adventurer():
+			heading.text += " · 咒波 %d" % unit.curse_wave
 		heading.add_theme_font_size_override("font_size", 17)
 		_curse_list.add_child(heading)
 		if display_curses.is_empty():

@@ -389,7 +389,6 @@ func _build_current_room_actions(room: AdventureRoomState) -> void:
 				_camp_activity_description("druid_infusion")
 			)
 			_add_action("兑换扎营物资", _exchange_supply, run_state.camp_supplies <= 0)
-			_build_ritual_actions()
 		AdventureEnums.RoomType.SHOP:
 			_build_shop_actions()
 		AdventureEnums.RoomType.EVENT:
@@ -423,22 +422,6 @@ func _build_shop_actions() -> void:
 	_add_action("删牌服务  %d 金" % removal_price, _show_card_removal, bool(room.runtime_data.get("card_removal_used", false)))
 
 
-func _build_ritual_actions() -> void:
-	for hero in run_state.party:
-		if hero == null:
-			continue
-		if not hero.sealed_curse_id.is_empty():
-			_add_action("解除 %s 的封印 (1扎营)" % hero.get_character_name(), _ritual_unseal.bind(hero.adventure_character_id))
-		for curse in hero.curse_instances:
-			if curse == null or curse.state == CurseInstance.State.INDUSTRY:
-				continue
-			if hero.sealed_curse_id.is_empty():
-				_add_action("封印：%s / %s (2+2)" % [hero.get_character_name(), curse.get_display_name()], _ritual_seal.bind(hero.adventure_character_id, curse.get_curse_id()))
-			var target_id := _first_transfer_target(hero, curse)
-			if not target_id.is_empty():
-				_add_action("转移：%s / %s (1+1)" % [hero.get_character_name(), curse.get_display_name()], _ritual_transfer.bind(hero.adventure_character_id, curse.get_curse_id(), target_id))
-
-
 func _refresh_party() -> void:
 	_clear_children(party_list)
 	for hero in run_state.party:
@@ -459,9 +442,8 @@ func _refresh_party() -> void:
 		name_label.add_theme_font_size_override("font_size", 16)
 		stack.add_child(name_label)
 		var state_label := Label.new()
-		state_label.text = "生命 %d/%d   负荷 %d/%d%s" % [
-			hero.current_health, hero.get_max_health(), hero.get_curse_load(), hero.get_curse_load_limit(),
-			"   无法参战" if hero.is_curse_overloaded() or hero.current_health <= 0 else "",
+		state_label.text = "生命 %d/%d   诅咒 %d   祝福 %d" % [
+			hero.current_health, hero.get_max_health(), hero.curse_progress, hero.blessing_progress,
 		]
 		stack.add_child(state_label)
 		var equipment_row := HBoxContainer.new()
@@ -480,23 +462,10 @@ func _refresh_party() -> void:
 		deck_button.pressed.connect(_show_deck.bind(hero.adventure_character_id))
 		equipment_row.add_child(deck_button)
 		var curse_button := Button.new()
-		var has_reward := hero.has_pending_distortion_reward()
-		curse_button.text = "诅咒与畸变%s" % (" · 奖励待选" if has_reward else "")
-		curse_button.tooltip_text = "查看诅咒区、封印状态与永久畸变"
+		curse_button.text = "诅咒区"
+		curse_button.tooltip_text = "查看牌库中的业与诅咒区中的报"
 		curse_button.custom_minimum_size = Vector2(0.0, 28.0)
 		curse_button.pressed.connect(_show_curse_zone.bind(hero.adventure_character_id))
-		if has_reward:
-			curse_button.add_theme_color_override("font_color", Color("#ffe09a"))
-			curse_button.add_theme_color_override("font_hover_color", Color("#fff1c2"))
-			var highlight := StyleBoxFlat.new()
-			highlight.bg_color = Color("#493a20")
-			highlight.border_color = Color("#d9a441")
-			highlight.set_border_width_all(2)
-			highlight.corner_radius_top_left = 4
-			highlight.corner_radius_top_right = 4
-			highlight.corner_radius_bottom_left = 4
-			highlight.corner_radius_bottom_right = 4
-			curse_button.add_theme_stylebox_override("normal", highlight)
 		stack.add_child(curse_button)
 		party_list.add_child(panel)
 
@@ -512,113 +481,26 @@ func _refresh_curse_zone_modal() -> void:
 		_hide_modal()
 		return
 	_open_modal()
-	modal_title.text = "%s · 诅咒与畸变" % hero.get_character_name()
+	modal_title.text = "%s · 诅咒区" % hero.get_character_name()
 	_clear_children(modal_body)
 	_add_curse_hero_selector()
-
 	var overview := Label.new()
-	overview.text = "负荷 %d/%d   畸变进度 %d   恩典 %d 次" % [
-		hero.get_curse_load(),
-		hero.get_curse_load_limit(),
-		hero.distortion_progress,
-		hero.distortion_grace_count,
-	]
-	overview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	overview.add_theme_font_size_override("font_size", 18)
-	if hero.is_curse_overloaded():
-		overview.add_theme_color_override("font_color", Color("#e47b6c"))
+	overview.text = "诅咒进度 %d　祝福进度 %d　已生效的报 %d" % [
+		hero.curse_progress, hero.blessing_progress, hero.get_active_curses().size()]
 	modal_body.add_child(overview)
-
-	var track := Label.new()
-	var track_parts: PackedStringArray = []
-	var pending_index := hero.get_pending_distortion_milestone()
-	var next_index := hero.get_next_unclaimed_distortion_milestone()
-	for milestone_index in range(DistortionCatalog.MILESTONES.size()):
-		var base_threshold: int = DistortionCatalog.MILESTONES[milestone_index]
-		if hero.claimed_distortion_milestones.has(milestone_index):
-			track_parts.append("%d 已领取" % base_threshold)
-		elif milestone_index == pending_index:
-			track_parts.append("%d 待选择" % hero.get_effective_distortion_threshold(milestone_index))
-		elif milestone_index == next_index:
-			track_parts.append("%d 进行中" % hero.get_effective_distortion_threshold(milestone_index))
-		else:
-			track_parts.append("%d 未解锁" % base_threshold)
-	track.text = "里程碑  " + "  |  ".join(track_parts)
-	track.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	track.add_theme_color_override(
-		"font_color",
-		Color("#ffe09a") if pending_index >= 0 else Color("#c9c1ad"),
-	)
-	modal_body.add_child(track)
-	modal_body.add_child(HSeparator.new())
-
-	var curse_heading := Label.new()
-	curse_heading.text = "诅咒区"
-	curse_heading.add_theme_font_size_override("font_size", 19)
-	modal_body.add_child(curse_heading)
+	var rules := Label.new()
+	rules.text = "打出业后，危险度 +1。报留在诅咒区，只在本图的后续战斗生效。"
+	modal_body.add_child(rules)
 	if hero.curse_instances.is_empty():
-		var empty_curses := Label.new()
-		empty_curses.text = "当前没有永久诅咒。"
-		empty_curses.add_theme_color_override("font_color", Color("#aaa69b"))
-		modal_body.add_child(empty_curses)
-	else:
-		for curse in hero.curse_instances:
-			if curse == null or curse.definition == null:
-				continue
-			var curse_label := Label.new()
-			curse_label.text = RulesTextFormatter.format_curse(curse)
-			curse_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			curse_label.add_theme_color_override(
-				"font_color",
-				Color("#8e8a81") if curse.sealed else Color("#ded7c5"),
-			)
-			modal_body.add_child(curse_label)
-
-	modal_body.add_child(HSeparator.new())
-	var field_heading := Label.new()
-	field_heading.text = "永久畸变"
-	field_heading.add_theme_font_size_override("font_size", 19)
-	modal_body.add_child(field_heading)
-	if hero.selected_distortion_fields.is_empty():
-		var empty_fields := Label.new()
-		empty_fields.text = "尚未选择永久畸变。"
-		empty_fields.add_theme_color_override("font_color", Color("#aaa69b"))
-		modal_body.add_child(empty_fields)
-	else:
-		for field_id in hero.selected_distortion_fields:
-			var field_label := Label.new()
-			field_label.text = "%s\n%s" % [
-				DistortionCatalog.get_display_name(field_id),
-				DistortionCatalog.get_description(field_id),
-			]
-			field_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			modal_body.add_child(field_label)
-
-	if pending_index >= 0:
-		modal_body.add_child(HSeparator.new())
-		var reward_heading := Label.new()
-		reward_heading.text = "畸变奖励待选择"
-		reward_heading.add_theme_font_size_override("font_size", 20)
-		reward_heading.add_theme_color_override("font_color", Color("#ffe09a"))
-		modal_body.add_child(reward_heading)
-		var reward_hint := Label.new()
-		reward_hint.text = "选择一项永久畸变；也可以放弃三项并获得恩典。领取不会关闭或替代战斗后的选牌奖励。"
-		reward_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		modal_body.add_child(reward_hint)
-		var reward_state := session.get_distortion_reward_state(hero.adventure_character_id)
-		for option_value in reward_state.get("options", []):
-			if not (option_value is Dictionary):
-				continue
-			var option := option_value as Dictionary
-			_add_distortion_reward_button(hero, option)
-		var grace := reward_state.get("grace", {}) as Dictionary
-		if not grace.is_empty():
-			_add_distortion_reward_button(hero, grace)
-
-	var close_button := Button.new()
-	close_button.text = "关闭"
-	close_button.pressed.connect(_hide_modal)
-	modal_body.add_child(close_button)
+		var empty := Label.new()
+		empty.text = "尚未获得诅咒。"
+		modal_body.add_child(empty)
+	for curse in hero.curse_instances:
+		var detail := Label.new()
+		detail.text = curse.get_summary() + "\n" + curse.definition.get_description_for_state(curse.state)
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		modal_body.add_child(detail)
 
 
 func _add_curse_hero_selector() -> void:
@@ -628,38 +510,12 @@ func _add_curse_hero_selector() -> void:
 		if hero == null:
 			continue
 		var button := Button.new()
-		button.text = "%s%s" % [
-			hero.get_character_name(),
-			" · 待选" if hero.has_pending_distortion_reward() else "",
-		]
+		button.text = hero.get_character_name()
 		button.disabled = hero.adventure_character_id == curse_hero_id
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_show_curse_zone.bind(hero.adventure_character_id))
-		if hero.has_pending_distortion_reward():
-			button.add_theme_color_override("font_color", Color("#ffe09a"))
 		row.add_child(button)
 	modal_body.add_child(row)
-
-
-func _add_distortion_reward_button(hero: CharacterState, reward: Dictionary) -> void:
-	var reward_id := str(reward.get("id", ""))
-	if reward_id.is_empty():
-		return
-	var button := Button.new()
-	button.text = "%s\n%s" % [
-		str(reward.get("name", reward_id)),
-		str(reward.get("description", "")),
-	]
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button.custom_minimum_size = Vector2(0.0, 62.0)
-	button.pressed.connect(_choose_distortion_reward.bind(hero.adventure_character_id, reward_id))
-	modal_body.add_child(button)
-
-
-func _choose_distortion_reward(hero_id: String, reward_id: String) -> void:
-	if not session.choose_distortion_reward(hero_id, reward_id):
-		_show_status("畸变奖励已失效或不在本次候选中。")
-	_refresh_curse_zone_modal()
 
 
 func _show_deck(hero_id: String) -> void:
@@ -1293,18 +1149,6 @@ func _apply_infusion(druid_id: String, target_id: String, stack_id: String, elem
 	_refresh()
 
 
-func _ritual_seal(hero_id: String, curse_id: String) -> void:
-	session.seal_curse_at_camp(hero_id, curse_id)
-
-
-func _ritual_unseal(hero_id: String) -> void:
-	session.unseal_curse_at_camp(hero_id)
-
-
-func _ritual_transfer(source_id: String, curse_id: String, target_id: String) -> void:
-	session.transfer_curse_at_camp(source_id, curse_id, target_id)
-
-
 func _begin_event_option(option_id: String) -> void:
 	if option_id == "leave":
 		_resolve_event_selection(option_id, {})
@@ -1350,12 +1194,9 @@ func _show_event_hero_choice(option_id: String, selection: Dictionary) -> void:
 			continue
 		var entry := hero_data as Dictionary
 		var button := Button.new()
-		button.text = "%s · 生命 %d/%d · 负荷 %d/%d" % [str(entry.get("name", "角色")), int(entry.get("health", 0)), int(entry.get("max_health", 0)), int(entry.get("load", 0)), int(entry.get("load_limit", 0))]
+		button.text = "%s · 生命 %d/%d · 诅咒区 %d" % [str(entry.get("name", "角色")), int(entry.get("health", 0)), int(entry.get("max_health", 0)), int(entry.get("reports", 0))]
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.disabled = not bool(entry.get("available", true)) \
-			or (option_id == "accept_fall" and int(entry.get("curse_capacity", 0)) < 2) \
-			or (option_id == "share" and int(entry.get("curse_capacity", 0)) < 1)
-		button.tooltip_text = "还能获得 %d 个普通业。" % int(entry.get("curse_capacity", 0))
+		button.disabled = not bool(entry.get("available", true))
 		button.pressed.connect(_resolve_event_selection.bind(option_id, {"hero_id": str(entry.get("id", ""))}))
 		modal_body.add_child(button)
 	_add_modal_close_button()
@@ -1395,12 +1236,12 @@ func _show_event_altar_choice(option_id: String, selection: Dictionary) -> void:
 		var hero := hero_data as Dictionary
 		var row := HBoxContainer.new()
 		var label := Label.new()
-		label.text = "%s · 生命 %d/%d · 负荷 %d/%d" % [str(hero.get("name", "角色")), int(hero.get("health", 0)), int(hero.get("max_health", 0)), int(hero.get("load", 0)), int(hero.get("load_limit", 0))]
+		label.text = "%s · 生命 %d/%d · 诅咒区 %d" % [str(hero.get("name", "角色")), int(hero.get("health", 0)), int(hero.get("max_health", 0)), int(hero.get("reports", 0))]
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label)
 		var spin := SpinBox.new()
 		spin.min_value = 0
-		spin.max_value = mini(3, int(hero.get("curse_capacity", 0)))
+		spin.max_value = 3
 		spin.step = 1
 		spin.value = 0
 		spin.suffix = " 个业"
@@ -1430,7 +1271,7 @@ func _show_event_card_choice(option_id: String, selection: Dictionary) -> void:
 			continue
 		var hero := hero_data as Dictionary
 		var heading := Label.new()
-		heading.text = "%s · 最多选择 %d 张 · 可承担 %d 个业" % [str(hero.get("name", "角色")), int(hero.get("max_count", 1)), int(hero.get("curse_capacity", 0))]
+		heading.text = "%s · 最多选择 %d 张" % [str(hero.get("name", "角色")), int(hero.get("max_count", 1))]
 		heading.add_theme_font_size_override("font_size", 17)
 		modal_body.add_child(heading)
 		var controls: Array[Dictionary] = []
@@ -1474,7 +1315,7 @@ func _confirm_event_cards(option_id: String) -> void:
 
 
 func _show_event_nature_choice(option_id: String, selection: Dictionary) -> void:
-	_prepare_event_modal(str(selection.get("title", "大自然的恩惠")), "负荷达到上限者失去 10% 最大生命；请为其选择移除一个业或令一个报成熟 +1。")
+	_prepare_event_modal(str(selection.get("title", "大自然的恩惠")), "全队恢复 10% 生命。")
 	for hero_data in selection.get("heroes", []):
 		if not (hero_data is Dictionary):
 			continue
@@ -1708,13 +1549,6 @@ func _get_hero_state(hero_id: String) -> CharacterState:
 func _first_hero_id_for_class(card_class: int) -> String:
 	for hero in run_state.party:
 		if hero != null and hero.character_data != null and hero.character_data.character_class == card_class:
-			return hero.adventure_character_id
-	return ""
-
-
-func _first_transfer_target(source: CharacterState, curse: CurseInstance) -> String:
-	for hero in run_state.party:
-		if hero != null and hero != source and hero.get_curse(curse.get_curse_id()) == null:
 			return hero.adventure_character_id
 	return ""
 

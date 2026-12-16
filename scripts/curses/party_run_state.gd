@@ -84,7 +84,7 @@ func bind_party_inventory() -> void:
 func get_active_party() -> Array[CharacterState]:
 	var result: Array[CharacterState] = []
 	for hero in party:
-		if hero != null and hero.current_health > 0 and not hero.is_curse_overloaded():
+		if hero != null and hero.current_health > 0:
 			result.append(hero)
 	return result
 

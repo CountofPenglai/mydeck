@@ -17,12 +17,6 @@ static func _collect(c: BattleController, victory: bool) -> void:
 static func _persist(c: BattleController, victory: bool) -> void:
 	for unit in c.player_units:
 		if unit == null or unit.character_state == null: continue
-		var transformed := unit.character_state.process_curse_battle_result(victory and unit.is_alive())
-		for curse in transformed:
-			c._emit_log("%s 的诅咒“%s”由报转化为果。" % [unit.get_display_name(), curse.get_display_name()])
-	c._resolve_unrest_transfers()
-	for unit in c.player_units:
-		if unit == null or unit.character_state == null: continue
 		var source := c.runtime_character_sources.get(unit.character_state) as CharacterState
 		if source != null and c.battle_id.is_empty():
 			unit.character_state.commit_curse_state_to(source)

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CurseDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/curses/curse_definition.gd" id="1_definition"]
+[ext_resource type="Resource" path="res://resources/cards/curse_industry_scale.tres" id="2_card"]
+[ext_resource type="Script" path="res://scripts/curses/ordinary_report_effect.gd" id="3_effect"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3_effect")
+curse_id = "scale"
+
+[resource]
+script = ExtResource("1_definition")
+curse_id = "scale"
+display_name = "鳞化"
+industry_description = "获得15点护甲。直到你的下个回合开始，伤害减免+3。"
+report_description = "伤害减免 +1，敏捷 −2。"
+industry_card = ExtResource("2_card")
+effect = SubResource("Effect")

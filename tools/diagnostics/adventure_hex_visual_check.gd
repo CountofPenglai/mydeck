@@ -61,17 +61,26 @@ func _ready() -> void:
 	get_tree().quit(0 if failures == 0 else 1)
 
 func _capture(filename: String, window_size: Vector2i, scene: Control) -> void:
-	get_window().size = window_size
+	# 桌面保存的全屏设置可能在场景启动后才生效。只对诊断窗口切回窗口模式并等待实际尺寸稳定。
 	get_window().content_scale_size = window_size
+	for attempt in range(60):
+		if get_window().mode != Window.MODE_WINDOWED:
+			get_window().mode = Window.MODE_WINDOWED
+		if get_window().size != window_size:
+			get_window().size = window_size
+		await get_tree().process_frame
+		if get_window().mode == Window.MODE_WINDOWED and get_window().size == window_size and attempt >= 4:
+			break
 	for frame in range(5):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
+	_check(image.get_size() == window_size, "actual resolution " + filename + str(image.get_size()))
 	var error := image.save_png(OUTPUT.path_join(filename))
 	_check(error == OK, "screenshot saved: " + filename)
 	_check(scene.map_view.size.x > 0 and scene.map_view.size.y > 0, "map retains usable region")
 	_check(scene.detail_body.get_global_rect().end.x <= float(window_size.x), "detail pane fits window")
-	_check(scene.enemy_health_spin_box.get_global_rect().end.y <= float(window_size.y), "footer remains fully visible")
+	_check(scene.enemy_health_spin_box.get_global_rect().end.y <= float(window_size.y), "footer remains fully visible " + filename)
 
 func _check(ok: bool, label: String) -> void:
 	if not ok:

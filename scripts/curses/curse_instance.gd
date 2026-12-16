@@ -7,6 +7,9 @@ enum State {
 	FRUIT,
 }
 
+## 同名诅咒逐张签发。新打出的牌已经入区，战后成功提交才在本图启用报。
+@export var instance_id := ""
+@export var report_active := false
 @export var definition: CurseDefinition
 @export_enum("业", "报", "果") var state: int = State.INDUSTRY
 @export_range(1, 3, 1) var depth: int = 1
@@ -35,23 +38,8 @@ func get_state_label() -> String:
 			return "未知"
 
 
-func get_load_cost() -> int:
-	if sealed or state == State.INDUSTRY:
-		return 0
-	return clampi(depth, 1, 3)
-
-
 func is_active_in_curse_zone() -> bool:
-	return not sealed and (state == State.REPORT or state == State.FRUIT)
-
-
-func deepen() -> bool:
-	if depth >= 3:
-		return false
-	depth += 1
-	if state == State.REPORT:
-		maturity += 1
-	return true
+	return state == State.REPORT and report_active
 
 
 func transform_to_report() -> bool:
@@ -63,25 +51,7 @@ func transform_to_report() -> bool:
 	return true
 
 
-func add_maturity(amount: int = 1) -> bool:
-	if state != State.REPORT or sealed or definition == null:
-		return false
-	maturity = maxi(0, maturity + amount)
-	if maturity < definition.maturity_threshold:
-		return false
-	state = State.FRUIT
-	maturity = definition.maturity_threshold
-	return true
-
-
 func get_summary() -> String:
-	if definition == null:
-		return "未知诅咒"
-	var result := "%s · %s · 深度%d" % [definition.display_name, get_state_label(), depth]
-	if sealed:
-		result += " · 已封印"
-	elif state == State.REPORT:
-		result += " · 成熟%d/%d" % [maturity, definition.maturity_threshold]
-	if get_load_cost() > 0:
-		result += " · 负荷%d" % get_load_cost()
-	return result
+	if state == State.INDUSTRY:
+		return get_display_name() + "之业 · 牌库"
+	return get_display_name() + "之报 · " + ("本图生效" if report_active else "留在诅咒区")

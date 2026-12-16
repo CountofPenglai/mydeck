@@ -33,10 +33,9 @@ class_name CharacterState
 @export var ranger_element_inventory: Dictionary = {}
 @export var extra_ap_bonus: int = 0
 @export_group("Curses")
+@export var curse_progress := 0
+@export var blessing_progress := 0
 @export var curse_instances: Array[CurseInstance] = []
-@export_range(1, 12, 1) var base_curse_load_limit: int = 3
-@export var curse_load_limit_bonus: int = 0
-@export var sealed_curse_id: String = ""
 @export var distortion_progress: int = 0
 @export var selected_distortion_fields: PackedStringArray = []
 @export var claimed_distortion_milestones: PackedInt32Array = []
@@ -84,6 +83,9 @@ func ensure_adventure_instance_ids(character_index: int = 0) -> void:
 			equipment_instance_ids.erase(slot)
 		elif str(equipment_instance_ids.get(slot, "")).is_empty():
 			equipment_instance_ids[slot] = allocate_instance_id()
+	for curse in curse_instances:
+		if curse.instance_id.is_empty():
+			curse.instance_id = allocate_instance_id()
 	# 开局模板可以按数量配牌。每张持有牌独立保存，不能把编号写回模板。
 	var cards: Array[CardStack] = []
 	for stack in deck:
@@ -185,7 +187,7 @@ func get_max_health() -> int:
 		return 0
 
 	var level_growth := maxi(0, level - 1) * get_strength() * HEALTH_GROWTH_PER_STRENGTH_LEVEL
-	return maxi(1, character_data.base_max_health + get_strength() * MAX_HEALTH_PER_STRENGTH + level_growth + persistent_max_health_modifier)
+	return maxi(1, character_data.base_max_health + get_strength() * MAX_HEALTH_PER_STRENGTH + level_growth + persistent_max_health_modifier - 12 * count_active_reports("unrest"))
 
 
 func get_attack() -> int:
@@ -254,7 +256,7 @@ func get_agility() -> int:
 	if character_data == null:
 		return 0
 
-	return character_data.base_agility + agility_bonus
+	return character_data.base_agility + agility_bonus - 2 * count_active_reports("scale")
 
 
 func get_intelligence() -> int:
@@ -677,14 +679,20 @@ func get_curse(curse_id: String) -> CurseInstance:
 func acquire_curse(definition: CurseDefinition) -> CurseInstance:
 	if definition == null or not definition.is_valid_definition():
 		return null
-	var existing := get_curse(definition.curse_id)
-	if existing != null:
-		existing.deepen()
-		return existing
 	var instance := CurseInstance.new()
+	if not adventure_character_id.is_empty():
+		instance.instance_id = allocate_instance_id()
 	instance.definition = definition
 	curse_instances.append(instance)
 	return instance
+
+
+func count_active_reports(id: String) -> int:
+	var count := 0
+	for curse in curse_instances:
+		if curse.is_active_in_curse_zone() and curse.get_curse_id() == id:
+			count += 1
+	return count
 
 
 func get_active_curses() -> Array[CurseInstance]:
@@ -709,32 +717,6 @@ func create_industry_cards() -> Array[CardData]:
 		card.bound_curse_instance = curse
 		result.append(card)
 	return result
-
-
-func get_curse_load_limit() -> int:
-	var result := maxi(0, base_curse_load_limit + curse_load_limit_bonus)
-	for equipment in get_equipped_items():
-		if equipment != null:
-			result += equipment.curse_load_limit_bonus
-	var universal_love := get_curse("universal_love")
-	if universal_love != null and universal_love.state == CurseInstance.State.FRUIT and not universal_love.sealed:
-		result += 2 * universal_love.depth
-	var gospel := get_curse("gospel")
-	if gospel != null and gospel.state != CurseInstance.State.INDUSTRY and not gospel.sealed:
-		result += gospel.depth * (2 if gospel.state == CurseInstance.State.FRUIT else 1)
-	return result
-
-
-func get_curse_load() -> int:
-	var result := 0
-	for curse in curse_instances:
-		if curse != null and not (curse.get_curse_id() == "counterfeit" and curse.state == CurseInstance.State.FRUIT and distortion_progress >= 2):
-			result += curse.get_load_cost()
-	return result
-
-
-func is_curse_overloaded() -> bool:
-	return get_curse_load() > get_curse_load_limit()
 
 
 func get_next_distortion_threshold() -> int:
@@ -801,95 +783,48 @@ func apply_distortion_reward(reward_id: String) -> bool:
 	return true
 
 
-func seal_curse(curse: CurseInstance, run_state: PartyRunState, resolves_overload: bool = false) -> bool:
-	if curse == null or curse not in curse_instances or curse.state == CurseInstance.State.INDUSTRY:
-		return false
-	if not sealed_curse_id.is_empty() or run_state == null or not run_state.pay_ritual(2, resolves_overload):
-		return false
-	curse.sealed = true
-	sealed_curse_id = curse.get_curse_id()
-	return true
-
-
-func unseal_curse() -> bool:
-	if sealed_curse_id.is_empty():
-		return false
-	var curse := get_curse(sealed_curse_id)
-	if curse != null:
-		curse.sealed = false
-	sealed_curse_id = ""
-	return true
-
-
-func transfer_curse_to(curse: CurseInstance, target: CharacterState, run_state: PartyRunState, free_transfer: bool = false, resolves_overload: bool = false) -> bool:
-	if curse == null or target == null or curse not in curse_instances or curse.state == CurseInstance.State.INDUSTRY:
-		return false
-	if target.get_curse(curse.get_curse_id()) != null:
-		return false
-	var universal_love := target.get_curse("universal_love")
-	var love_transfer := universal_love != null and universal_love.state == CurseInstance.State.FRUIT and not universal_love.sealed
-	if not free_transfer and not love_transfer:
-		if run_state == null or not run_state.pay_ritual(1, resolves_overload):
-			return false
-	curse_instances.erase(curse)
-	if sealed_curse_id == curse.get_curse_id():
-		sealed_curse_id = ""
-		curse.sealed = false
-	target.curse_instances.append(curse)
-	return true
-
-
-func process_curse_battle_result(victory: bool) -> Array[CurseInstance]:
-	var transformed: Array[CurseInstance] = []
-	if not victory:
-		return transformed
+func find_curse_instance(id: String) -> CurseInstance:
 	for curse in curse_instances:
-		if curse != null and curse.add_maturity(1):
-			distortion_progress += 1
-			transformed.append(curse)
-	return transformed
+		if curse.instance_id == id:
+			return curse
+	return null
 
 
-func commit_curse_state_to(target: CharacterState) -> void:
+func end_map_reports() -> void:
+	for curse in curse_instances:
+		curse.report_active = false
+
+
+## 只提交已持有原牌的单向变化。复制品、其他角色的牌及上一张地图的报不会被重新启用。
+func commit_curse_state_to(target: CharacterState) -> int:
 	if target == null:
-		return
-	target.curse_instances.clear()
+		return -1
+	var used: Array[CurseInstance] = []
+	var seen := {}
 	for curse in curse_instances:
-		if curse != null:
-			target.curse_instances.append(curse.duplicate(true) as CurseInstance)
-	target.base_curse_load_limit = base_curse_load_limit
-	target.curse_load_limit_bonus = curse_load_limit_bonus
-	target.sealed_curse_id = sealed_curse_id
-	target.distortion_progress = distortion_progress
-	target.selected_distortion_fields = selected_distortion_fields.duplicate()
-	target.claimed_distortion_milestones = claimed_distortion_milestones.duplicate()
-	target.distortion_grace_count = distortion_grace_count
-	target.persistent_max_health_modifier = persistent_max_health_modifier
-	target.adventure_damage_bonus = adventure_damage_bonus
+		var original := target.find_curse_instance(curse.instance_id)
+		if original == null or seen.has(curse.instance_id) or original.get_curse_id() != curse.get_curse_id():
+			return -1
+		seen[curse.instance_id] = true
+		if original.state == curse.state:
+			continue
+		if original.state != CurseInstance.State.INDUSTRY or curse.state != CurseInstance.State.REPORT:
+			return -1
+		used.append(curse)
+	if seen.size() != target.curse_instances.size():
+		return -1
+	for curse in used:
+		var original := target.find_curse_instance(curse.instance_id)
+		original.transform_to_report()
+		original.report_active = true
+		original.persistent_data = curse.persistent_data.duplicate(true)
+	target.curse_progress += used.size()
+	return used.size()
 
 
 func _normalize_curses() -> void:
-	var seen: Dictionary = {}
-	var normalized: Array[CurseInstance] = []
-	for curse in curse_instances:
-		if curse == null or curse.definition == null or curse.get_curse_id().is_empty():
-			continue
-		curse.depth = clampi(curse.depth, 1, 3)
-		curse.maturity = maxi(0, curse.maturity)
-		if seen.has(curse.get_curse_id()):
-			var existing := seen[curse.get_curse_id()] as CurseInstance
-			if existing != null:
-				existing.deepen()
-			continue
-		seen[curse.get_curse_id()] = curse
-		normalized.append(curse)
-	curse_instances.assign(normalized)
-	if not sealed_curse_id.is_empty():
-		var sealed := get_curse(sealed_curse_id)
-		if sealed == null or sealed.state == CurseInstance.State.INDUSTRY:
-			sealed_curse_id = ""
-		else:
-			sealed.sealed = true
+	# 同名份数不合并，缺失的冒险 ID 统一在签发步骤补齐。
+	curse_instances.assign(curse_instances.filter(func(curse): return curse != null and curse.definition != null))
 	_normalize_distortion_state()
 
 

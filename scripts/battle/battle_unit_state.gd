@@ -79,7 +79,7 @@ var trap_limit_modifier: int = 0
 
 
 func get_threat_level() -> int:
-	var modifier := threat_level_modifier
+	var modifier := threat_level_modifier + BattleReportRules.count(self, "martyrdom")
 	for entry in _get_equipment_effect_entries():
 		modifier += entry.effect.get_threat_level_bonus(self, entry.root, entry.component, entry.runtime)
 	if is_stealthed():
@@ -328,6 +328,7 @@ func get_damage_reduction(context: Dictionary = {}) -> int:
 		result += DRUID_TRANSFORMED_DAMAGE_REDUCTION
 	if battle_controller != null:
 		result += battle_controller.get_surface_damage_reduction(self, merged_context)
+		result += BattleReportRules.aura(self, "martyrdom", true)
 	if enemy_state != null:
 		result = EnemyRuleDispatcher.modify_damage_reduction(self, result, merged_context)
 	return result
@@ -627,6 +628,8 @@ func get_card_ap_cost(card: CardData, context: Dictionary = {}) -> int:
 	for status in statuses:
 		if status != null and status.has_method("modify_card_ap_cost"):
 			cost = status.modify_card_ap_cost(self, card, cost, merged_context)
+	if BattleReportRules.discounted(self, card):
+		cost -= 1
 	if distortion_state.bloodseeking_ready and card.is_attack_card():
 		cost -= 1
 
@@ -791,7 +794,7 @@ func get_curse_damage_reduction(context: Dictionary = {}) -> int:
 
 
 func modify_healing_received(amount: int, context: Dictionary = {}) -> int:
-	var result := maxi(0, amount)
+	var result := maxi(0, amount + 2 * (BattleReportRules.aura(self, "alms") - BattleReportRules.count(self, "alms")))
 	for curse in curse_zone:
 		if is_curse_effect_active(curse) and curse.definition != null and curse.definition.effect != null:
 			result = curse.definition.effect.modify_healing_received(self, curse, result, context)
@@ -1168,7 +1171,7 @@ func get_max_ap(config: BattleConfig) -> int:
 
 func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0, next_turn: bool = false) -> int:
 	var effective_agility := maxi(0, get_agility() + agility_modifier)
-	var distance := config.base_move_cells_per_ap
+	var distance := config.base_move_cells_per_ap + BattleReportRules.count(self, "ascension")
 	if config.agility_per_move_cell > 0:
 		distance += floori(float(effective_agility) / float(config.agility_per_move_cell))
 	var context := {
@@ -2881,6 +2884,7 @@ func _prepare_deck(stacks: Array[CardStack], rng: RandomNumberGenerator) -> void
 				draw_pile.append(runtime_card)
 	if character_state != null:
 		for industry_card in character_state.create_industry_cards():
+			get_card_runtime_state(industry_card)["adventure_stack_id"] = industry_card.bound_curse_instance.instance_id
 			draw_pile.append(industry_card)
 
 	_shuffle_cards(draw_pile, rng)
@@ -2891,8 +2895,9 @@ func _setup_curses_from_character_state(_rng: RandomNumberGenerator) -> void:
 	curse_zone.clear()
 	if character_state == null:
 		return
-	for curse in character_state.get_active_curses():
-		curse_zone.append(curse)
+	for curse in character_state.curse_instances:
+		if curse.state == CurseInstance.State.REPORT:
+			curse_zone.append(curse)
 
 
 func _reset_curse_turn_runtime() -> void:

@@ -54,8 +54,6 @@ static func format_equipment(equipment: EquipmentData) -> String:
 		bonuses.append("伤害加值 %+d" % equipment.damage_bonus)
 	if equipment.damage_reduction != 0:
 		bonuses.append("伤害减免 %+d" % equipment.damage_reduction)
-	if equipment.curse_load_limit_bonus != 0:
-		bonuses.append("负荷上限 %+d" % equipment.curse_load_limit_bonus)
 	if not bonuses.is_empty():
 		lines.append("固定加值：%s" % " | ".join(bonuses))
 	var display_tags := equipment.get_display_tags()
@@ -96,11 +94,7 @@ static func format_curse(curse: CurseInstance) -> String:
 	if curse == null or curse.definition == null:
 		return ""
 	var definition := curse.definition
-	var lines := PackedStringArray(["%s | D=%d" % [curse.get_summary(), curse.depth]])
-	if not definition.hex_keywords.is_empty():
-		lines.append("邪术关键词：%s" % "、".join(definition.hex_keywords))
-	if curse.sealed:
-		lines.append("封印中：本牌效果停用，负荷为 0。")
+	var lines := PackedStringArray([curse.get_summary()])
 	var body := definition.get_description_for_state(curse.state).strip_edges()
 	if not body.is_empty():
 		lines.append("")

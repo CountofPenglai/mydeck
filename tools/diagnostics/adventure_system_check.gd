@@ -21,7 +21,7 @@ func _ready() -> void:
 	_test_equipment_reward_pool()
 	_test_map_generation()
 	_test_save_round_trip()
-	_test_distortion_map_ui()
+	_test_curse_map_ui()
 	_test_battle_health_bridge()
 	_test_enemy_health_scaling()
 	_test_battle_reward_selection()
@@ -312,10 +312,8 @@ func _test_save_round_trip() -> void:
 	run.enemy_health_percent = 175
 	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 0, definition)
 	run.party[1].ranger_element_inventory = {0: 2, 2: 1}
-	run.party[0].distortion_progress = 5
-	run.party[0].selected_distortion_fields = PackedStringArray([str(DistortionCatalog.LOW_FIELDS[0])])
-	run.party[0].claimed_distortion_milestones = PackedInt32Array([0])
-	run.party[0].distortion_grace_count = 1
+	run.party[0].curse_progress = 2
+	run.party[0].blessing_progress = 1
 	run.party[0].strength_bonus += 1
 	run.party[0].agility_bonus += 1
 	run.party[0].intelligence_bonus += 1
@@ -356,11 +354,8 @@ func _test_save_round_trip() -> void:
 		return
 	if int(loaded.party[1].ranger_element_inventory.get(0, 0)) != 2:
 		_fail("ADVENTURE_DIAG: ranger inventory changed during round trip")
-	if loaded.party[0].distortion_progress != 5 \
-		or not loaded.party[0].selected_distortion_fields.has(str(DistortionCatalog.LOW_FIELDS[0])) \
-		or not loaded.party[0].claimed_distortion_milestones.has(0) \
-		or loaded.party[0].distortion_grace_count != 1:
-		_fail("ADVENTURE_DIAG: distortion state changed during round trip")
+	if loaded.party[0].curse_progress != 2 or loaded.party[0].blessing_progress != 1:
+		_fail("ADVENTURE_DIAG: curse and blessing progress changed during round trip")
 	if loaded.floor_state == null or _floor_signature(loaded.floor_state) != _floor_signature(run.floor_state):
 		_fail("ADVENTURE_DIAG: floor state changed during round trip")
 	if loaded.pending_transaction == null or loaded.pending_transaction.transaction_id != "diag_move":
@@ -452,17 +447,15 @@ func _test_battle_health_bridge() -> void:
 	print("ADVENTURE_DIAG: battle health bridge passed")
 
 
-func _test_distortion_map_ui() -> void:
+func _test_curse_map_ui() -> void:
 	var template := load("res://resources/characters/battle_warrior_state.tres") as CharacterState
 	if template == null:
-		_fail("ADVENTURE_DIAG: distortion UI hero missing")
+		_fail("ADVENTURE_DIAG: curse UI hero missing")
 		return
 	var hero := template.duplicate(true) as CharacterState
 	hero.adventure_source_path = template.resource_path
 	hero.ensure_initialized()
-	hero.distortion_progress = 2
-	hero.selected_distortion_fields.clear()
-	hero.claimed_distortion_milestones.clear()
+	hero.curse_progress = 2
 	var heroes: Array[CharacterState] = [hero]
 	var run := PartyRunState.new()
 	run.initialize_adventure(858585, heroes, AdventureDefinition.new())
@@ -470,35 +463,29 @@ func _test_distortion_map_ui() -> void:
 	run.adventure_flags["pending_reward"] = {"settled": false, "cards": [], "max_cards": 0}
 	var service := AdventureSessionService.new()
 	service.current_run = run
-	service.save_store = AdventureSaveStore.new("distortion_ui_diagnostic")
+	service.save_store = AdventureSaveStore.new("curse_ui_diagnostic")
 	service.save_store.delete_save()
-	# 测试直接修改进度，模拟正式命令在展示 UI 前的候选准备与保存。
-	service._save_only()
-	var first_options := service.get_distortion_reward_options(hero.adventure_character_id)
-	var second_options := service.get_distortion_reward_options(hero.adventure_character_id)
-	if first_options.size() != 3 or first_options != second_options:
-		_fail("ADVENTURE_DIAG: distortion options are not deterministic three-choice rewards")
+	hero.acquire_curse(CurseCatalog.find("blood"))
+	hero.acquire_curse(CurseCatalog.find("blood"))
+	hero.curse_instances[0].transform_to_report()
+	hero.curse_instances[0].report_active = true
 	var map_scene := AdventureMapScene.new()
 	map_scene.session = service
 	map_scene.run_state = run
 	map_scene.selected_room_id = run.floor_state.current_room_id
 	map_scene._build_ui()
 	map_scene._refresh()
-	var reward_button := _find_button_with_text(map_scene, "奖励待选")
-	if reward_button == null:
-		_fail("ADVENTURE_DIAG: map party bar did not highlight pending distortion reward")
+	var button := _find_button_with_text(map_scene, "诅咒区")
+	if button == null:
+		_fail("ADVENTURE_DIAG: curse zone entry missing")
 	map_scene._show_curse_zone(hero.adventure_character_id)
-	if not map_scene.modal_layer.visible or not map_scene.modal_title.text.contains("诅咒与畸变"):
-		_fail("ADVENTURE_DIAG: curse and distortion modal did not open")
-	if not first_options.is_empty():
-		var reward_id := str(first_options[0].get("id", ""))
-		if not service.choose_distortion_reward(hero.adventure_character_id, reward_id):
-			_fail("ADVENTURE_DIAG: offered distortion reward could not be claimed")
-		elif not hero.selected_distortion_fields.has(reward_id) or not service.has_pending_reward():
-			_fail("ADVENTURE_DIAG: distortion claim replaced the existing card reward flow")
+	if not map_scene.modal_layer.visible or not map_scene.modal_title.text.contains("诅咒区"):
+		_fail("ADVENTURE_DIAG: curse modal did not open")
+	if not service.has_pending_reward() or hero.curse_instances.size() != 2 or hero.get_active_curses().size() != 1:
+		_fail("ADVENTURE_DIAG: curse panel mutated reward or duplicate cards")
 	map_scene.free()
 	service.save_store.delete_save()
-	print("ADVENTURE_DIAG: distortion map UI passed")
+	print("ADVENTURE_DIAG: curse map UI passed")
 
 
 func _test_enemy_health_scaling() -> void:
@@ -926,13 +913,13 @@ func _test_event_choices_and_feedback() -> void:
 		altar_run.party[1].adventure_character_id: 0,
 		altar_run.party[2].adventure_character_id: 2,
 	}
-	var curse_depths_before := [_total_curse_depth(altar_run.party[0]), _total_curse_depth(altar_run.party[1]), _total_curse_depth(altar_run.party[2])]
+	var curse_counts_before := [_curse_count(altar_run.party[0]), _curse_count(altar_run.party[1]), _curse_count(altar_run.party[2])]
 	var health_before := [altar_run.party[0].current_health, altar_run.party[1].current_health, altar_run.party[2].current_health]
 	var altar_result := altar_service.resolve_current_event("altar_resolve", {"curse_counts": counts})
 	if not bool(altar_result.get("ok", false)) or not str(altar_result.get("message", "")).contains(altar_run.party[0].get_character_name()) \
-			or _total_curse_depth(altar_run.party[0]) != curse_depths_before[0] + 1 \
-			or _total_curse_depth(altar_run.party[1]) != curse_depths_before[1] \
-			or _total_curse_depth(altar_run.party[2]) != curse_depths_before[2] + 2 \
+			or _curse_count(altar_run.party[0]) != curse_counts_before[0] + 1 \
+			or _curse_count(altar_run.party[1]) != curse_counts_before[1] \
+			or _curse_count(altar_run.party[2]) != curse_counts_before[2] + 2 \
 			or altar_run.party[0].current_health != mini(altar_run.party[0].get_max_health(), health_before[0] + 10) \
 			or altar_run.party[1].current_health != health_before[1] \
 			or altar_run.party[2].current_health != mini(altar_run.party[2].get_max_health(), health_before[2] + 20):
@@ -1012,9 +999,9 @@ func _test_event_choices_and_feedback() -> void:
 	var arcanist_room := arcanist_service.current_run.floor_state.get_current_room()
 	arcanist_service._complete_event_battle("trapped_arcanist", arcanist_room)
 	var arcanist_receiver := arcanist_service.current_run.party[2]
-	var previous_limit := arcanist_receiver.get_curse_load_limit()
-	var arcanist_result := arcanist_service.claim_pending_event_reward("arcanist_load", arcanist_receiver.adventure_character_id)
-	if not bool(arcanist_result.get("ok", false)) or arcanist_receiver.get_curse_load_limit() != previous_limit + 2:
+	var previous_count := arcanist_receiver.get_inventory_item_count()
+	var arcanist_result := arcanist_service.claim_pending_event_reward("arcanist_pendant", arcanist_receiver.adventure_character_id)
+	if not bool(arcanist_result.get("ok", false)) or arcanist_receiver.get_inventory_item_count() != previous_count + 1:
 		_fail("ADVENTURE_DIAG: arcanist reward did not apply to the selected hero")
 	arcanist_service.save_store.delete_save()
 
@@ -1107,13 +1094,13 @@ func _create_event_service(event_id: String, save_slot: String) -> AdventureSess
 	return service
 
 
-func _total_curse_depth(hero: CharacterState) -> int:
+func _curse_count(hero: CharacterState) -> int:
 	var total := 0
 	if hero == null:
 		return total
 	for curse in hero.curse_instances:
 		if curse != null:
-			total += curse.depth
+			total += 1
 	return total
 
 

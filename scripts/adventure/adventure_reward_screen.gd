@@ -412,7 +412,7 @@ func _build_receivers(parent: Control, action: String) -> void:
 		var button := Button.new()
 		button.custom_minimum_size.y = 44
 		var uses_bag := action in ["equipment", "sealed_reliquary", "arcanist_pendant"]
-		button.text = "%s · %s" % [hero.get_character_name(), "背包 %d/%d" % [hero.get_inventory_item_count(), hero.inventory_capacity] if uses_bag else "负荷 %d/%d" % [hero.get_curse_load(), hero.get_curse_load_limit()]]
+		button.text = "%s · %s" % [hero.get_character_name(), "背包 %d/%d" % [hero.get_inventory_item_count(), hero.inventory_capacity] if uses_bag else "诅咒进度 %d" % hero.curse_progress]
 		button.disabled = uses_bag and hero.get_inventory_item_count() >= hero.inventory_capacity
 		button.pressed.connect(_claim_for_hero.bind(action, hero.adventure_character_id))
 		parent.add_child(button)
@@ -424,15 +424,14 @@ func _special_overview(rows: Control) -> void:
 		"sealed_reliquary":
 			_overview_row(rows, "封印圣匣", "选择接收者  ›").pressed.connect(_show_special.bind("sealed_reliquary"))
 		"arcanist":
-			_overview_row(rows, "负荷上限 +2", "二选一 · 选择接收者  ›").pressed.connect(_show_special.bind("arcanist_load"))
-			_overview_row(rows, "奥能坠饰", "二选一 · 选择接收者  ›").pressed.connect(_show_special.bind("arcanist_pendant"))
+			_overview_row(rows, "奥能坠饰", "选择接收者  ›").pressed.connect(_show_special.bind("arcanist_pendant"))
 		"remains_curse":
 			_overview_row(rows, "承受普通业", "选择接收者  ›").pressed.connect(_show_special.bind("remains_curse"))
 
 
 func _show_special(action: String) -> void:
 	_reset("recipient")
-	var labels := {"sealed_reliquary": "封印圣匣", "arcanist_load": "负荷上限 +2", "arcanist_pendant": "奥能坠饰", "remains_curse": "承受普通业"}
+	var labels := {"sealed_reliquary": "封印圣匣", "arcanist_pendant": "奥能坠饰", "remains_curse": "承受普通业"}
 	title.text = str(labels.get(action, "选择奖励"))
 	hint.text = "选择一名冒险者接收奖励；返回列表可保留这次选择机会。"
 	if action in ["sealed_reliquary", "arcanist_pendant"]:
@@ -456,8 +455,6 @@ func _show_special(action: String) -> void:
 	stack.add_theme_constant_override("separation", 16)
 	center.add_child(stack)
 	var description := str(_reward.get("instructions", ""))
-	match action:
-		"arcanist_load": description = "所选冒险者在本次冒险中的负荷上限 +2。"
 
 	var label := _label(description)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -53,6 +53,24 @@ static func validate_instances(payload: Dictionary) -> bool:
 	for hero in payload.party:
 		if not hero.get("deck") is Array or not hero.get("equipment_ids") is Dictionary:
 			return false
+		if not hero.get("curses") is Array:
+			return false
+		for key in ["curse_progress", "blessing_progress"]:
+			var amount: Variant = hero.get(key)
+			if not (amount is int or amount is float) or int(amount) != amount or amount < 0:
+				return false
+		for curse in hero.curses:
+			if not curse is Dictionary or not _claim_id(curse.get("id"), seen, issued):
+				return false
+			if not curse.id.begins_with(hero.id + "_owned_") or not curse.get("curse_id") is String or CurseCatalog.find(curse.curse_id) == null:
+				return false
+			if not curse.get("report_active") is bool or not curse.get("persistent_data") is Dictionary:
+				return false
+			var state: Variant = curse.get("state")
+			if not (state is int or state is float) or int(state) != state or int(state) not in [CurseInstance.State.INDUSTRY, CurseInstance.State.REPORT]:
+				return false
+			if curse.report_active and int(state) != CurseInstance.State.REPORT:
+				return false
 		for record in hero.deck:
 			if not record is Dictionary or record.get("count") != 1 or not _claim_id(record.get("id"), seen, issued):
 				return false

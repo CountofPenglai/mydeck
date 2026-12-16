@@ -13,7 +13,6 @@ const HERO_PATHS := [
 	"res://resources/characters/battle_ranger_state.tres",
 	"res://resources/characters/battle_druid_state.tres",
 ]
-const ORDINARY_CURSE_PATHS := CurseCatalog.ORDINARY_PATHS
 
 var current_run: PartyRunState
 var definition := AdventureDefinition.new()
@@ -399,20 +398,15 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 			var result := _grant_event_item(hero, "res://resources/items/sealed_reliquary.tres")
 			if not bool(result.get("ok", false)):
 				return result
-			return _finish_pending_event_reward("%s 获得「封印圣匣」：装备后负荷上限 +1，每场首次打出诅咒牌获得 4 护甲。" % hero.get_character_name())
-		"arcanist_load":
-			hero.curse_load_limit_bonus += 2
-			return _finish_pending_event_reward("%s 获得本次冒险负荷上限 +2，当前上限为 %d。" % [hero.get_character_name(), hero.get_curse_load_limit()])
+			return _finish_pending_event_reward("%s 获得「封印圣匣」：装备后每场首次打出诅咒牌获得 4 护甲。" % hero.get_character_name())
 		"arcanist_pendant":
 			var result := _grant_event_item(hero, "res://resources/items/arcane_pendant.tres")
 			if not bool(result.get("ok", false)):
 				return result
 			return _finish_pending_event_reward("%s 获得「奥能坠饰」：装备后智力 +2。" % hero.get_character_name())
 		"remains_curse":
-			if _get_available_curse_capacity(hero) < 1:
-				return _failure("%s 无法再承担普通业。" % hero.get_character_name())
 			_add_random_curse(hero, int(reward.get("curse_salt", 0)))
-			return _finish_pending_event_reward("掷骰结果为 %d；%s 获得 1 个随机普通业，当前负荷 %d/%d。" % [int(reward.get("roll", 6)), hero.get_character_name(), hero.get_curse_load(), hero.get_curse_load_limit()])
+			return _finish_pending_event_reward("掷骰结果为 %d；%s 获得 1 个随机普通业。" % [int(reward.get("roll", 6)), hero.get_character_name()])
 		"equipment":
 			if not str(reward.get("claimed_equipment", "")).is_empty():
 				return _failure("已经选择过装备奖励。")
@@ -572,6 +566,8 @@ func _enter_next_floor() -> bool:
 		return false
 	_heal_party_percent(0.25)
 	current_run.add_camp_points(definition.get_economy().shelter_camp_points, definition.get_economy().camp_point_cap)
+	for hero in current_run.party:
+		hero.end_map_reports()
 	current_run.floor_index += 1
 	current_run.floor_state = map_generator.generate(current_run.run_seed, current_run.floor_index, definition, current_run.random_streams)
 	AdventureShopService.initialize_map(current_run)
@@ -760,145 +756,6 @@ func infuse_card(druid_id: String, target_hero_id: String, stack_id: String, ele
 	return true
 
 
-func seal_curse_at_camp(hero_id: String, curse_id: String) -> bool:
-	# 封印可能降低畸变门槛；角色、费用和新奖励选项必须一起保存后发布。
-	return bool(AdventureRunCommand.execute(self, _seal_curse_at_camp.bind(hero_id, curse_id)))
-
-
-func _seal_curse_at_camp(hero_id: String, curse_id: String) -> bool:
-	if not _camp_is_available():
-		return false
-	var hero := _get_hero(hero_id)
-	var curse := hero.get_curse(curse_id) if hero != null else null
-	if hero == null or curse == null or curse.state == CurseInstance.State.INDUSTRY or not hero.sealed_curse_id.is_empty():
-		return false
-	var resolves_overload := hero.get_curse_load() > hero.get_curse_load_limit() \
-		and hero.get_curse_load() - curse.get_load_cost() <= hero.get_curse_load_limit()
-	if current_run.camp_points < 2 or not current_run.can_pay_ritual(2, resolves_overload):
-		return false
-	current_run.spend_camp_points(2)
-	if not hero.seal_curse(curse, current_run, resolves_overload):
-		current_run.add_camp_points(2, definition.get_economy().camp_point_cap)
-		return false
-	_save_and_emit("%s 已被封印。" % curse.get_display_name())
-	return true
-
-
-func unseal_curse_at_camp(hero_id: String) -> bool:
-	if not _camp_is_available():
-		return false
-	var hero := _get_hero(hero_id)
-	if hero == null or hero.sealed_curse_id.is_empty() or current_run.camp_points < 1:
-		return false
-	current_run.spend_camp_points(1)
-	if not hero.unseal_curse():
-		current_run.add_camp_points(1, definition.get_economy().camp_point_cap)
-		return false
-	_save_and_emit("已解除封印。")
-	return true
-
-
-func transfer_curse_at_camp(source_id: String, curse_id: String, target_id: String) -> bool:
-	# 移走赝作也会解锁畸变里程碑，复用与封印相同的原子命令边界。
-	return bool(AdventureRunCommand.execute(self, _transfer_curse_at_camp.bind(source_id, curse_id, target_id)))
-
-
-func _transfer_curse_at_camp(source_id: String, curse_id: String, target_id: String) -> bool:
-	if not _camp_is_available():
-		return false
-	var source := _get_hero(source_id)
-	var target := _get_hero(target_id)
-	var curse := source.get_curse(curse_id) if source != null else null
-	if source == null or target == null or curse == null or source == target or curse.state == CurseInstance.State.INDUSTRY:
-		return false
-	var resolves_overload := source.get_curse_load() > source.get_curse_load_limit() \
-		and source.get_curse_load() - curse.get_load_cost() <= source.get_curse_load_limit()
-	if current_run.camp_points < 1 or not current_run.can_pay_ritual(1, resolves_overload):
-		return false
-	current_run.spend_camp_points(1)
-	if not source.transfer_curse_to(curse, target, current_run, false, resolves_overload):
-		current_run.add_camp_points(1, definition.get_economy().camp_point_cap)
-		return false
-	_save_and_emit("%s 已转移给 %s。" % [curse.get_display_name(), target.get_character_name()])
-	return true
-
-
-func has_pending_distortion_reward(hero_id: String = "") -> bool:
-	if current_run == null:
-		return false
-	if not hero_id.is_empty():
-		var selected_hero := _get_hero(hero_id)
-		return selected_hero != null and selected_hero.has_pending_distortion_reward()
-	for hero in current_run.party:
-		if hero != null and hero.has_pending_distortion_reward():
-			return true
-	return false
-
-
-func get_distortion_reward_options(hero_id: String) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	var hero := _get_hero(hero_id)
-	if hero == null:
-		return result
-	var milestone_index := hero.get_pending_distortion_milestone()
-	if milestone_index < 0:
-		return result
-	var key := AdventureRandomPreparation.distortion_key(hero_id, milestone_index)
-	if not current_run.adventure_flags.has(key):
-		push_warning("AdventureSession: missing prepared distortion choices for %s" % key)
-		return result
-	var option_ids: Array = current_run.adventure_flags[key]
-	for option_id_value in option_ids:
-		var option_id := str(option_id_value)
-		result.append({
-			"id": option_id,
-			"name": DistortionCatalog.get_display_name(option_id),
-			"description": DistortionCatalog.get_description(option_id),
-		})
-	return result
-
-
-func get_distortion_reward_state(hero_id: String) -> Dictionary:
-	var hero := _get_hero(hero_id)
-	if hero == null:
-		return {}
-	var milestone_index := hero.get_pending_distortion_milestone()
-	return {
-		"hero_id": hero.adventure_character_id,
-		"progress": hero.distortion_progress,
-		"milestone_index": milestone_index,
-		"threshold": hero.get_effective_distortion_threshold(milestone_index) if milestone_index >= 0 else hero.get_next_distortion_threshold(),
-		"options": get_distortion_reward_options(hero_id),
-		"grace": {
-			"id": DistortionCatalog.GRACE_ID,
-			"name": DistortionCatalog.get_display_name(DistortionCatalog.GRACE_ID),
-			"description": DistortionCatalog.get_description(DistortionCatalog.GRACE_ID),
-		},
-	}
-
-
-func choose_distortion_reward(hero_id: String, reward_id: String) -> bool:
-	return bool(AdventureRunCommand.execute(self, _choose_distortion_reward.bind(hero_id, reward_id)))
-
-func _choose_distortion_reward(hero_id: String, reward_id: String) -> bool:
-	var hero := _get_hero(hero_id)
-	if hero == null or not hero.has_pending_distortion_reward():
-		return false
-	if reward_id != DistortionCatalog.GRACE_ID:
-		var offered := false
-		for option in get_distortion_reward_options(hero_id):
-			if str(option.get("id", "")) == reward_id:
-				offered = true
-				break
-		if not offered:
-			return false
-	var reward_name := DistortionCatalog.get_display_name(reward_id)
-	if not hero.apply_distortion_reward(reward_id):
-		return false
-	_save_and_emit("%s 选择了畸变奖励「%s」。" % [hero.get_character_name(), reward_name])
-	return true
-
-
 func exchange_camp_supply() -> bool:
 	if not _camp_is_available() or current_run.camp_supplies <= 0:
 		return false
@@ -1053,7 +910,7 @@ func get_event_selection(option_id: String) -> Dictionary:
 		"take_remains":
 			return {"kind": "hero", "title": "选择遗骨携带者", "heroes": _event_hero_entries(true)}
 		"accept_fall":
-			return {"kind": "hero", "title": "选择负荷最高的承受者", "heroes": _highest_load_hero_entries()}
+			return {"kind": "hero", "title": "选择诅咒区牌数最多的承受者", "heroes": _most_reports_hero_entries()}
 		"share":
 			return {"kind": "hero", "title": "选择承担普通业的角色", "heroes": _event_hero_entries(false)}
 		"gamble", "alchemy_roll":
@@ -1061,7 +918,7 @@ func get_event_selection(option_id: String) -> Dictionary:
 		"remove_card":
 			return {"kind": "cards", "title": "选择同一角色的 1 至 2 张牌", "heroes": _event_card_entries()}
 		"nature_resolve":
-			return {"kind": "nature", "title": "选择超负荷角色的诅咒处理", "heroes": _nature_choice_entries()}
+			return {"kind": "nature", "title": "接受自然恩惠", "heroes": _nature_choice_entries()}
 	return {"kind": "none", "title": "确认事件选择", "choices": []}
 
 
@@ -1110,13 +967,11 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 				if party_hero == null:
 					continue
 				var count := clampi(int(curse_counts.get(party_hero.adventure_character_id, 0)), 0, 3)
-				if count > _get_available_curse_capacity(party_hero):
-					return _failure("%s 无法再承担 %d 个普通业。" % [party_hero.get_character_name(), count])
 				var before_health := party_hero.current_health
 				party_hero.current_health = mini(party_hero.get_max_health(), party_hero.current_health + 10 * count)
 				for index in range(count):
 					_add_random_curse(party_hero, room.room_id.hash() + party_hero.adventure_character_id.hash() + index)
-				result_lines.append("%s：恢复 %d 生命，获得 %d 个普通业，负荷 %d/%d。" % [party_hero.get_character_name(), party_hero.current_health - before_health, count, party_hero.get_curse_load(), party_hero.get_curse_load_limit()])
+				result_lines.append("%s：恢复 %d 生命，获得 %d 个普通业。" % [party_hero.get_character_name(), party_hero.current_health - before_health, count])
 			room.completed = true
 			message = "堕落圣坛完成结算：\n%s" % "\n".join(result_lines)
 		"take_remains":
@@ -1140,10 +995,8 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			room.completed = true
 			message = "%s 携带冒险者遗骨，占用 1 个背包格。掷骰结果：%d，没有额外惩罚。抵达下一座据点后可交付遗骨。" % [carrier.get_character_name(), roll]
 		"accept_fall":
-			if hero == null or not _highest_load_hero_entries().any(func(entry: Dictionary) -> bool: return str(entry.get("id", "")) == hero.adventure_character_id):
-				return _failure("请选择当前未封印负荷最高的角色。")
-			if _get_available_curse_capacity(hero) < 2:
-				return _failure("%s 无法承担两个普通业。" % hero.get_character_name())
+			if hero == null or not _most_reports_hero_entries().any(func(entry: Dictionary) -> bool: return str(entry.get("id", "")) == hero.adventure_character_id):
+				return _failure("请选择当前诅咒区牌数最多的角色。")
 			var card := reward_service.get_random_card(hero.character_data.character_class, CardEnums.Rarity.EPIC, current_run.run_seed, room.room_id.hash(), current_run.random_streams.get_stream(&"card_rewards"))
 			if card != null:
 				var stack := reward_service.create_card_stack(
@@ -1156,12 +1009,10 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			_add_random_curse(hero, room.room_id.hash())
 			_add_random_curse(hero, room.room_id.hash() + 1)
 			room.completed = true
-			message = "%s 获得史诗牌「%s」并承受 2 个普通业。最终负荷：%d/%d。" % [hero.get_character_name(), card.card_name if card != null else "未生成", hero.get_curse_load(), hero.get_curse_load_limit()]
+			message = "%s 获得史诗牌「%s」并承受 2 个普通业。" % [hero.get_character_name(), card.card_name if card != null else "未生成"]
 		"share":
 			if hero == null:
 				return _failure("请选择承担普通业的角色。")
-			if _get_available_curse_capacity(hero) < 1:
-				return _failure("%s 无法再承担普通业。" % hero.get_character_name())
 			_add_random_curse(hero, room.room_id.hash())
 			current_run.gain_ritual_points(2)
 			room.completed = true
@@ -1231,8 +1082,8 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 			var stack_ids := selection.get("stack_ids", []) as Array
 			if hero == null or stack_ids.size() < 1 or stack_ids.size() > 2:
 				return _failure("请选择同一角色的 1 至 2 张非诅咒牌。")
-			if hero.deck.size() - stack_ids.size() < 1 or _get_available_curse_capacity(hero) < stack_ids.size():
-				return _failure("该选择会使牌组低于最低张数，或无法承担对应数量的业。")
+			if hero.deck.size() - stack_ids.size() < 1:
+				return _failure("该选择会使牌组低于最低张数。")
 			var removed_names := PackedStringArray()
 			for stack_id_value in stack_ids:
 				var removed := _remove_card_stack(hero, str(stack_id_value))
@@ -1366,10 +1217,10 @@ func _create_pending_event_reward(room: AdventureRoomState, event_id: String, st
 	match event_id:
 		"sealed_chapel":
 			reward["kind"] = "sealed_reliquary"
-			reward["instructions"] = "选择 1 名背包有空位的冒险者获得封印圣匣。它是饰品：负荷上限 +1，每场首次打出诅咒牌后获得 4 护甲。"
+			reward["instructions"] = "选择 1 名背包有空位的冒险者获得封印圣匣。它是饰品：每场首次打出诅咒牌后获得 4 护甲。"
 		"trapped_arcanist":
 			reward["kind"] = "arcanist"
-			reward["instructions"] = "二选一：指定 1 名冒险者在本次冒险中负荷上限 +2；或选择 1 名冒险者获得智力 +2 的奥能坠饰。"
+			reward["instructions"] = "选择 1 名冒险者获得智力 +2 的奥能坠饰。"
 		"master_forging", "chaos_gate":
 			reward["kind"] = "chaos" if event_id == "chaos_gate" else "equipment"
 			reward["instructions"] = "从 3 件下一档装备中选择 1 件并指定接收者。"
@@ -1505,29 +1356,11 @@ func _event_roll(room: AdventureRoomState) -> int:
 	return rng.randi_range(1, 6)
 
 
-func _add_random_curse(hero: CharacterState, salt: int) -> void:
+func _add_random_curse(hero: CharacterState, _salt: int) -> void:
 	if hero == null:
 		return
-	var candidates: Array[CurseDefinition] = []
-	for path in ORDINARY_CURSE_PATHS:
-		var definition_resource := load(path) as CurseDefinition
-		if definition_resource == null:
-			continue
-		var existing := hero.get_curse(definition_resource.curse_id)
-		if existing == null or existing.depth < 3:
-			candidates.append(definition_resource)
-	if candidates.is_empty():
-		return
-	var rng := current_run.random_streams.get_stream(&"map_events")
-	var definition_resource := candidates[rng.randi_range(0, candidates.size() - 1)]
-	var existing := hero.get_curse(definition_resource.curse_id)
-	if existing != null:
-		existing.deepen()
-	else:
-		var curse := CurseInstance.new()
-		curse.definition = definition_resource
-		curse.state = CurseInstance.State.INDUSTRY
-		hero.curse_instances.append(curse)
+	var id := AdventureCursePool.draw(current_run.floor_index + 1, current_run.random_streams.get_stream(&"map_events"))
+	hero.acquire_curse(CurseCatalog.find(id))
 
 
 func _get_event_option_availability(room: AdventureRoomState, option_id: String) -> Dictionary:
@@ -1552,12 +1385,8 @@ func _get_event_option_availability(room: AdventureRoomState, option_id: String)
 		"take_remains":
 			available = _first_inventory_receiver() != null
 			reason = "所有角色的背包都已满，无法携带遗骨。" if not available else ""
-		"accept_fall":
-			available = _highest_load_hero_entries().any(func(entry: Dictionary) -> bool: return int(entry.get("curse_capacity", 0)) >= 2)
-			reason = "负荷最高的角色都无法再承担两个普通业。" if not available else ""
-		"share":
-			available = current_run.party.any(func(hero: CharacterState) -> bool: return hero != null and _get_available_curse_capacity(hero) >= 1)
-			reason = "没有角色能够再承担一个普通业。" if not available else ""
+		"accept_fall", "share":
+			available = not current_run.party.is_empty()
 		"gamble", "alchemy_roll":
 			available = current_run != null and not current_run.party.is_empty()
 			if option_id == "alchemy_roll" and available:
@@ -1571,7 +1400,7 @@ func _get_event_option_availability(room: AdventureRoomState, option_id: String)
 			available = true
 		"event_battle":
 			available = current_run != null and not current_run.get_active_party().is_empty()
-			reason = "没有生命大于 0 且未超负荷的角色可以参战。" if not available else ""
+			reason = "没有生命大于 0的角色可以参战。" if not available else ""
 	return {"available": available, "reason": reason}
 
 
@@ -1588,23 +1417,21 @@ func _event_hero_entries(require_inventory_space: bool) -> Array[Dictionary]:
 			"name": hero.get_character_name(),
 			"health": hero.current_health,
 			"max_health": hero.get_max_health(),
-			"load": hero.get_curse_load(),
-			"load_limit": hero.get_curse_load_limit(),
-			"curse_capacity": _get_available_curse_capacity(hero),
+			"reports": hero.curse_instances.filter(func(curse): return curse.state == CurseInstance.State.REPORT).size(),
 			"inventory_space": inventory_space,
 			"available": inventory_space > 0 if require_inventory_space else true,
 		})
 	return result
 
 
-func _highest_load_hero_entries() -> Array[Dictionary]:
+func _most_reports_hero_entries() -> Array[Dictionary]:
 	var entries := _event_hero_entries(false)
 	var highest := 0
 	for entry in entries:
-		highest = maxi(highest, int(entry.get("load", 0)))
+		highest = maxi(highest, int(entry.get("reports", 0)))
 	var result: Array[Dictionary] = []
 	for entry in entries:
-		if int(entry.get("load", 0)) == highest:
+		if int(entry.get("reports", 0)) == highest:
 			result.append(entry)
 	return result
 
@@ -1614,7 +1441,7 @@ func _event_card_entries() -> Array[Dictionary]:
 	if current_run == null:
 		return result
 	for hero in current_run.party:
-		if hero == null or hero.deck.size() <= 1 or _get_available_curse_capacity(hero) <= 0:
+		if hero == null or hero.deck.size() <= 1:
 			continue
 		var cards: Array[Dictionary] = []
 		for stack in hero.deck:
@@ -1622,27 +1449,13 @@ func _event_card_entries() -> Array[Dictionary]:
 				continue
 			cards.append({"id": stack.stack_id, "name": stack.card_data.card_name, "description": RulesTextFormatter.format_card(stack.card_data)})
 		if not cards.is_empty():
-			result.append({"id": hero.adventure_character_id, "name": hero.get_character_name(), "cards": cards, "max_count": mini(2, mini(cards.size(), hero.deck.size() - 1)), "curse_capacity": _get_available_curse_capacity(hero)})
+			result.append({"id": hero.adventure_character_id, "name": hero.get_character_name(), "cards": cards, "max_count": mini(2, mini(cards.size(), hero.deck.size() - 1))})
 	return result
 
 
 func _nature_choice_entries() -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if current_run == null:
-		return result
-	for hero in current_run.party:
-		if hero == null or hero.get_curse_load() < hero.get_curse_load_limit():
-			continue
-		var choices: Array[Dictionary] = []
-		for curse in hero.curse_instances:
-			if curse == null or curse.sealed:
-				continue
-			if curse.state == CurseInstance.State.INDUSTRY:
-				choices.append({"id": "remove:%s" % curse.get_curse_id(), "label": "移除业：%s" % curse.get_display_name()})
-			elif curse.state == CurseInstance.State.REPORT:
-				choices.append({"id": "mature:%s" % curse.get_curse_id(), "label": "报成熟 +1：%s" % curse.get_display_name()})
-		result.append({"id": hero.adventure_character_id, "name": hero.get_character_name(), "choices": choices})
-	return result
+	# 占位事件只保留治疗，不能通过旧事件移走诅咒。
+	return []
 
 
 func _get_locked_event_consumables(room: AdventureRoomState, option_id: String) -> Array[Dictionary]:
@@ -1662,51 +1475,9 @@ func _event_candidate_path_is_valid(candidates: Array[Dictionary], item_path: St
 	return candidates.any(func(candidate: Dictionary) -> bool: return str(candidate.get("path", "")) == item_path)
 
 
-func _get_available_curse_capacity(hero: CharacterState) -> int:
-	if hero == null:
-		return 0
-	var capacity := 0
-	for path in ORDINARY_CURSE_PATHS:
-		var curse_definition := load(path) as CurseDefinition
-		if curse_definition == null:
-			continue
-		var existing := hero.get_curse(curse_definition.curse_id)
-		capacity += 3 if existing == null else maxi(0, 3 - existing.depth)
-	return capacity
-
-
-func _resolve_nature_blessing(curse_actions: Dictionary) -> Dictionary:
-	var result_lines := PackedStringArray()
-	for hero in current_run.party:
-		if hero == null:
-			continue
-		if hero.get_curse_load() >= hero.get_curse_load_limit():
-			var choices := _nature_choice_entries().filter(func(entry: Dictionary) -> bool: return str(entry.get("id", "")) == hero.adventure_character_id)
-			var action_id := str(curse_actions.get(hero.adventure_character_id, ""))
-			if not choices.is_empty() and not (choices[0].get("choices", []) as Array).is_empty() \
-					and not (choices[0].get("choices", []) as Array).any(func(choice: Dictionary) -> bool: return str(choice.get("id", "")) == action_id):
-				return {"ok": false, "message": "请选择 %s 的诅咒处理方式。" % hero.get_character_name()}
-			var loss := ceili(hero.get_max_health() * 0.1)
-			hero.current_health = maxi(1, hero.current_health - loss)
-			var action_text := "没有可处理的业或报"
-			if action_id.begins_with("remove:"):
-				var remove_curse_id := action_id.trim_prefix("remove:")
-				var industry_curse := hero.get_curse(remove_curse_id)
-				if industry_curse != null and industry_curse.state == CurseInstance.State.INDUSTRY:
-					hero.curse_instances.erase(industry_curse)
-					action_text = "移除业「%s」" % industry_curse.get_display_name()
-			elif action_id.begins_with("mature:"):
-				var mature_curse_id := action_id.trim_prefix("mature:")
-				var report_curse := hero.get_curse(mature_curse_id)
-				if report_curse != null and report_curse.state == CurseInstance.State.REPORT:
-					report_curse.add_maturity(1)
-					action_text = "令报「%s」成熟度 +1" % report_curse.get_display_name()
-			result_lines.append("%s：失去 %d 生命，并%s。" % [hero.get_character_name(), loss, action_text])
-		else:
-			var before := hero.current_health
-			hero.current_health = mini(hero.get_max_health(), hero.current_health + ceili(hero.get_max_health() * 0.1))
-			result_lines.append("%s：恢复 %d 生命。" % [hero.get_character_name(), hero.current_health - before])
-	return {"ok": true, "message": "大自然的恩惠完成结算：\n%s" % "\n".join(result_lines)}
+func _resolve_nature_blessing(_curse_actions: Dictionary) -> Dictionary:
+	_heal_party_percent(0.1)
+	return {"ok": true, "message": "全队恢复 10% 生命。"}
 
 
 func _remove_card_stack(hero: CharacterState, stack_id: String) -> String:

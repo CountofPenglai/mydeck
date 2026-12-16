@@ -2,23 +2,17 @@
 
 [ext_resource type="Script" path="res://scripts/curses/curse_definition.gd" id="1_definition"]
 [ext_resource type="Resource" path="res://resources/cards/curse_industry_possession.tres" id="2_card"]
-[ext_resource type="Script" path="res://scripts/curses/core_curse_effect.gd" id="3_effect"]
+[ext_resource type="Script" path="res://scripts/curses/ordinary_report_effect.gd" id="3_effect"]
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("3_effect")
 curse_id = "possession"
-trigger_priorities = {
-"on_action_phase_started": 200
-}
 
 [resource]
 script = ExtResource("1_definition")
 curse_id = "possession"
 display_name = "凭依"
-is_boss_curse = false
-maturity_threshold = 3
-industry_description = "令范围 3 内 1 名敌人立即对距离最近的另一名同阵营单位进行 1 次获得 +2D 伤害加值的武器打击；若没有合法目标，令该敌人对自己造成等同于其当前攻击值的伤害。"
-report_description = "持有者的行动阶段开始时，随机禁用 min（2，D）种行动类别，持续到该行动阶段结束；D 为 3 时，其当前 AP 额外 -1。"
-fruit_description = "每回合一次，持有者选择禁用 1 种行动类别，持续到本行动阶段结束，然后获得 2D 点咒波和 2 AP。"
+industry_description = "选择范围3内的1名敌人。令其对武器范围内最近的1名其他友军进行1次伤害+6的武器打击。若没有合法目标，令其对自身造成等于当前攻击值+6的伤害。"
+report_description = "你的行动阶段开始时，从手牌中随机选择 1 张当前 AP 消耗大于 0 的非诅咒牌，使其本回合 AP 消耗降低 1 点。回合结束时，若该牌仍在你的手牌中，失去 3 点生命。"
 industry_card = ExtResource("2_card")
 effect = SubResource("Effect")
