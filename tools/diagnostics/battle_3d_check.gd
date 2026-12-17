@@ -120,19 +120,27 @@ func _check_battle(id: StringName, extent: Vector2i) -> void:
 	battle.input_mode = BattleScene.InputMode.BASIC_ATTACK_TARGET
 	_expect(c.map_data.map_to_cell(view._pick_map_position(raised)) == pillar.cell,
 		"raised object body selects its logical cell: %s %s expected %s picked %s at %s" % [id, extent, pillar.cell, c.map_data.map_to_cell(view._pick_map_position(raised)), raised])
-	battle.pending_card = load("res://resources/cards/druid_element_invocation.tres") as CardData
-	battle.pending_extra_context = {"preplay_cell_pending": true, "choice_indices": [0, 1],
-		"pay_resonance": true, "selected_element": BattleSurfaceState.Element.WATER}
-	battle.input_mode = BattleScene.InputMode.CARD_TARGET
-	_expect(battle.get_map_preview_context().pending_target_type == CardEnums.TargetType.SINGLE,
-		"dual-effect invocation retains SINGLE while asking for a ground cell")
+	# 共鸣引灵分两步选目标。先按地面拾取，确认铺设范围后才允许吸附到角色。
+	var invocation := CardRegistry.get_card(CardIds.DRUID_ELEMENT_INVOCATION)
+	battle._continue_card_with_extra_context(invocation, CardEnums.CardPlayMode.NORMAL, {
+		"preplay_configured": true, "choice_indices": [0, 1], "equipment_slot": "weapon",
+		"pay_resonance": true, "selected_element": BattleSurfaceState.Element.WATER})
+	_expect(battle.get_map_preview_context().pending_target_type == CardEnums.TargetType.AREA,
+		"invocation picks ground before choosing a strike target")
 	var preplay_point := Vector2(body.get_center().x, body.position.y + 0.1)
 	_expect(view._pick_map_position(preplay_point).is_equal_approx(view.screen_to_map(preplay_point)),
 		"invocation preplay ground selection never snaps to a raised object")
 	_expect(view._pick_map_position(token_edge).is_equal_approx(view.screen_to_map(token_edge)),
 		"invocation preplay ground selection never snaps to a portrait")
-	battle.pending_card = null
-	battle.pending_extra_context.clear()
+	var ground := c.current_unit.cell
+	battle._handle_card_target(ground, c.current_unit)
+	_expect(battle.get_map_preview_context().pending_target_type == CardEnums.TargetType.AREA
+		and battle.pending_extra_context.get("selected_cell") == ground, "second ground choice is still an area")
+	battle._handle_card_target(ground, c.current_unit)
+	_expect(battle.get_map_preview_context().pending_target_type == CardEnums.TargetType.SINGLE
+		and battle.pending_extra_context.get("surface_cells") == [ground], "confirming one cell enables a separate strike")
+	_expect(c.map_data.map_to_cell(view._pick_map_position(token_edge)) == enemy.cell, "strike picks the portrait again")
+	battle._clear_input()
 	battle.input_mode = BattleScene.InputMode.CARD_LANDING
 	_expect(view._pick_map_position(raised).is_equal_approx(view.screen_to_map(raised)), "landing never snaps to raised obstacle")
 	var source := c.player_units[0]

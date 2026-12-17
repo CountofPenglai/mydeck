@@ -62,12 +62,7 @@ func show_configuration(spec: Dictionary) -> void:
 		resonance.disabled = not bool(spec.get("can_pay_resonance", true))
 		if spec.has("payment_preview"):
 			resonance.text += "  ·  " + str(spec.payment_preview)
-		resonance.toggled.connect(func(enabled: bool) -> void:
-			_resonance = enabled
-			if spec.get("resonance_all", false):
-				for toggle in toggles:
-					toggle.disabled = enabled
-					toggle.button_pressed = enabled)
+		resonance.toggled.connect(_on_resonance_toggled.bind(bool(spec.get("resonance_all", false)), toggles))
 		_list.add_child(resonance)
 	var confirm := Button.new()
 	confirm.text = "确认"
@@ -78,6 +73,20 @@ func show_configuration(spec: Dictionary) -> void:
 	cancel.pressed.connect(_cancel)
 	_list.add_child(cancel)
 	popup_centered()
+
+
+func _on_resonance_toggled(enabled: bool, select_all: bool, toggles: Array[CheckBox]) -> void:
+	_resonance = enabled
+	if not select_all:
+		return
+	# 全选按卡面顺序记录，不能依赖被禁用的复选框再发出 toggled 信号。
+	_indices.clear()
+	for index in toggles.size():
+		if enabled:
+			_indices.append(index)
+		var toggle := toggles[index]
+		toggle.set_pressed_no_signal(enabled)
+		toggle.disabled = enabled
 
 
 func _on_option_toggled(enabled: bool, index: int) -> void:

@@ -9,6 +9,7 @@ func _ready() -> void:
 	await _test_overflow_zone_picker_is_scrollable()
 	await _test_continuous_strike_target_picker()
 	await _test_guidance_card_detail_rulings()
+	await _test_resonance_selection()
 	await _test_surface_and_equipment_input()
 	if _exit_code == 0:
 		print("DRUID_EXPANSION_UI: PASS")
@@ -136,6 +137,38 @@ func _test_guidance_card_detail_rulings() -> void:
 		encyclopedia.show_card(wander, true)
 		_expect(encyclopedia.detail_rules.text.contains("各列独立"), "Wander inverted detail exposes its lane blocking")
 	encyclopedia.queue_free()
+	await _frames(1)
+
+
+func _test_resonance_selection() -> void:
+	var panel := BattlePreplayPanel.new()
+	add_child(panel)
+	var submissions: Array[Dictionary] = []
+	panel.configuration_confirmed.connect(func(config: Dictionary): submissions.append(config))
+	for id in [CardIds.DRUID_ELEMENT_INVOCATION, CardIds.DRUID_SPIRIT_PACT]:
+		var card := CardRegistry.get_card(id)
+		var spec := card.get_preplay_configuration({})
+		panel.show_configuration(spec)
+		var box := _find_button(panel, "法力共鸣")
+		var last := _find_button(panel, spec.options.back())
+		_expect(box != null and last != null, "resonance and manual choices visible")
+		if box == null or last == null:
+			panel._cancel()
+			continue
+		last.button_pressed = true
+		box.button_pressed = true
+		for label in spec.options:
+			var option := _find_button(panel, label)
+			_expect(option != null and option.disabled and option.button_pressed, "resonance marks and locks all options")
+		box.button_pressed = false
+		_expect(not last.disabled and not last.button_pressed and panel._indices.is_empty(), "cancel clears automatic selection")
+		last.button_pressed = true
+		box.button_pressed = true
+		submissions.clear()
+		panel._submit()
+		_expect(submissions.size() == 1 and submissions[0].pay_resonance and submissions[0].choice_indices == range(spec.options.size()), "submit all options in card order")
+		await _frames(1)
+	panel.queue_free()
 	await _frames(1)
 
 

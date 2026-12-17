@@ -61,12 +61,14 @@ func _ready() -> void:
 	var old_store := global_session.save_store
 	global_session.save_store = session.save_store
 	global_session.current_run = session.current_run
-	var room := session.current_run.floor_state.get_adjacent_rooms(session.current_run.floor_state.current_room_id)[0]
-	room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
-	var payload := AdventureBattleSetupService.create_payload(session.current_run, room, AdventureEnums.EncounterTier.WEAK)
-	session.current_run.begin_transaction(AdventureEnums.TransactionType.BATTLE, "visual_battle", payload)
-	session.save_store.save_run(session.current_run)
-	global_session.prepare_continue()
+	var result := BattleTemplateFixtures.enter_normal_battle(session)
+	if not result.ok or not global_session.prepare_continue().ok or not global_session.has_pending_battle():
+		_check(false, "load saved adventure battle for visual check")
+		global_session.current_run = null
+		global_session.save_store = old_store
+		session.save_store.delete_save()
+		get_tree().quit(1)
+		return
 	var battle := preload("res://scenes/battle_scene.tscn").instantiate() as BattleScene
 	add_child(battle)
 	await get_tree().process_frame

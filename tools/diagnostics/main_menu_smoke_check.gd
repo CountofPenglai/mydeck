@@ -25,14 +25,10 @@ func _run() -> void:
 	var map := get_tree().current_scene as AdventureMapScene
 	_check(map != null and session.current_run != null, "start button enters saved adventure")
 	var run := session.current_run
-	var room := run.floor_state.get_adjacent_rooms(run.floor_state.current_room_id)[0]
-	room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
-	room.content_id = "normal_diagnostic"
-	# 随机开局的相邻格未必原本是战斗；改型后也必须准备冻结的出场配置。
-	AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
-	var moved: bool = session.request_move(room.room_id).ok
-	_check(moved, "enter combat tile")
-	if not moved:
+	var result := BattleTemplateFixtures.enter_normal_battle(session)
+	var entered := bool(result.ok) and session.has_pending_battle()
+	_check(entered, "enter combat tile (seed %d) %s" % [run.run_seed, result.get("message", "")])
+	if not entered:
 		get_tree().quit(1)
 		return
 	var bytes := FileAccess.get_file_as_string(session.save_store.save_path)

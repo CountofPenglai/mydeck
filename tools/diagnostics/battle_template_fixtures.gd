@@ -1,6 +1,22 @@
 extends RefCounted
 class_name BattleTemplateFixtures
 
+## 只调整诊断队伍的起点，不把随机的祭坛、宝箱等改成战斗，也不重抽遭遇。
+static func enter_normal_battle(session: AdventureSessionService) -> Dictionary:
+	var floor_state := session.current_run.floor_state
+	for room in floor_state.get_adjacent_rooms():
+		if room.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:
+			return session.request_move(room.room_id)
+	for room in floor_state.rooms:
+		if room.room_type != AdventureEnums.RoomType.NORMAL_BATTLE:
+			continue
+		var adjacent := floor_state.get_adjacent_rooms(room.room_id)
+		if not adjacent.is_empty():
+			floor_state.current_room_id = adjacent[0].room_id
+			return session.request_move(room.room_id)
+	return {"ok": false, "message": "未生成可进入的普通战斗格。"}
+
+
 static func map_from_rows(rows: PackedStringArray) -> BattleMapData:
 	var map := BattleMapData.new()
 	map.layout_rows = rows

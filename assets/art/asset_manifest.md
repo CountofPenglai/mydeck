@@ -1,5 +1,31 @@
 # Art Asset Manifest
 
+## Alan · 2026-12-16
+
+The [fortress portrait](portraits/warrior_alan_portrait.png) with a low steel gorget and the [long-sword figure](battle_units/warrior_alan_battle.png) replace the earlier pair below. The portrait is 512×768 and the transparent figure is 512×512. [Character data](../../resources/characters/sample_warrior_data.tres) and both import UIDs are unchanged. Godot verified the bindings, portrait tokens, turn order, bottom HUD and detail view at 1280×720 and 1920×1080. Full figures remain a separate composition preview. [Selected artwork and previous files](../../../art_source_archive/2026-12-16/hero-release/绘制记录.md) are kept outside the game.
+
+## Twilight mural redraw — 2026-12-15
+
+| Character | Portrait, 512×768 | Full figure, transparent 512×512 | Binding |
+| --- | --- | --- | --- |
+| 阿兰 | [Portrait](portraits/warrior_alan_portrait.png) | [Figure](battle_units/warrior_alan_battle.png) | [Character data](../../resources/characters/sample_warrior_data.tres) |
+| 饥饿鱼人 | [Portrait](portraits/chapter_one/hungry_fish_portrait.png) | [Figure](battle_units/chapter_one/hungry_fish_battle.png) | [Chapter one catalog](../../scripts/enemies/chapter_one_enemy_catalog.gd) |
+
+The four images replace previous files at the same paths. The battle map still displays cropped portraits. The full figures are bound as battle sprites and were compared on adjacent hexes in a separate Godot preview. Turn order, portrait tokens, the player HUD and the detail panels were checked at 1280×720 and 1920×1080. Original files, model sheets and prompts are in `../art_source_archive/2026-12-15/reef-pair/`. Captures are in `../mydeck-artifacts/screenshots/2026-12-15-reef-pair/`.
+
+- [猛击 · warrior_006](cards/tactical/battle_slam.png) is a 512×512 opaque sRGB PNG. The original close-up is retained. Only the shield interior now shows the opposing guard’s pale gauntlet entering from the lower right. [Card binding](../../resources/cards/battle_slam.tres), import UID, rules and UI layers are unchanged. This supersedes the October illustration at the same path.
+- [Redraw plan](../../docs/art/twilight-mural-redraw-plan.md) and [worklist](../../docs/art/twilight-mural-worklist.md) track the new series. The master, shield detail and production record are kept outside the game in `../art_source_archive/2026-12-15/battle-slam/v3/`. Local captures in `../mydeck-artifacts/screenshots/2026-12-15-slam-v3/` cover five copies in the eight-card starter deck and the inspection panel at 1280×720 and 1920×1080.
+
+The next three opaque 512×512 sRGB PNGs reuse the original paths and import settings. Only the illustrations changed.
+
+| Art | Binding | Read at hand size |
+| --- | --- | --- |
+| [冲锋](cards/tactical/battle_charge.png) | [warrior_004](../../resources/cards/battle_charge.tres) | The original low, head-on run against gold dust |
+| [防御架势](cards/tactical/defensive_stance.png) | [warrior_009](../../resources/cards/defensive_stance.tres) | Eyes above the dark green circular shield |
+| [移动](cards/tactical/movement.png) | [Movement action](../../scripts/battle/ui/movement_action_card.gd) | A traveler's raised heel and ripples around stepping stones |
+
+The eight starter cards and the persistent movement action were checked together in the battle HUD at 1280×720 and 1920×1080. Local [production notes and originals](../../../art_source_archive/2026-12-15/starter-actions/绘制记录.md) and [Godot captures](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/hand-strip-1920x1080.png) are stored outside the game.
+
 ## Hex 3D battle environment — 2026-10-31
 
 - [Style and production reference](../../docs/art/hex-environment-3d-style.md): muted, worn stone volumes adapted to the existing dark painterly fantasy direction.

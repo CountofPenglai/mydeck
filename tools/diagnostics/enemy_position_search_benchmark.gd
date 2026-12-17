@@ -3,9 +3,9 @@ extends Node
 class MeasuredController extends BattleController:
 	var checks := 0
 	var expansions := 0
-	func can_basic_attack_target(u: BattleUnitState, target, origin: Vector2i = BattleHexGrid.INVALID_CELL) -> bool:
+	func can_basic_attack_target(u: BattleUnitState, target, origin: Vector2i = BattleHexGrid.INVALID_CELL, slot: String = "") -> bool:
 		checks += 1
-		return super.can_basic_attack_target(u, target, origin)
+		return super.can_basic_attack_target(u, target, origin, slot)
 	func _targets_are_valid(u: BattleUnitState, card: CardData, targets: Array, log_message: bool = true, slot: String = "", mode: int = CardEnums.CardPlayMode.NORMAL, context: Dictionary = {}) -> bool:
 		checks += 1
 		return super._targets_are_valid(u, card, targets, log_message, slot, mode, context)

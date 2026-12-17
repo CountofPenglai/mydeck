@@ -1,5 +1,7 @@
 extends Node
 
+## 保留旧卡的独立诊断。只在此处构造手牌，不向正式遭遇或奖励池投放。
+
 
 var _exit_code := 0
 var _ui_submitted: Dictionary = {}
@@ -36,14 +38,11 @@ func _test_prayer_card_and_suppression_contract() -> void:
 	if suppression_script == null or card == null:
 		return
 	var suppression = suppression_script.new()
-	var curse := CurseInstance.new()
-	curse.definition = load("res://resources/curses/blood.tres") as CurseDefinition
-	curse.state = CurseInstance.State.REPORT
-	var depth_before := curse.depth
-	var load_before := curse.get_load_cost()
+	var curse := _report_curse()
+	var before := _saved_state(curse)
 	_expect(suppression.suppress(curse), "report curse can be suppressed")
 	_expect(suppression.is_suppressed(curse), "suppression is observable")
-	_expect(curse.depth == depth_before and curse.get_load_cost() == load_before and not curse.sealed, "suppression does not mutate permanent curse state")
+	_expect(_saved_state(curse) == before, "suppression does not mutate permanent curse state")
 	curse.state = CurseInstance.State.INDUSTRY
 	_expect(not suppression.suppress(curse), "industry curse cannot be suppressed")
 	suppression.clear()
@@ -63,13 +62,11 @@ func _test_upright_draw_mana_and_battle_reset() -> void:
 	var curse := _report_curse()
 	target.add_curse_to_zone(curse)
 	_add_draws(target, 2)
-	var depth_before := curse.depth
-	var maturity_before := curse.maturity
-	var load_before := curse.get_load_cost()
+	var before := _saved_state(curse)
 	_expect(controller.play_card(user, card, [target], {"selected_option_values": [curse]}), "upright accepts an allied target and a report")
 	_expect(target.hand.size() == 2 and user.get_available_mana() == 2, "upright makes target draw two and caster gain two mana")
 	_expect(not target.is_curse_effect_active(curse), "selected report is inactive during this battle")
-	_expect(curse.depth == depth_before and curse.maturity == maturity_before and curse.get_load_cost() == load_before and not curse.sealed, "upright does not alter depth, maturity, load, or sealed state")
+	_expect(_saved_state(curse) == before, "upright does not alter the persistent report")
 	curse.state = CurseInstance.State.INDUSTRY
 	_expect(not card.requires_posttarget_configuration({"user": user, "druid_orientation": CardEnums.DruidOrientation.UPRIGHT}, [target]), "industry is not offered as a suppression choice")
 	curse.state = CurseInstance.State.REPORT
@@ -84,7 +81,7 @@ class QueuedCurseProbe extends CurseEffect:
 		fired += 1
 
 
-class FruitBonusProbe extends CurseEffect:
+class ReportBonusProbe extends CurseEffect:
 	func modify_damage_bonus(_owner: BattleUnitState, _curse: CurseInstance, _context: Dictionary = {}) -> int:
 		return 7
 
@@ -112,10 +109,9 @@ func _test_suppression_rechecks_queued_trigger() -> void:
 	user.add_curse_to_zone(curse)
 	controller.push_action_frame(BattleActionFrame.create(Callable(self, "_queue_then_suppress"), [user, curse]))
 	_expect(probe.fired == 0, "a queued curse hook cannot bypass later battle suppression")
-	var fruit := _report_curse(FruitBonusProbe.new())
-	fruit.state = CurseInstance.State.FRUIT
-	user.add_curse_to_zone(fruit)
-	_expect(user.get_curse_damage_bonus() == 7 and user.suppress_curse_for_battle(fruit) and user.get_curse_damage_bonus() == 0, "suppressed fruit loses its ongoing benefit")
+	var report := _report_curse(ReportBonusProbe.new())
+	user.add_curse_to_zone(report)
+	_expect(user.get_curse_damage_bonus() == 7 and user.suppress_curse_for_battle(report) and user.get_curse_damage_bonus() == 0, "suppressed report loses its ongoing benefit")
 
 
 func _queue_then_suppress(owner: BattleUnitState, curse: CurseInstance) -> void:
@@ -145,7 +141,7 @@ func _test_inverted_zone_boundaries_and_payment() -> void:
 	enemy = f.get("enemy") as BattleUnitState
 	var deck_curse := _curse_card("deck curse")
 	enemy.draw_pile.append(deck_curse)
-	user.gain_mana(2, {"controller": controller})
+	user.gain_temporary_mana(2, {"controller": controller})
 	_expect(card.requires_posttarget_configuration({"user": user, "druid_orientation": CardEnums.DruidOrientation.INVERTED}, [enemy]), "deck-only target offers the optional extra payment")
 	_expect(controller.play_card(user, card, [enemy], {"selected_option_values": [true]}), "inverted enhanced payment succeeds with a deck curse")
 	_expect(enemy.exiled_pile.has(deck_curse) and user.get_available_mana() == 0, "enhancement exiles deck curse and spends exactly two mana")
@@ -259,6 +255,8 @@ func _test_battle_scene_posttarget_transaction() -> void:
 	add_child(scene)
 	await get_tree().process_frame
 	var controller: BattleController = scene.controller
+	# 这里只检查确认与取消的结算结果，关闭演出等待，避免按一帧推断已经弃牌。
+	controller.resolution_runner.timing.enabled = false
 	var user: BattleUnitState = null
 	for candidate in controller.player_units:
 		if (candidate as BattleUnitState).is_druid():
@@ -285,7 +283,7 @@ func _test_battle_scene_posttarget_transaction() -> void:
 	var deck_curse := _curse_card("scene deck curse")
 	user.hand.append(card)
 	enemy.draw_pile.append(deck_curse)
-	user.gain_mana(2, {"controller": controller})
+	user.gain_temporary_mana(2, {"controller": controller})
 	scene.pending_card = card
 	scene.pending_play_mode = CardEnums.CardPlayMode.NORMAL
 	scene.pending_extra_context.clear()
@@ -302,7 +300,7 @@ func _test_battle_scene_posttarget_transaction() -> void:
 	var retry_curse := _curse_card("scene retry curse")
 	user.hand.append(retry)
 	enemy.draw_pile.append(retry_curse)
-	user.gain_mana(2, {"controller": controller})
+	user.gain_temporary_mana(2, {"controller": controller})
 	var ap_before: int = user.current_ap
 	var mana_before: int = user.get_available_mana()
 	scene.pending_card = retry
@@ -328,7 +326,12 @@ func _report_curse(effect: CurseEffect = null) -> CurseInstance:
 		definition.effect = effect
 	curse.definition = definition
 	curse.state = CurseInstance.State.REPORT
+	curse.report_active = true
 	return curse
+
+
+func _saved_state(curse: CurseInstance) -> Array:
+	return [curse.instance_id, curse.definition, curse.state, curse.report_active, curse.persistent_data.duplicate(true)]
 
 
 func _curse_card(name: String) -> CardData:

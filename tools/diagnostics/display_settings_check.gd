@@ -4,6 +4,8 @@ var failures := 0
 const CONFIG := "user://main_menu_diagnostic_display.cfg"
 
 func _ready() -> void:
+	# Godot 4.8 的内置快捷键会跳过游戏自己的预览、确认与超时回退。
+	_check(ProjectSettings.get_setting("display/window/size/enable_toggle_fullscreen_shortcut", true) == false, "fullscreen changes use the preview flow")
 	if not ResourceLoader.exists("res://scripts/settings/display_settings_service.gd"):
 		_check(false, "display settings service missing")
 	else:

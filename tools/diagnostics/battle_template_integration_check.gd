@@ -35,8 +35,15 @@ func _test_battle(chapter: int) -> void:
 	fixed.enemies = ["bandit_bow" if chapter == 1 else "fortress_crossbow"]
 	fixed.enemy_configs = AdventureEnemySnapshot.generate(chapter, fixed.enemies)
 	room.runtime_data.encounter = fixed
-	check(session._prepare_battle_transaction(room, AdventureEnums.EncounterTier.STRONG), "prepare authored adventure battle")
+	var prepared := session._prepare_battle_transaction(room, AdventureEnums.EncounterTier.STRONG)
+	check(prepared, "prepare chapter %d adventure battle" % chapter)
+	if not prepared:
+		session.free()
+		return
 	var payload := session.current_run.pending_transaction.payload.duplicate(true)
+	# 导出包必须保留各章的真实布局，不能靠备用场地通过检查。
+	var expected := "reef_pass" if chapter == 1 else "bastion_gate"
+	check(payload.battlefield_layout.template_id == expected, "loaded authored map " + expected)
 	var initial := JSON.stringify(payload.battlefield_layout)
 	check(session.restart_pending_battle(), "restart restores pending scenario")
 	check(initial == JSON.stringify(session.current_run.pending_transaction.payload.battlefield_layout), "restart keeps exact initial map")
@@ -105,6 +112,9 @@ func _test_choke(chapter: int) -> void:
 	var s := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
 	s.scene_prototype = null
 	s.map_data = BattleMapTemplateService.build(BattleMapTemplateService.get_template(&"reef_pass" if chapter == 1 else &"bastion_gate"), 22, false)
+	if s.map_data == null:
+		check(false, "missing map layout for chapter %d" % chapter)
+		return
 	s.enemies = [ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 1), ChapterTwoEnemyCatalog.create_enemy(&"fortress_crossbow", 2), ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 3)]
 	s.authored_enemy_spawn_cells.assign(BattleMapTemplateService.plan_spawns(s.map_data, s.get_enemy_states(), 12).cells)
 	var c := BattleController.new()
