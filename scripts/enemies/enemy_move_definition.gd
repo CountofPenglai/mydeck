@@ -16,6 +16,11 @@ class_name EnemyMoveDefinition
 @export var warning_kind := EnemyIntentDeclaration.TargetKind.NONE
 
 
+func display_summary() -> String:
+	# Some move descriptions include the closing instruction in their own text.
+	return description + ("\n【收尾·驻足】" if stand_after and not description.contains("【收尾·驻足】") else "")
+
+
 func permits_weapon(state: EnemyState) -> bool:
 	return weapon_index < 0 or state.active_weapon_index == weapon_index
 

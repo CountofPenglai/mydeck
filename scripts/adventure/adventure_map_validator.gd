@@ -1,7 +1,7 @@
 extends RefCounted
 class_name AdventureMapValidator
 
-const COLUMN_COUNT := 8
+const Terrain := preload("res://scripts/adventure/adventure_map_terrain.gd")
 
 
 static func validate(floor: AdventureFloorState) -> PackedStringArray:
@@ -11,7 +11,6 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 		return errors
 	if floor.rooms.size() < 40 or floor.rooms.size() > 55:
 		errors.append("room count outside 40-55")
-	_validate_shape(floor, errors)
 	var ids := {}
 	var cells := {}
 	var counts := {}
@@ -45,6 +44,7 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 		if room.room_type == AdventureEnums.RoomType.CHEST:
 			chest_count += 1
 		_validate_back_and_content(room, errors)
+	_validate_shape(floor, cells, errors)
 	var quotas := AdventureContentAllocator.back_quotas(floor.rooms.size())
 	for back_type in quotas:
 		if int(counts.get(back_type, 0)) != int(quotas[back_type]):
@@ -70,16 +70,39 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 	return errors
 
 
-static func _validate_shape(floor: AdventureFloorState, errors: PackedStringArray) -> void:
-	var expected_rows := int(ceili(float(floor.rooms.size()) / float(COLUMN_COUNT)))
-	if floor.grid_size != Vector2i(COLUMN_COUNT, expected_rows):
-		errors.append("shape must be eight columns with calculated rows")
-		return
-	for index in range(floor.rooms.size()):
-		var expected_cell := Vector2i(index % COLUMN_COUNT, index / COLUMN_COUNT)
-		if floor.get_room_at(expected_cell) == null:
-			errors.append("shape must have contiguous rows and a contiguous final row")
+static func _validate_shape(floor: AdventureFloorState, cells: Dictionary, errors: PackedStringArray) -> void:
+	var bounds := Vector2i.ZERO
+	for cell: Vector2i in cells:
+		if cell.x < 0 or cell.y < 0:
+			errors.append("negative map coordinate")
 			return
+		bounds = bounds.max(cell + Vector2i.ONE)
+	if bounds != floor.grid_size:
+		errors.append("map bounds do not match saved grid size")
+		return
+	# 首版矩形地图允许最后一行未填满，仍按原坐标和原角色位置校验。
+	if Terrain.is_legacy(floor):
+		for index in floor.rooms.size():
+			if not cells.has(Vector2i(index % Terrain.LEGACY_COLUMNS, index / Terrain.LEGACY_COLUMNS)):
+				errors.append("incomplete legacy map rows")
+				return
+		return
+	var mask := Terrain.shape(floor.floor_index)
+	if bounds.x > mask[0].length() or bounds.y > mask.size():
+		errors.append("map extends beyond chapter terrain")
+		return
+	for y in mask.size():
+		var last := -1
+		for x in mask[y].length():
+			var filled := cells.has(Vector2i(x, y))
+			if filled:
+				if floor.floor_index == 0 and last >= 0 and last + 1 != x:
+					errors.append("broken riverbank in row %d" % y)
+					return
+				last = x
+			if (filled and mask[y][x] == ".") or (not filled and mask[y][x] in ["#", "F"]):
+				errors.append("incorrect chapter terrain at %d,%d" % [x, y])
+				return
 
 
 static func _validate_role_positions(floor: AdventureFloorState, start: AdventureRoomState, boss: AdventureRoomState, visible_shop: AdventureRoomState, errors: PackedStringArray) -> void:
@@ -88,10 +111,10 @@ static func _validate_role_positions(floor: AdventureFloorState, start: Adventur
 		return
 	if start.cell != Vector2i.ZERO:
 		errors.append("start must occupy cell 0,0")
-	var far_corner := Vector2i(COLUMN_COUNT - 1, floor.grid_size.y - 1)
+	var far_corner := Terrain.boss_anchor(floor)
 	if AdventureHexGeometry.distance(boss.cell, far_corner) > 1:
 		errors.append("boss must occupy the far-corner candidate area")
-	var center := Vector2i(COLUMN_COUNT / 2, floor.grid_size.y / 2)
+	var center := Terrain.shop_anchor(floor)
 	if AdventureHexGeometry.distance(visible_shop.cell, center) > 1:
 		errors.append("visible shop must occupy the central candidate area")
 

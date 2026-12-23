@@ -59,6 +59,8 @@ func advance(delta: float) -> void:
 
 
 func play(event: BattleEffectEvent) -> void:
+	if event.kind in [BattleEffectEvent.Kind.HEAL, BattleEffectEvent.Kind.DRAW]:
+		return
 	# 只合并同来源、同动作、同单段伤害的短时反馈，不把多次小伤害累加成重击。
 	for visual in _active:
 		if _can_merge(visual, event):

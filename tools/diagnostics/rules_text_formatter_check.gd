@@ -67,6 +67,9 @@ func _test_card_text() -> void:
 	var back := RulesTextFormatter.card_sections(pounce, {"druid_orientation": CardEnums.DruidOrientation.INVERTED})
 	_expect("移动" in front.facts and "冲锋" not in front.facts, "upright detail shows movement tag")
 	_expect("冲锋" in back.facts and "移动" not in back.facts, "inverted detail shows charge tag")
+	for name in ["ranger_hunting_ground_lockdown", "ranger_waiting_prey", "ranger_exotic_sampling", "battle_charge"]:
+		var page := RulesTextFormatter.card_sections(load("res://resources/cards/%s.tres" % name) as CardData)
+		_expect(not page.focus.contains("武器范围") and page.body.contains("格"), "independent placement range " + name)
 	_test_ranger_combo_display_faces()
 
 
@@ -132,7 +135,11 @@ func _test_enemy_text() -> void:
 	var enemy_text := RulesTextFormatter.format_enemy_data(enemy.enemy_data)
 	_expect(enemy_text.contains("首领"), "enemy rank")
 	_expect(enemy_text.contains("力量"), "enemy stats")
-	_expect(enemy_text.contains("牌组配方"), "enemy deck recipe")
+	_expect(not enemy.enemy_data.moves.is_empty(), "boss has a move list")
+	for move in enemy.enemy_data.moves:
+		_expect(enemy_text.contains(move.label) and enemy_text.contains(move.description), "boss move " + move.label)
+		_expect(move.display_summary().count("【收尾·驻足】") == int(move.stand_after), "a single closing instruction " + move.label)
+	_expect(not enemy_text.contains("牌组配方"), "no empty deck recipe for a move-based boss")
 	var object_state := BattleObjectState.create(1, BattleObjectDefinition.Kind.EXPLOSIVE_BARREL, Vector2i.ZERO)
 	var object_text := RulesTextFormatter.format_battle_object(object_state)
 	_expect(object_text.contains("生命 4/4"), "battle object health")
@@ -144,15 +151,16 @@ func _test_curse_text() -> void:
 	var definition := load("res://resources/curses/blood.tres") as CurseDefinition
 	var curse := CurseInstance.new()
 	curse.definition = definition
+	curse.state = CurseInstance.State.INDUSTRY
+	var industry := RulesTextFormatter.format_curse(curse)
+	_expect(industry.contains("鲜血之业 · 牌库") and industry.contains(definition.industry_description), "industry and its rules")
 	curse.state = CurseInstance.State.REPORT
-	curse.depth = 2
-	curse.maturity = 1
 	var curse_text := RulesTextFormatter.format_curse(curse)
-	_expect(curse_text.contains("报") and curse_text.contains("D=2"), "curse metadata")
+	_expect(curse_text.contains("鲜血之报 · 留在诅咒区") and not curse_text.contains("D="), "curse metadata")
 	_expect(curse_text.contains(definition.report_description), "curse current-state rules body")
-	curse.sealed = true
-	var sealed_text := RulesTextFormatter.format_curse(curse)
-	_expect(sealed_text.contains("效果停用") and sealed_text.contains("负荷为 0"), "sealed curse state")
+	curse.report_active = true
+	var active_text := RulesTextFormatter.format_curse(curse)
+	_expect(active_text.contains("鲜血之报 · 本图生效") and active_text.contains(definition.report_description), "active report")
 
 
 func _test_dynamic_enemy_text() -> void:
@@ -208,7 +216,9 @@ func _test_resource_corpus() -> void:
 				var curse := resource as CurseDefinition
 				_check_rules_body(path, curse.industry_description, "industry_description")
 				_check_rules_body(path, curse.report_description, "report_description")
-				_check_rules_body(path, curse.fruit_description, "fruit_description")
+				_expect(curse.is_valid_definition(), path + " has a card and a report effect")
+				if not curse.fruit_description.is_empty():
+					_check_rules_body(path, curse.fruit_description, "fruit_description")
 
 
 func _is_expected_resource_for_root(root: String, resource: Resource) -> bool:
@@ -235,7 +245,7 @@ func _check_weapon_rule_tags(path: String, equipment: EquipmentData) -> void:
 
 
 func _check_rules_body(path: String, body: String, field_name: String) -> void:
-	var text := body.strip_edges()
+	var text := body.strip_edges().trim_suffix("【收尾·驻足】").strip_edges()
 	_expect(not text.is_empty(), "%s has empty %s" % [path, field_name])
 	if text.is_empty():
 		return

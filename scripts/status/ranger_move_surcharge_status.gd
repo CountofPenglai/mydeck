@@ -10,11 +10,11 @@ func _init() -> void:
 	display_name = "冻结"
 
 
-func modify_move_ap_cost(_unit: BattleUnitState, current_cost: int, _context: Dictionary = {}) -> int:
+func modify_dash_ap_cost(_unit: BattleUnitState, current_cost: int, _context: Dictionary = {}) -> int:
 	return current_cost + surcharge if stacks > 0 else current_cost
 
 
-func on_move_ap_cost_paid(_unit: BattleUnitState, _context: Dictionary = {}) -> void:
+func on_dash_paid(_unit: BattleUnitState, _context: Dictionary = {}) -> void:
 	stacks = 0
 
 

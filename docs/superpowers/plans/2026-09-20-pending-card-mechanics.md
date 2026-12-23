@@ -8,7 +8,7 @@
 
 **Tech Stack:** Godot 4、GDScript、CardData `.tres`、现有诊断场景。
 
-**Spec:** [游侠机制](../../card_lists/ranger_rework_mechanics.md)、[德鲁伊机制与十张牌](../../card_lists/druid_rework_mechanics.md)、[战士五张普通牌](../../card_lists/warrior.md)。2026-09-20 对德鲁伊范围、目标与时点的补充确认已写入规格。
+**Spec:** [游侠机制](https://github.com/CountofPenglai/mydeck/blob/c551e2dbac46afbc44e1c3d89007a67b5ccd5c2a/docs/card_lists/ranger_rework_mechanics.md)、[德鲁伊机制与十张牌](https://github.com/CountofPenglai/mydeck/blob/c551e2dbac46afbc44e1c3d89007a67b5ccd5c2a/docs/card_lists/druid_rework_mechanics.md)、[战士五张普通牌](https://github.com/CountofPenglai/mydeck/blob/c551e2dbac46afbc44e1c3d89007a67b5ccd5c2a/docs/card_lists/warrior.md)。2026-09-20 对德鲁伊范围、目标与时点的补充确认已写入规格。
 
 ## Global Constraints
 

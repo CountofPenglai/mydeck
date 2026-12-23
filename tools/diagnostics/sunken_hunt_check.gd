@@ -139,10 +139,10 @@ func _test_net() -> void:
 	t.set_hex_cell(Vector2i(4, 4), c.map_data)
 	_choose(c, a, &"anchor_slam")
 	t.set_hex_cell(Vector2i(6, 4), c.map_data)
-	# 制定时按下一回合恢复的免费首格估计。不能走位时才只剩射击和入围。
-	h.first_step_available = false
+	# 制定时按下一回合恢复的移动距离估计。不能走位时才只剩射击和入围。
+	h.movement_spent = h.get_move_distance(c.config)
 	var mobile := _weights(c, h)
-	_check(mobile.get(&"hunter_cut") == 20 and mobile.get(&"hunter_net") == 30 and mobile.get(&"hunter_cover") == 10, "one free step enables all three")
+	_check(mobile.get(&"hunter_cut") == 20 and mobile.get(&"hunter_net") == 30 and mobile.get(&"hunter_cover") == 10, "refreshed movement enables all three")
 	h.add_status(RangerRootedStatus.new())
 	var w := _weights(c, h)
 	_check(w.get(&"hunter_net") == 30 and w.get(&"hunter_cover") == 10 and not w.has(&"hunter_cut"), "four cells while rooted yields one-quarter shot")

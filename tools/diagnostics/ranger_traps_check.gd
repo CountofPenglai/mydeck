@@ -2,6 +2,12 @@ extends Node
 
 const TRAP_AFTER_STRIKE_SURFACE_STATUS = preload("res://tools/diagnostics/trap_after_strike_surface_status.gd")
 
+# 黏菌守卫已有独立生命。直接使用占格接口建立双格目标，验证近战仍能命中副格。
+class ExtraCell extends EquipmentEffect:
+	func get_additional_occupied_cells(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> Array[Vector2i]:
+		return [Vector2i(2, 4)]
+
+
 var _exit_code := 0
 var _frame_controller: BattleController
 var _frame_owner: BattleUnitState
@@ -354,18 +360,21 @@ func _test_legacy_melee_attacks_shared_occupied_cell_target() -> void:
 		return
 	var enemy := _add_diagnostic_enemy(controller, &"bandit_blade", 98)
 	var druid_state := load("res://resources/characters/battle_druid_state.tres") as CharacterState
-	var double_slime := load("res://resources/items/druid_double_slime.tres") as EquipmentData
-	if enemy == null or druid_state == null or double_slime == null:
+	var staff := (load("res://resources/items/training_staff.tres") as EquipmentData).duplicate(true) as EquipmentData
+	if enemy == null or druid_state == null or staff == null:
 		_fail("shared-occupied-cell fixture could not create its melee enemy or double-body druid")
 		return
 	var druid := BattleUnitState.new()
 	druid.setup_player(99, druid_state.duplicate(true) as CharacterState, 24.0)
 	druid.battle_controller = controller
 	druid.is_deployed = true
-	druid.character_state.weapon_equipment = double_slime
+	staff.passive_effects.append(ExtraCell.new())
+	druid.character_state.weapon_equipment = staff
 	druid.equipment_runtime_states.clear()
 	druid.set_hex_cell(Vector2i(4, 4), controller.map_data)
-	druid.get_equipment_runtime_state(double_slime).set_data("slime_body_cell", Vector2i(2, 4))
+	if not druid.get_occupied_cells().has(Vector2i(2, 4)):
+		_fail("extra-cell equipment did not add its second occupied cell")
+		return
 	controller.units.append(druid)
 	controller.player_units.append(druid)
 	enemy.set_hex_cell(Vector2i(1, 4), controller.map_data)

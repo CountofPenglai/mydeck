@@ -27,7 +27,7 @@ func _ready() -> void:
 		_fail("INVENTORY_UI_DIAG: inventory modal did not open")
 	if map_scene.modal_title.text.find("装备与背包") < 0:
 		_fail("INVENTORY_UI_DIAG: inventory modal title missing")
-	if map_scene.modal_body.get_child_count() < 8:
+	if map_scene.modal_body.find_child("SharedBagScroll", true, false) == null or map_scene.modal_body.find_child("WornEquipmentScroll", true, false) == null:
 		_fail("INVENTORY_UI_DIAG: inventory modal content incomplete")
 	var detail_button := _find_button(map_scene.modal_body, "详情")
 	if detail_button == null:
@@ -157,7 +157,7 @@ func _fail(message: String) -> void:
 
 
 func _find_button(root: Node, fragment: String) -> Button:
-	if root is Button and (root as Button).text.contains(fragment):
+	if root is Button and (root.text.contains(fragment) or root.accessibility_name.contains(fragment)):
 		return root as Button
 	for child in root.get_children():
 		var result := _find_button(child, fragment)

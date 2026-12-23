@@ -20,7 +20,7 @@ static func current_cost(c: BattleController, u: BattleUnitState, action: EnemyI
 			if not BattleCardPathMovement.is_path_valid(c, u, action.path):
 				return -1
 			var movement_cost := c._get_path_movement_cost(u, action.path)
-			return u.get_move_ap_cost(movement_cost, c.config) if movement_cost > 0 else 0
+			return u.required_dash_ap(movement_cost, c.config) if movement_cost > 0 else 0
 	return -1
 
 

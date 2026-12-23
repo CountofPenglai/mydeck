@@ -58,8 +58,8 @@ func _test_validator_rejects_invalid_shape_positions_and_content() -> void:
 	var floor := AdventureMapGenerator.new().generate(20260921, 0, definition)
 
 	var invalid_shape := AdventureFloorState.from_dict(floor.to_dict())
-	invalid_shape.grid_size = Vector2i(7, invalid_shape.grid_size.y)
-	_expect(not AdventureMapValidator.validate(invalid_shape).is_empty(), "validator must reject a non-eight-column shape")
+	invalid_shape.grid_size.x -= 1
+	_expect(not AdventureMapValidator.validate(invalid_shape).is_empty(), "validator must reject bounds that exclude occupied cells")
 
 	var invalid_start := AdventureFloorState.from_dict(floor.to_dict())
 	var start := _room_with_back(invalid_start, AdventureEnums.BackType.START)

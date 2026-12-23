@@ -8,6 +8,7 @@ signal save_requested
 const CARD_FACE := preload("res://scripts/battle/ui/card_face.gd")
 const CARD_DETAIL := preload("res://scripts/battle/ui/card_inspection_content.gd")
 const EQUIPMENT_FACE := preload("res://scripts/adventure/equipment_card_face.gd")
+const SYMBOLS := {"金币":"gold", "扎营":"camp", "卡牌":"cards", "装备":"weapon", "诅咒":"curse", "背包":"bag"}
 const RESOURCE_LABELS := {"gold": "金币", "camp_supplies": "扎营物资"}
 const SPECIAL_KINDS := ["sealed_reliquary", "arcanist", "remains_curse"]
 const CARD_SIZE := Vector2(180, 240)
@@ -33,25 +34,24 @@ var _reward: Dictionary = {}
 var _hero_filter := ""
 var _selected: Dictionary = {}
 var _equipment: EquipmentData
-var _inverted := false
-var _rules_expanded := false
-var _rules_button: Button
-var _equipment_rules: Label
-var _equipment_title: Label
-var _equipment_flip: Button
+var _equipment_rules: InspectionLeaf.Paragraph
+var take_equipment: Button
+var open_bag: Button
+var _grid_size := CARD_SIZE
+var _equipment_action := ""
 var _category_faces: Dictionary = {}
 
 
 func _init() -> void:
 	name = "AdventureRewardScreen"
-	theme = BattleTheme.create()
+	theme = MenuTheme.create_theme(true)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dimmer := ColorRect.new()
-	dimmer.color = Color(0.05, 0.07, 0.08, 0.9)
+	dimmer.color = Color("08161bd4")
 	dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dimmer)
-	panel.add_theme_stylebox_override("panel", BattleTheme.panel(BattleTheme.SLATE, BattleTheme.EDGE))
+	FolioTrim.frame(panel, Color("121f23fc"))
 	add_child(panel)
 	var margin := MarginContainer.new()
 	for edge in ["left", "right", "top", "bottom"]:
@@ -60,7 +60,9 @@ func _init() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 10)
 	margin.add_child(stack)
-	title.add_theme_font_size_override("font_size", 25)
+	title.add_theme_font_size_override("font_size", 27)
+	title.add_theme_font_override("font", MenuTheme.titles())
+	title.add_theme_color_override("font_color", MenuTheme.ACCENT)
 	stack.add_child(title)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", BattleTheme.EDGE.lightened(0.3))
@@ -84,10 +86,12 @@ func _init() -> void:
 	save_button.text = "保存并回到标题界面"
 	save_button.pressed.connect(func() -> void: save_requested.emit())
 	footer.add_child(save_button)
+	FolioTrim.emphasize(continue_button)
 	continue_button.pressed.connect(_continue)
 	footer.add_child(continue_button)
 	for button in [back_button, save_button, continue_button]:
 		button.custom_minimum_size.y = 38
+		button.pressed.connect(FolioMotion.cue.bind(&"click"))
 	resized.connect(_layout)
 	# Initial wrapping can temporarily grow a Container beyond the viewport.
 	# Reapply its bounds after child minimum sizes settle, even without a resize.
@@ -100,6 +104,7 @@ func open(service: AdventureSessionService, is_event: bool = false) -> void:
 	event_mode = is_event
 	feedback.text = ""
 	show()
+	FolioMotion.reveal(panel)
 	show_overview()
 	_layout()
 
@@ -117,12 +122,19 @@ func _input(event: InputEvent) -> void:
 
 
 func _reset(next_view: String) -> void:
+	if next_view != view:
+		FolioMotion.reveal(body, 0.12)
 	view = next_view
 	_reward = session.get_pending_event_reward() if event_mode else session.get_pending_reward()
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
 	detail = null
+	take_equipment = null
+	open_bag = null
+	_equipment_action = ""
+	_selected = {}
+	_equipment = null
 	candidate_grid = null
 	candidate_scroll = null
 	candidate_buttons.clear()
@@ -134,22 +146,28 @@ func _reset(next_view: String) -> void:
 
 
 func show_overview() -> void:
+	if take_equipment != null and feedback.text.begins_with("共享背包"):
+		feedback.text = ""
 	_reset("overview")
 	title.text = str(_reward.get("title", "战斗胜利")) + " · 奖励"
 	if str(_reward.get("reward_mode", "")) == "cards_only":
 		title.text = "卡牌奖励"
-	hint.text = str(_reward.get("instructions", "资源单击领取；卡牌与装备打开后选择。每次选择都会保存。"))
-	var left_space := Control.new()
-	left_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(left_space)
+	hint.text = str(_reward.get("instructions", "点击领取，离开后放弃剩余奖励。"))
+	var chapter := 1 if session.current_run == null else clampi(session.current_run.floor_index + 1, 1, 2)
+	var plate := TextureRect.new()
+	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var crop := AtlasTexture.new()
+	crop.atlas = MenuTheme.PLATES[chapter]
+	crop.region = Rect2(crop.atlas.get_size() * Vector2(0.55, 0.0), crop.atlas.get_size() * Vector2(0.45, 1.0))
+	plate.texture = crop
+	body.add_child(plate)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.x = 700
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(scroll)
-	var right_space := Control.new()
-	right_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(right_space)
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 10)
@@ -160,11 +178,11 @@ func show_overview() -> void:
 		if _reward.has("curse_id"):
 			var curse := CurseCatalog.find(_reward.curse_id)
 			var hero_id := str(_reward.curse_recipient)
-			var state := "选择接收者  ›" if hero_id.is_empty() else _hero_name(hero_id) + " 已领取"
+			var state := "选择承受者  ›" if hero_id.is_empty() else _hero_name(hero_id) + " 已领取"
 			_overview_row(rows, curse.display_name + "之业 · 诅咒", state, not hero_id.is_empty()).pressed.connect(_show_special.bind("battle_curse"))
 		for item in _reward.get("consumables", []):
 			var taken := bool(_reward.get("potion_taken", false))
-			var button := _overview_row(rows, str(item.name), "已选择" if taken else "选择1件", taken)
+			var button := _overview_row(rows, str(item.name), "已选择" if taken else ("选一件入包" if session.has_bag_space() else "共享背包已满"), taken or not session.has_bag_space())
 			button.tooltip_text = str(item.description)
 			button.pressed.connect(_take_potion.bind(str(item.id)))
 		for key: String in RESOURCE_LABELS:
@@ -211,13 +229,20 @@ func _overview_row(parent: Control, label: String, state: String, disabled: bool
 	row.offset_left = 18
 	row.offset_right = -18
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var symbol := "flask"
+	for token in SYMBOLS:
+		if label.contains(token):
+			symbol = SYMBOLS[token]
+			break
+	row.add_child(FolioTrim.seal(symbol))
 	var name_label := _label(label, 19)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
 	var state_label := _label(state, 16)
 	state_label.add_theme_color_override("font_color", BattleTheme.EDGE if disabled else BattleTheme.SELECTED)
 	row.add_child(state_label)
-	button.modulate.a = 0.65 if disabled else 1.0
+	button.modulate.a = 0.75 if disabled else 1.0
+	button.pressed.connect(FolioMotion.cue.bind(&"click"))
 	return button
 
 
@@ -225,19 +250,17 @@ func show_cards(hero_id: String = "") -> void:
 	_reset("cards")
 	_hero_filter = hero_id
 	title.text = "选择卡牌 · " + (_hero_name(hero_id) if not hero_id.is_empty() else "还可选 %d 张" % _cards_left())
-	hint.text = "悬停查看详情 · 单击领取并返回列表 · 卡牌加入牌面下方标明角色的卡组"
-	_build_candidates()
+	hint.text = "点击卡牌，加入下方队员的卡组。"
+	var count := 0
+	for entry in _reward.get("cards", []):
+		if hero_id.is_empty() or str(entry.get("hero_id", "")) == hero_id:
+			count += 1
+	_build_candidates(count)
 	var inspector := CARD_DETAIL.new()
 	inspector.custom_minimum_size = Vector2(BattleTheme.DETAIL_WIDTH, 424)
-	inspector.pin_button.hide()
-	inspector.close_button.hide()
-	inspector.face_requested.connect(_toggle_card_face)
+	inspector.enable_reading()
 	body.add_child(inspector)
 	detail = inspector
-	_rules_button = Button.new()
-	inspector.add_child(_rules_button)
-	inspector.attach_rules_button(_rules_button)
-	_rules_button.pressed.connect(_toggle_rules)
 	var first: Dictionary = {}
 	for entry: Dictionary in _reward.get("cards", []):
 		if not hero_id.is_empty() and str(entry.get("hero_id", "")) != hero_id:
@@ -247,8 +270,8 @@ func show_cards(hero_id: String = "") -> void:
 			continue
 		var disabled := _card_unavailable(entry)
 		var tile := _candidate_tile(entry, _hero_name(str(entry.get("hero_id", ""))), disabled)
-		var face := CARD_FACE.new()
-		face.set_face_size(CARD_SIZE, false)
+		var face := CARD_FACE.new(true)
+		face.set_face_size(_grid_size, false)
 		face.bind_card(card)
 		tile.add_child(face)
 		face.position = Vector2(4, 4)
@@ -261,32 +284,46 @@ func show_cards(hero_id: String = "") -> void:
 		_preview_card(first)
 
 
-func _build_candidates() -> void:
+func _build_candidates(count: int) -> void:
+	_grid_size = Vector2(144,192) if view == "cards" and count > 3 else CARD_SIZE
+	var tray := PanelContainer.new()
+	tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	FolioTrim.frame(tray, Color("0e1a1fe6"), Color("605139"))
+	body.add_child(tray)
+	var scene := AdventureChapterArt.skyline(clampi(session.current_run.floor_index + 1, 1, 2))
+	scene.modulate = Color(0.86, 0.84, 0.76, 0.15)
+	tray.add_child(scene)
 	candidate_scroll = ScrollContainer.new()
 	candidate_scroll.name = "CandidateScroll"
 	candidate_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	candidate_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	candidate_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(candidate_scroll)
+	tray.add_child(candidate_scroll)
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	candidate_scroll.add_child(center)
 	candidate_grid = GridContainer.new()
-	candidate_grid.columns = 3
-	candidate_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	candidate_grid.add_theme_constant_override("h_separation", 12)
-	candidate_grid.add_theme_constant_override("v_separation", 18)
-	candidate_scroll.add_child(candidate_grid)
+	candidate_grid.columns = clampi(count, 1, 3)
+	candidate_grid.add_theme_constant_override("h_separation", 26 if _grid_size == CARD_SIZE else 32)
+	candidate_grid.add_theme_constant_override("v_separation", 8)
+	center.add_child(candidate_grid)
 
 
 func _candidate_tile(entry: Dictionary, subtitle: String, disabled: bool) -> Button:
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 6)
+	stack.add_theme_constant_override("separation", 3)
 	candidate_grid.add_child(stack)
 	var button := Button.new()
-	button.custom_minimum_size = CARD_SIZE + Vector2(8, 8)
+	button.custom_minimum_size = _grid_size + Vector2(8, 8)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.toggle_mode = true
+	button.add_theme_stylebox_override("normal", MenuTheme.box(Color("0f191c"), Color("887047")))
+	button.add_theme_stylebox_override("pressed", MenuTheme.box(Color("9e6936"), Color("ffe19c"), 2))
+	button.add_theme_stylebox_override("hover_pressed", MenuTheme.box(Color("a57e41"), Color("fff1bb"), 2))
 	button.disabled = disabled
 	button.modulate.a = 0.5 if disabled else 1
 	stack.add_child(button)
 	var label := _label(("已选择 · " if disabled else "") + subtitle, 14)
-	label.custom_minimum_size.x = CARD_SIZE.x + 8
+	label.custom_minimum_size.x = _grid_size.x + 8
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	stack.add_child(label)
@@ -295,42 +332,31 @@ func _candidate_tile(entry: Dictionary, subtitle: String, disabled: bool) -> But
 
 
 func _preview_card(entry: Dictionary) -> void:
-	if view != "cards":
+	if view != "cards" or entry == _selected:
 		return
+	_mark(entry)
+	var card := CardRegistry.get_card(StringName(entry.card_id))
+	if card != null:
+		detail.read_card(card)
+
+
+func _mark(entry: Dictionary) -> void:
 	_selected = entry
-	_inverted = false
-	_rules_expanded = false
-	_refresh_card_detail()
-
-
-func _refresh_card_detail() -> void:
-	var card := CardRegistry.get_card(StringName(_selected.get("card_id", "")))
-	if card == null or not is_instance_valid(detail):
-		return
-	var context := {"druid_orientation": CardEnums.DruidOrientation.INVERTED if _inverted else CardEnums.DruidOrientation.UPRIGHT}
-	if _inverted:
-		context["inspection_orientation"] = CardEnums.DruidOrientation.INVERTED
-	detail.configure(card, context, _rules_expanded)
-	detail.face_button.text = "查看正位" if _inverted else "查看逆位"
-	_rules_button.visible = not card.get_resolution_rules_for_context(context).strip_edges().is_empty()
-	_rules_button.text = "收起详细裁定" if _rules_expanded else "详细裁定"
-
-
-func _toggle_card_face() -> void:
-	_inverted = not _inverted
-	_refresh_card_detail()
-
-
-func _toggle_rules() -> void:
-	_rules_expanded = not _rules_expanded
-	_refresh_card_detail()
+	for key in candidate_buttons:
+		var active: bool = key == str(entry.id)
+		var button: Button = candidate_buttons[key]
+		button.set_pressed_no_signal(active)
+		var label := button.get_parent().get_child(1) as Label
+		label.add_theme_color_override("font_color", MenuTheme.ACCENT if active else MenuTheme.INK)
+		if view == "equipment" and not button.disabled:
+			label.text = "◆  已选中" if active else "查看详情"
 
 
 func show_equipment() -> void:
 	_reset("equipment")
 	title.text = "选择装备 · 还可选 %d 件" % _equipment_left()
-	hint.text = "单击装备查看效果，再在右侧选择接收者 · 装备放入背包"
-	_build_candidates()
+	hint.text = "先选一件装备，领取后可随时穿戴。"
+	_build_candidates(_reward.get("equipment", []).size())
 	_build_equipment_detail()
 	var first: Dictionary = {}
 	for entry: Dictionary in _reward.get("equipment", []):
@@ -338,7 +364,7 @@ func show_equipment() -> void:
 		if equipment == null:
 			continue
 		var unavailable := _equipment_unavailable(entry)
-		var tile := _candidate_tile(entry, "选择接收者" if not unavailable else "奖励已锁定", unavailable)
+		var tile := _candidate_tile(entry, "查看详情" if not unavailable else "已领取", unavailable)
 		var face := EQUIPMENT_FACE.new()
 		face.bind_equipment(equipment)
 		tile.add_child(face)
@@ -352,44 +378,41 @@ func show_equipment() -> void:
 
 
 func _build_equipment_detail(action: String = "equipment") -> void:
-	var inspector := PanelContainer.new()
-	inspector.custom_minimum_size = Vector2(BattleTheme.DETAIL_WIDTH, 424)
-	inspector.add_theme_stylebox_override("panel", BattleTheme.inspection_background())
+	_equipment_action = action
+	var inspector := EquipmentInspection.new()
+	inspector.custom_minimum_size.y = 424
 	body.add_child(inspector)
 	detail = inspector
-	var margin := MarginContainer.new()
-	for edge in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 24 if edge in ["left", "right"] else 16)
-	inspector.add_child(margin)
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 10)
-	margin.add_child(stack)
-	_equipment_title = _label("装备详情", 20, BattleTheme.INK)
-	_equipment_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_equipment_title.max_lines_visible = 2
-	_equipment_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	stack.add_child(_equipment_title)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size.y = 110
-	stack.add_child(scroll)
-	_equipment_rules = _label("", 16, BattleTheme.INK)
-	_equipment_rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_equipment_rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_equipment_rules)
-	_equipment_flip = Button.new()
-	_equipment_flip.text = "查看另一面"
-	_equipment_flip.pressed.connect(_toggle_equipment_face)
-	stack.add_child(_equipment_flip)
-	stack.add_child(_label("选择接收者", 16, BattleTheme.INK))
-	_build_receivers(stack, action)
+	_equipment_rules = inspector.rules
+	inspector.footer.show()
+	open_bag = MenuTheme.button("整理背包")
+	open_bag.pressed.connect(func() -> void: inventory_requested.emit())
+	inspector.footer.add_child(open_bag)
+	take_equipment = MenuTheme.button("收入共享背包")
+	take_equipment.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	FolioTrim.emphasize(take_equipment)
+	take_equipment.pressed.connect(_take_equipment)
+	inspector.footer.add_child(take_equipment)
+	take_equipment.disabled = true
+
+
+func resume_equipment() -> void:
+	var action := _equipment_action
+	var previous := str(_selected.get("id", ""))
+	show()
+	if action != "equipment":
+		_show_special(action)
+		return
+	show_equipment()
+	for entry: Dictionary in _reward.get("equipment", []):
+		if entry.id == previous and not _equipment_unavailable(entry):
+			_select_equipment(entry)
+			break
 
 
 func _select_equipment(entry: Dictionary) -> void:
-	_selected = entry
+	_mark(entry)
 	_equipment = _load_equipment(entry)
-	_inverted = false
 	for key: String in _category_faces:
 		_category_faces[key].set_highlighted(key == str(entry.get("id", "")))
 	_refresh_equipment_detail()
@@ -398,27 +421,41 @@ func _select_equipment(entry: Dictionary) -> void:
 func _refresh_equipment_detail() -> void:
 	if _equipment == null:
 		return
-	var face := _equipment.get_face(1 if _inverted else 0)
-	_equipment_title.text = face.item_name
-	_equipment_rules.text = (face.item_name + "\n\n" if face.item_name.length() > 24 else "") + RulesTextFormatter.format_equipment(face)
-	_equipment_flip.visible = _equipment.has_back_face()
-	_equipment_flip.text = "查看正面" if _inverted else "查看另一面"
+	detail.configure(_equipment)
+	var exchange := bool(_reward.get("remains_delivery", false))
+	var space := session.can_store_equipment_reward(exchange)
+	take_equipment.disabled = not space or (_equipment_action == "equipment" and (_selected.is_empty() or _equipment_unavailable(_selected)))
+	if exchange:
+		take_equipment.text = "交还遗骨并领取"
+		feedback.text = "装备用遗骨原来的格子。"
+		return
+	take_equipment.text = "收入共享背包" if space else "共享背包已满"
+	feedback.text = session.bag_summary() + ("　·　请先整理出一个空位。" if not space else "")
 
 
-func _toggle_equipment_face() -> void:
-	_inverted = not _inverted
-	_refresh_equipment_detail()
+func _take_equipment() -> void:
+	if take_equipment == null or take_equipment.disabled or _equipment == null:
+		return
+	var id := str(_selected.get("id", ""))
+	if event_mode:
+		_after_event_claim(session.claim_pending_event_reward(_equipment_action, "", id))
+	elif session.claim_reward_candidate(id):
+		feedback.text = "「%s」已收入共享背包。" % _equipment.item_name
+		show_overview()
+	else:
+		_refresh_equipment_detail()
+		feedback.text = "领取失败，请检查共享背包和剩余选择次数。"
 
 
 func _build_receivers(parent: Control, action: String) -> void:
 	for hero in session.current_run.party:
 		if hero == null:
 			continue
-		var button := Button.new()
-		button.custom_minimum_size.y = 44
-		var uses_bag := action in ["equipment", "sealed_reliquary", "arcanist_pendant"]
-		button.text = "%s · %s" % [hero.get_character_name(), "背包 %d/%d" % [hero.get_inventory_item_count(), hero.inventory_capacity] if uses_bag else "诅咒进度 %d" % hero.curse_progress]
-		button.disabled = uses_bag and hero.get_inventory_item_count() >= hero.inventory_capacity
+		var button := MenuTheme.button("%s   ·   诅咒进度 %d" % [hero.get_character_name(), hero.curse_progress])
+		button.custom_minimum_size.y = 72
+		button.icon = MenuTheme.bust_for(hero)
+		button.expand_icon = true
+		button.clip_text = true
 		button.pressed.connect(_claim_for_hero.bind(action, hero.adventure_character_id))
 		parent.add_child(button)
 		receiver_buttons[hero.adventure_character_id] = button
@@ -427,49 +464,53 @@ func _build_receivers(parent: Control, action: String) -> void:
 func _special_overview(rows: Control) -> void:
 	match str(_reward.get("kind", "")):
 		"sealed_reliquary":
-			_overview_row(rows, "封印圣匣", "选择接收者  ›").pressed.connect(_show_special.bind("sealed_reliquary"))
+			_overview_row(rows, "封印圣匣", "查看饰品  ›").pressed.connect(_show_special.bind("sealed_reliquary"))
 		"arcanist":
-			_overview_row(rows, "奥能坠饰", "选择接收者  ›").pressed.connect(_show_special.bind("arcanist_pendant"))
+			_overview_row(rows, "奥能坠饰", "查看饰品  ›").pressed.connect(_show_special.bind("arcanist_pendant"))
 		"remains_curse":
-			_overview_row(rows, "承受普通业", "选择接收者  ›").pressed.connect(_show_special.bind("remains_curse"))
+			_overview_row(rows, "承受普通业", "选择承受者  ›").pressed.connect(_show_special.bind("remains_curse"))
 
 
 func _show_special(action: String) -> void:
 	_reset("recipient")
 	var labels := {"sealed_reliquary": "封印圣匣", "arcanist_pendant": "奥能坠饰", "remains_curse": "承受普通业"}
 	title.text = str(labels.get(action, "选择奖励"))
-	hint.text = "选择一名冒险者接收奖励；返回列表可保留这次选择机会。"
+	hint.text = "选择一名冒险者承受诅咒。返回列表可稍后决定。"
 	if action in ["sealed_reliquary", "arcanist_pendant"]:
 		var equipment := load("res://resources/items/%s.tres" % ("sealed_reliquary" if action == "sealed_reliquary" else "arcane_pendant")) as EquipmentData
-		var art_column := CenterContainer.new()
-		art_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.add_child(art_column)
+		title.text = equipment.item_name
+		hint.text = "全队共享，可在背包中穿戴。"
+		_build_candidates(1)
 		var face := EQUIPMENT_FACE.new()
 		face.bind_equipment(equipment)
-		art_column.add_child(face)
+		candidate_grid.add_child(face)
 		_build_equipment_detail(action)
 		_equipment = equipment
-		_inverted = false
 		_refresh_equipment_detail()
 		return
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(center)
-	var stack := VBoxContainer.new()
-	stack.custom_minimum_size.x = 600
-	stack.add_theme_constant_override("separation", 16)
-	center.add_child(stack)
-	var description := str(_reward.get("instructions", ""))
-	if action == "battle_curse":
-		var curse := CurseCatalog.find(_reward.curse_id)
+	var papers := ScrollContainer.new()
+	papers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	papers.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(papers)
+	var notes := VBoxContainer.new()
+	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notes.add_theme_constant_override("separation", 12)
+	papers.add_child(notes)
+	var curse := CurseCatalog.find(str(_reward.get("curse_id", "")))
+	if curse != null:
 		title.text = curse.display_name + "之业"
-		hint.text = "领取后加入牌库，不占普通选牌次数。打出时危险度和个人诅咒进度各加 1。"
-		description = "业　%s\n\n报　本图后续战斗生效\n%s" % [curse.industry_description, curse.report_description]
-
-	var label := _label(description)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = 600
-	stack.add_child(label)
+		hint.text = str(_reward.instructions) if action == "remains_curse" else "领取后加入牌库，不占普通选牌次数。打出时危险度和个人诅咒进度各加 1。"
+		notes.add_child(InspectionLeaf.curse_note("业", curse.display_name + "之业 · 加入牌库", curse.industry_description))
+		notes.add_child(InspectionLeaf.curse_note("报", curse.display_name + "之报 · 本图后续战斗生效", curse.report_description))
+	else:
+		notes.add_child(InspectionLeaf.curse_note("业", "遗骨的代价", str(_reward.get("instructions", ""))))
+	var stack := VBoxContainer.new()
+	stack.custom_minimum_size.x = InspectionLeaf.WIDTH
+	stack.add_theme_constant_override("separation", 12)
+	body.add_child(stack)
+	var caption := MenuTheme.label("选择承受者", 23)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(caption)
 	_build_receivers(stack, action)
 
 
@@ -481,6 +522,7 @@ func _take_potion(id: String) -> void:
 
 func _claim_resource(key: String) -> void:
 	if session.claim_reward_resource(key):
+		FolioMotion.cue(&"coin")
 		feedback.text = "已领取%s。" % RESOURCE_LABELS[key]
 	show_overview()
 
@@ -491,6 +533,7 @@ func _claim_card(entry: Dictionary) -> void:
 	if event_mode:
 		_after_event_claim(session.claim_pending_event_reward("card", str(entry.get("hero_id", "")), str(entry.get("id", ""))))
 	elif session.claim_reward_candidate(str(entry.get("id", ""))):
+		FolioMotion.cue(&"deal")
 		feedback.text = "%s 已加入 %s 的卡组。" % [entry.get("name", "卡牌"), _hero_name(str(entry.get("hero_id", "")))]
 		show_overview()
 
@@ -504,17 +547,15 @@ func _claim_for_hero(action: String, hero_id: String) -> void:
 			return
 		feedback.text = "诅咒已加入 %s 的牌库。" % _hero_name(hero_id)
 		show_overview()
-	elif session.claim_reward_candidate(str(_selected.get("id", "")), hero_id):
-		feedback.text = "装备已放入 %s 的背包。" % _hero_name(hero_id)
-		show_overview()
-	else:
-		feedback.text = "无法领取，请检查接收者背包与剩余选择次数。"
 
 
 func _after_event_claim(result: Dictionary) -> void:
-	feedback.text = str(result.get("message", ""))
 	if not bool(result.get("ok", false)):
+		if take_equipment != null:
+			_refresh_equipment_detail()
+		feedback.text = str(result.get("message", ""))
 		return
+	feedback.text = str(result.get("message", ""))
 	if session.has_pending_event_reward():
 		show_overview()
 	else:

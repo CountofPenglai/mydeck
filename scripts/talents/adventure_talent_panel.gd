@@ -61,6 +61,13 @@ func _refresh() -> void:
 			button.button_pressed = key == selected
 			button.add_theme_color_override("font_color", COLORS[j] if learned or ready else Color("bbb7ad"))
 			button.add_theme_color_override("font_pressed_color", COLORS[j])
+			var tile := BattleTheme.panel(Color("203437") if ready else Color("162327"), Color(COLORS[j], 0.8 if learned or ready else 0.3))
+			tile.border_width_left = 4 if ready or learned else 1
+			button.add_theme_stylebox_override("normal", tile)
+			var studying := BattleTheme.panel(Color("473932"), COLORS[j])
+			studying.border_width_left = 4
+			button.add_theme_stylebox_override("pressed", studying)
+			button.pressed.connect(FolioMotion.cue.bind(&"click"))
 			button.pressed.connect(_select.bind(key))
 			row.add_child(button)
 	add_child(HSeparator.new())

@@ -128,7 +128,7 @@ func _remains() -> void:
 			break
 	var hero := run.party[0]
 	var who := hero.adventure_character_id
-	_check(session.resolve_current_event("take_remains", {"hero_id": who}).ok and session.has_pending_event_reward(), "carrier")
+	_check(session.resolve_current_event("take_remains").ok and session.has_pending_event_reward(), "carrier")
 	_check(not session.settle_pending_event_reward().ok and not session.claim_pending_event_reward("arcanist_pendant", who).ok, "cannot bypass curse")
 	_check(session.claim_pending_event_reward("remains_curse", who).ok and hero.curse_instances[0].get_curse_id() == id, "remains frozen")
 	session.free()

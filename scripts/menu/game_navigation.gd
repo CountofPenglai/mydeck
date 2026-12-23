@@ -16,10 +16,10 @@ func _ready() -> void:
 	get_tree().scene_changed.connect(_scene_changed)
 
 
-func start_game(confirmed: bool = false) -> Dictionary:
+func start_game(confirmed: bool = false, seed_value := 0, party: Array[ExpeditionMember] = []) -> Dictionary:
 	if transitioning or session == null:
 		return _failure("正在切换场景，请稍候。")
-	return _route(session.start_new_game(0, confirmed))
+	return _route(session.start_new_game(seed_value, confirmed, party))
 
 
 func continue_game() -> Dictionary:

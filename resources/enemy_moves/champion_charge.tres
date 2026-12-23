@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"champion_charge"
 label = "跃浪冲锋"
-description = "近战。冲锋至范围3内1名敌人的相邻格，进行1次获得+1伤害加值的武器打击。"
+description = "近战。冲锋至范围4内1名敌人的相邻格，进行1次获得+2伤害加值的武器打击。"
 action_ids = PackedStringArray("enemy_072")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

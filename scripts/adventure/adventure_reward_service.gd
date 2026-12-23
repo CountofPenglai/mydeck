@@ -1,6 +1,7 @@
 extends RefCounted
 class_name AdventureRewardService
 
+const CardRewardRules = preload("res://scripts/adventure/adventure_card_reward_rules.gd")
 const CHEST_GOLD := 20
 const REWARD_CATALOG: AdventureRewardCatalog = preload("res://resources/adventure_reward_catalog.tres")
 
@@ -43,15 +44,15 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 		"settled": false,
 	}
 	if room.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:
-		_add_normal_card_candidates(reward, run_state.get_active_party(), encounter_tier, rng)
+		_add_battle_cards(reward, run_state, encounter_tier, rng)
 	elif room.room_type == AdventureEnums.RoomType.ELITE_BATTLE:
-		_add_elite_card_candidates(reward, run_state.get_active_party(), rng, 1)
+		_add_battle_cards(reward, run_state, AdventureEnums.EncounterTier.ELITE, rng)
 		reward["equipment"] = _equipment_candidates(
 			run_state, run_state.random_streams.get_stream(&"equipment_rewards"), 3, -1, "battle:%d:%s" % [run_state.floor_index, room.room_id]
 		)
 		reward["max_equipment"] = 1
 	elif room.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
-		_add_elite_card_candidates(reward, run_state.get_active_party(), rng, 2)
+		_add_battle_cards(reward, run_state, AdventureEnums.EncounterTier.BOSS, rng)
 		if run_state.floor_index < run_state.floor_count - 1:
 			reward["equipment"] = _equipment_candidates(
 				run_state,
@@ -94,7 +95,7 @@ func create_cards_only_reward(run_state: PartyRunState, room: AdventureRoomState
 		"max_equipment": 0,
 		"settled": false,
 	}
-	_add_normal_card_candidates(reward, run_state.get_active_party(), encounter_tier, rng)
+	_add_battle_cards(reward, run_state, encounter_tier, rng)
 	return reward
 
 
@@ -219,8 +220,9 @@ func ritual_cards(run: PartyRunState, hero: CharacterState, removed_id: String) 
 	var result: Array[Dictionary] = []
 	if pool.size() < 3:
 		return result
+	var chances := CardRewardRules.rates(run, AdventureEnums.EncounterTier.MIXED)
 	for i in 3:
-		var rarity := _roll_normal_rarity(AdventureEnums.EncounterTier.MIXED, rng)
+		var rarity := CardRewardRules.rarity(chances, rng.randi_range(0, 99))
 		var matches := pool.values().filter(func(card): return card.rarity == rarity)
 		var options := matches if not matches.is_empty() else pool.values()
 		var chosen: CardData = options[rng.randi_range(0, options.size() - 1)]
@@ -255,24 +257,20 @@ func _source_or_standalone(source: RandomNumberGenerator, seed_value: int, domai
 	return rng
 
 
-func _add_normal_card_candidates(reward: Dictionary, party: Array[CharacterState], tier: int, rng: RandomNumberGenerator) -> void:
+func _add_battle_cards(reward: Dictionary, run: PartyRunState, tier: int, rng: RandomNumberGenerator) -> void:
+	var party := run.get_active_party()
+	var chances := CardRewardRules.rates(run, tier)
+	var per_hero := 2 if tier == AdventureEnums.EncounterTier.BOSS else 1
 	for hero in party:
-		_add_card_candidate(reward, hero, _roll_normal_rarity(tier, rng), rng)
+		for i in per_hero:
+			_add_card_candidate(reward, hero, CardRewardRules.rarity(chances, rng.randi_range(0, 99)), rng)
+	if tier == AdventureEnums.EncounterTier.BOSS:
+		return
+	# 普通战、仅掉牌事件与精英仍有两个额外候选；首领每人两张。
 	var bonus_heroes := party.duplicate()
 	_shuffle(bonus_heroes, rng)
-	for index in range(mini(2, bonus_heroes.size())):
-		_add_card_candidate(reward, bonus_heroes[index], _roll_normal_rarity(tier, rng), rng)
-
-
-func _add_elite_card_candidates(reward: Dictionary, party: Array[CharacterState], rng: RandomNumberGenerator, per_hero: int) -> void:
-	for hero in party:
-		for _index in range(per_hero):
-			_add_card_candidate(reward, hero, CardEnums.Rarity.EPIC if rng.randf() < 0.25 else CardEnums.Rarity.RARE, rng)
-	if per_hero == 1:
-		var bonus_heroes := party.duplicate()
-		_shuffle(bonus_heroes, rng)
-		for index in range(mini(2, bonus_heroes.size())):
-			_add_card_candidate(reward, bonus_heroes[index], CardEnums.Rarity.EPIC if rng.randf() < 0.25 else CardEnums.Rarity.RARE, rng)
+	for i in mini(2, bonus_heroes.size()):
+		_add_card_candidate(reward, bonus_heroes[i], CardRewardRules.rarity(chances, rng.randi_range(0, 99)), rng)
 
 
 func _add_card_candidate(reward: Dictionary, hero: CharacterState, rarity: int, rng: RandomNumberGenerator) -> void:
@@ -283,8 +281,7 @@ func _add_card_candidate(reward: Dictionary, hero: CharacterState, rarity: int, 
 		if card.can_appear_in_rewards() and card.rarity == rarity and card.is_available_to_class(hero.character_data.character_class):
 			candidates.append(card)
 	if candidates.is_empty():
-		candidates = _cards_for_class(hero.character_data.character_class)
-	if candidates.is_empty():
+		push_error("战后奖励缺少职业 %d 品质 %d 的候选" % [hero.character_data.character_class, rarity])
 		return
 	var card := candidates[rng.randi_range(0, candidates.size() - 1)]
 	var cards := reward["cards"] as Array
@@ -465,17 +462,6 @@ func _cards_for_class(card_class: int) -> Array[CardData]:
 		if card.can_appear_in_rewards() and card.is_available_to_class(card_class):
 			result.append(card)
 	return result
-
-
-func _roll_normal_rarity(tier: int, rng: RandomNumberGenerator) -> int:
-	var roll := rng.randf()
-	match tier:
-		AdventureEnums.EncounterTier.MIXED:
-			return CardEnums.Rarity.COMMON if roll < 0.60 else (CardEnums.Rarity.RARE if roll < 0.95 else CardEnums.Rarity.EPIC)
-		AdventureEnums.EncounterTier.STRONG:
-			return CardEnums.Rarity.COMMON if roll < 0.40 else (CardEnums.Rarity.RARE if roll < 0.90 else CardEnums.Rarity.EPIC)
-		_:
-			return CardEnums.Rarity.COMMON if roll < 0.80 else CardEnums.Rarity.RARE
 
 
 func _stock_entry(kind: String, path: String, name: String, price: int, hero_id: String = "") -> Dictionary:

@@ -122,32 +122,32 @@ func _test_zone_picker_selection_lifecycle() -> void:
 	add_child(picker)
 	await get_tree().process_frame
 	picker.show_choice(choice_a)
-	var choice_a_toggle := _find_checkbox(picker, "shared choice")
+	var choice_a_toggle := _find_card_button(picker, "shared choice")
 	_expect(choice_a_toggle != null, "picker renders the first choice card")
 	if choice_a_toggle == null:
 		picker.queue_free()
 		return
 	choice_a_toggle.button_pressed = true
 	picker.show_choice(choice_b)
-	var choice_b_toggle := _find_checkbox(picker, "shared choice")
+	var choice_b_toggle := _find_card_button(picker, "shared choice")
 	_expect(choice_b_toggle != null and not choice_b_toggle.button_pressed, "a new choice never inherits another choice's selection")
 	if choice_b_toggle != null:
 		choice_b_toggle.button_pressed = true
 	picker.show_choice(choice_b)
-	choice_b_toggle = _find_checkbox(picker, "shared choice")
+	choice_b_toggle = _find_card_button(picker, "shared choice")
 	_expect(choice_b_toggle != null and choice_b_toggle.button_pressed, "refreshing the same choice retains its selection")
 	_picker_submitted.clear()
 	picker.selection_submitted.connect(_record_picker_submission_and_show.bind(picker, choice_a))
 	picker._submit_selection()
 	_expect(_picker_submitted == [shared], "submit emits the chosen live entity")
-	var after_submit_toggle := _find_checkbox(picker, "shared choice")
+	var after_submit_toggle := _find_card_button(picker, "shared choice")
 	_expect(after_submit_toggle != null and not after_submit_toggle.button_pressed, "submit clears old selection before a synchronous continuation choice")
 	if after_submit_toggle != null:
 		after_submit_toggle.button_pressed = true
 	_picker_submitted.clear()
 	picker._skip_selection()
 	_expect(_picker_submitted.is_empty(), "skip emits an empty selection")
-	var after_skip_toggle := _find_checkbox(picker, "shared choice")
+	var after_skip_toggle := _find_card_button(picker, "shared choice")
 	_expect(after_skip_toggle != null and not after_skip_toggle.button_pressed, "skip clears old selection before a synchronous continuation choice")
 	picker.queue_free()
 
@@ -175,9 +175,9 @@ func _test_zone_picker_browse_and_cancel() -> void:
 	picker.zone_browsed.connect(func(zone: String) -> void: _picker_browsed_deck = zone == "draw")
 	picker.selection_cancelled.connect(func() -> void: _picker_cancelled = true)
 	picker.show_choice(choice)
-	_expect(_find_checkbox(picker, "discard twin") != null and _find_checkbox(picker, "deck twin") == null, "picker defaults to discard without viewing deck")
+	_expect(_find_card_button(picker, "discard twin") != null and _find_card_button(picker, "deck twin") == null, "picker defaults to discard without viewing deck")
 	picker._browse_zone("draw")
-	_expect(_picker_browsed_deck and _find_checkbox(picker, "deck twin") != null, "deck browse is explicit and observable")
+	_expect(_picker_browsed_deck and _find_card_button(picker, "deck twin") != null, "deck browse is explicit and observable")
 	picker._cancel_selection()
 	_expect(_picker_cancelled, "picker exposes a non-submitting cancel path")
 	picker.queue_free()
@@ -200,8 +200,8 @@ func _test_zone_picker_hides_non_candidates() -> void:
 	add_child(picker)
 	await get_tree().process_frame
 	picker.show_choice(choice)
-	_expect(_find_checkbox(picker, "opposite twin") != null, "picker shows a live filtered candidate")
-	_expect(_find_checkbox(picker, "same face twin") == null and _find_checkbox(picker, "ordinary card") == null, "picker hides same-face and non-twin cards")
+	_expect(_find_card_button(picker, "opposite twin") != null, "picker shows a live filtered candidate")
+	_expect(_find_card_button(picker, "same face twin") == null and _find_card_button(picker, "ordinary card") == null, "picker hides same-face and non-twin cards")
 	picker.queue_free()
 
 
@@ -266,11 +266,11 @@ func _test_mounted_submit_keeps_synchronous_followup_choice() -> void:
 	scene.queue_free()
 
 
-func _find_checkbox(root: Node, card_name: String) -> CheckBox:
-	if root is CheckBox and root.text.begins_with(card_name):
-		return root as CheckBox
+func _find_card_button(root: Node, card_name: String) -> Button:
+	if root is Button and root.toggle_mode and root.accessibility_name.begins_with(card_name):
+		return root as Button
 	for child in root.get_children():
-		var found := _find_checkbox(child, card_name)
+		var found := _find_card_button(child, card_name)
 		if found != null:
 			return found
 	return null

@@ -4,7 +4,7 @@ class_name UnitPortraitToken
 
 static func portrait_for(unit: BattleUnitState) -> Texture2D:
 	if unit.character_state != null and unit.character_state.character_data != null:
-		return unit.character_state.character_data.portrait
+		return MenuTheme.bust_for(unit.character_state)
 	if unit.enemy_state != null and unit.enemy_state.enemy_data != null:
 		return unit.enemy_state.enemy_data.portrait
 	return null

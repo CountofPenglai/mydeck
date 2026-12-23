@@ -117,6 +117,8 @@ func _devotion() -> void:
 		u.draw_pile.erase(card)
 		u.hand.append(card)
 	var scene := BattleScene.new()
+	# 裸场景没有 _ready，手动挂载选择界面以随父节点释放。
+	scene._create_manifest_popup()
 	scene.controller = c
 	for key in BattleMiracleRules.IDS:
 		var direct := scene._is_direct_card_target(first, CardEnums.CardPlayMode.NORMAL, {"card_choice": key})
@@ -150,7 +152,7 @@ func _reports() -> void:
 	c.current_unit = u
 	u.current_ap = 1
 	var ap := u.get_max_ap(c.config)
-	var distance := u.get_move_distance_per_ap(c.config)
+	var distance := u.get_move_distance(c.config)
 	var reduction := u.get_damage_reduction()
 	for badge in ["alms", "ascension", "martyrdom", "judgment", "", ""]:
 		var curse := u.character_state.acquire_curse(CurseCatalog.find("gluttony" if badge == "" else "devotion"))
@@ -158,7 +160,7 @@ func _reports() -> void:
 		curse.report_active = true
 		curse.persistent_data["miracle"] = badge
 		u.add_curse_to_zone(curse)
-	_check(u.get_max_ap(c.config) == ap + 1 and u.get_move_distance_per_ap(c.config) == distance + 1, "wing movement")
+	_check(u.get_max_ap(c.config) == ap + 1 and u.get_move_distance(c.config) == distance + 1, "wing movement")
 	_check(u.get_damage_reduction() == reduction + 2, "shield passive")
 	_check(BattleReportRules.claim_judgment(c, u, true) == 1 and BattleReportRules.claim_judgment(c, u, true) == 0, "sword first hit")
 	u.set_current_health(5)

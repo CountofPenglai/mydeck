@@ -9,7 +9,7 @@ const AP_PENALTY := 1.5
 const HAZARD_PENALTY := 3.0
 
 static func enabled(u: BattleUnitState, plan: EnemyIntentPlan, distance: int) -> bool:
-	if u.current_ap <= 0 or distance == 999 or distance <= maxi(1, u.get_attack_range()):
+	if distance == 999 or distance <= maxi(1, u.get_attack_range()):
 		return false
 	if EnemyTendencyRules.distance_style(u) == &"ranged" and EnemyTendencyRules.tags(u).has("ranged_hold"):
 		return false # 明确的据守型保留其阵地选择规则。

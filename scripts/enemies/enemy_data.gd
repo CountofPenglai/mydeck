@@ -4,7 +4,7 @@ class_name EnemyData
 # 敌人静态定义：属性、牌组规则与 AI 配置；当前血量、战术状态和声明版本放在 EnemyState。
 @export_group("Display")
 @export var enemy_name: String = "未命名敌人"
-@export_enum("爪牙", "普通", "精英", "首领") var enemy_rank: int = EnemyEnums.EnemyRank.NORMAL
+@export_enum("爪牙", "普通", "精英", "首领", "强怪") var enemy_rank: int = EnemyEnums.EnemyRank.NORMAL
 @export var portrait: Texture2D
 @export var battle_sprite: Texture2D
 

@@ -5,13 +5,13 @@
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
 center_range = 3
-base_damage = 8
+base_damage = 11
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_057"
 card_name = "沉锚轰落"
-description = "选择本体范围3内的1格，对该格及周围一圈的敌人造成8点基础力量伤害。"
-card_text = "选择本体范围3内的1格，对该格及周围一圈的敌人造成8点基础力量伤害。"
+description = "选择本体范围3内的1格，对该格及周围一圈的敌人造成11点基础力量伤害。"
+card_text = "选择本体范围3内的1格，对该格及周围一圈的敌人造成11点基础力量伤害。"
 resolution_rules = "意图必须提前显式声明中心；空区合法，不检查远程视线，墙不裁切区域。"
 reward_eligible = false
 artwork = ExtResource("3")

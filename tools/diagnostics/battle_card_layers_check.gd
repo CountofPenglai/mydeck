@@ -101,6 +101,10 @@ func _check(target: Vector2i) -> void:
 		var rules := content.find_child("RulesScroll", true, false) as ScrollContainer
 		_expect(face != null and rules != null, "card face/rules scroll missing")
 		if face != null and rules != null:
+			var page := content as CardInspectionContent
+			await _settle()
+			_expect(page.title.get_visible_line_count() > 0 and page.title.get_rect().end.y <= page._divider.position.y, "title crosses its divider")
+			_expect(page.face.rarity == first.rarity and not page.meta.text.contains(CardEnums.rarity_label(first.rarity)), "rarity is carried by the frame")
 			_expect(absf(face.size.x / face.size.y - 0.75) < 0.005, "detail face is distorted")
 			_expect(rules.size.y >= 144, "rules viewport too short: %s" % rules.size)
 			_expect(content.get_global_rect().encloses(rules.get_global_rect()), "narrow detail clips rules horizontally")
@@ -173,6 +177,7 @@ func _check(target: Vector2i) -> void:
 				_expect(panel.call("get_display_title") == "逆位样例", "face switch does not display inverted name")
 				_expect("4 点护甲" in str(panel.call("get_display_body")), "inverted body missing")
 				_expect("范围 7" in str(content.find_child("BasicFacts", true, false).text), "inverted range uses current face")
+				_expect(page.title.get_visible_line_count() > 0 and page.meta.get_rect().end.y <= flip.position.y, "reverse card title or traits clipped")
 				await _capture(viewport, target, "dual")
 				battle._refresh()
 				await _settle()
@@ -275,6 +280,10 @@ func _check(target: Vector2i) -> void:
 func _check_detail_switching(viewport: SubViewport, hud: BattleHudRoot, controller: BattleController, card: CardData, target: Vector2i) -> void:
 	var panel := hud.detail_panel
 	var unit := controller.player_units[0]
+	var enemy: BattleUnitState = controller.enemy_units[0]
+	var previous_plan := enemy.enemy_state.intent_plan
+	if not enemy.enemy_state.enemy_data.moves.is_empty():
+		enemy.enemy_state.intent_plan = EnemyMovePlanner.commit(controller, enemy, enemy.enemy_state.enemy_data.moves[0], 1)
 	var previews := {
 		"enemy_detail": hud.preview_unit.bind(controller.enemy_units[0], true),
 		"hero_detail": hud.preview_unit.bind(unit, true),
@@ -291,6 +300,7 @@ func _check_detail_switching(viewport: SubViewport, hud: BattleHudRoot, controll
 				"%s shifts detail boundaries on frame %d: %s" % [state, frame, panel.get_rect()])
 			await get_tree().process_frame
 		await _capture(viewport, target, state)
+	enemy.enemy_state.intent_plan = previous_plan
 	panel.dismiss()
 
 

@@ -106,7 +106,7 @@ func _test_movement_costs() -> void:
 	c.map_data.grid_rows = 1
 	c.surface_state.setup(c.map_data)
 	c.config = c.config.duplicate(true) as BattleConfig
-	c.config.base_move_cells_per_ap = 1
+	c.config.base_movement = 2
 	c.config.agility_per_move_cell = 1000
 	for unit in c.units:
 		unit.is_deployed = false
@@ -114,24 +114,25 @@ func _test_movement_costs() -> void:
 	u.is_deployed = true
 	u.set_hex_cell(Vector2i.ZERO, c.map_data)
 	u.current_ap = 5
-	u.first_step_available = false
+	u.movement_spent = 0
 	c.phase = BattleController.Phase.BATTLE
 	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	c.current_unit = u
 	c.surface_state.set_terrain(Vector2i(1, 0), BattleSurfaceState.Terrain.SHALLOW_WATER)
 	c.reset_measurements()
 	var costs = costs_script.new(c, u)
-	check(costs.get_ap_cost(Vector2i(2, 0)) == 3, "route includes intermediate terrain surcharge")
-	check(costs.reachable_cells(2) == [Vector2i(0, 0), Vector2i(1, 0)], "budget filtering retains map order and terrain cost")
+	check(costs.get_ap_cost(Vector2i(2, 0)) == 2, "intermediate terrain surcharge requires dash")
+	check(costs.reachable_cells(1) == [Vector2i(0, 0), Vector2i(1, 0)], "budget filtering retains map order and terrain cost")
 	costs.reachable_cells(5)
 	check(c.field_calls == 1 and c.path_calls == 0, "different budgets share a single cost field")
 	var before := u.current_ap
-	check(c.move_unit_to_cell(u, Vector2i(2, 0)) and before - u.current_ap == 3, "batch cost agrees with executed terrain move")
+	check(c.dash(u) and c.move_unit_to_cell(u, Vector2i(2, 0)) and before - u.current_ap == 2 and u.movement_spent == 3, "batch cost agrees with executed terrain move")
+	u.start_turn(c.config)
 	u.set_hex_cell(Vector2i.ZERO, c.map_data)
 	c.surface_state.clear()
 	c.surface_state.create_advanced_surface(Vector2i(1, 0), BattleSurfaceState.Element.ICE, 1)
 	costs = costs_script.new(c, u)
-	check(costs.get_ap_cost(Vector2i(1, 0)) == 1 and costs.get_ap_cost(Vector2i(2, 0)) == -1, "new decision observes ice stopping traversal")
+	check(costs.get_ap_cost(Vector2i(1, 0)) == 0 and costs.get_ap_cost(Vector2i(2, 0)) == -1, "new decision observes ice stopping traversal")
 	c.surface_state.clear()
 	var blocker: BattleUnitState = c.enemy_units[0]
 	blocker.is_deployed = true
@@ -139,7 +140,9 @@ func _test_movement_costs() -> void:
 	costs = costs_script.new(c, u)
 	check(costs.get_ap_cost(Vector2i(1, 0)) == -1 and costs.get_ap_cost(Vector2i(2, 0)) == -1, "new decision observes occupied corridor")
 	blocker.is_deployed = false
+	u.movement_spent = 2
 	var discount := NextMoveApDiscountStatus.new()
+	discount.discount_amount = 2
 	u.add_status(discount)
 	costs = costs_script.new(c, u)
 	var rng_state := c.rng.state
@@ -147,14 +150,14 @@ func _test_movement_costs() -> void:
 	check(discount.stacks == 1 and c.rng.state == rng_state, "cost lookup consumes no discount or RNG")
 	discount.stacks = 0
 	costs = costs_script.new(c, u)
-	check(costs.get_ap_cost(Vector2i(1, 0)) == 1, "new decision observes changed movement discount")
+	check(costs.get_ap_cost(Vector2i(1, 0)) == 2, "new decision observes changed dash discount")
 	u.add_status(RangerMoveSurchargeStatus.new())
 	costs = costs_script.new(c, u)
-	check(costs.get_ap_cost(Vector2i(1, 0)) == 2, "movement surcharge is included")
+	check(costs.get_ap_cost(Vector2i(1, 0)) == 3, "dash surcharge is included")
 	u.is_deployed = false
 	var druid: BattleUnitState = c.player_units[2]
 	druid.is_deployed = true
-	druid.first_step_available = false
+	druid.movement_spent = 0
 	druid.set_hex_cell(Vector2i.ZERO, c.map_data)
 	druid.character_state.weapon_equipment = load("res://resources/items/druid_rise_eagle.tres") as EquipmentData
 	druid.druid_transformed = true
@@ -162,7 +165,7 @@ func _test_movement_costs() -> void:
 	blocker.is_deployed = true
 	c.surface_state.create_advanced_surface(Vector2i(1, 0), BattleSurfaceState.Element.ICE, 1)
 	costs = costs_script.new(c, druid)
-	check(druid.is_flying() and costs.get_ap_cost(Vector2i(1, 0)) == -1 and costs.get_ap_cost(Vector2i(2, 0)) == 2, "flight ignores intermediate obstacle and ice but rejects occupied landing")
+	check(druid.is_flying() and costs.get_ap_cost(Vector2i(1, 0)) == -1 and costs.get_ap_cost(Vector2i(2, 0)) == 0, "flight ignores intermediate obstacle and ice but rejects occupied landing")
 	var observer: WeakRef = weakref(costs)
 	var context := {"movement_costs": costs}
 	var branch := context.duplicate(true)
@@ -179,7 +182,7 @@ func _test_opening_refresh() -> void:
 	var c := MeasuredController.new()
 	c.setup(s)
 	c.config = c.config.duplicate(true) as BattleConfig
-	c.config.base_move_cells_per_ap = 1
+	c.config.base_movement = 1
 	c.config.agility_per_move_cell = 1000
 	c.config.basic_attack_ap_cost = 2
 	c.map_data = BattleMapData.new()
@@ -192,22 +195,22 @@ func _test_opening_refresh() -> void:
 	u.is_deployed = true
 	u.set_hex_cell(Vector2i.ZERO, c.map_data)
 	u.current_ap = 4
-	u.first_step_available = true
+	u.movement_spent = 0
 	var player: BattleUnitState = c.player_units[0]
 	player.is_deployed = true
 	player.set_hex_cell(Vector2i(4, 0), c.map_data)
 	var move_def := load("res://resources/enemy_moves/fish_spray.tres") as EnemyMoveDefinition
 	u.enemy_state.intent_plan = EnemyMovePlanner.commit(c, u, move_def, 1)
 	var move := EnemyMovePosition.opening(c, u, move_def)
-	check(move != null and move.cell == Vector2i(1, 0) and move.ap_cost == 0, "enter spray range with free step")
+	check(move != null and move.cell == Vector2i(1, 0) and move.ap_cost == 0, "walk into spray range")
 	var blocker: BattleUnitState = c.enemy_units[1]
 	blocker.is_deployed = true
 	blocker.set_hex_cell(Vector2i(1, 0), c.map_data)
 	check(EnemyMovePosition.opening(c, u, move_def) == null, "recheck blocked corridor")
 	blocker.is_deployed = false
-	u.first_step_available = false
+	u.movement_spent = 1
 	move = EnemyMovePosition.opening(c, u, move_def)
-	check(move != null and move.cell == Vector2i(1, 0) and move.ap_cost == 1, "recompute spent free step")
+	check(move != null and move.cell == Vector2i(1, 0) and move.ap_cost == 2, "recompute dash after walking")
 
 
 func _sample_batches() -> void:

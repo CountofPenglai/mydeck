@@ -368,7 +368,7 @@ func get_compact_execution_display() -> String:
 
 func get_summary() -> String:
 	if move != null:
-		return move.description + ("\n【收尾·驻足】" if move.stand_after else "")
+		return move.display_summary()
 	var parts := PackedStringArray(["备 %s" % EnemyIntentCategory.get_label(fallback_intent)])
 	if not planned_manifest_fields.is_empty():
 		parts.append("显化 %s" % "、".join(planned_manifest_fields))

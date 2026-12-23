@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"phalanx_hammer"
 label = "铺轨重槌"
-description = "点名范围5内的1名敌人，向最接近其当前方位的方向落槌。对直线5格内所有角色造成10点力量伤害。"
+description = "朝点名敌人当前方向落槌。对直线5格内的所有角色造成13点基础力量伤害，末端周围一圈的其他角色受到8点基础力量伤害。"
 action_ids = PackedStringArray("enemy_061")
 base_caps = PackedInt32Array(4)
 inherit_from = PackedInt32Array(-1)

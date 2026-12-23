@@ -99,7 +99,7 @@ func modify_damage_reduction(_owner: BattleUnitState, _curse: CurseInstance, _co
 	return 0
 
 
-func modify_move_ap_cost(_owner: BattleUnitState, _curse: CurseInstance, current_cost: int, _context: Dictionary = {}) -> int:
+func modify_dash_ap_cost(_owner: BattleUnitState, _curse: CurseInstance, current_cost: int, _context: Dictionary = {}) -> int:
 	return current_cost
 
 

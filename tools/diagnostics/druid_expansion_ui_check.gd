@@ -72,7 +72,8 @@ func _test_overflow_zone_picker_is_scrollable() -> void:
 		await _frames(2)
 		var confirm := _find_button(popup, "确认")
 		var scroll_rect := scroll.get_global_rect()
-		_expect(confirm != null and scroll_rect.has_point(confirm.get_global_rect().get_center()), "overflow picker can scroll its confirmation control into view")
+		var popup_rect := Rect2(Vector2.ZERO, Vector2(popup.size))
+		_expect(confirm != null and popup_rect.encloses(confirm.get_global_rect()) and confirm.get_global_rect().position.y >= scroll_rect.end.y, "overflow picker keeps its confirmation control visible below the scroll area")
 	if popup != null:
 		popup.call("_skip_selection")
 	await _frames(2)

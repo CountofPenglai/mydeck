@@ -25,10 +25,14 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var c := context.controller as BattleController
 	var u := context.user as BattleUnitState
 	var line := BattleHexCharge.towards(c, u, targets[0], 6)
+	var label: String = context.card.card_name
 	c.consume_ranger_stealth_for_attack(u)
-	BattleHexCharge.execute(c, u, line, "狂澜冲锋", func(cells: Array[Vector2i], reef: bool):
+	var step := u.enemy_state.intent_plan.pending_declaration
+	if step != null:
+		step.warning_origin = u.cell
+	BattleHexCharge.execute(c, u, line, label, func(cells: Array[Vector2i], reef: bool):
 		for t in BattleHexLines.opponents(c, u, cells):
-			c.enqueue_effect(c.perform_strike_with_options.bind(u, t, context.card, 2, 1.0, "狂澜冲锋", "weapon", {"area_strike": true}), [], 0, "冲锋打击", context)
+			c.enqueue_effect(c.perform_strike_with_options.bind(u, t, context.card, 4, 1.0, label, "weapon", {"area_strike": true}), [], 0, "冲锋打击", context)
 		if reef:
 			u.enemy_state.intent_plan.followup_cancelled = true
 			c.enqueue_effect(c.apply_damage.bind(u, u, 6, "撞礁", DamageContext.fixed_metadata({"collision_damage": true})), [], 0, "撞礁", context))

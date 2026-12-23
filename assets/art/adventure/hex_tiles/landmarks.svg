@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="160" viewBox="0 0 240 80">
+ <!-- The three underprints only describe landscape. All marks stay outside the symbol. -->
+ <g fill="none" stroke="#395152" stroke-linecap="round" stroke-width="1.2">
+  <path d="M12 30Q16 32 20 29M11 34Q15 36 20 33M60 48Q65 50 69 47M62 52Q65 53 68 52M20 56Q24 59 29 56T38 56M26 60Q31 63 36 60T45 60 54 60M32 65Q36 67 40 65T48 65"/>
+  <path d="M51 20Q55 16 59 20 63 15 68 17M48 16Q52 13 54 15" stroke-width="1.3"/>
+ </g>
+ <g fill="#344737" transform="translate(80 0)">
+  <path d="M13 28 17 38H15L20 45H15V50H12V45H9L12 38H10ZM20 34 24 43H22L25 49H21V52H19V49H15L18 43H16ZM65 22 69 34H67L70 40H66V46H64V40H59L63 34H61ZM59 27 62 37H55Z"/>
+  <path d="M15 53 25 51 31 53 21 54ZM46 61 61 55 65 56 59 57ZM22 58 36 61 46 60 38 63ZM32 65 49 64 39 67Z"/>
+  <path d="M21 20 29 12 34 16 40 10 55 21 41 14 37 19 30 15Z"/>
+ </g>
+ <g fill="none" stroke="#474637" stroke-width="1" transform="translate(160 0)">
+  <path d="M14 26 40 11 66 26V54L40 69 14 54Z"/>
+  <path d="M15 33H23M15 41H19M15 49H25M19 33V41M57 33H65M61 41H65M55 49H65M61 41V49M20 57H60M28 62H52M29 57V62M49 57V62M40 62V68M24 21H56M33 16H47M39 11V16"/>
+ </g>
+</svg>

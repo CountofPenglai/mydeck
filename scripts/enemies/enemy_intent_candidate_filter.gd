@@ -16,7 +16,7 @@ static func has_possible_target(controller: BattleController, unit: BattleUnitSt
 	var card_context := {"controller": controller, "user": unit, "card": card}
 	if card.get_target_type_for_mode(CardEnums.CardPlayMode.NORMAL, card_context) != CardEnums.TargetType.SINGLE:
 		return false
-	if move_budget <= 0 or not unit.can_start_voluntary_movement() \
+	if move_budget < 0 or not unit.can_start_voluntary_movement() \
 		or not unit.can_use_action_category(CardEnums.ActionCategory.MOVE, card_context):
 		return false
 	var cache: Dictionary = context.get("reachable", {})
@@ -39,7 +39,7 @@ static func has_possible_basic_target(controller: BattleController, unit: Battle
 	for target in targets:
 		if controller.can_basic_attack_target(unit, target):
 			return true
-	if move_budget <= 0 or not unit.can_start_voluntary_movement() \
+	if move_budget < 0 or not unit.can_start_voluntary_movement() \
 		or not unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": controller}):
 		return false
 	var cache: Dictionary = context.get("reachable", {})

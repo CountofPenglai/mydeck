@@ -26,7 +26,7 @@ static func evaluate(c: BattleController, u: BattleUnitState, d: EnemyIntentDecl
 	if context.has("origin"):
 		origins = [context.origin]
 	elif u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
-		# 可达格不承诺为将来落点；移动消耗和行动费用使用同一个预计资源池。
+		# 可达格只用于估算。普通步行不花 AP，必要的疾跑与招式共用 AP。
 		if movement_costs == null:
 			movement_costs = EnemyMovementCosts.new(c, u)
 		for cell in movement_costs.reachable_cells(total):

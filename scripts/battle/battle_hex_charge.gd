@@ -2,11 +2,13 @@ extends RefCounted
 class_name BattleHexCharge
 
 ## 六向冲锋共用的只读轨迹。攻击线可以比可停留路径长，边缘被占的末格仍会受击。
-static func trace(c: BattleController, u: BattleUnitState, direction: int, length: int) -> Dictionary:
+static func trace(c: BattleController, u: BattleUnitState, direction: int, length: int, origin := BattleHexGrid.INVALID_CELL) -> Dictionary:
+	if origin == BattleHexGrid.INVALID_CELL:
+		origin = u.cell
 	var cells: Array[Vector2i] = []
-	var path: Array[Vector2i] = [u.cell]
+	var path: Array[Vector2i] = [origin]
 	var reef := false
-	var axial := BattleHexGrid.offset_to_axial(u.cell)
+	var axial := BattleHexGrid.offset_to_axial(origin)
 	for step in length:
 		if not u.permits_steps(step + 1):
 			break
@@ -24,8 +26,10 @@ static func trace(c: BattleController, u: BattleUnitState, direction: int, lengt
 	return {"cells": cells, "path": path, "reef": reef}
 
 
-static func towards(c: BattleController, u: BattleUnitState, target: BattleUnitState, length: int) -> Dictionary:
-	return trace(c, u, BattleHexGrid.direction_index(u.cell, target.cell), length)
+static func towards(c: BattleController, u: BattleUnitState, target: BattleUnitState, length: int, origin := BattleHexGrid.INVALID_CELL) -> Dictionary:
+	if origin == BattleHexGrid.INVALID_CELL:
+		origin = u.cell
+	return trace(c, u, BattleHexGrid.direction_index(origin, target.cell), length, origin)
 
 
 ## 只让已走过的格子产生攻击。若被陷阱截停，后方的礁石和受击者均不生效。

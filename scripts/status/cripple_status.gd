@@ -7,7 +7,7 @@ func _init() -> void:
 	display_name = "致残"
 
 
-func modify_move_distance_per_ap(_unit: BattleUnitState, current_distance: int, _context: Dictionary = {}) -> int:
+func modify_move_distance(_unit: BattleUnitState, current_distance: int, _context: Dictionary = {}) -> int:
 	if stacks <= 0:
 		return current_distance
 

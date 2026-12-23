@@ -9,7 +9,9 @@ func _ready() -> void:
 		_test_insufficient(kind)
 		_test_stale_cost(kind)
 		_test_queued_ap_loss(kind)
-	_test_free_step()
+	_test_shared_walk_budget()
+	_test_player_walk_and_dash()
+	_test_interrupted_walk()
 	_test_plan_actual_ap()
 	_test_zero_cost()
 	_test_forced_steps()
@@ -24,9 +26,9 @@ func _fixture() -> BattleController:
 	c.player_units[0].set_hex_cell(Vector2i(4, 4), c.map_data)
 	c.player_units.assign([c.player_units[0]])
 	c.units.assign([u, c.player_units[0]])
-	# 费用重验样例检查首次减免已用完时的两步移动。
-	u.first_step_available = false
-	c.config.base_move_cells_per_ap = 1
+	# 只有一点移动距离，两步必须额外支付一次疾跑。
+	c.config = c.config.duplicate() as BattleConfig
+	c.config.base_movement = 1
 	c.config.agility_per_move_cell = 0
 	u.hand.assign([CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)])
 	var stun := StunStatus.new()
@@ -49,19 +51,82 @@ func _snapshot(c: BattleController) -> Array:
 	var u := c.enemy_units[0]
 	return [u.current_ap, u.cell, u.hand.duplicate(), u.discard_pile.duplicate(), c.player_units[0].get_current_health(), c.player_units[0].get_armor_stacks(), c.rng.state, u.get_status("stun").stacks]
 
-func _test_free_step() -> void:
+func _test_shared_walk_budget() -> void:
 	var c := _fixture()
 	var u := c.enemy_units[0]
-	u.first_step_available = true
+	u.movement_spent = 0
 	u.current_ap = 0
 	var move := EnemyIntentAction.new()
 	move.kind = EnemyIntentAction.Kind.MOVE
 	move.cell = Vector2i(2, 4)
 	move.path = c.get_movement_path(u, move.cell)
 	var costs := EnemyMovementCosts.new(c, u)
-	_check(costs.get_ap_cost(move.cell) == 0 and u.first_step_available, "enemy free move forecast is read-only")
+	_check(costs.get_ap_cost(move.cell) == 0 and u.movement_spent == 0, "enemy free move forecast is read-only")
 	_check(behavior._execute_action(c, u, move, 0) and u.cell == move.cell, "enemy can walk with zero AP")
-	_check(not u.first_step_available and u.current_ap == 0, "opening and ending share one free step")
+	_check(u.movement_spent == 1 and u.current_ap == 0, "opening and ending share the same movement pool")
+
+
+func _test_player_walk_and_dash() -> void:
+	var c := EnemyReworkFixture.create([&"bandit_blade"])
+	var u := c.player_units[0]
+	c.current_unit = u
+	u.start_turn(c.config)
+	for agility in [0, 2, 3, 5, 6, 11]:
+		var value := u.get_move_distance(c.config, agility - u.get_agility())
+		_check(value == 2 + floori(agility / 3.0), "agility breakpoint %d" % agility)
+	var speed := u.get_move_distance(c.config)
+	var charge := ChargeCardEffect.new()
+	var start := u.cell
+	var ap := u.current_ap
+	_check(c.move_unit_to_cell(u, start + Vector2i.RIGHT) and c.move_unit_to_cell(u, start), "can walk in segments")
+	_check(u.remaining_movement(c.config) == speed - 2 and u.current_ap == ap, "segments share distance without AP")
+	_check(not c.move_unit_to_cell(u, start + Vector2i.DOWN * (speed - 1)) and u.current_ap == ap and u.dash_distance == 0, "far click cannot buy a dash")
+	_check(c.dash(u) and u.remaining_movement(c.config) == speed * 2 - 2, "dash adds a full allowance")
+	_check(not c.dash(u) and u.current_ap == ap - 2, "dash once")
+	_check(charge.modify_effective_range(u, "", 0) == speed + 3, "charge ignores spent distance and dash")
+	_check(c.apply_card_path_movement_to_cell(u, start + Vector2i.RIGHT, 1) and u.movement_spent == 2, "card movement has its own budget")
+	_check(c.force_move_toward(u, start, 1) == 1 and u.movement_spent == 2, "forced movement has its own budget")
+	u.start_turn(c.config)
+	_check(u.remaining_movement(c.config) == speed and u.dash_distance == 0, "own turn restores distance and dash")
+	var freeze := RangerMoveSurchargeStatus.new()
+	u.add_status(freeze)
+	u.current_ap = 2
+	_check(not c.dash(u) and freeze.stacks == 1 and u.current_ap == 2, "insufficient AP preserves surcharge")
+	u.current_ap = 3
+	_check(c.dash(u) and u.current_ap == 0 and freeze.stacks == 0, "surcharge consumed only on paid dash")
+	u.start_turn(c.config)
+	var discount := NextMoveApDiscountStatus.new()
+	discount.discount_amount = 2
+	u.add_status(discount)
+	u.current_ap = 0
+	_check(c.dash(u) and not c.dash(u) and u.current_ap == 0 and discount.stacks == 0, "free dash still uses its one opportunity")
+	u.start_turn(c.config)
+	u.movement_spent = speed
+	u.add_status(CrippleStatus.new())
+	var slowed := u.get_move_distance(c.config)
+	_check(slowed < speed and c.dash(u) and u.remaining_movement(c.config) == slowed, "slowing after walking cannot borrow from a new dash")
+	u.remove_status("cripple")
+	_check(u.remaining_movement(c.config) == slowed, "recovering speed does not refund walked distance")
+
+
+func _test_interrupted_walk() -> void:
+	var c := EnemyReworkFixture.create([&"bandit_blade"])
+	var guard := c.enemy_units[0]
+	var u := c.player_units[0]
+	c.current_unit = u
+	u.start_turn(c.config)
+	u.set_hex_cell(guard.cell + Vector2i.RIGHT, c.map_data)
+	guard.add_status(OpportunityStatus.new())
+	var start := u.cell
+	_check(c.move_unit_to_cell(u, start + Vector2i.RIGHT), "opportunity movement starts")
+	_check(u.cell == start and u.movement_spent == 0, "interrupted before stepping spends no distance")
+	# 绊索先落脚再截停，只有到达的第一格扣费。
+	guard.trap_limit_modifier = 1
+	var first := start + Vector2i.RIGHT
+	var wire := c.trap_controller.place_movement_trap(guard, first, first + Vector2i.DOWN, BattleObjectDefinition.Kind.TRIPWIRE_TRAP)
+	_check(wire != null and c.move_unit_to_cell(u, first + Vector2i.RIGHT), "walk crosses a wire")
+	_check(u.cell == first and u.has_status("ranger_rooted") and u.movement_spent == 1, "trap charges only completed steps")
+	_check(not c.can_dash(u) and c.get_movement_costs(u).is_empty(), "root blocks walking and dashing")
 
 
 func _test_insufficient(kind: int) -> void:

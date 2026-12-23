@@ -103,7 +103,7 @@ func check_camp_and_loot() -> void:
 	run.adventure_flags["pending_reward"] = reward
 	var option: Dictionary = reward.consumables[0]
 	check(not session.claim_potion(str(option.id)), "满包不能领取")
-	check(session.discard_bag_item(holder.adventure_character_id, holder.inventory[0].stack_id), "奖励中整理")
+	check(session.discard_bag_item(holder.inventory[0].stack_id), "奖励中整理")
 	check(session.claim_potion(str(option.id)) and not session.claim_potion(str(reward.consumables[1].id)), "三选一且不会重复领取")
 	session.save_store.delete_save()
 	session.free()

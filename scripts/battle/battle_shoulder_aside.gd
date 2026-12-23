@@ -18,6 +18,16 @@ static func landing(c: BattleController, start: Vector2i, next: Vector2i, avoid:
 	return best
 
 
+## 奔踏经过后再将中轴上的角色向两侧撞开。两侧都受阻时仍使用常规碰撞规则。
+static func push_sideways(c: BattleController, u: BattleUnitState, t: BattleUnitState, cell: Vector2i, direction: int, distance: int) -> void:
+	if not t.is_alive() or not t.is_deployed or t.cell != cell:
+		return
+	var previous := BattleForcedMovement.next_cell(cell, -BattleHexGrid.AXIAL_DIRECTIONS[direction])
+	var side := landing(c, previous, cell, u.cell)
+	var offset := BattleHexGrid.AXIAL_DIRECTIONS[(direction + 1) % 6] if side == BattleHexGrid.INVALID_CELL else BattleForcedMovement.direction_to(cell, side, false)
+	c.force_move_away(t, BattleForcedMovement.next_cell(cell, -offset), distance, u)
+
+
 static func follow(c: BattleController, u: BattleUnitState, path: Array[Vector2i], avoid: Vector2i, damage: int) -> void:
 	var state := {"stopped": false}
 	for index in range(1, path.size()):

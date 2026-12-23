@@ -50,29 +50,52 @@ static func compact(p: EnemyIntentPlan) -> String:
 		parts.append("%s%s%d" % ["备" if row.fallback else "", row.label, amount])
 	return " → ".join(parts)
 
-## 预警只读公开声明，不根据玩家当前位置重选中心，不检查敌人隐藏手牌。
+static func has_turn(u: BattleUnitState) -> bool:
+	return u.faction == BattleUnitState.Faction.ENEMY and u.enemy_state != null \
+		and u.enemy_state.enemy_data.archetype_id != &"triumph_statue"
+
+
+## 头像、悬停和详情共用公开边界。潜行期间连追加行动和暂存的常规招式也不能展示。
+static func public_rows(u: BattleUnitState, pending_only := false) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if u.is_stealthed() or not has_turn(u):
+		return result
+	var oracle := u.get_status("oracle") as OracleStatus
+	if oracle != null and oracle.warning != null and not oracle.attempted:
+		result.append({"move": true, "index": 0, "fallback": false, "label": "虔信之业·" + oracle.warning.card_label,
+			"category": EnemyIntentCategory.Type.CURSE, "base_cap": 0, "cap": 0, "allocated": false, "allocation": 0,
+			"remaining": 0, "status": "下回合追加", "reason": "", "target": "执行时选择", "declaration": oracle.warning})
+	for plan: EnemyIntentPlan in [u.enemy_state.intent_plan, u.enemy_state.regular_plan]:
+		if plan == null or (pending_only and plan.is_finished()):
+			continue
+		for row in rows(plan):
+			var d := row.declaration as EnemyIntentDeclaration
+			if pending_only and d != null and d.status not in [&"pending", &"executing"]:
+				continue
+			# 追加神谕沿用触发时已公开的奇迹目标，执行状态仍取自这次施咒。
+			if d != null and d.card_id == CardIds.ENEMY_GOD_ORACLE and oracle != null and oracle.warning != null:
+				row.declaration = oracle.warning
+			result.append(row)
+	return result
+
+
+## 预警只读公开声明。追加行动执行期间，常规招式原有的锁定区域、跟踪目标和军令仍保留。
 static func area_warnings(c: BattleController) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for unit in c.enemy_units:
-		var p := unit.enemy_state.intent_plan
-		if unit.is_stealthed() or not unit.is_alive() or p == null or p.is_finished():
+		if not unit.is_deployed or not unit.is_alive() or unit.is_stealthed() or not has_turn(unit):
 			continue
-		var oracle := unit.get_status("oracle") as OracleStatus
-		if oracle != null and oracle.warning != null:
-			var extra := EnemyMoveWarning.cells(c, unit, oracle.warning)
-			if not extra.is_empty():
-				result.append(extra)
-		if p.order != null:
-			result.append_array(SiegeOrders.warnings(c, unit, p))
-		for d in p.declarations:
-			if d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT or d.status not in [&"pending", &"executing"]:
+		for plan: EnemyIntentPlan in [unit.enemy_state.intent_plan, unit.enemy_state.regular_plan]:
+			if plan != null and not plan.is_finished() and plan.order != null:
+				result.append_array(SiegeOrders.warnings(c, unit, plan))
+		for row in public_rows(unit, true):
+			var d := row.declaration as EnemyIntentDeclaration
+			if d == null or d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 				continue
 			var warning := EnemyMoveWarning.cells(c, unit, d)
 			if not warning.is_empty():
 				result.append(warning)
-				continue
-			if d.target_kind != EnemyIntentDeclaration.TargetKind.AREA:
-				continue
-			for center in d.target_cells:
-				result.append({"owner": unit, "center": center, "cells": c.map_data.get_cells_in_range(center, 1), "label": d.card_label})
+			elif d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
+				for center in d.target_cells:
+					result.append({"owner": unit, "center": center, "cells": c.map_data.get_cells_in_range(center, 1), "label": d.card_label})
 	return result

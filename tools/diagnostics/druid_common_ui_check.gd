@@ -48,7 +48,8 @@ func _check_faces() -> void:
 				await get_tree().process_frame
 				_expect(encyclopedia.detail_title.text == (card.inverted_name if inverse else card.card_name), "detail shows correct face")
 				_expect(encyclopedia.detail_rules.text == (card.inverted_resolution_rules if inverse else card.resolution_rules), "detail uses explicit face rulings")
-				_expect(encyclopedia.detail_meta.text.contains("普通"), "detail identifies common rarity")
+				_expect(encyclopedia._page.face.rarity == CardEnums.Rarity.COMMON and encyclopedia.detail_title.tooltip_text == "普通", "frame and tooltip identify common cards")
+				_expect(not encyclopedia.detail_meta.text.contains("普通"), "rarity is not repeated in the text")
 				await _capture("%s-%s-%d.png" % [id, "inverse" if inverse else "upright", dimensions.x])
 	encyclopedia.queue_free()
 	await get_tree().process_frame

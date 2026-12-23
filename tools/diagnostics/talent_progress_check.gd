@@ -129,9 +129,9 @@ func _combat() -> void:
 	u.notify_equipment_switched({})
 	u.notify_equipment_switched({})
 	c.resolution_runner.resolve_effect_queue()
-	_check(u.current_ap == ap + 2 and u.get_current_health() == hp - 2 and u.preview_distortion_draw_count() == 2, "bloodlust and swap once")
+	_check(u.current_ap == ap + 2 and u.get_current_health() == hp - 2 and u.preview_draw_phase_count(c.config) == 3, "bloodlust and swap once")
 	u.start_turn(c.config)
-	_check(u.preview_distortion_draw_count() == 1, "draw phase reset")
+	_check(u.preview_draw_phase_count(c.config) == 2, "draw phase reset")
 	u.character_state.learned_talents = PackedStringArray(["initiative", "ambidextrous"])
 	u.ranger_state.melee_struck_this_turn = true
 	u.ranger_state.ranged_struck_this_turn = true

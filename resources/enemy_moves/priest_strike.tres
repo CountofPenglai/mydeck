@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"priest_strike"
 label = "苍翠打击"
-description = "远程。进行1次武器打击，然后获得3点护甲。"
+description = "远程。进行1次伤害+2的武器打击，然后获得3点护甲。"
 action_ids = PackedStringArray("enemy_068")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

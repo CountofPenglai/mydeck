@@ -14,7 +14,7 @@ static func build_plan(controller: BattleController, unit: BattleUnitState, roun
 	# 所有敌人统一制定方案；缺失配置由新规划器诊断并观望，不回退旧类别 AI。
 	plan = EnemyDeclarationPlanner.build(controller, unit, round_number)
 	ChapterTwoEnemyRules.decorate_intent_plan(controller, unit, plan)
-	_plan_manifestations(unit, plan)
+	_plan_manifestations(unit, plan, controller.config)
 	return plan
 
 
@@ -25,13 +25,13 @@ static func _get_profile(unit: BattleUnitState) -> EnemyAIProfile:
 	return EnemyAIProfile.create_preset(EnemyAIProfile.Preset.BALANCED)
 
 
-static func _plan_manifestations(unit: BattleUnitState, plan: EnemyIntentPlan) -> void:
+static func _plan_manifestations(unit: BattleUnitState, plan: EnemyIntentPlan, config: BattleConfig) -> void:
 	plan.expected_decay_life = unit.distortion_state.manifested_cards.size()
 	var candidates: Array[CardData] = []
 	for card in unit.hand:
 		if card != null and card.has_mutation_fields():
 			candidates.append(card)
-	var projected_draw_count := unit.preview_distortion_draw_count()
+	var projected_draw_count := unit.preview_draw_phase_count(config)
 	var available_draws := mini(projected_draw_count, unit.draw_pile.size())
 	for index in range(available_draws):
 		var draw_index := unit.draw_pile.size() - 1 - index

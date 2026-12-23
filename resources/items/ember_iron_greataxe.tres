@@ -1,8 +1,13 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_equipment"]
 [ext_resource type="Script" path="res://scripts/items/effects/ember_iron_greataxe_effect.gd" id="2_effect"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="3_icon"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_1.webp" id="3_icon"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3_icon")
+region = Rect2(770, 1, 380, 243)
+filter_clip = true
 
 [sub_resource type="Resource" id="Effect_ember"]
 script = ExtResource("2_effect")
@@ -12,7 +17,7 @@ maximum_embers = 6
 script = ExtResource("1_equipment")
 item_name = "烬铁巨斧"
 description = "每张牌实际进入弃牌堆时获得1余烬，至多6。切出保留余烬。发动终势时消耗全部余烬；原效果完全结算后，对来源武器范围内所有敌人造成每层2点固定伤害。"
-icon = ExtResource("3_icon")
+icon = SubResource("Icon")
 max_stack = 1
 base_damage = 5
 attack_range = 2

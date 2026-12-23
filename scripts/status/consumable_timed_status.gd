@@ -26,7 +26,7 @@ func get_damage_reduction(_unit: BattleUnitState, _context: Dictionary = {}) -> 
 func modify_attack_range(_unit: BattleUnitState, current_range: int, context: Dictionary = {}) -> int:
 	return current_range + 1 if kind == &"giant" and int(context.get("range_type", -1)) == EquipmentData.WeaponRangeType.MELEE else current_range
 
-func modify_move_distance_per_ap(_unit: BattleUnitState, current_distance: int, _context: Dictionary = {}) -> int:
+func modify_move_distance(_unit: BattleUnitState, current_distance: int, _context: Dictionary = {}) -> int:
 	return current_distance + 1 if kind == &"haste" else current_distance
 
 func on_turn_start(unit: BattleUnitState, _context: Dictionary = {}) -> void:

@@ -143,7 +143,7 @@ func _guard_actions() -> void:
 	t.gain_armor(20)
 	_declare(c, &"guard_bash")
 	_expect(not _weights(c).has(&"guard_bash"), "bash interval")
-	_expect(_step(c) and t.has_status("stun") and t.get_armor_stacks() == 17, "stun after full block")
+	_expect(_step(c) and t.has_status("stun") and t.get_armor_stacks() == 15, "stun after full block")
 	c = _new(&"fish_guard", 2)
 	t = c.player_units[0]
 	_declare(c, &"guard_stab")
@@ -178,7 +178,7 @@ func _priest() -> void:
 	var t := c.player_units[0]
 	var hp := t.get_current_health()
 	_declare(c, &"priest_strike")
-	_expect(_step(c) and c.current_unit.get_armor_stacks() == 3 and hp - t.get_current_health() == 4, "staff and three armor")
+	_expect(_step(c) and c.current_unit.get_armor_stacks() == 3 and hp - t.get_current_health() == 6, "staff and three armor")
 
 
 func _sword() -> void:
@@ -221,7 +221,7 @@ func _spear() -> void:
 		t.set_current_health(ceili(t.get_max_health() * 0.5) + 2)
 		var before := t.get_current_health()
 		_declare(c, key)
-		_expect(_step(c) and before - t.get_current_health() == (8 if key == &"champion_double" else 5), "spear damage " + key)
+		_expect(_step(c) and before - t.get_current_health() == {&"champion_charge": 6, &"champion_double": 11, &"champion_recall": 5}[key], "spear damage " + key)
 		_expect(u.enemy_state.active_weapon_index == (0 if key == &"champion_recall" else 1), "weapon after " + key)
 
 

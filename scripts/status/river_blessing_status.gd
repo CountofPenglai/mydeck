@@ -24,6 +24,6 @@ func get_damage_bonus(unit: BattleUnitState, _context: Dictionary = {}) -> int:
 	return 2 if unit.turn_serial == active_turn else 0
 
 
-func modify_move_distance_per_ap(unit: BattleUnitState, distance: int, context: Dictionary = {}) -> int:
+func modify_move_distance(unit: BattleUnitState, distance: int, context: Dictionary = {}) -> int:
 	var serial := unit.turn_serial + int(context.get("next_turn", false))
 	return distance + int(serial == active_turn)

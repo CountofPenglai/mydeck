@@ -63,6 +63,8 @@ static func _can_declare(c: BattleController, u: BattleUnitState, move: EnemyMov
 	var uses := {}
 	for key in move.action_ids:
 		var id := StringName(key)
+		if id == CardIds.ENEMY_ABYSS_RETURN and not AbyssScaleRules.can_pair(c, u):
+			continue
 		var card := CardRegistry.get_card(id)
 		if not EnemyMoveAuthority.available(u, id) or card == null or card.is_movement_blocked_for(u):
 			return false

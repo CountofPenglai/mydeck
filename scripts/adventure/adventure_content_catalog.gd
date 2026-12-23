@@ -4,15 +4,15 @@ class_name AdventureContentCatalog
 const EVENT_DEFINITIONS := {
 	"hermit_house": {
 		"title": "隐者之家", "risk": "低", "reward": "消耗品三选一",
-		"summary": "林间棚屋里摆着三份贴有旧标签的药剂。隐者允许你选择一份，并指定由谁收入背包。",
-		"rules": "从锁定的消耗品候选中选择 1 件。获得者的背包必须有空位。",
-		"options": [{"id": "take_supply", "label": "挑选赠礼", "preview": "选择消耗品与获得者；不支付资源。"}, {"id": "leave", "label": "暂时离开", "preview": "保留事件，之后可以回访。"}],
+		"summary": "林间棚屋里摆着三份贴有旧标签的药剂。隐者让你从中带走一份。",
+		"rules": "任选 1 份药剂。共享背包需有 1 个空位。",
+		"options": [{"id": "take_supply", "label": "挑选赠礼", "preview": "选一份收入共享背包，无需支付。"}, {"id": "leave", "label": "暂时离开", "preview": "保留事件，之后可以回访。"}],
 	},
 	"adventurer_remains": {
 		"title": "冒险者遗骨", "risk": "中", "reward": "据点装备",
 		"summary": "腐朽行囊里留着一枚身份牌。带走它会占用背包，但下一座据点会认得这位死者。",
-		"rules": "遗骨占 1 个背包格。拾取后掷 d6：1-4 无事；5-6 再选择 1 名角色获得随机普通业。抵达下一座据点后可交付换取本层装备三选一。",
-		"options": [{"id": "take_remains", "label": "拾取遗骨", "preview": "先选择携带者并掷 d6；只有 5-6 时才继续选择诅咒承受者。"}, {"id": "leave", "label": "不惊扰遗骨", "preview": "保留事件，之后可以回访。"}],
+		"rules": "遗骨占 1 格。掷出 5 或 6 点时，选 1 人承受随机普通业。在据点交还遗骨，三选一领取装备。",
+		"options": [{"id": "take_remains", "label": "拾取遗骨", "preview": "收入共享背包并掷 d6，只有 5-6 时才继续选择诅咒承受者。"}, {"id": "leave", "label": "不惊扰遗骨", "preview": "保留事件，之后可以回访。"}],
 	},
 	"the_fall": {
 		"title": "堕落", "risk": "两个普通业", "reward": "职业史诗牌",
@@ -23,13 +23,13 @@ const EVENT_DEFINITIONS := {
 	"sealed_chapel": {
 		"title": "锁闭圣堂", "risk": "精英专属战斗", "reward": "封印圣匣",
 		"summary": "圣堂的门闩从内部扣死。封印圣匣仍在祭台上，但守卫也仍在那里。",
-		"rules": "进入一场精英标准的专属遭遇；胜利后获得封印圣匣，不发通用精英奖励。",
+		"rules": "挑战精英敌人，胜利后仅获得饰品「封印圣匣」。",
 		"options": [{"id": "event_battle", "label": "进入圣堂", "preview": "立即进入专属战斗，战斗中不能撤退。"}, {"id": "leave", "label": "稍后再来", "preview": "保留事件，之后可以回访。"}],
 	},
 	"wilderness_merchant": {
 		"title": "荒野游商", "risk": "无", "reward": "六格交易库存",
 		"summary": "游商把货物摊在防水布上。库存一经揭示便不会刷新，可以稍后回来继续交易。",
-		"rules": "3 件消耗品、2 件当前楼层装备、1 份扎营物资；不提供删牌服务。",
+		"rules": "出售 3 件消耗品、2 件本层装备和 1 份扎营物资。",
 		"options": [{"id": "open_shop", "label": "查看货物", "preview": "揭示并保留本房间库存。"}, {"id": "leave", "label": "离开", "preview": "库存保持不变，可以回访。"}],
 	},
 	"creation_ascetic": {
@@ -47,19 +47,19 @@ const EVENT_DEFINITIONS := {
 	"nature_blessing": {
 		"title": "大自然的恩惠", "risk": "无", "reward": "全队恢复",
 		"summary": "一株老树在风中垂下枝条。柔软的嫩叶拂过每个人的伤口，血迹逐渐淡去。",
-		"rules": "接受恩惠后，每名队员恢复自身生命上限的 10%，不超过生命上限。",
+		"rules": "每名存活队员恢复最大生命的 10%，向上取整。",
 		"options": [{"id": "nature_resolve", "label": "接受恩惠", "preview": "全队恢复 10% 生命。"}],
 	},
 	"trapped_arcanist": {
 		"title": "受困的奥术师", "risk": "专属战斗", "reward": "奥能坠饰",
 		"summary": "奥术师被困在失控的法阵中央。救援成功后，他会用知识或饰品偿还人情。",
-		"rules": "胜利后选择一名队员接收奥能坠饰。装备后，该队员的智力提高 2 点。",
+		"rules": "胜利后将奥能坠饰收入共享背包。佩戴者的智力提高 2 点。",
 		"options": [{"id": "event_battle", "label": "援助奥术师", "preview": "立即进入专属战斗；胜利后继续选择回报。"}, {"id": "leave", "label": "稍后再来", "preview": "保留事件，之后可以回访。"}],
 	},
 	"master_forging": {
 		"title": "大师级锻造", "risk": "精英高难战斗", "reward": "下一档装备三选一",
 		"summary": "炉火只承认经受过试炼的材料。完成战斗，锻造师才会让你从成品中选择一件。",
-		"rules": "胜利后从 3 件下一档装备中选择 1 件；不发通用事件战奖励。",
+		"rules": "胜利后可从 3 件更高等级的装备中选 1 件。",
 		"options": [{"id": "event_battle", "label": "接受锻造试炼", "preview": "立即进入专属高难战斗。"}, {"id": "leave", "label": "稍后再来", "preview": "保留事件，之后可以回访。"}],
 	},
 	"chaos_gate": {

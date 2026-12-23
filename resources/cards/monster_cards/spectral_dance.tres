@@ -6,14 +6,15 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
+base_strike_bonus = 2
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_105"
 card_name = "旧日剑舞"
-description = "近战。向敌人突进至多3格并打击。"
-card_text = "近战。向敌人突进至多3格并打击。"
-resolution_rules = "近战。向敌人突进至多3格并打击。"
+description = "近战。向敌人突进至多4格并进行1次伤害+2的打击。"
+card_text = "近战。向敌人突进至多4格并进行1次伤害+2的打击。"
+resolution_rules = "近战。向敌人突进至多4格并进行1次伤害+2的打击。"
 reward_eligible = false
 artwork = ExtResource("3")
 card_type = 0
@@ -23,5 +24,5 @@ target_type = 1
 ap_cost = 2
 card_tags = 4
 override_range = true
-card_range = 4
+card_range = 5
 effect = SubResource("Effect")

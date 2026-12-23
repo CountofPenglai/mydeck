@@ -1,14 +1,20 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=6 format=3]
 [ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/items/effects/lion_weapon_effect.gd" id="2"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_1.webp" id="3"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3")
+region = Rect2(2, 1, 380, 249)
+filter_clip = true
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
 [resource]
 script = ExtResource("1")
 item_name = "铁誓"
-description = "无架势时，本武器伤害加值+2。架势：伤害减免2；使用本武器的攻击行动完成后获得3护甲，每次行动至多一次。回合开始时，终势：磨2张牌。"
-icon = ExtResource("3")
+description = "无架势　武器伤害 +2。\n架势　减免 2 点伤害。用此武器攻击后获得 3 点护甲，每次行动限一次。\n回合开始时，终势　磨 2 张牌。"
+icon = SubResource("Icon")
 max_stack = 1
 base_damage = 5
 attack_range = 2

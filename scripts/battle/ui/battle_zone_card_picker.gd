@@ -6,8 +6,9 @@ signal selection_submitted(selected: Array[CardData])
 signal selection_cancelled
 signal zone_browsed(zone: String)
 
-var _list := VBoxContainer.new()
-var _scroll := ScrollContainer.new()
+var _gallery := preload("res://scripts/battle/ui/battle_selection_view.gd").new()
+var _list := _gallery.list
+var _scroll := _gallery.scroll
 var _selected: Array[CardData] = []
 var _choice
 var _active_zone: String = ""
@@ -18,24 +19,13 @@ func _ready() -> void:
 	title = "选择卡牌"
 	exclusive = true
 	popup_hide.connect(_on_popup_hidden)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 12)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	add_child(margin)
-	_list.custom_minimum_size = Vector2(360, 0)
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_child(_scroll)
-	_scroll.add_child(_list)
+	_gallery.attach(self)
 
 
 func show_choice(choice) -> void:
 	if choice != _choice:
 		_selected.clear()
+		_scroll.scroll_vertical = 0
 		_active_zone = "discard" if choice != null and choice.zones.has("discard") else (str(choice.zones[0]) if choice != null and not choice.zones.is_empty() else "")
 	_choice = choice
 	if _choice == null:
@@ -46,55 +36,30 @@ func show_choice(choice) -> void:
 	for card in _selected.duplicate():
 		if not live_cards.has(card):
 			_selected.erase(card)
-	_clear_list()
-	var prompt := Label.new()
-	prompt.text = str(_choice.prompt)
-	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_list.add_child(prompt)
+	_gallery.display(_choice, visible_cards, _selected, _on_card_toggled)
 	if _choice.zones.size() > 1:
 		for zone in _choice.zones:
 			var browse := Button.new()
 			browse.text = "查看牌库" if zone == "draw" else "查看弃牌堆"
 			browse.disabled = zone == _active_zone
 			browse.pressed.connect(_browse_zone.bind(str(zone)))
-			_list.add_child(browse)
-	for card in visible_cards:
-		var toggle := CheckBox.new()
-		toggle.text = "%s | %s" % [card.card_name, card.get_card_type_label()]
-		if _choice.owner.mana_zone.has(card):
-			var state: DruidCombatState = _choice.owner.druid_state
-			toggle.text += "  法力 %d/%d" % [state.remaining(card), state.production(card)]
-		toggle.button_pressed = _selected.has(card)
-		toggle.disabled = _selected.size() >= int(_choice.max_count) and not toggle.button_pressed
-		toggle.toggled.connect(_on_card_toggled.bind(card))
-		_list.add_child(toggle)
+			_gallery.sections.add_child(browse)
 	var confirm := Button.new()
 	confirm.text = "确认"
 	confirm.disabled = _selected.size() < int(_choice.min_count)
 	confirm.pressed.connect(_submit_selection)
-	_list.add_child(confirm)
+	FolioTrim.emphasize(confirm)
+	_gallery.footer.add_child(confirm)
 	if int(_choice.min_count) == 0:
 		var skip := Button.new()
 		skip.text = "跳过"
 		skip.pressed.connect(_skip_selection)
-		_list.add_child(skip)
+		_gallery.footer.add_child(skip)
 	var cancel := Button.new()
 	cancel.text = "取消"
 	cancel.pressed.connect(_cancel_selection)
-	_list.add_child(cancel)
-	_present_choice()
-
-
-func _present_choice() -> void:
-	if not visible:
-		popup_centered(BattleChoicePopupLayout.size_for(self, _scroll, _list))
-	call_deferred("_resize_and_center")
-
-
-func _resize_and_center() -> void:
-	if _choice == null:
-		return
-	BattleChoicePopupLayout.resize_and_center(self, BattleChoicePopupLayout.size_for(self, _scroll, _list))
+	_gallery.footer.add_child(cancel)
+	_gallery.present()
 
 
 func _on_card_toggled(pressed: bool, card: CardData) -> void:
@@ -122,6 +87,7 @@ func _skip_selection() -> void:
 
 func _browse_zone(zone: String) -> void:
 	_active_zone = zone
+	_scroll.scroll_vertical = 0
 	if zone == "draw":
 		zone_browsed.emit(zone)
 	show_choice(_choice)
@@ -154,9 +120,3 @@ func _on_popup_hidden() -> void:
 	_selected.clear()
 	_choice = null
 	selection_cancelled.emit()
-
-
-func _clear_list() -> void:
-	for child in _list.get_children():
-		_list.remove_child(child)
-		child.queue_free()

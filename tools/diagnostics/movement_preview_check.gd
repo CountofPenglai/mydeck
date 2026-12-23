@@ -16,6 +16,9 @@ func _ready() -> void:
 		push_error("MOVE_PREVIEW_DIAG: deployment failed")
 		get_tree().quit(1)
 		return
+	controller.phase = BattleController.Phase.BATTLE
+	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	controller.current_unit = unit
 	var neighbors := BattleHexGrid.neighbors(unit.cell)
 	controller.surface_state.add_residue(neighbors[0], BattleSurfaceState.Element.WATER, controller.battle_round)
 	controller.surface_state.create_advanced_surface(
@@ -23,7 +26,7 @@ func _ready() -> void:
 		BattleSurfaceState.Element.ICE,
 		controller.battle_round
 	)
-	for ap_budget in [1, 2, 4]:
+	for ap_budget in [0, 1, 2, 4]:
 		unit.current_ap = ap_budget
 		var reference := _reference_reachable_cells(controller, unit)
 		var optimized := controller.get_reachable_cells(unit)
@@ -59,6 +62,6 @@ func _reference_reachable_cells(controller: BattleController, unit: BattleUnitSt
 		if path.is_empty():
 			continue
 		var movement_cost := controller._get_path_movement_cost(unit, path)
-		if unit.get_move_ap_cost(movement_cost, controller.config) <= unit.current_ap:
+		if cell != unit.cell and movement_cost <= unit.walk_range(controller.config):
 			result.append(cell)
 	return result

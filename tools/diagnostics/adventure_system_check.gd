@@ -14,6 +14,15 @@ const REMOVED_TEST_CARD_PATHS := [
 var exit_code: int = 0
 
 
+var _sessions: Array[AdventureSessionService] = []
+
+
+func _test_session() -> AdventureSessionService:
+	var session := AdventureSessionService.new()
+	_sessions.append(session)
+	return session
+
+
 func _ready() -> void:
 	_test_starter_deck_configuration()
 	_test_reward_catalog_resource()
@@ -30,6 +39,8 @@ func _ready() -> void:
 	_test_ranger_brewing()
 	_test_repeatable_druid_infusion()
 	_test_event_choices_and_feedback()
+	for session in _sessions:
+		session.free()
 	print("ADVENTURE_DIAG: completed")
 	get_tree().quit(exit_code)
 
@@ -461,7 +472,7 @@ func _test_curse_map_ui() -> void:
 	run.initialize_adventure(858585, heroes, AdventureDefinition.new())
 	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 0, AdventureDefinition.new())
 	run.adventure_flags["pending_reward"] = {"settled": false, "cards": [], "max_cards": 0}
-	var service := AdventureSessionService.new()
+	var service := _test_session()
 	service.current_run = run
 	service.save_store = AdventureSaveStore.new("curse_ui_diagnostic")
 	service.save_store.delete_save()
@@ -503,12 +514,14 @@ func _test_enemy_health_scaling() -> void:
 	var run := PartyRunState.new()
 	run.initialize_adventure(4242, heroes, AdventureDefinition.new())
 	run.enemy_health_percent = 175
-	var service := AdventureSessionService.new()
+	var service := _test_session()
 	service.current_run = run
 	var scenario := service._build_battle_scenario({
 		"battle_seed": 99,
 		"encounter_tier": AdventureEnums.EncounterTier.WEAK,
+		"enemy_chapter": 1,
 		"enemy_archetypes": [&"hungry_fish"],
+		"enemy_configs": AdventureEnemySnapshot.generate(1, [&"hungry_fish"]),
 		"enemy_health_percent": 175,
 	})
 	if scenario == null or scenario.get_enemy_states().size() != 1:
@@ -566,7 +579,7 @@ func _test_battle_reward_selection() -> void:
 	run.floor_state.current_room_id = battle_room.room_id
 	var payload := AdventureBattleSetupService.create_payload(run, battle_room, AdventureEnums.EncounterTier.WEAK)
 	run.begin_transaction(AdventureEnums.TransactionType.BATTLE, payload.battle_id, payload)
-	var service := AdventureSessionService.new()
+	var service := _test_session()
 	service.current_run = run
 	service.save_store = AdventureSaveStore.new("battle_reward_diagnostic")
 	service.save_store.delete_save()
@@ -608,12 +621,8 @@ func _test_battle_reward_selection() -> void:
 	var equipment_receiver: CharacterState = run.party[1]
 	var first_inventory_before := run.party[0].get_inventory_item_count()
 	var receiver_inventory_before := equipment_receiver.get_inventory_item_count()
-	if service.claim_reward_candidate("equipment_receiver_diag") \
-			or not service.claim_reward_candidate(
-				"equipment_receiver_diag",
-				equipment_receiver.adventure_character_id
-			):
-		_fail("ADVENTURE_DIAG: equipment reward did not require an explicit receiver")
+	if not service.claim_reward_candidate("equipment_receiver_diag"):
+		_fail("ADVENTURE_DIAG: equipment must go directly to the shared bag")
 	if run.party[0].get_inventory_item_count() != first_inventory_before + 1 \
 			or equipment_receiver.get_inventory_item_count() != receiver_inventory_before + 1:
 		_fail("ADVENTURE_DIAG: equipment reward was not visible once to both heroes")
@@ -800,7 +809,7 @@ func _test_ranger_brewing() -> void:
 		return
 	run.floor_state.current_room_id = shelter.room_id
 	run.camp_points = 10
-	var service := AdventureSessionService.new()
+	var service := _test_session()
 	service.current_run = run
 	service.save_store = AdventureSaveStore.new("ranger_brew_diagnostic")
 	service.save_store.delete_save()
@@ -817,7 +826,6 @@ func _test_ranger_brewing() -> void:
 	if restored == null or restored.party[0].consumable_slots[1] == null or restored.party[0].inventory_capacity != 14:
 		_fail("ADVENTURE_DIAG: potion slots or shared capacity lost on reload")
 	service.save_store.delete_save()
-	service.free()
 	print("ADVENTURE_DIAG: ranger brewing passed")
 
 
@@ -846,7 +854,7 @@ func _test_repeatable_druid_infusion() -> void:
 		return
 	run.floor_state.current_room_id = shelter.room_id
 	run.camp_points = 10
-	var session := AdventureSessionService.new()
+	var session := _test_session()
 	session.current_run = run
 	session.save_store = AdventureSaveStore.new("druid_infusion_diagnostic")
 	session.save_store.delete_save()
@@ -905,7 +913,7 @@ func _test_event_choices_and_feedback() -> void:
 		if AdventureContentAllocator.EVENT_CONTENT_IDS.has(archived):
 			_fail("ADVENTURE_DIAG: retired ritual event in map pool")
 
-	var shop_service := AdventureSessionService.new()
+	var shop_service := _test_session()
 	shop_service.save_store = AdventureSaveStore.new("map_shop_event_diagnostic")
 	shop_service.save_store.delete_save()
 	var shop_run := shop_service.start_new_demo(818181)
@@ -982,6 +990,9 @@ func _test_event_choices_and_feedback() -> void:
 	var delivery_hero := delivery_service.current_run.party[0]
 	var remains_stack := delivery_service.reward_service.create_item_stack("res://resources/items/adventurer_remains.tres", "diagnostic_remains")
 	delivery_hero.inventory.append(remains_stack)
+	for slot in range(delivery_hero.get_inventory_item_count(), delivery_hero.inventory_capacity):
+		delivery_hero.inventory.append(delivery_service.reward_service.create_item_stack("res://resources/items/training_sword.tres", delivery_hero.allocate_instance_id()))
+	var full_count := delivery_hero.get_inventory_item_count()
 	delivery_service.current_run.adventure_flags["adventurer_remains"] = true
 	var outpost: AdventureRoomState
 	for room in delivery_service.current_run.floor_state.rooms:
@@ -998,10 +1009,14 @@ func _test_event_choices_and_feedback() -> void:
 		_fail("ADVENTURE_DIAG: remains delivery did not expose a three-equipment choice at an outpost")
 	else:
 		var selected_equipment := delivery_candidates[0] as Dictionary
-		delivery_service.claim_pending_event_reward("equipment", delivery_hero.adventure_character_id, str(selected_equipment.get("id", "")))
-		delivery_service.settle_pending_event_reward()
+		if delivery_service.discard_bag_item(remains_stack.stack_id) or not delivery_service.can_store_equipment_reward(true):
+			_fail("ADVENTURE_DIAG: an active exchange must retain its trade-in")
+		var exchange := delivery_service.claim_pending_event_reward("equipment", "", str(selected_equipment.get("id", "")))
+		var settled := delivery_service.settle_pending_event_reward()
+		if not exchange.ok or not settled.ok or delivery_service.shared_bag().get_inventory_item_count() != full_count:
+			_fail("ADVENTURE_DIAG: exchange needs neither a recipient nor a spare slot")
 		var still_has_remains := false
-		for item_stack in delivery_hero.inventory:
+		for item_stack in delivery_service.shared_bag().inventory:
 			if item_stack != null and item_stack.item_data != null and item_stack.item_data.resource_path == "res://resources/items/adventurer_remains.tres":
 				still_has_remains = true
 		if still_has_remains or bool(delivery_service.current_run.adventure_flags.get("adventurer_remains", false)):
@@ -1048,7 +1063,7 @@ func _create_event_service(event_id: String, save_slot: String) -> AdventureSess
 		event_room.content_revealed = true
 		run.floor_state.current_room_id = event_room.room_id
 		AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
-	var service := AdventureSessionService.new()
+	var service := _test_session()
 	service.current_run = run
 	service.save_store = AdventureSaveStore.new(save_slot)
 	service.save_store.delete_save()

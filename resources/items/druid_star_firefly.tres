@@ -1,7 +1,19 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=10 format=3]
 [ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/items/effects/druid_weapon_effect.gd" id="2"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_1.webp" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_2.webp" id="4_nymph"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3")
+region = Rect2(770, 759, 380, 264)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Night"]
+atlas = ExtResource("4_nymph")
+region = Rect2(1154, 253, 380, 254)
+filter_clip = true
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
 weapon_kind = 6
@@ -9,7 +21,7 @@ weapon_kind = 6
 script = ExtResource("1")
 item_name = "夜明扳指"
 description = "存牌时留下虫群投影。"
-icon = ExtResource("3")
+icon = SubResource("Icon")
 base_damage = 0
 attack_range = 0
 equip_slot = 0
@@ -18,7 +30,7 @@ equip_category = 2
 script = ExtResource("1")
 item_name = "繁星若虫"
 description = "与无主流萤共同打击同一目标。"
-icon = ExtResource("3")
+icon = SubResource("Night")
 base_damage = 2
 attack_range = 3
 equip_slot = 0
@@ -29,7 +41,7 @@ range_type = 1
 script = ExtResource("1")
 item_name = "无主流萤 / 繁星若虫"
 description = "每次双持打击后，各投影独立对射程3内1名可见敌人造成1点固定伤害。优先原目标，否则随机选择。"
-icon = ExtResource("3")
+icon = SubResource("Night")
 base_damage = 3
 attack_range = 3
 range_type = 1
@@ -47,7 +59,7 @@ paired_attack_mode = 0
 script = ExtResource("1")
 item_name = "星辉猎弓·夜明扳指 / 无主流萤·繁星若虫"
 description = "抽牌阶段结束时，可将本阶段抽到的1张牌置入法力区，再抽1张牌。入区时在原地留下1个投影，每格至多1个，最多3个。每个自身回合可与1个空格上的投影换位一次。"
-icon = ExtResource("3")
+icon = SubResource("Icon")
 base_damage = 3
 attack_range = 3
 range_type = 1

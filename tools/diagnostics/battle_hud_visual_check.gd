@@ -67,6 +67,11 @@ func _ready() -> void:
 				unit.set_current_health(full_health)
 				unit.current_ap = full_ap
 				battle._refresh()
+				# Twelve now overlap without scrolling. Force overflow and verify the last physical slot.
+				for i in 8:
+					unit.hand.append(CardRegistry.get_card(RANGER_HAND[i % RANGER_HAND.size()]))
+				battle._refresh()
+				await _settle()
 				var fixed := bottom.movement_card.get_global_rect()
 				scroll.scroll_horizontal = int(scroll.get_h_scroll_bar().max_value)
 				await _settle()
@@ -86,6 +91,8 @@ func _prepare_character(unit: BattleUnitState, controller: BattleController) -> 
 	var context := {"controller": controller, "unit": unit}
 	unit.current_ap = unit.get_max_ap(controller.config)
 	unit.hand.clear()
+	if unit.is_druid() or unit.is_ranger():
+		unit.character_state.consumable_slots[0] = AdventurePotionService.find_recipe(&"stone")
 	var cards := WARRIOR_HAND
 	var count := 7
 	if unit.is_druid():
@@ -127,7 +134,7 @@ func _check_state(bottom: BattleBottomHud, unit: BattleUnitState, target: Vector
 		if not dossier.get_global_rect().encloses(item.get_global_rect()):
 			failures.append("class action exceeds dossier at %s" % target)
 	if unit.is_druid() and actions.get_child_count() < 2:
-		failures.append("missing twin-spell hint or transformation button")
+		failures.append("missing potion or transformation button")
 	if unit.is_ranger() and (actions.get_child_count() == 0 or not bottom.enchant_label.text.contains("+1") or not bottom.curse_label.text.contains("不休") or not bottom.status_label.text.contains("+1")):
 		failures.append("missing ranger field or class action")
 

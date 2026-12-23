@@ -6,7 +6,11 @@ var behavior := TacticalEnemyBehavior.new()
 
 
 func _ready() -> void:
+	_ship()
 	_charge()
+	_double_charge()
+	_pull()
+	_center()
 	_coast()
 	_hunt()
 	_sink()
@@ -16,12 +20,68 @@ func _ready() -> void:
 	get_tree().quit(failures)
 
 
+func _ship() -> void:
+	var run := AdventureRunLifecycle.build_run(713519, AdventureDefinition.new())
+	var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.BOSS_BATTLE)[0]
+	room.runtime_data.encounter = {
+		"id": "abyss_scale_boss", "tier": AdventureEnums.EncounterTier.BOSS, "seed": 10,
+		"enemies": ["abyss_scale"], "enemy_configs": AdventureEnemySnapshot.generate(1, ["abyss_scale"]),
+	}
+	room.content_revealed = true
+	room.visited = true
+	run.floor_state.danger = 12
+	var preview := AdventureEncounterPreviewService.describe(run, room)
+	var entry := AdventureBattleSetupService.try_create_payload(run, room, AdventureEnums.EncounterTier.BOSS)
+	_expect(entry.ok, "ship setup " + str(entry.errors))
+	if not entry.ok:
+		return
+	var payload: Dictionary = JSON.parse_string(JSON.stringify(entry.payload))
+	var layout: Dictionary = payload.battlefield_layout
+	_expect(layout.template_id == "abyss_ship" and layout.terrain_cells.size() == 56 and layout.object_placements.is_empty(), "ship frozen without random clutter")
+	var scenario := AdventureBattleScenarioBuilder.build(run, payload)
+	_expect(scenario != null, "ship saved layout decodes")
+	if scenario == null:
+		return
+	var c := BattleController.new()
+	c.setup(scenario)
+	var map := c.map_data
+	var boss := c.enemy_units[0]
+	_expect(preview.enemies[0].max_health == 180 and boss.get_current_health() == preview.enemies[0].max_health, "danger 12 preview and deployed health")
+	_expect(preview.enemies[0].damage_bonus_percent == 45 and boss.enemy_state.danger_damage_bonus_percent == 45, "danger 12 preview and deployed damage")
+	_expect(map.get_layout_cells().size() == 72 and map.get_all_cells().size() == 66, "ship outline")
+	_expect(map.player_deployment_cells.size() == 10 and map.enemy_spawn_cells == [Vector2i(8, 2)], "deployment zones")
+	for cell in map.get_all_cells():
+		var deck := cell.y in [3, 4, 5] and cell.x >= 4 and cell.x <= (7 if cell.y == 4 else 6)
+		_expect(map.is_player_deployment_cell(cell) == deck and c.surface_state.get_terrain(cell) == (BattleSurfaceState.Terrain.NONE if deck else BattleSurfaceState.Terrain.ABYSS), "deck and abyss visible before deployment " + str(cell))
+	for reef in [Vector2i(6, 1), Vector2i(3, 2), Vector2i(8, 6), Vector2i(3, 7), Vector2i(4, 7), Vector2i(4, 8)]:
+		_expect(map.get_cell_kind(reef) == BattleMapData.CellKind.SOLID and map.blocks_static_sight(reef), "reef " + str(reef))
+	var u := c.enemy_units[0]
+	var t := c.player_units[0]
+	_expect(u.cell == Vector2i(8, 2) and c.deploy_player_unit_at_cell(t, Vector2i(6, 4)), "C9 and E7")
+	var charge := BattleHexCharge.towards(c, u, t, 6)
+	_expect(not charge.reef and charge.cells == [Vector2i(7, 3), Vector2i(7, 4), Vector2i(6, 5), Vector2i(6, 6), Vector2i(5, 7), Vector2i(5, 8)], "C9 toward E7 slides past to I6")
+	t.set_hex_cell(Vector2i(5, 3), map)
+	charge = BattleHexCharge.towards(c, u, t, 6)
+	_expect(charge.reef and charge.path.back() == Vector2i(4, 2), "D6 lures C9 into C4")
+	u.set_hex_cell(Vector2i(7, 2), map)
+	t.set_hex_cell(Vector2i(6, 4), map)
+	charge = BattleHexCharge.towards(c, u, t, 6)
+	_expect(charge.reef and charge.path.back() == Vector2i(5, 6), "C8 toward E7 hits southern reef")
+	c.surface_state.set_terrain(t.cell, BattleSurfaceState.Terrain.ABYSS)
+	var restart := AdventureBattleScenarioBuilder.build(run, payload)
+	_expect(restart.map_data.terrain_cells.size() == 56 and restart.authored_enemy_spawn_cells == [Vector2i(8, 2)], "sinking does not modify saved layout")
+
+
 func _new() -> BattleController:
 	var c := EnemyReworkFixture.create([&"abyss_scale"])
 	var t := c.player_units[0]
 	c.player_units.assign([t])
 	c.units.assign([t, c.current_unit])
 	c._rebuild_turn_order()
+	# 招式单测沿用空白长方形场地，专属战场由入场集成检查覆盖。
+	for cell in c.map_data.get_all_cells():
+		if not c.map_data.is_player_deployment_cell(cell):
+			c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
 	ChapterOneEnemyRules.on_battle_started(c)
 	return c
 
@@ -62,8 +122,8 @@ func _charge() -> void:
 	_expect(area.get("tracking", false) and area.cells.back() == Vector2i(7, 4), "charge tracks up to reef")
 	var hp := t.get_current_health()
 	_expect(_step(c) and u.cell == Vector2i(7, 4), "cross target and stop before reef")
-	_expect(u.get_current_health() == 94 and hp - t.get_current_health() == 8, "reef damage and hit")
-	_expect(not _step(c) and u.current_ap == 1, "reef prevents otherwise legal bite")
+	_expect(u.get_current_health() == 94 and hp - t.get_current_health() == 10, "reef damage and hit")
+	_expect(not _step(c) and u.current_ap == 1, "reef damages charger, no further attack")
 	_expect(_weights(c).get(&"abyss_charge") == 5, "repeat penalty")
 
 
@@ -77,9 +137,92 @@ func _coast() -> void:
 	u.enter_stealth()
 	_declare(c, &"abyss_charge")
 	_expect(_weights(c).get(&"abyss_charge") == 10, "hidden branch ignores repeat penalty")
+	_expect(EnemyMovePosition.reserve(c, u, u.enemy_state.intent_plan.move, 4) == 3, "solo reserve only first and abyss surcharge")
 	_expect(_step(c) and u.cell == Vector2i(11, 4), "coast is not a reef")
-	_expect(before - t.get_current_health() == 12 and not u.is_stealthed(), "ambush charge")
-	_expect(_step(c) and before - t.get_current_health() == 18 and u.current_ap == 0, "separate bite without multiplier")
+	_expect(before - t.get_current_health() == 15 and not u.is_stealthed(), "ambush charge")
+	_expect(not _step(c) and before - t.get_current_health() == 15 and u.current_ap == 1 and u.enemy_state.intent_plan.declarations.size() == 1, "no return target, no bite, no second payment")
+
+
+func _pair() -> BattleController:
+	var c := EnemyReworkFixture.create([&"abyss_scale"])
+	var t := c.player_units[0]
+	var other := c.player_units[1]
+	other.is_deployed = true
+	other.set_hex_cell(Vector2i(7, 4), c.map_data)
+	t.threat_level_modifier = 5
+	c.player_units.assign([t, other])
+	c.units.assign([t, other, c.current_unit])
+	c._rebuild_turn_order()
+	return c
+
+
+func _double_charge() -> void:
+	for mode in ["clear", "reef", "lost", "short", "coast"]:
+		var c := _pair()
+		var u := c.current_unit
+		var a := c.player_units[0]
+		var b := c.player_units[1]
+		if mode == "reef":
+			c.map_data.layout_rows = PackedStringArray(["............", "............", "............", "............", "........#...", "............", "............", "............", "............"])
+			a.set_hex_cell(Vector2i(4, 2), c.map_data)
+		if mode == "coast":
+			u.set_hex_cell(Vector2i(5, 4), c.map_data)
+		_declare(c, &"abyss_charge")
+		var plan := u.enemy_state.intent_plan
+		_expect(plan.declarations.size() == 2 and plan.declarations[0].target_ids.has(a.unit_id) and plan.declarations[1].target_ids.has(b.unit_id), "two different locks " + mode)
+		var rng := c.rng.state
+		var warnings := EnemyIntentPresentation.area_warnings(c)
+		_expect(warnings.size() == 2 and warnings[0].landing == warnings[1].origin and warnings[1].charge_index == 2 and c.rng.state == rng, "return projection " + mode)
+		b.threat_level_modifier = 10
+		if mode == "reef":
+			a.set_hex_cell(Vector2i(6, 4), c.map_data)
+			warnings = EnemyIntentPresentation.area_warnings(c)
+			_expect(warnings.size() == 1 and warnings[0].cancels_return, "reef preview hides return")
+		if mode == "short":
+			u.current_ap = 2
+		var start := u.current_ap
+		var before := a.get_current_health()
+		_expect(_step(c) and start - u.current_ap == 2, "pay first charge " + mode)
+		if mode == "lost":
+			b.is_deployed = false
+		var again := _step(c)
+		if mode in ["clear", "coast"]:
+			_expect(again and u.current_ap == 1 and u.cell == warnings[1].landing, "return from actual landing " + mode)
+			_expect(before - a.get_current_health() == 20, "both lines may strike same player " + mode)
+		else:
+			_expect(not again and u.current_ap == start - 2, "no retarget or unpaid return " + mode)
+
+
+func _pull() -> void:
+	var c := _new()
+	var t := c.player_units[0]
+	var u := c.current_unit
+	_declare(c, &"abyss_hunt")
+	_expect(_step(c), "first hunt hit")
+	t.set_hex_cell(Vector2i(u.cell.x + 3, u.cell.y), c.map_data)
+	var hp := t.get_current_health()
+	_expect(_step(c) and u.cell_distance_to(t) == 1 and hp - t.get_current_health() == 8, "complete pull before bite")
+
+
+func _center() -> void:
+	var c := _pair()
+	var u := c.current_unit
+	var a := c.player_units[0]
+	var b := c.player_units[1]
+	a.set_hex_cell(Vector2i(2, 4), c.map_data)
+	b.set_hex_cell(Vector2i(0, 4), c.map_data)
+	_declare(c, &"abyss_sink")
+	var plan := u.enemy_state.intent_plan
+	var step := plan.declarations[0]
+	var hp := a.get_current_health()
+	var other := b.get_current_health()
+	_expect(step.warning_origin == a.cell and step.warning_cells.has(b.cell) and plan.declarations.size() == 1 and plan.get_slot_cap(0) == 2, "one 2 AP sink with radius two")
+	_expect(_step(c) and u.current_ap == 2 and hp - a.get_current_health() == 6 and b.get_current_health() == other, "only center hit")
+	for t in [a, b]:
+		_expect(t.has_status("stun") and t.get_status("stun").stacks == 2, "two stun including center and edge")
+	_step(c)
+	_expect(not u.enemy_state.action_uses.has(CardIds.ENEMY_ABYSS_BITE) and a.get_current_health() == hp - 6, "no follow-up on adjacent center")
+	_expect(not AbyssScaleRules.is_deck(c, a.cell) and AbyssScaleRules.is_deck(c, b.cell), "only center sinks")
 
 
 func _hunt() -> void:
@@ -87,13 +230,14 @@ func _hunt() -> void:
 		var c := _new()
 		var u := c.current_unit
 		var t := c.player_units[0]
+		t.set_hex_cell(Vector2i(u.cell.x + 4, u.cell.y), c.map_data)
 		var before := t.get_current_health()
 		u.current_ap = ap
 		_declare(c, &"abyss_hunt")
 		_expect(EnemyMovePosition.reserve(c, u, u.enemy_state.intent_plan.move, 4) == 4, "one abyss surcharge")
-		_expect(_step(c) and u.cell_distance_to(t) == 1 and before - t.get_current_health() == 6, "hunt approaches two steps")
+		_expect(_step(c) and u.cell_distance_to(t) == 1 and before - t.get_current_health() == 6, "hunt approaches three steps")
 		_step(c)
-		_expect(before - t.get_current_health() == (12 if ap == 4 else 6), "bite gated by AP " + str(ap))
+		_expect(before - t.get_current_health() == (14 if ap == 4 else 6), "bite gated by AP " + str(ap))
 
 
 func _sink() -> void:

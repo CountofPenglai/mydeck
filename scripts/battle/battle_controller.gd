@@ -80,6 +80,7 @@ var action_resolution_active: bool = false
 var internal_action_submission_depth: int = 0
 var resolution_state_notification_active: bool = false
 var death_service := BattleDeathService.new()
+var movement_service := preload("res://scripts/battle/battle_movement_service.gd").new()
 var resolution_runner := BattleResolutionRunner.new()
 var planning_queries: BattlePlanningQueries # 仅 AI 同步查询作用域持有，不能跨行动保存。
 var druid_element_rules := DruidElementRules.new()
@@ -457,7 +458,7 @@ func _resolve_draw_phase(unit: BattleUnitState) -> void:
 		return
 	if phase != Phase.BATTLE or unit == null or current_unit != unit or not unit.is_alive():
 		return
-	var draw_count := unit.get_distortion_draw_count()
+	var draw_count := unit.get_draw_phase_count(config)
 	var drawn := unit.draw_cards_detailed(draw_count, rng, {
 		"controller": self,
 		"reason": "draw_phase",
@@ -619,17 +620,7 @@ func _resolve_turn_end_action(unit: BattleUnitState) -> void:
 	if phase != Phase.BATTLE or unit == null or current_unit != unit:
 		return
 
-	var draw_count := 0
-	if not unit.uses_enemy_moves() and config.ap_per_end_turn_draw > 0:
-		draw_count = floori(float(unit.current_ap) / float(config.ap_per_end_turn_draw))
-
-	if draw_count > 0:
-		var drawn := unit.draw_cards(draw_count, rng, {
-			"controller": self,
-			"reason": "end_turn_ap",
-		})
-		_emit_log("%s 保留 %d AP，抽取 %d 张牌。" % [unit.get_display_name(), unit.current_ap, drawn])
-
+	# 未使用的 AP 直接清空。回合末的卡牌与状态仍自行触发。
 	unit.current_ap = 0
 	BattleTurnPhaseService.collect_end(self, unit)
 
@@ -667,87 +658,15 @@ func move_unit_to_cell(unit: BattleUnitState, cell: Vector2i) -> bool:
 
 
 func move_unit_along_path(unit: BattleUnitState, path: Array[Vector2i]) -> bool:
-	if not _can_submit_turn_action(unit, "移动"):
-		return false
-	if not unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": self, "phase": "action"}):
-		_emit_log("%s 本行动阶段不能移动。" % unit.get_display_name())
-		return false
-	if not unit.can_start_voluntary_movement():
-		_emit_log("%s 当前无法主动移动。" % unit.get_display_name())
-		return false
-
-	if not BattleCardPathMovement.is_path_valid(self, unit, path):
-		_emit_log("没有通往目标格的合法路径。")
-		return false
-	var cell: Vector2i = path.back()
-	var movement_cost: int = _get_path_movement_cost(unit, path)
-	var ap_cost := unit.get_move_ap_cost(movement_cost, config)
-	if movement_cost <= 0:
-		return true
-
-	if unit.current_ap < ap_cost:
-		_emit_log("%s AP不足，移动需要 %d AP。" % [unit.get_display_name(), ap_cost])
-		return false
-
-	return push_action_frame(BattleActionFrame.create(
-		Callable(self, "_resolve_path_move_action"),
-		[unit, path.duplicate()],
-		0,
-		"%s 直接移动" % unit.get_display_name(),
-		{"unit": unit, "cell": cell, "ap_cost": ap_cost}
-	))
+	return movement_service.walk(self, unit, path)
 
 
-func _resolve_direct_move_action(unit: BattleUnitState, cell: Vector2i) -> void:
-	_resolve_path_move_action(unit, get_movement_path(unit, cell))
+func can_dash(unit: BattleUnitState) -> bool:
+	return movement_service.can_dash(self, unit)
 
 
-func _resolve_path_move_action(unit: BattleUnitState, path: Array[Vector2i]) -> void:
-	if not _is_turn_action_execution_valid(unit) or not unit.can_start_voluntary_movement():
-		return
-	if not unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": self, "phase": "action"}):
-		return
-	if not BattleCardPathMovement.is_path_valid(self, unit, path):
-		return
-	var cell: Vector2i = path.back()
-	var movement_cost: int = _get_path_movement_cost(unit, path)
-	if movement_cost <= 0:
-		return
-
-	var ap_cost := unit.get_move_ap_cost(movement_cost, config)
-	if unit.current_ap < ap_cost:
-		_emit_log("%s AP不足，移动需要 %d AP。" % [unit.get_display_name(), ap_cost])
-		return
-
-	_close_ranger_combo_window(unit)
-	unit.current_ap -= ap_cost
-	_record_action_ap_spent(unit, ap_cost)
-	unit.notify_move_ap_cost_paid({
-		"controller": self,
-		"cell": cell,
-		"distance": movement_cost,
-		"path": path,
-		"ap_cost": ap_cost,
-	})
-	var start_cell := unit.cell
-	var movement := BattleCardPathMovement.advance_path(self, unit, path)
-	if not movement.started:
-		return
-	enqueue_effect(Callable(self, "_complete_paid_movement"), [unit, start_cell, ap_cost, movement], 0, "移动完成", null, 0.0)
-
-
-func _complete_paid_movement(unit: BattleUnitState, start_cell: Vector2i, ap_cost: int, movement: Dictionary) -> void:
-	_notify_opponents_movement_completed(unit)
-	unit.notify_movement_completed({
-		"controller": self,
-		"start_cell": start_cell,
-		"end_cell": unit.cell,
-		"distance": movement.steps,
-		"forced": false,
-		"card_movement": false,
-	})
-	_emit_log("%s 移动到格 (%d, %d)，消耗 %d AP。" % [unit.get_display_name(), unit.cell.x, unit.cell.y, ap_cost])
-	state_changed.emit()
+func dash(unit: BattleUnitState) -> bool:
+	return movement_service.dash(self, unit)
 
 
 func get_movement_path(unit: BattleUnitState, cell: Vector2i, count_steps_only: bool = false) -> Array[Vector2i]:
@@ -1816,33 +1735,6 @@ func _card_source_is_valid(user: BattleUnitState, card: CardData, play_mode: int
 			return false
 
 
-func can_unit_reach_cell_with_ap(unit: BattleUnitState, cell: Vector2i, max_ap: int = 1, write_log: bool = false, apply_ap_cost_modifiers: bool = true) -> bool:
-	if phase != Phase.BATTLE or unit == null or not unit.is_alive():
-		return false
-	if not _is_cell_valid_for_unit(unit, cell, false, write_log):
-		return false
-
-	var path := get_movement_path(unit, cell)
-	if path.is_empty():
-		return false
-	var movement_cost := _get_path_movement_cost(unit, path)
-	var ap_cost := unit.get_move_ap_cost(movement_cost, config) if apply_ap_cost_modifiers else ceili(float(movement_cost) / float(unit.get_move_distance_per_ap(config)))
-	if ap_cost > max_ap:
-		if write_log:
-			_emit_log("%s 无法以 %d AP 移动到目标位置。" % [unit.get_display_name(), max_ap])
-		return false
-
-	return true
-
-
-func can_unit_reach_cell_with_ap_and_agility_modifier(unit: BattleUnitState, cell: Vector2i, max_ap: int = 1, agility_modifier: int = 0, write_log: bool = false) -> bool:
-	if phase != Phase.BATTLE or unit == null or not unit.is_alive():
-		return false
-
-	var max_distance := get_ap_movement_distance(unit, max_ap, agility_modifier)
-	return can_unit_reach_cell_with_distance(unit, cell, max_distance, write_log)
-
-
 func can_unit_reach_cell_with_agility_modifier(unit: BattleUnitState, cell: Vector2i, agility_modifier: int = 0, write_log: bool = false) -> bool:
 	if phase != Phase.BATTLE or unit == null or not unit.is_alive():
 		return false
@@ -1882,46 +1774,21 @@ func get_agility_movement_distance(unit: BattleUnitState, agility_modifier: int 
 	return maxi(0, floori(float(unit.get_agility() + agility_modifier) / float(config.agility_per_move_cell)))
 
 
-func get_ap_movement_distance(unit: BattleUnitState, ap_budget: int, agility_modifier: int = 0) -> int:
-	if unit == null:
-		return 0
-
-	var base_distance := maxi(0, ap_budget) * unit.get_move_distance_per_ap(config, agility_modifier)
-	return base_distance + (unit.get_next_move_distance_bonus({"controller": self, "ap_budget": ap_budget}) if ap_budget > 0 else 0)
+func get_movement_costs(unit: BattleUnitState) -> Dictionary:
+	return movement_service.costs(self, unit)
 
 
-func get_reachable_cells(unit: BattleUnitState, ap_budget: int = -1) -> Array[Vector2i]:
-	var available_ap := unit.current_ap if unit != null and ap_budget < 0 else ap_budget
-	return get_reachable_cells_for_ap(unit, available_ap, true)
-
-
-# Basic movement presentation is read-only and shares execution's action gates.
-# Card movement deliberately keeps its separate reachability/category semantics.
-func get_movement_ap_costs(unit: BattleUnitState) -> Dictionary:
-	var result := {}
-	if not _can_submit_turn_action(unit, "移动", false) or not unit.is_deployed:
-		return result
-	if not unit.can_start_voluntary_movement() \
-			or not unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": self, "phase": "action"}):
-		return result
-	var movement_costs := _get_movement_path_costs(unit)
-	for cell in movement_costs:
-		if cell == unit.cell:
-			continue
-		var ap_cost := _get_budgeted_movement_ap_cost(unit, int(movement_costs[cell]), true)
-		if ap_cost <= unit.current_ap:
-			result[cell] = ap_cost
-	return result
-
-
-func get_reachable_cells_for_ap(unit: BattleUnitState, ap_budget: int, apply_ap_cost_modifiers: bool = true, agility_modifier: int = 0) -> Array[Vector2i]:
+func get_reachable_cells(unit: BattleUnitState) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	var movement_costs := _get_movement_path_costs(unit)
-	var available_ap := maxi(0, ap_budget)
-	for cell in movement_costs:
-		if _get_budgeted_movement_ap_cost(unit, int(movement_costs[cell]), apply_ap_cost_modifiers, agility_modifier) <= available_ap:
-			result.append(cell)
+	result.assign(get_movement_costs(unit).keys())
 	return result
+
+
+## 敌人估算可负担的疾跑。玩家在点击疾跑之前只显示当前步行范围。
+func get_reachable_cells_for_ap(unit: BattleUnitState, ap_budget: int) -> Array[Vector2i]:
+	if unit == null or not unit.can_start_voluntary_movement() or ap_budget < 0:
+		return []
+	return EnemyMovementCosts.new(self, unit).reachable_cells(ap_budget)
 
 
 func _get_movement_path_costs(unit: BattleUnitState, step_limit: int = -1) -> Dictionary:
@@ -1935,13 +1802,6 @@ func _get_movement_path_costs(unit: BattleUnitState, step_limit: int = -1) -> Di
 		if BattlePathfinder.can_land(self, unit, cell):
 			result[cell] = costs[cell]
 	return result
-
-
-func _get_budgeted_movement_ap_cost(unit: BattleUnitState, movement_cost: int, apply_ap_cost_modifiers: bool, agility_modifier: int = 0, basic_movement: bool = true) -> int:
-	if apply_ap_cost_modifiers:
-		return unit.get_move_ap_cost(movement_cost, config, basic_movement)
-	var move_distance := maxi(1, unit.get_move_distance_per_ap(config, agility_modifier))
-	return ceili(float(movement_cost) / float(move_distance))
 
 
 func _get_blocked_movement_cells(unit: BattleUnitState) -> Dictionary:
@@ -1986,8 +1846,7 @@ func apply_transfer_to_cell(unit: BattleUnitState, cell: Vector2i, label: String
 func apply_card_path_movement_to_cell(
 	unit: BattleUnitState,
 	cell: Vector2i,
-	max_ap: int = -1,
-	apply_ap_cost_modifiers: bool = true,
+	max_distance: int = -1,
 	label: String = "卡牌移动"
 	) -> bool:
 	if phase != Phase.BATTLE or unit == null or not unit.is_alive():
@@ -1998,7 +1857,7 @@ func apply_card_path_movement_to_cell(
 	if path.is_empty():
 		return false
 	var movement_cost := _get_path_movement_cost(unit, path)
-	if max_ap >= 0 and _get_budgeted_movement_ap_cost(unit, movement_cost, apply_ap_cost_modifiers, 0, false) > max_ap:
+	if max_distance >= 0 and movement_cost > max_distance:
 		return false
 
 	return bool(BattleCardPathMovement.execute(self, unit, path, label).get("started", false))
@@ -2019,7 +1878,7 @@ func _complete_card_movement(unit: BattleUnitState, start_cell: Vector2i, label:
 	state_changed.emit()
 
 
-func apply_movement_effect(unit: BattleUnitState, target_cell: Vector2i, agility_modifier: int = 0, truncate_to_range: bool = true, ap_budget: int = -1) -> Dictionary:
+func apply_movement_effect(unit: BattleUnitState, target_cell: Vector2i, agility_modifier: int = 0, truncate_to_range: bool = true, distance_limit: int = -1) -> Dictionary:
 	var result := {
 		"success": false,
 		"start_cell": BattleHexGrid.INVALID_CELL,
@@ -2040,8 +1899,8 @@ func apply_movement_effect(unit: BattleUnitState, target_cell: Vector2i, agility
 		return result
 
 	var max_distance := get_agility_movement_distance(unit, agility_modifier)
-	if ap_budget >= 0:
-		max_distance = get_ap_movement_distance(unit, ap_budget, agility_modifier)
+	if distance_limit >= 0:
+		max_distance = distance_limit
 	result["max_distance"] = max_distance
 	var distance := map_data.get_distance(start_cell, end_cell)
 	if not truncate_to_range and distance > max_distance:
@@ -3349,6 +3208,7 @@ func heal_unit(source: BattleUnitState, target: BattleUnitState, amount: int, la
 	if actual <= 0:
 		return 0
 
+	BattleEffectEvent.publish(self, BattleEffectEvent.Kind.HEAL, source, target, actual)
 	var source_name := "效果"
 	if source != null:
 		source_name = source.get_display_name()
@@ -3388,6 +3248,8 @@ func gain_life(source: BattleUnitState, target: BattleUnitState, amount: int, la
 		result["max_health_lost"] = max_health_lost
 	result["gained"] = maxi(0, target.get_current_health() - previous_health)
 	result["overflow"] = overflow
+	if result.gained > 0:
+		BattleEffectEvent.publish(self, BattleEffectEvent.Kind.HEAL, source, target, result.gained)
 	var event_context := {
 		"controller": self,
 		"source": source,
@@ -3621,6 +3483,8 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 	var snapshot := surface_state.get_cell_snapshot(cell)
 	var sections: Array[String] = []
 	var terrain := int(snapshot.get("terrain", BattleSurfaceState.Terrain.NONE))
+	if map_data.theme_id == &"abyss_ship" and AbyssScaleRules.is_deck(self, cell):
+		sections.append("甲板。渊鳞的「咬碎船体」会让被点名的中心格沉入深渊。")
 	if terrain != BattleSurfaceState.Terrain.NONE:
 		sections.append("%s（永久）\n%s" % [
 			BattleSurfaceState.terrain_label(terrain),

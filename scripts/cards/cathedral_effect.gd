@@ -57,15 +57,15 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			c.perform_strike(u, t, card, label)
 			c.enqueue_effect(func():
 				if u.is_alive() and t.is_alive() and u.cell_distance_to(t) <= u.get_attack_range():
-					c.perform_strike(u, t, card, label), [], 0, "回身第二斩", context)
+					c.perform_strike_with_modifier(u, t, card, 3, label), [], 0, "回身第二斩", context)
 		CardIds.ENEMY_PALADIN_GUARD:
 			u.gain_armor(10, context)
 		CardIds.ENEMY_PALADIN_VERDICT:
-			_area(context, d.warning_cells, 12, label)
+			_area(context, d.warning_cells, 16, label)
 			for cell in d.warning_cells:
 				var obj := c.get_battle_object_at_cell(cell)
 				if obj != null and obj.can_be_damaged():
-					c.apply_object_damage(u, obj, 12, label, {"source_card": card})
+					c.apply_object_damage(u, obj, 16, label, {"source_card": card})
 		CardIds.ENEMY_GOD_CUP:
 			if t != null:
 				_hit(context, t, 6, label)
@@ -99,7 +99,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 				c.perform_strike_with_options(u, victim, card, 2, 1.0, label, "weapon", {"area_strike": true})
 		CardIds.ENEMY_GOD_RAIN:
 			for center in d.target_cells:
-				_area(context, c.map_data.get_cells_in_range(center, 1), 8, label)
+				_area(context, c.map_data.get_cells_in_range(center, 1), 10, label)
 
 
 func _fall(context: Dictionary, d: EnemyIntentDeclaration, label: String) -> void:

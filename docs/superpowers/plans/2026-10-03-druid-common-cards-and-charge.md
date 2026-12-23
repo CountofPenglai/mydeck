@@ -8,7 +8,7 @@
 
 **Tech Stack:** Godot 4.7.2、GDScript、`.tres` 资源、现有 headless diagnostics。
 
-**Spec:** [德鲁伊机制第十节](../../card_lists/druid_rework_mechanics.md#十普通牌补充与冲锋选点统一2026-10-03-已实现)，包括 2026-10-03 确认的 R＋1 路径上限。
+**Spec:** [德鲁伊机制第十节](https://github.com/CountofPenglai/mydeck/blob/c551e2dbac46afbc44e1c3d89007a67b5ccd5c2a/docs/card_lists/druid_rework_mechanics.md#十普通牌补充与冲锋选点统一2026-10-03-已实现)，包括 2026-10-03 确认的 R＋1 路径上限。
 
 ## Global Constraints
 

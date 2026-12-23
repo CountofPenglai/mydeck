@@ -6,22 +6,24 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	var data := u.enemy_state.enemy_data
 	var config := c.config if c != null else BattleConfig.new()
 	var stats: Array[Dictionary] = []
-	stats.append({"label": "生命", "value": "%d / %d" % [u.get_current_health(), u.get_max_health()]})
-	stats.append({"label": "护甲", "value": str(u.get_armor_stacks())})
-	stats.append({"label": "AP", "value": "%d / %d" % [u.current_ap, u.get_max_ap(config)]})
+	stats.append({"band": "vital", "label": "生命", "value": "%d / %d" % [u.get_current_health(), u.get_max_health()]})
+	stats.append({"band": "vital", "label": "护甲", "value": str(u.get_armor_stacks())})
+	stats.append({"band": "vital", "label": "AP", "value": "%d / %d" % [u.current_ap, u.get_max_ap(config)]})
 	stats.append({"label": "力量 / 敏捷 / 智力", "value": "%d / %d / %d" % [u.get_strength(), u.get_agility(), u.get_intelligence()]})
 	var weapon := u.get_active_weapon_equipment()
 	var damage := u.enemy_state.build_strike_profile_object().primary_base_damage
 	stats.append({"label": "武器基础 / 通用加值", "value": "%d / %+d" % [damage, u.get_damage_bonus({"controller": c})]})
 	stats.append({"label": "基础射程", "value": "%d 格" % u.get_attack_range()})
-	stats.append({"label": "每 AP 基础移动", "value": "%d 格" % u.get_move_distance_per_ap(config)})
+	stats.append({"label": "每回合移动", "value": "%d 格" % u.get_move_distance(config, 0, c != null and c.current_unit != u)})
 	var damage_type := weapon.damage_type if weapon != null else data.innate_damage_type
 	stats.append({"label": "伤害属性", "value": ["力量", "敏捷", "智力"][clampi(damage_type, 0, 2)]})
+	if u.enemy_state.danger_damage_bonus_percent > 0:
+		stats.append({"band": "immediate", "label": data.get_rank_label() + "与危险", "value": "生命+%d%%  伤害+%d%%" % [u.enemy_state.danger_bonus_percent, u.enemy_state.danger_damage_bonus_percent]})
 	if not u.enemy_state.battle_curse_id.is_empty():
-		stats.append({"label": "受咒", "value": "生命+%d  伤害+%d" % [u.enemy_state.curse_health_bonus, u.enemy_state.curse_damage_bonus]})
+		stats.append({"band": "immediate", "label": "受咒", "value": "生命+%d  伤害+%d" % [u.enemy_state.curse_health_bonus, u.enemy_state.curse_damage_bonus]})
 	var threat: Variant = EnemyTargetSelectionService.first_threat(c, u)
-	if threat != null:
-		stats.append({"label": "第一仇恨", "value": threat.get_display_name()})
+	if threat != null and not u.is_stealthed():
+		stats.append({"band": "immediate", "label": "第一仇恨", "value": threat.get_display_name()})
 	var tags := EnemyTendencyRules.tags(u)
 	var style := "倾向贴近并在武器有效范围内作战。" if EnemyTendencyRules.distance_style(u) == &"melee" else "倾向保持有效射程，减少无必要的贴身。"
 	if tags.has("aggressive"):
@@ -38,29 +40,21 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		style += "，当前残血时更注重自保"
 	style += "。"
 	var p := u.enemy_state.intent_plan if not u.is_stealthed() else null
-	var intent_rows := EnemyIntentPresentation.rows(p)
+	var intent_rows := EnemyIntentPresentation.public_rows(u)
 	var oracle := u.get_status("oracle") as OracleStatus
-	if oracle != null and oracle.warning != null and not oracle.attempted:
-		intent_rows.push_front({"move": true, "index": 0, "fallback": false, "label": "虔信之业·" + oracle.warning.card_label,
-			"category": EnemyIntentCategory.Type.CURSE, "base_cap": 0, "cap": 0, "allocated": false, "allocation": 0,
-			"remaining": 0, "status": "下回合追加", "reason": "", "target": "执行时选择", "declaration": oracle.warning})
-	if u.enemy_state.regular_plan != null:
-		intent_rows.append_array(EnemyIntentPresentation.rows(u.enemy_state.regular_plan))
-	var no_turn := data.archetype_id == &"triumph_statue"
+	var no_turn := not EnemyIntentPresentation.has_turn(u)
 	if no_turn:
-		style = "不进入行动顺序；受到伤害会影响圣骑的圣徽。"
-		intent_rows.clear()
+		style = "不会主动行动。受到伤害会影响圣骑的圣徽。"
 	for row in intent_rows:
 		var d := row.declaration as EnemyIntentDeclaration
 		if d != null and d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 			if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
-				row.target = "锁定区域 · %d 格" % d.warning_cells.size() if not d.warning_cells.is_empty() else "锁定区域 %s" % str(d.target_cells)
+				row.target = "锁定区域 · %d 格" % d.warning_cells.size() if not d.warning_cells.is_empty() else "锁定地面区域"
 			else:
 				var names := PackedStringArray()
 				if c != null:
-					for target in c.units:
-						if d.target_ids.has(target.unit_id):
-							names.append(target.get_display_name())
+					for target in EnemyMoveWarning.locked_units(c, d):
+						names.append(target.get_display_name())
 				row.target = "锁定：" + ("、".join(names) if not names.is_empty() else "目标已离场")
 		elif d != null and d.target_source == EnemyIntentDeclaration.TargetSource.PREVIOUS_ACTUAL:
 			row.target = "沿用第 %d 项的实际目标" % (d.inherit_slot + 1)
@@ -70,22 +64,24 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	if u.is_stealthed():
 		scheme = "潜行中"
 	if data.archetype_id == &"kraken" and c != null:
-		stats.append({"label": "存活腕足", "value": str(BattleAttackCoverage.arms(c, u).size())})
+		stats.append({"band": "immediate", "label": "存活腕足", "value": str(BattleAttackCoverage.arms(c, u).size())})
 	var lines := PackedStringArray(["基础数值"])
 	for stat in stats:
 		lines.append("%s：%s" % [stat.label, stat.value])
 	lines.append("战斗风格\n" + style)
+	var alerts := PackedStringArray()
 	if c != null and c.cathedral != null and c.cathedral.holder_id == u.unit_id:
 		for i in CathedralBattle.BADGES.size():
 			if CathedralBattle.has_badge(u, CathedralBattle.BADGES[i]):
-				lines.append(CathedralBattle.NAMES[i] + " · " + CathedralBattle.DESCRIPTIONS[i])
-		if oracle != null:
-			lines.append(oracle.display_name)
-	if u.has_status("last_order"):
+				alerts.append(CathedralBattle.NAMES[i] + " · " + CathedralBattle.DESCRIPTIONS[i])
+		if oracle != null and not u.is_stealthed():
+			alerts.append(oracle.display_name)
+	if not u.is_stealthed() and u.has_status("last_order"):
 		var command := u.get_status("last_order") as LastOrderStatus
-		lines.append(command.display_name + " · 友军死亡后，下个自身回合开始时施放" + u.enemy_state.curse_move.label + "（限一次）")
-	if u.enemy_state.regular_plan != null:
-		lines.append("追加行动后继续 " + u.enemy_state.regular_plan.get_headline())
+		alerts.append(command.display_name + " · 友军死亡后，下个自身回合开始时施放" + u.enemy_state.curse_move.label + "（限一次）")
+	if not u.is_stealthed() and u.enemy_state.regular_plan != null:
+		alerts.append("追加行动后继续 " + u.enemy_state.regular_plan.get_headline())
+	lines.append_array(alerts)
 	lines.append("实时意图 · " + scheme)
 	var summary := p.get_summary() if p != null and p.move != null else ""
 	if not summary.is_empty():
@@ -93,7 +89,7 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	for row in intent_rows:
 		lines.append(EnemyIntentPresentation.slot_text(row))
 	# 完整武器、永久畸变与牌组规则保留在折叠区，避免精简首页时丢失可检查信息。
-	var traits := RulesTextFormatter.format_enemy_unit(u)
+	var traits := RulesTextFormatter.format_enemy_unit(u, false)
 	if u.has_status("tenacity"):
 		traits += "\n坚韧 %d：死亡结算开始时消耗1层，生命变为1并取消该次死亡（包括斩杀）；最多9层，不衰减，战后清理。" % u.get_status("tenacity").stacks
 	if p != null and not p.planned_manifest_fields.is_empty():
@@ -106,6 +102,6 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	if p != null:
 		for step in p.forced_steps:
 			specials.append(str(step.get("label", "特性行动")))
-	return {"title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
-		"compact_text": "潜行中" if u.is_stealthed() else ("无主动意图" if no_turn else EnemyIntentPresentation.compact(p)), "traits_text": traits, "plain_text": "\n".join(lines),
-		"move_summary": summary, "uses_moves": not data.moves.is_empty(), "scheme": scheme, "specials": specials, "unallocated": p != null and p.move == null and not p.execution_prepared}
+	return {"alerts": alerts, "no_turn": no_turn, "hidden": u.is_stealthed(), "title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
+		"compact_text": "潜行中" if u.is_stealthed() else ("无主动意图" if no_turn else EnemyIntentPresentation.compact(p)), "traits_text": traits.replace("【收尾·驻足】", "行动后留在原地。"), "plain_text": "\n".join(lines),
+		"move_summary": summary.replace("【收尾·驻足】", "行动后留在原地。"), "uses_moves": not data.moves.is_empty(), "scheme": scheme, "specials": specials, "unallocated": p != null and p.move == null and not p.execution_prepared}

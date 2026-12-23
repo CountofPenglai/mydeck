@@ -6,15 +6,15 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
-base_damage = 10
+base_damage = 13
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_061"
 card_name = "铺轨重槌"
-description = "点名范围5内的1名敌人，向最接近其当前方位的方向落槌。对直线5格内所有角色造成10点力量伤害。"
-card_text = "点名范围5内的1名敌人，向最接近其当前方位的方向落槌。对直线5格内所有角色造成10点力量伤害。"
-resolution_rules = "仅选择存活角色。点名后不改选，按出手时双方所在格确定朝向，未被实际覆盖的目标不受伤害。"
+description = "朝点名敌人当前方向落槌。对直线5格内的所有角色造成13点基础力量伤害，末端周围一圈的其他角色受到8点基础力量伤害。"
+card_text = "朝点名敌人当前方向落槌。对直线5格内的所有角色造成13点基础力量伤害，末端周围一圈的其他角色受到8点基础力量伤害。"
+resolution_rules = "以距目标方向最近的六向直线为准。永久障碍或边界前最后一格为震荡中心，无合法直线时不震荡。同一角色只受一次伤害，优先结算槌线。"
 reward_eligible = false
 artwork = ExtResource("3")
 card_type = 0

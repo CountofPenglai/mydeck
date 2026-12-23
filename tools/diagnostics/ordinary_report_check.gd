@@ -69,10 +69,10 @@ func _movement() -> void:
 	var u := c.current_unit
 	var hp := u.get_current_health()
 	var bonus := u.get_damage_bonus()
-	var distance := u.get_move_distance_per_ap(c.config)
+	var distance := u.get_move_distance(c.config)
 	_give(u, "ascension")
 	_give(u, "cripple", 2)
-	_expect(u.get_move_distance_per_ap(c.config) == distance + 1 and u.get_damage_bonus() == bonus + 4, "before movement")
+	_expect(u.get_move_distance(c.config) == distance + 1 and u.get_damage_bonus() == bonus + 4, "before movement")
 	c.force_move_away(u, c.enemy_units[0].cell, 1, c.enemy_units[0])
 	_expect(u.cell == Vector2i(6, 4) and u.get_current_health() == hp, "enhanced forced movement")
 	for i in 2:

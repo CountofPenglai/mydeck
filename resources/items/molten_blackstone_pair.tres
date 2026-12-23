@@ -1,8 +1,13 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_equipment"]
 [ext_resource type="Script" path="res://scripts/items/effects/molten_blackstone_effect.gd" id="2_effect"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="3_icon"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_1.webp" id="3_icon"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3_icon")
+region = Rect2(770, 246, 380, 260)
+filter_clip = true
 
 [sub_resource type="Resource" id="Effect_molten"]
 script = ExtResource("2_effect")
@@ -11,7 +16,7 @@ script = ExtResource("2_effect")
 script = ExtResource("1_equipment")
 item_name = "沉船甲板"
 description = "伤害减免1。架势：仇恨等级+1、额外伤害减免1，回合开始保留抵挡。每次受到攻击获得1潮汐，至多3；同次攻击只触发一次。切出时消耗X潮汐，使接下来的武器获得+X伤害加值，持续X个自身回合结束；受益武器切出时失效。"
-icon = ExtResource("3_icon")
+icon = SubResource("Icon")
 max_stack = 1
 base_damage = 0
 attack_range = 2
@@ -25,7 +30,7 @@ subcategories = PackedStringArray("盾牌")
 script = ExtResource("1_equipment")
 item_name = "猎潮叉 / 沉船甲板"
 description = "伤害减免1。架势：仇恨等级+1、额外伤害减免1，回合开始保留抵挡。每次受到攻击获得1潮汐，至多3；同次攻击只触发一次。切出时消耗X潮汐，使接下来的武器获得+X伤害加值，持续X个自身回合结束；受益武器切出时失效。"
-icon = ExtResource("3_icon")
+icon = SubResource("Icon")
 max_stack = 1
 base_damage = 4
 attack_range = 2

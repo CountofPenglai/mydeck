@@ -4,6 +4,12 @@ class_name AdventureBattleDangerService
 ## 本场受咒者由编队槽位决定，进战事务一次性冻结种类。预览只显示确定的增强，不推进任何序列。
 const HEALTH := {1: 6, 2: 10}
 const DAMAGE := {1: 1, 2: 2}
+## 冒险中的阶级加成按单位身份计算。与危险度相加后统一取整，受咒的固定值最后加入。
+const RANK_BONUS := {
+	EnemyEnums.EnemyRank.STRONG: Vector2i(35, 15),
+	EnemyEnums.EnemyRank.ELITE: Vector2i(50, 20),
+	EnemyEnums.EnemyRank.BOSS: Vector2i(60, 25),
+}
 
 
 static func forecast(danger: int, chapter: int, tier: int, encounter: Dictionary, due: bool) -> Dictionary:
@@ -36,8 +42,12 @@ static func lock_entry(floor: AdventureFloorState, chapter: int, tier: int, enco
 static func apply_enemy(state: EnemyState, snapshot: Dictionary, slot: int, reinforcement := false) -> void:
 	if state == null:
 		return
-	state.danger_bonus_percent = int(snapshot.get("bonus_percent", 0))
-	state.danger_damage_bonus_percent = state.danger_bonus_percent
+	var danger := int(snapshot.get("bonus_percent", 0))
+	var rank_bonus := Vector2i.ZERO
+	if not snapshot.is_empty() and state.enemy_data != null:
+		rank_bonus = RANK_BONUS.get(state.enemy_data.enemy_rank, Vector2i.ZERO)
+	state.danger_bonus_percent = danger + rank_bonus.x
+	state.danger_damage_bonus_percent = danger + rank_bonus.y
 	var empowered := not reinforcement and slot >= 0 and int(snapshot.get("empowered_slot", -1)) == slot
 	state.curse_health_bonus = HEALTH[int(snapshot.chapter)] if empowered else 0
 	state.curse_damage_bonus = DAMAGE[int(snapshot.chapter)] if empowered else 0

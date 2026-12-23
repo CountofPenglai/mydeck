@@ -14,9 +14,10 @@ func _ready() -> void:
 	await _settle()
 	var hero := scene.run_state.party[0]
 	hero.inventory.clear()
+	var items := ["heavy_greatsword", "arcane_pendant", "ranger_dagger_crossbow", "druid_star_firefly", "potion_haste", "sealed_reliquary"]
 	for index in range(hero.inventory_capacity):
 		var item := InventoryStack.new()
-		item.item_data = load("res://resources/items/heavy_greatsword.tres")
+		item.item_data = load("res://resources/items/%s.tres" % items[index % items.size()])
 		item.stack_id = "full_inventory_%d" % index
 		hero.inventory.append(item)
 	var card_stack := CardStack.new()
@@ -44,12 +45,21 @@ func _ready() -> void:
 			_check(Rect2(Vector2.ZERO, target).encloses(close.get_global_rect()), "inventory close leaves supported viewport")
 			_check(scene.modal_scroll.get_global_rect().end.y <= close.get_global_rect().position.y, "inventory footer overlaps the visible item list")
 			var close_position := close.get_global_rect()
-			scene.modal_scroll.scroll_vertical = int(scene.modal_scroll.get_v_scroll_bar().max_value)
+			var bag := scene.modal_body.find_child("SharedBagScroll", true, false) as ScrollContainer
+			var gear := scene.modal_body.find_child("WornEquipmentScroll", true, false) as ScrollContainer
+			_check(scene.modal_scroll.get_global_rect().encloses(bag.get_global_rect()) and gear.get_global_rect().end.x < bag.get_global_rect().position.x, "bag and equipment should fit side by side")
+			await _capture("inventory_%d" % target.x)
+			bag.scroll_vertical = 300
 			await _settle()
-			_check(close.get_global_rect() == close_position, "scrolling inventory moved the close button")
-			scene.modal_scroll.scroll_vertical = 0
+			var offset := bag.scroll_vertical
+			_check(offset > 0 and close.get_global_rect() == close_position and gear.scroll_vertical == 0, "bag should scroll alone")
+			_find_button(scene.modal_body, druid.get_character_name()).pressed.emit()
 			await _settle()
-		await _capture("inventory_%d" % target.x)
+			bag = scene.modal_body.find_child("SharedBagScroll", true, false) as ScrollContainer
+			_check(bag.scroll_vertical == offset and scene.inventory_hero_id == druid.adventure_character_id, "wearer switch lost shared bag position")
+			bag.scroll_vertical = int(bag.get_v_scroll_bar().max_value)
+			await _settle()
+			_check(bag.scroll_vertical > offset, "cannot reach last shared item")
 		if close != null:
 			close.pressed.emit()
 			_check(not scene.modal_layer.visible and scene.is_inside_tree(), "close did not return to the map")
@@ -84,7 +94,7 @@ func _ready() -> void:
 			_check(druid_detail.size.x == 346, "hero switching changes deck detail width")
 			_check(druid_detail.main_rules.text.contains("4点"), "dual card does not open on the upright face")
 			druid_detail.face_button.pressed.emit()
-			_check(druid_detail.main_rules.text.contains("X等于6"), "dual card cannot show inverted rules")
+			_check(druid_detail.title.text == moonlight.card_data.inverted_name and druid_detail.main_rules.text.contains("6点智力伤害"), "dual card cannot show inverted rules")
 			druid_detail.face_button.pressed.emit()
 			_check(druid_detail.main_rules.text.contains("4点"), "dual card cannot return to upright rules")
 		_check(before == [hero.deck, card_stack.count, hero.card_adventure_modifiers, scene.run_state.random_streams.get_stream(&"shop").state, scene.run_state.gold], "deck inspection changed run data")

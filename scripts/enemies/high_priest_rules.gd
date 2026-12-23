@@ -66,13 +66,15 @@ static func weight(c: BattleController, u: BattleUnitState, id: StringName, targ
 	return base
 
 
-static func wave_cells(c: BattleController, u: BattleUnitState) -> Array[Vector2i]:
+static func wave_plan(c: BattleController, u: BattleUnitState) -> Dictionary:
+	var axis := 0
 	var best: Array[Vector2i] = []
 	var score := -1
 	for direction in 6:
-		var area := BattleHexLines.cells(c.map_data, u.cell, direction, 4, 3)
+		var area := BattleHexLines.cells(c.map_data, u.cell, direction, 4, 5)
 		var hits := BattleHexLines.opponents(c, u, area).size()
 		if hits > score or (hits == score and area.size() > best.size()):
+			axis = direction
 			best = area
 			score = hits
-	return best
+	return {"direction": axis, "area": best}

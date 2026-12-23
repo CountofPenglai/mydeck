@@ -2,7 +2,6 @@ extends CardEffect
 class_name ChargeCardEffect
 
 # 战士专属费用/距离和长冲锋收益；几何、移动与 UI 均由共享接口负责。
-@export_range(0, 12, 1) var move_ap_budget: int = 2
 @export_range(0, 12, 1) var target_range_bonus: int = 3
 @export_range(0, 12, 1) var long_charge_threshold: int = 5
 @export_range(0, 99, 1) var long_charge_damage_bonus: int = 3
@@ -18,7 +17,7 @@ func modify_effective_range(user_value, _equipment_slot: String, current_range: 
 	var user := user_value as BattleUnitState
 	if user == null or user.battle_controller == null:
 		return current_range
-	return user.battle_controller.get_ap_movement_distance(user, move_ap_budget) + target_range_bonus
+	return user.get_move_distance(user.battle_controller.config) + target_range_bonus
 
 func provides_landing_target_cells() -> bool:
 	return true

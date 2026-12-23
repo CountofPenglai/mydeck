@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_combo()
 	_test_cancelled_second()
 	_test_scheduled_turn()
+	_test_dash_then_strike()
 	_test_denial()
 	_test_bow()
 	_test_wander()
@@ -125,6 +126,27 @@ func _test_scheduled_turn() -> void:
 	_check(c.current_unit == target and not c.is_resolving_actions(), "scheduled turn drains to player")
 	_check(p.is_finished() and p.declarations.size() == 2 and p.declarations[1].completed_action_count == 1, "scheduled second step after payment")
 	_check(u.enemy_state.action_uses.size() == 2 and u.enemy_state.last_move_id != &"blade_charge", "no immediate repeat")
+
+
+func _test_dash_then_strike() -> void:
+	var c := _fixture(&"bandit_blade")
+	var u := c.enemy_units[0]
+	var t := c.player_units[0]
+	c.config = c.config.duplicate() as BattleConfig
+	c.config.base_movement = 2
+	c.config.agility_per_move_cell = 0
+	t.set_hex_cell(Vector2i(8, 4), c.map_data)
+	var plan := _declare(c, &"blade_pursuit")
+	var hp := t.get_current_health()
+	u.current_ap = 3
+	_check(EnemyMovePosition.opening(c, u, plan.move) == null and u.dash_distance == 0, "cannot borrow the strike's two AP for dash")
+	u.current_ap = 4
+	c.turn_order.assign([u, t])
+	c.current_turn_index = 0
+	c._begin_enemy_turn(u)
+	c.resolve_effect_queue()
+	_check(u.dash_distance == 2 and u.movement_spent == 4 and c.map_data.get_distance(u.cell, t.cell) == 1, "enemy pays for one dash and walks four cells")
+	_check(plan.is_finished() and t.get_current_health() < hp and c.current_unit == t, "opening dash settles before the reserved strike")
 
 
 func _test_denial() -> void:

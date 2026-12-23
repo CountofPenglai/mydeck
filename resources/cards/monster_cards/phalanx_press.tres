@@ -6,21 +6,22 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
-base_damage = 6
+base_damage = 9
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_060"
 card_name = "压舷"
-description = "点名1名敌人，朝其当前方向对正面相邻的连续3格造成6点力量伤害。"
-card_text = "点名1名敌人，朝其当前方向对正面相邻的连续3格造成6点力量伤害。"
-resolution_rules = "仅选择存活角色。点名后不改选，按出手时双方所在格确定朝向，未被实际覆盖的目标不受伤害。"
+description = "朝点名敌人突进至多2格。对正面相邻的连续3格内的敌人造成9点基础力量伤害，施加1层眩晕。"
+card_text = "朝点名敌人突进至多2格。对正面相邻的连续3格内的敌人造成9点基础力量伤害，施加1层眩晕。"
+resolution_rules = "按点名目标的当前位置寻找相邻落点，突进计入每回合3格的主动移动上限。被截停未抵达时不挥击。"
 reward_eligible = false
 artwork = ExtResource("3")
 card_type = 0
 damage_type = 0
 target_type = 1
+card_tags = 4
 override_range = true
-card_range = 1
+card_range = 3
 ap_cost = 2
 effect = SubResource("Effect")

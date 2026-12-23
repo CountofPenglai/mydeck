@@ -37,9 +37,10 @@ func check_size(target: Vector2i) -> void:
 	var map := battle.get_node("%MapView") as BattleMapView
 	map._user_adjusted_view = false
 	map._reset_view_to_fit()
-	var mapped_size := c.map_data.map_size * map.view_zoom
-	expect(is_equal_approx(minf(mapped_size.x / target.x, mapped_size.y / target.y), 0.95),"default camera must use requested 95 percent cover scale at %s" % target)
 	var hud := battle.get_node("%BattleHudRoot") as BattleHudRoot
+	var mapped_size := BattleMapView.TerrainRenderer.projected_map_bounds(c.map_data).size * map.view_zoom
+	var available := hud.get_battle_safe_rect().size
+	expect(is_equal_approx(maxf(mapped_size.x / available.x, mapped_size.y / available.y), 0.95),"default camera must fill 95 percent of the usable battle area at %s" % target)
 	var safe := hud.get_battle_safe_rect().grow(-40)
 	expect(safe.has_point(map.map_to_screen(u.position)),"default active unit hidden behind HUD")
 	var pointer := safe.get_center()

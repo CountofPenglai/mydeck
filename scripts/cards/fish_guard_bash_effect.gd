@@ -6,8 +6,8 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var c := context.controller as BattleController
 	var target: Variant = targets[0]
 	if target is BattleObjectState:
-		strike_target(context, target, -2)
+		strike_target(context, target)
 		return
-	c.perform_unit_strike_with_options_and_after_effects(context.user, target, context.card, -2, 1.0, "盾击", "weapon", {}, func():
+	c.perform_unit_strike_with_options_and_after_effects(context.user, target, context.card, 0, 1.0, "盾击", "weapon", {}, func():
 		if target.is_alive():
 			target.add_status(StunStatus.new()))

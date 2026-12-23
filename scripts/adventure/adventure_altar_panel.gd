@@ -88,6 +88,7 @@ func _button(label: String, callback: Callable) -> Button:
 	button.text = label
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.custom_minimum_size.y = 44
+	button.pressed.connect(FolioMotion.cue.bind(&"click"))
 	button.pressed.connect(callback)
 	add_child(button)
 	return button

@@ -16,8 +16,11 @@ func _init(controller: BattleController, unit: BattleUnitState, populate: bool =
 
 
 func include_settled_costs(unit: BattleUnitState, config: BattleConfig, path_costs: Dictionary, next_turn: bool = false) -> void:
+	var budget := unit.walk_budget(config, next_turn)
 	for cell in path_costs:
-		_ap_costs[cell] = unit.get_move_ap_cost(int(path_costs[cell]), config, true, next_turn)
+		var ap := budget.required_ap(int(path_costs[cell]))
+		if ap >= 0:
+			_ap_costs[cell] = ap
 
 func reachable_cells(ap_budget: int) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []

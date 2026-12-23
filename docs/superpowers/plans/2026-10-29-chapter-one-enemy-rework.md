@@ -8,7 +8,7 @@
 
 **Tech Stack:** Godot 4、GDScript、现有CardRegistry与结算栈、JSON冒险存档、Godot headless诊断。
 
-**Spec:** [普通敌人及最新裁定](../../card_lists/chapter_one_enemy_rework.md)、[精英设计](../../card_lists/chapter_one_elites.md)、[既有独立预算与目标约束](../specs/2026-10-02-enemy-intent-schemes-design.md)、项目 `.agents/skills/mydeck-programming/SKILL.md`。
+**Spec:** [普通敌人及最新裁定](https://github.com/CountofPenglai/mydeck/blob/c551e2dbac46afbc44e1c3d89007a67b5ccd5c2a/docs/card_lists/chapter_one_enemy_rework.md)、[精英设计](https://github.com/CountofPenglai/mydeck/blob/c551e2dbac46afbc44e1c3d89007a67b5ccd5c2a/docs/card_lists/chapter_one_elites.md)、[既有独立预算与目标约束](../specs/2026-10-02-enemy-intent-schemes-design.md)、项目 `.agents/skills/mydeck-programming/SKILL.md`。
 
 **状态：** 2026-10-31已按本会话授权顺序完成任务1～11，并完成三名Terra审查者的独立审查及问题修复。已执行相关模块诊断和三种尺寸的渲染检查；未执行全量测试，未提交／推送。具体证据及未验证范围见[验收记录](../reviews/2026-10-31-chapter-one-enemy-rework-verification.md)。
 

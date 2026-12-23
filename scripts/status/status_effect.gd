@@ -110,11 +110,11 @@ func on_armor_changed(_unit: BattleUnitState, _previous: int, _current: int, _co
 	pass
 
 
-func modify_move_distance_per_ap(_unit: BattleUnitState, current_distance: int, _context: Dictionary = {}) -> int:
+func modify_move_distance(_unit: BattleUnitState, current_distance: int, _context: Dictionary = {}) -> int:
 	return current_distance
 
 
-func modify_move_ap_cost(_unit: BattleUnitState, current_cost: int, _context: Dictionary = {}) -> int:
+func modify_dash_ap_cost(_unit: BattleUnitState, current_cost: int, _context: Dictionary = {}) -> int:
 	return current_cost
 
 
@@ -142,7 +142,7 @@ func get_alternate_range_origins(_unit: BattleUnitState, _context: Dictionary = 
 	return []
 
 
-func on_move_ap_cost_paid(_unit: BattleUnitState, _context: Dictionary = {}) -> void:
+func on_dash_paid(_unit: BattleUnitState, _context: Dictionary = {}) -> void:
 	pass
 
 

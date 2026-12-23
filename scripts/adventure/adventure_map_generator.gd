@@ -1,7 +1,7 @@
 extends RefCounted
 class_name AdventureMapGenerator
 
-const COLUMN_COUNT := 8
+const Terrain := preload("res://scripts/adventure/adventure_map_terrain.gd")
 
 
 func generate(run_seed: int, floor_index: int, definition: AdventureDefinition = null, streams: RunRandomStreams = null) -> AdventureFloorState:
@@ -14,8 +14,9 @@ func generate(run_seed: int, floor_index: int, definition: AdventureDefinition =
 	var floor := AdventureFloorState.new()
 	floor.floor_index = floor_index
 	floor.floor_seed = derive_seed(run_seed, "hex_map", floor_index)
-	floor.grid_size = Vector2i(COLUMN_COUNT, int(ceili(float(target_count) / float(COLUMN_COUNT))))
-	for cell in _build_cells(target_count):
+	floor.grid_size = Vector2i.ZERO
+	for cell in Terrain.build_cells(floor_index, target_count, rng):
+		floor.grid_size = floor.grid_size.max(cell + Vector2i.ONE)
 		var room := AdventureRoomState.new()
 		room.room_id = "hex_%02d" % floor.rooms.size()
 		room.cell = cell
@@ -51,19 +52,15 @@ func _target_room_count(definition: AdventureDefinition, rng: RandomNumberGenera
 	return rng.randi_range(minimum, maximum)
 
 
-func _build_cells(target_count: int) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	for index in range(target_count):
-		cells.append(Vector2i(index % COLUMN_COUNT, index / COLUMN_COUNT))
-	return cells
-
-
 func _choose_boss(floor: AdventureFloorState, start: AdventureRoomState, rng: RandomNumberGenerator) -> AdventureRoomState:
-	var far_corner := Vector2i(COLUMN_COUNT - 1, floor.grid_size.y - 1)
+	var far_corner := Terrain.boss_anchor(floor)
 	var candidates: Array[AdventureRoomState] = []
 	for room in floor.rooms:
-		var route_distance := AdventureHexGeometry.distance(start.cell, room.cell)
-		if AdventureHexGeometry.distance(room.cell, far_corner) <= 1 and route_distance >= 8 and route_distance <= 12:
+		if AdventureHexGeometry.distance(room.cell, far_corner) > 1:
+			continue
+		# 曲折河道、要塞外空地都不能通行。以实际最短路筛选，避免把水面算成捷径。
+		var route_distance := floor.graph_distance(start.room_id, room.room_id)
+		if route_distance >= 8 and route_distance <= 12:
 			candidates.append(room)
 	if candidates.is_empty():
 		push_error("No boss candidate satisfies the far-corner and route constraints")
@@ -72,7 +69,7 @@ func _choose_boss(floor: AdventureFloorState, start: AdventureRoomState, rng: Ra
 
 
 func _choose_visible_shop(floor: AdventureFloorState, start: AdventureRoomState, boss: AdventureRoomState, rng: RandomNumberGenerator) -> AdventureRoomState:
-	var center := Vector2i(COLUMN_COUNT / 2, floor.grid_size.y / 2)
+	var center := Terrain.shop_anchor(floor)
 	var candidates: Array[AdventureRoomState] = []
 	for room in floor.rooms:
 		if room != start and room != boss and AdventureHexGeometry.distance(room.cell, center) <= 1:

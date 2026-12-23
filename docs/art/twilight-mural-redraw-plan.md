@@ -1,6 +1,6 @@
 # 黄昏带美术重绘计划
 
-2026-12-16 · 战斗美术方向已确认。场景与界面已有静态概念图，正式素材和游戏内效果仍待验证。
+2026-12-17 · [界面实机图集](../../../mydeck-artifacts/screenshots/2026-12-17-folio/index.html)已覆盖启程、两章地图、战斗和整备。[三张壁画](../../assets/art/ui/folio/)共用三位旅人的背影、破碎的日轮和刮痕感。新月河岸以退潮的泥滩、断桥、沉船和歪斜钟楼表现萧索，只在高脚屋里留少量灯火。保留形体转折和笔触，避免写实的空气透视与镜头虚化。
 
 **第一批聚焦礁岸战斗。** 阿兰遇见饥饿鱼人，手里是三种起始牌和移动牌。先检查人物、敌人和手牌放在一起的效果。诅咒圣像与相关事件插画统一排到第三批，先用《兼爱之业》和礁岸挂毯验证同一个图案如何进入故事。
 
@@ -12,7 +12,7 @@
 | [礁岸战斗融合样图](../../../art_source_archive/2026-12-15/reef-battle-comparison/reef-twilight.png) · [常态](../../../art_source_archive/2026-12-15/reef-battle-comparison/reef-twilight_idle.png) · [切换四版对照](../../../art_source_archive/2026-12-15/reef-battle-comparison/review.html) | 战斗场景选用 B 的地形、C 的天光和 A 的装饰。样图用于比较画面层次，格数、单位尺寸与数值仍以实机为准 |
 | [本地画风参考页](../../../art_source_archive/2026-12-15/twilight-style-trials/重绘参考页.md) | 查看入选样张、容易走偏的地方和每次开画的填写范例 |
 | [十二张试画总览](../../../art_source_archive/2026-12-15/twilight-style-trials/overview.png) · [小尺寸对照](../../../art_source_archive/2026-12-15/twilight-style-trials/thumbnail-check.png) | A 克制、B 平衡、C 夸张。缩图用于判断构图，尚未覆盖游戏里的费用角标和状态 |
-| [世界观与路线](../design/twilight_belt_world_and_routes.md) · [当前下架与待实施项](../card_lists/pending_rulings.md) | 核对地点和剧情，避开已撤内容，区分实际出场与设计预案 |
+| [世界观与路线](../design/twilight_belt_world_and_routes.md) · [卡牌范围](../card_lists/PLAN.md) · [敌人范围](../enemies/CHANGELOG.md#retired) | 核对地点和剧情，避开已撤内容，区分实际出场与设计预案 |
 
 本地参考图和试画记录放在项目同级的 `art_source_archive/` 的日期目录，其中 12 月 15 日的 `twilight-style-trials/` 收录人物与卡图，`reef-battle-comparison/` 收录战斗概念图。这些图片不随仓库分发。下文保留了可独立阅读的画法和范围。
 

@@ -16,7 +16,7 @@ enum State {
 func choose_action(context: Dictionary = {}, enemy_state = null) -> Dictionary:
 	var controller: BattleController = context.get("controller") as BattleController
 	var unit: BattleUnitState = enemy_state as BattleUnitState
-	if controller == null or unit == null or unit.current_ap <= 0 or not unit.is_alive():
+	if controller == null or unit == null or not unit.is_alive():
 		return {"state": state, "action_started": false}
 	var target = controller.get_nearest_legal_hostile_attack_target(unit)
 	if target == null:
@@ -38,7 +38,7 @@ func _move_to_preferred_range(controller: BattleController, unit: BattleUnitStat
 	var best_cell: Vector2i = BattleHexGrid.INVALID_CELL
 	var best_score := 2147483647
 	var best_move := 2147483647
-	for cell in controller.get_reachable_cells(unit):
+	for cell in controller.get_reachable_cells_for_ap(unit, maxi(0, unit.current_ap - controller.config.basic_attack_ap_cost)):
 		if cell == unit.cell:
 			continue
 		if not controller.targeting.is_unit_cell_clear(unit, cell, false):

@@ -48,7 +48,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 					if u.is_alive() and t.is_alive() and u.cell_distance_to(t) == 1:
 						c.perform_strike(u, t, card, "确立阵地"), [], 0, "拔剑打击", context)
 		CardIds.ENEMY_BANNER_SURROUND:
-			var bonus := 2 * BattleStandard.defenders(c, u, targets[0].cell)
+			var bonus := 3 * BattleStandard.defenders(c, u, targets[0].cell)
 			c.perform_strike_with_modifier(u, targets[0], card, bonus, card.card_name)
 		CardIds.ENEMY_BANNER_RETURN:
 			var flag := BattleStandard.placed(c, u)

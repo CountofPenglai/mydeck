@@ -6,7 +6,9 @@ signal card_inspected(card: CardData)
 signal card_hovered(card: CardData)
 signal card_unhovered(card: CardData)
 signal move_pressed
+signal dash_pressed
 signal end_turn_pressed
+signal mana_pressed
 signal deck_pressed
 signal discard_pressed
 signal curse_pressed
@@ -25,6 +27,7 @@ var bound_unit: BattleUnitState
 var bound_controller: BattleController
 var _ap_textures: Array[AtlasTexture] = []
 var _compact_mode := false
+@onready var class_seal := preload("res://scripts/battle/ui/battle_class_seal.gd").new()
 
 @onready var portrait_rect: TextureRect = %PortraitRect
 @onready var name_label: Label = %BoundUnitLabel
@@ -44,6 +47,7 @@ var _compact_mode := false
 @onready var curse_label: Label = %CurseLabel
 @onready var hand_scroll: ScrollContainer = %HandFrame
 @onready var hand_list: HBoxContainer = %HandList
+@onready var dash_button: Button = %HudDashButton
 @onready var end_turn_button: Button = %HudEndTurnButton
 @onready var equipment_button: Button = %EquipmentButton
 @onready var enchant_button: Button = %EnchantButton
@@ -53,8 +57,11 @@ var _compact_mode := false
 
 
 func _ready() -> void:
+	character_resource_label.add_child(class_seal)
+	class_seal.mana_requested.connect(func() -> void: mana_pressed.emit())
 	movement_card.move_requested.connect(func() -> void: move_pressed.emit())
 	_build_ap_slots()
+	dash_button.pressed.connect(func() -> void: dash_pressed.emit())
 	end_turn_button.pressed.connect(func() -> void: end_turn_pressed.emit())
 	deck_button.pressed.connect(func() -> void: deck_pressed.emit())
 	discard_button.pressed.connect(func() -> void: discard_pressed.emit())
@@ -82,6 +89,7 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 		status_label.text = "无"
 		status_region.tooltip_text = ""
 		character_resource_label.tooltip_text = ""
+		class_seal.display(null, character_resource_label)
 		deck_button.call("set_pile", "牌库", 0, ALLY_ACCENT)
 		discard_button.call("set_pile", "弃牌", 0, EQUIPMENT_ACCENT)
 		equipment_label.text = "未选择装备"
@@ -107,6 +115,7 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 	character_resource_label.tooltip_text = character_resource_label.text
 	if unit.is_druid():
 		character_resource_label.tooltip_text += "\n" + DruidTurnRules.summary(unit)
+	class_seal.display(unit, character_resource_label)
 	attributes_label.text = "力量 %d     敏捷 %d     智力 %d" % [unit.get_strength(), unit.get_agility(), unit.get_intelligence()]
 	var effects := PackedStringArray()
 	for effect in unit.statuses:
@@ -127,17 +136,25 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 
 
 func bind_hand(cards: Array[CardData], costs: Array[int], interactive: bool, selected_card: CardData = null) -> void:
-	# Keep slots alive on refresh so keyboard focus and reading gestures survive.
-	if hand_list.get_child_count() > 0 and not hand_list.get_child(0) is BattleHandCard:
-		_clear_children(hand_list)
+	# 以具体的战斗牌实例保留焦点与动作。相同定义的多张牌各自拥有一个槽。
+	var available := hand_list.get_children()
 	var displayed := 0
 	for index in range(cards.size()):
 		var card := cards[index]
 		if card == null:
 			continue
-		if displayed >= hand_list.get_child_count():
-			hand_list.add_child(_create_card_button())
-		var slot := hand_list.get_child(displayed) as BattleHandCard
+		var slot: BattleHandCard
+		for child in available:
+			if child is BattleHandCard and child.owner_unit == bound_unit and child.card == card:
+				slot = child
+				break
+		if slot == null:
+			slot = _create_card_button()
+			hand_list.add_child(slot)
+		else:
+			available.erase(slot)
+		if slot.get_index() != displayed:
+			hand_list.move_child(slot, displayed)
 		var context := {"user": bound_unit, "controller": bound_controller,
 			"interactive": interactive, "selected": card == selected_card,
 			"effective_ap_cost": costs[index] if index < costs.size() else card.ap_cost}
@@ -149,14 +166,15 @@ func bind_hand(cards: Array[CardData], costs: Array[int], interactive: bool, sel
 			context["unavailable_reason"] = "定身期间无法使用此牌"
 		slot.bind_card(card, context, playable)
 		displayed += 1
-	while hand_list.get_child_count() > displayed:
-		var removed := hand_list.get_child(hand_list.get_child_count() - 1)
+	for removed in available:
+		if removed is BattleHandCard:
+			removed.departing.emit()
 		hand_list.remove_child(removed)
 		removed.queue_free()
 	if displayed == 0:
 		var empty_label := Label.new()
 		empty_label.custom_minimum_size = Vector2(220.0, 86.0)
-		empty_label.text = "当前没有可显示的手牌"
+		empty_label.text = "部署完成后进入战斗" if bound_controller != null and bound_controller.phase == BattleController.Phase.DEPLOYMENT else "当前没有可显示的手牌"
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		hand_list.add_child(empty_label)
@@ -203,8 +221,8 @@ func _create_card_button() -> BattleHandCard:
 	var button := HAND_CARD.new()
 	button.play_requested.connect(func(card: CardData) -> void: card_pressed.emit(card))
 	button.inspect_requested.connect(func(card: CardData) -> void: card_inspected.emit(card))
-	button.mouse_entered.connect(func() -> void: card_hovered.emit(button.card))
-	button.mouse_exited.connect(func() -> void: card_unhovered.emit(button.card))
+	button.preview_requested.connect(func() -> void: card_hovered.emit(button.card))
+	button.preview_ended.connect(func() -> void: card_unhovered.emit(button.card))
 	button.focus_entered.connect(func() -> void: card_hovered.emit(button.card))
 	button.focus_exited.connect(func() -> void: card_unhovered.emit(button.card))
 	return button
@@ -239,6 +257,18 @@ func _refresh_ap_orbs(current_ap: int, max_ap: int) -> void:
 		slot.texture = _ap_textures[state]
 		slot.self_modulate.a = 0.5 if state == 2 else 1.0
 		slot.set_meta("ap_state", ["filled", "empty", "locked"][state])
+
+
+func bind_dash(unit: BattleUnitState, controller: BattleController, interactive: bool) -> void:
+	dash_button.disabled = not interactive or unit == null or controller == null or not controller.can_dash(unit)
+	if unit == null or controller == null:
+		dash_button.text = "疾跑"
+		dash_button.tooltip_text = ""
+		return
+	var config := controller.config
+	var used := unit.dash_distance > 0
+	dash_button.text = "本回合已疾跑" if used else "疾跑 +%d  ·  %d AP" % [unit.get_move_distance(config), unit.dash_cost(config)]
+	dash_button.tooltip_text = "本回合剩余移动距离 %d。每回合可疾跑一次，增加等同于当前移动上限的距离。" % unit.walk_range(config)
 
 
 func _set_interactive(interactive: bool) -> void:
@@ -291,7 +321,8 @@ func _add_class_action(
 	button.custom_minimum_size = Vector2(0.0, 23.0)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.text = label
-	button.tooltip_text = tooltip
+	button.clip_text = true
+	button.tooltip_text = label + "\n" + tooltip
 	button.disabled = not enabled
 	button.add_theme_font_size_override("font_size", 13)
 	button.theme_type_variation = &"FolioAction"
@@ -353,7 +384,7 @@ func _entry_summary(names: PackedStringArray) -> String:
 
 func _get_portrait(unit: BattleUnitState) -> Texture2D:
 	if unit.character_state != null and unit.character_state.character_data != null:
-		return unit.character_state.character_data.portrait
+		return MenuTheme.bust_for(unit.character_state)
 	if unit.enemy_state != null and unit.enemy_state.enemy_data != null:
 		return unit.enemy_state.enemy_data.portrait
 	return null

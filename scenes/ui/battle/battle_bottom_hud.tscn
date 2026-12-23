@@ -495,9 +495,9 @@ mouse_filter = 1
 [node name="PileDivider" type="ColorRect" parent="Columns/CommandRegion"]
 anchor_left = 0.5
 anchor_right = 0.5
-offset_top = 23.0
+offset_top = 14.0
 offset_right = 1.0
-offset_bottom = 81.0
+offset_bottom = 66.0
 color = Color(0.34, 0.25, 0.15, 0.43)
 mouse_filter = 2
 
@@ -505,9 +505,9 @@ mouse_filter = 2
 unique_name_in_owner = true
 anchor_right = 1.0
 offset_left = 8.0
-offset_top = 12.0
+offset_top = 4.0
 offset_right = -8.0
-offset_bottom = 91.0
+offset_bottom = 74.0
 theme_override_constants/separation = 6
 
 [node name="HudDeckButton" type="Button" parent="Columns/CommandRegion/Piles"]
@@ -541,14 +541,17 @@ mouse_filter = 2
 theme_override_font_sizes/font_size = 14
 vertical_alignment = 1
 
-[node name="CommandRule" type="ColorRect" parent="Columns/CommandRegion"]
+[node name="HudDashButton" type="Button" parent="Columns/CommandRegion"]
+unique_name_in_owner = true
 anchor_right = 1.0
-offset_left = 12.0
-offset_right = -12.0
-offset_top = 100.0
-offset_bottom = 101.0
-color = Color(0.31, 0.22, 0.13, 0.48)
-mouse_filter = 2
+offset_left = 8.0
+offset_top = 80.0
+offset_right = -8.0
+offset_bottom = 116.0
+theme_type_variation = &"FolioAction"
+theme_override_font_sizes/font_size = 15
+text = "疾跑"
+disabled = true
 
 [node name="HudEndTurnButton" type="Button" parent="Columns/CommandRegion"]
 unique_name_in_owner = true
@@ -561,4 +564,4 @@ offset_right = -8.0
 offset_bottom = -10.0
 theme_type_variation = &"FolioStamp"
 text = "结束回合"
-tooltip_text = "结束当前行动"
+tooltip_text = "结束当前回合，清空剩余 AP 和移动距离。下回合抽牌阶段基础抽 2 张。"

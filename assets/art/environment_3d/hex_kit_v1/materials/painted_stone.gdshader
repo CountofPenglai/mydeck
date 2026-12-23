@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 // World-space stains cross tile boundaries; the GLB retains portable vertex paint.
+uniform bool paving = false;
 varying vec3 paint;
 varying vec3 world_position;
 
@@ -29,7 +30,9 @@ void vertex() {
 void fragment() {
 	float broad = grain(world_position * vec3(4.0, 7.0, 4.0));
 	float fine = grain(world_position * 42.0);
-	ALBEDO = paint * (0.88 + broad * 0.22 + fine * 0.06);
+	// Subdue repeated paving so the six playable edges read before brick seams.
+	vec3 base = paving ? mix(vec3(0.31, 0.28, 0.22), paint, 0.42) : paint;
+	ALBEDO = base * (0.88 + broad * 0.22 + fine * 0.06);
 	ROUGHNESS = 0.91;
 	SPECULAR = 0.22;
 }

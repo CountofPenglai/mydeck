@@ -127,7 +127,7 @@ func _dance() -> void:
 		_expect(_act(c, child) and child.cell != before, "sword attack then move")
 		c.push_action_frame(BattleActionFrame.create(func(): ChapterTwoEnemyRules.on_turn_ended(c, child), [], 0, "消散"))
 		_expect(child.is_death_confirmed(), "expiry")
-	_expect(hp - t.get_current_health() == 20 and c.battle_objects.size() == 6, "dance 6+6+8")
+	_expect(hp - t.get_current_health() == 22 and c.battle_objects.size() == 6, "dance 8+6+8")
 
 
 func _rank() -> void:

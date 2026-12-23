@@ -19,7 +19,8 @@ static func format_card_summary(card: CardData, context: Dictionary = {}) -> Str
 static func card_sections(card: CardData, context: Dictionary = {}) -> Dictionary:
 	if card == null:
 		return {"facts": "", "body": "", "runtime": ""}
-	var facts := _card_header(card, context)
+	var traits := card_traits(card, context)
+	var facts := _header_text(traits)
 	var tags := _card_tag_line(card, context)
 	if not tags.is_empty():
 		facts += "\n" + tags
@@ -30,14 +31,28 @@ static func card_sections(card: CardData, context: Dictionary = {}) -> Dictionar
 			card.get_description_for_context({"druid_orientation": CardEnums.DruidOrientation.INVERTED}),
 		]
 	var runtime := PackedStringArray()
-	if context.has("inspection_orientation"):
-		runtime.append("另一牌面预览；不会改变卡牌朝向或执行效果。")
 	var base_cost := card.get_ap_cost_for_context(context)
-	if context.has("effective_ap_cost") and int(context.effective_ap_cost) != base_cost:
-		runtime.append("费用修正：%d → %d AP（当前战斗状态）" % [base_cost, int(context.effective_ap_cost)])
+	if int(traits.ap) != base_cost:
+		runtime.append("费用  %d → %d AP" % [base_cost, int(traits.ap)])
 	if not str(context.get("unavailable_reason", "")).is_empty():
 		runtime.append(str(context.unavailable_reason))
-	return {"facts": facts, "body": body, "runtime": "\n".join(runtime)}
+	var focus := PackedStringArray([traits.target])
+	if not traits.range.is_empty() and traits.range != "无需范围":
+		focus.append(str(traits.range).replace("固定范围", "范围"))
+	var categories := PackedStringArray()
+	var face_tags := card.get_card_tags(context)
+	if face_tags & CardEnums.CardTag.PHYSICAL:
+		categories.append("物理")
+	if face_tags & CardEnums.CardTag.MAGICAL:
+		categories.append("魔法")
+	if card.has_momentum:
+		categories.append("余势")
+	if card.has_combo:
+		categories.append("连击")
+	if card.upright_play_ignores_form and not card._is_inverted_context(context):
+		focus.append("不限形态")
+	return {"facts": facts, "body": body, "runtime": "\n".join(runtime),
+		"traits": traits, "focus": "　·　".join(focus), "keywords": " · ".join(categories)}
 
 
 static func format_equipment(equipment: EquipmentData) -> String:
@@ -49,6 +64,42 @@ static func format_equipment(equipment: EquipmentData) -> String:
 	_append_equipment_face(lines, equipment, "正位" if equipment.back_face != null else "", visited)
 	if equipment.back_face != null:
 		_append_equipment_face(lines, equipment.back_face, "逆位", visited)
+	_equipment_extras(lines, equipment)
+	return "\n".join(lines)
+
+
+## The inspected face owns its own stats. Flipping in the UI never equips it.
+static func equipment_page(face: EquipmentData, modifiers: Dictionary = {}) -> String:
+	var lines := PackedStringArray()
+	if face.paired_component != null:
+		var off := face.paired_component
+		var shared := off.description.strip_edges() == face.description.strip_edges()
+		if shared:
+			lines.append(face.description.strip_edges())
+		else:
+			lines.append("【%s】%s" % [_primary_component_name(face), face.description.strip_edges()])
+		var off_stats := "【%s】%s  %d 伤害  ·  %d 格  ·  %s" % [
+			off.item_name, off.get_range_type_label(), off.base_damage, off.attack_range, off.get_damage_type_label()]
+		if off.equip_category == EquipmentData.EquipCategory.OFF_HAND and off.base_damage == 0:
+			if not shared:
+				lines.append("【%s】%s" % [off.item_name, off.description.strip_edges()])
+		else:
+			lines.append(off_stats if shared else off_stats + "\n" + off.description.strip_edges())
+	elif not face.description.strip_edges().is_empty():
+		lines.append(face.description.strip_edges())
+	if face.damage_bonus != 0:
+		lines.append("伤害 %+d" % face.damage_bonus)
+	if face.damage_reduction != 0:
+		lines.append("伤害减免 %+d" % face.damage_reduction)
+	if modifiers.get("polished", false):
+		lines.append("已打磨　主手伤害 +1（已计入）")
+	var reforge := str(modifiers.get("reforge", ""))
+	if AdventureReforge.NAMES.has(reforge):
+		lines.append(AdventureReforge.NAMES[reforge] + "  " + AdventureReforge.EFFECTS[reforge])
+	return "\n\n".join(lines)
+
+
+static func _equipment_extras(lines: PackedStringArray, equipment: EquipmentData) -> void:
 	var bonuses := PackedStringArray()
 	if equipment.damage_bonus != 0:
 		bonuses.append("伤害加值 %+d" % equipment.damage_bonus)
@@ -61,25 +112,28 @@ static func format_equipment(equipment: EquipmentData) -> String:
 		lines.append("标签：%s" % "、".join(display_tags))
 	if "固定伤害" in equipment.description:
 		lines.append("固定伤害：不受来源属性和增伤影响，仍受目标减伤、抵挡与护甲影响。")
-	return "\n".join(lines)
 
 
 static func format_equipment_summary(equipment: EquipmentData) -> String:
 	if equipment == null:
 		return ""
-	var parts := PackedStringArray([equipment.get_rarity_label(), equipment.get_equip_slot_label()])
+	var parts := PackedStringArray()
 	if equipment.is_weapon():
-		parts.append(equipment.get_equip_category_label())
+		parts.append(equipment.get_equip_category_label() + "武器")
 		parts.append("基础伤害 %d" % equipment.base_damage)
 		parts.append("范围 %d" % equipment.attack_range)
-		if equipment.paired_component != null:
-			parts.append("副组件 %d伤/%d范围" % [
+		if equipment.subcategories.has("盾牌"):
+			parts.append("盾牌")
+		elif equipment.paired_component != null:
+			parts.append("副手 %d 伤害 / %d 格" % [
 				equipment.paired_component.base_damage,
 				equipment.paired_component.attack_range,
 			])
-	elif equipment.damage_reduction != 0:
-		parts.append("伤害减免 %+d" % equipment.damage_reduction)
-	return " | ".join(parts)
+	else:
+		parts.append(equipment.get_equip_slot_label())
+		if equipment.damage_reduction != 0:
+			parts.append("伤害减免 %+d" % equipment.damage_reduction)
+	return "  ·  ".join(parts)
 
 
 static func format_item(item: ItemData) -> String:
@@ -123,27 +177,23 @@ static func format_enemy_data(data: EnemyData) -> String:
 		lines.append("永久畸变：%s" % "、".join(fields))
 	_append_enemy_deck_summary(lines, data.deck_rule)
 	for move in data.moves:
-		lines.append(move.label + "　" + move.description + ("\n【收尾·驻足】" if move.stand_after else ""))
+		lines.append(move.label + "　" + move.display_summary())
 	if not data.trait_summary.strip_edges().is_empty():
 		lines.append("")
 		lines.append(data.trait_summary.strip_edges())
 	return "\n".join(lines)
 
 
-static func format_enemy_unit(unit: BattleUnitState) -> String:
+static func format_enemy_unit(unit: BattleUnitState, include_vitals := true) -> String:
 	if unit == null or unit.enemy_state == null or unit.enemy_state.enemy_data == null:
 		return ""
 	var data := unit.enemy_state.enemy_data
-	var lines := PackedStringArray([
-		"%s | 生命 %d/%d | 力量 %d | 敏捷 %d | 智力 %d" % [
-			data.get_rank_label(),
-			unit.get_current_health(),
-			unit.get_max_health(),
-			unit.get_strength(),
-			unit.get_agility(),
-			unit.get_intelligence(),
-		],
-	])
+	var lines := PackedStringArray()
+	if include_vitals:
+		lines.append("%s | 生命 %d/%d | 力量 %d | 敏捷 %d | 智力 %d" % [
+			data.get_rank_label(), unit.get_current_health(), unit.get_max_health(),
+			unit.get_strength(), unit.get_agility(), unit.get_intelligence()
+		])
 	_append_enemy_weapon(lines, "当前武器", unit.get_active_weapon_equipment())
 	var reserve := data.reserve_weapon_equipment
 	if unit.get_active_weapon_equipment() == reserve:
@@ -156,7 +206,7 @@ static func format_enemy_unit(unit: BattleUnitState) -> String:
 		lines.append("永久畸变：%s" % "、".join(fields))
 	_append_enemy_deck_summary(lines, data.deck_rule)
 	for move in data.moves:
-		lines.append(move.label + "　" + move.description + ("\n【收尾·驻足】" if move.stand_after else ""))
+		lines.append(move.label + "　" + move.display_summary())
 	if not data.trait_summary.strip_edges().is_empty():
 		lines.append("")
 		lines.append(data.trait_summary.strip_edges())
@@ -213,6 +263,10 @@ static func _format_card_orientation(card: CardData, context: Dictionary) -> Str
 
 
 static func _card_header(card: CardData, context: Dictionary) -> String:
+	return _header_text(card_traits(card, context))
+
+
+static func card_traits(card: CardData, context: Dictionary) -> Dictionary:
 	var target_type := card.get_target_type_for_mode(CardEnums.CardPlayMode.NORMAL, context)
 	var ap_cost := card.get_ap_cost_for_context(context)
 	if context.has("effective_ap_cost"):
@@ -221,24 +275,38 @@ static func _card_header(card: CardData, context: Dictionary) -> String:
 		var user = context.get("user")
 		if user != null and user.has_method("get_card_ap_cost"):
 			ap_cost = user.get_card_ap_cost(card, context)
-	return " | ".join(PackedStringArray([
-		card.get_rarity_label(),
-		card.get_class_label(),
-		card.get_card_type_label(),
-		"%d AP" % ap_cost,
-		CardEnums.target_label(target_type),
-		_card_range_label(card, context, target_type),
-		"%s类型" % card.get_damage_type_label(),
-	]))
+	return {
+		"rarity": card.get_rarity_label(), "profession": card.get_class_label(),
+		"kind": card.get_card_type_label(), "ap": ap_cost, "target": CardEnums.target_label(target_type),
+		"range": _card_range_label(card, context, target_type), "damage": card.get_damage_type_label()
+	}
+
+
+static func _header_text(traits: Dictionary) -> String:
+	var fields := PackedStringArray([traits.rarity, traits.profession, traits.kind, "%d AP" % traits.ap, traits.target])
+	if not traits.range.is_empty():
+		fields.append(traits.range)
+	fields.append("%s类型" % traits.damage)
+	return " | ".join(fields)
 
 
 static func _card_range_label(card: CardData, context: Dictionary, target_type: int) -> String:
 	if target_type in [CardEnums.TargetType.NONE, CardEnums.TargetType.SELF]:
 		return "无需范围"
 	var user = context.get("user")
+	var inverted := card._is_inverted_context(context)
+	var fixed := card.inverted_override_range if inverted else card.override_range
+	# 自选落点的效果（例如两段绊索）在正文说明距离，不能从持有的武器推算。
+	if not fixed and card.effect != null:
+		if target_type == CardEnums.TargetType.AREA and card.effect.provides_area_target_cells():
+			return ""
+		if user == null and card.get_card_tags(context) & CardEnums.CardTag.CHARGE:
+			return ""
 	if user != null:
-		return "范围 %d" % card.get_effective_range(user, str(context.get("equipment_slot", "")), context)
-	var inverted := int(context.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.INVERTED
+		var slot := str(context.get("equipment_slot", ""))
+		if slot.is_empty() and card.effect != null:
+			slot = card.effect.get_fixed_equipment_slot(context)
+		return "范围 %d" % card.get_effective_range(user, slot, context)
 	if inverted and card.inverted_override_range:
 		return "固定范围 %d" % card.inverted_card_range
 	if not inverted and card.override_range:

@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"paladin_double"
 label = "回身二斩"
-description = "对相邻的1名敌人进行2次武器打击。"
+description = "对相邻的1名敌人进行2次武器打击，第二次伤害+3。"
 action_ids = PackedStringArray("enemy_126")
 base_caps = PackedInt32Array(3)
 inherit_from = PackedInt32Array(-1)

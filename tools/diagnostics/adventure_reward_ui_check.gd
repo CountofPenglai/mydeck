@@ -129,10 +129,10 @@ func _test_ui() -> void:
 		for key in screen._category_faces:
 			var face := screen._category_faces[key] as EquipmentCardFace
 			_check(is_equal_approx(face.size.x / face.size.y, 0.75), "equipment face is not 3:4")
-			_check(face.artwork.texture == null, "engine placeholder shown as equipment art")
-			for label in [face.name_label, face.range_label, face.category_label, face.level_label]:
+			_check(face.artwork.texture is AtlasTexture and face.artwork.texture.get_size().x > 100, "missing equipment art")
+			for label in [face.name_label, face.range_label, face.category_label]:
 				_check(face.safe_area.get_global_rect().encloses(label.get_global_rect()), "equipment text exceeds safe area")
-		_check(screen._category_faces.sealed_reliquary.range_label.text.ends_with("—"), "non-weapon shows false attack range")
+		_check(screen._category_faces.sealed_reliquary.range_label.text == "全职业", "non-weapon shows false attack range")
 		await _capture("equipment_%d" % target.x)
 		screen._show_special("sealed_reliquary")
 		await _settle()
@@ -208,17 +208,32 @@ func _test_ui() -> void:
 		_check(CharacterEquipmentModel.add_inventory_item(full_hero, item), "could not populate shared inventory")
 	screen.show_equipment()
 	await _settle()
-	_check(screen.receiver_buttons[full_hero.adventure_character_id].disabled, "full backpack can receive equipment")
-	_check(not session.claim_reward_candidate("lion_greatsword", full_hero.adventure_character_id), "service accepted a full backpack")
+	_check(screen.receiver_buttons.is_empty() and screen.take_equipment.disabled, "full backpack can receive equipment")
+	_check(not session.claim_reward_candidate("lion_greatsword"), "service accepted a full backpack")
 	var receiver := session.current_run.party[1]
-	_check(screen.receiver_buttons[receiver.adventure_character_id].disabled, "changing hero bypassed shared capacity")
-	_check(session.discard_bag_item(full_hero.adventure_character_id, full_hero.inventory[0].stack_id), "could not free a slot during reward")
-	screen.show_equipment()
+	_check(not screen.open_bag.disabled and screen.open_bag.visible, "no way to manage a full bag")
+	await _click(screen.candidate_buttons.arcane_pendant)
+	await _click(screen.open_bag)
+	_check(not screen.visible and scene.modal_panel.is_visible_in_tree(), "bag did not open from equipment choice")
+	var discard: Button
+	for button in scene.modal_body.find_children("*", "Button", true, false):
+		if button.text == "丢弃 1 件":
+			discard = button
+			break
+	_check(discard != null, "no discard action")
+	if discard != null:
+		await _click(discard)
+		_check(not session.has_bag_space() and discard.text == "确认丢弃", "discard needs explicit confirmation")
+		await _click(discard)
+		_check(session.has_bag_space(), "could not free a slot during reward")
+	await _click(scene.modal_footer_button)
 	await _settle()
+	_check(screen.visible and screen.view == "equipment" and screen._selected.get("id") == "arcane_pendant", "lost equipment choice when returning from bag")
 	var inventory_before := receiver.get_inventory_item_count()
-	screen.receiver_buttons[receiver.adventure_character_id].pressed.emit()
-	_check(screen.view == "overview" and receiver.get_inventory_item_count() == inventory_before + 1, "equipment recipient does not claim and return")
-	_check(not session.claim_reward_candidate("arcane_pendant", receiver.adventure_character_id), "equipment choice limit bypassed")
+	_check(not screen.take_equipment.disabled, "empty space did not enable claim")
+	await _click(screen.take_equipment)
+	_check(screen.view == "overview" and receiver.get_inventory_item_count() == inventory_before + 1, "equipment did not enter the shared bag and return")
+	_check(not session.claim_reward_candidate("lion_greatsword"), "equipment choice limit bypassed")
 	await _test_events(screen)
 	scene.free()
 
@@ -248,7 +263,8 @@ func _test_events(screen: AdventureRewardScreen) -> void:
 	session.current_run.adventure_flags.pending_event_reward = pending
 	screen.open(session, true)
 	screen.show_equipment()
-	screen.receiver_buttons[hero.adventure_character_id].pressed.emit()
+	_check(screen.receiver_buttons.is_empty(), "equipment still asks for recipient")
+	screen.take_equipment.pressed.emit()
 	_check(screen.continue_button.disabled, "mixed event skips required card after equipment")
 	screen.show_cards(str(candidate.hero_id))
 	screen.candidate_buttons[str(candidate.id)].pressed.emit()
@@ -262,7 +278,7 @@ func _test_events(screen: AdventureRewardScreen) -> void:
 			target.visited = true
 			target.content_revealed = true
 			session.current_run.adventure_flags.pending_event_reward.room_id = target.room_id
-			session.current_run.adventure_flags.pending_event_reward.roll = 6
+			session._create_pending_remains_curse(target, 6)
 		screen.open(session, true)
 		_check(screen.continue_button.disabled, "special event can be skipped: " + kind)
 		screen._continue()
@@ -272,7 +288,11 @@ func _test_events(screen: AdventureRewardScreen) -> void:
 		await _settle()
 		_check_layout(screen, Vector2i(1280,720))
 		await _capture(kind + "_1280")
-		screen.receiver_buttons[hero.adventure_character_id].pressed.emit()
+		if kind == "remains_curse":
+			screen.receiver_buttons[hero.adventure_character_id].pressed.emit()
+		else:
+			_check(screen.receiver_buttons.is_empty() and screen.take_equipment != null, "no direct shared item claim")
+			screen.take_equipment.pressed.emit()
 		_check(not session.has_pending_event_reward(), "special event did not complete: " + kind)
 
 
@@ -338,6 +358,7 @@ func _test_fullscreen() -> void:
 	screen.show_cards()
 	await _settle()
 	_check_layout(screen, target)
+	await _capture("fullscreen_cards")
 	screen.show_overview()
 	await _settle()
 	print("FULLSCREEN_REWARD return panel=", screen.panel.get_global_rect(), " minimum=", screen.panel.get_combined_minimum_size(), " footer=", screen.continue_button.get_global_rect())
@@ -354,6 +375,7 @@ func _test_fullscreen() -> void:
 	screen.show_equipment()
 	await _settle()
 	_check_layout(screen, target)
+	await _capture("fullscreen_equipment")
 	screen.show_overview()
 	await _settle()
 	await _click(screen.continue_button)

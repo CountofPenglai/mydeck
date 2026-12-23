@@ -48,6 +48,7 @@ func _new(ids: Array[StringName], distance := 1) -> BattleController:
 func _ready() -> void:
 	_knight()
 	_charge()
+	_slash_after_dodge()
 	_banner()
 	_defend()
 	print("BASTION_VETERANS: %d failures" % failures)
@@ -92,10 +93,26 @@ func _charge() -> void:
 		if wide:
 			c.enemy_units[1].set_hex_cell(step.warning_cells[5], c.map_data)
 		var hp := t.get_current_health()
-		_expect(_step(c) and hp - t.get_current_health() == (12 if wide else 10) and u.current_ap == 0, "ride center damage")
-		_expect(c.enemy_units[1].get_current_health() == (25 if wide else 33), "ride side target")
+		var before := t.cell
+		_expect(_step(c) and hp - t.get_current_health() == (15 if wide else 19) and u.current_ap == 0, "ride center and adjacent slash " + str(wide) + " damage " + str(hp - t.get_current_health()))
+		_expect(c.map_data.get_distance(before, t.cell) == (2 if wide else 0), "only wide center displaced " + str(wide))
+		_expect(c.enemy_units[1].get_current_health() == (23 if wide else 33), "ride side target")
 		u.set_current_health(20)
 		_expect(not _weights(c).has(&"penitent_stampede"), "ride shared cooldown")
+
+
+func _slash_after_dodge() -> void:
+	for wide in [false, true]:
+		var c := _new([&"punishment_knight"], 3)
+		var u := c.current_unit
+		var t := c.player_units[0]
+		if wide:
+			u.set_current_health(21)
+		_declare(c, &"penitent_stampede" if wide else &"penitent_ride")
+		var step := u.enemy_state.intent_plan.declarations[0]
+		t.set_hex_cell(Vector2i(8, 4), c.map_data)
+		var before := t.get_current_health()
+		_expect(not step.warning_cells.has(t.cell) and _step(c) and before - t.get_current_health() == 7 and u.current_ap == 0, "slash on miss " + str(wide))
 
 
 func _banner() -> void:

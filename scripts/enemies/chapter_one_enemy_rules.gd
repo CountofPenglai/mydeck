@@ -13,8 +13,6 @@ static func on_battle_started(controller: BattleController) -> void:
 			HungryFishAbility.on_battle_started(controller, unit)
 		if _id(unit) == &"kraken":
 			KrakenAbility.spawn_arms(controller, unit, 3, unit.cell, 4)
-		if _id(unit) == &"abyss_scale":
-			AbyssScaleRules.prepare_deck(controller)
 
 
 static func on_turn_started(controller: BattleController, unit: BattleUnitState) -> void:
@@ -22,6 +20,8 @@ static func on_turn_started(controller: BattleController, unit: BattleUnitState)
 		return
 	match _id(unit):
 		&"fish_priest", &"high_priest":
+			if _id(unit) == &"high_priest":
+				OpportunityStatus.expire_from(controller, unit)
 			controller.apply_base_surface_element(unit.cell, BattleSurfaceState.Element.WATER)
 		&"fish_champion":
 			FishChampionRules.on_turn_started(controller, unit)
@@ -66,6 +66,8 @@ static func on_armor_changed(_controller: BattleController, _unit: BattleUnitSta
 static func on_death(controller: BattleController, target: BattleUnitState, context: Dictionary) -> void:
 	if controller == null or target == null or target.enemy_state == null:
 		return
+	if _id(target) == &"high_priest":
+		OpportunityStatus.expire_from(controller, target)
 	SoulLinkStatus.on_confirmed_death(controller, target, context.get("source"))
 
 
@@ -93,6 +95,8 @@ static func collect_turn_started(c: BattleController, unit: BattleUnitState) -> 
 		return
 	match _id(unit):
 		&"fish_priest", &"high_priest":
+			if _id(unit) == &"high_priest":
+				c.enqueue_trigger(Callable(OpportunityStatus, "expire_from"), [c, unit], BattleEffectPriority.BENEFIT, "大潮退去")
 			c.enqueue_trigger(Callable(c, "apply_base_surface_element"), [unit.cell, BattleSurfaceState.Element.WATER], BattleEffectPriority.SURFACE, "引潮地表")
 		&"fish_champion":
 			c.enqueue_trigger(Callable(FishChampionRules, "on_turn_started"), [c, unit], BattleEffectPriority.BENEFIT, "潮痕大剑")

@@ -48,8 +48,7 @@ func _test_back_landing_and_budget() -> void:
 	var effect := f.card.effect as ChargeCardEffect
 	_expect(f.controller.can_play_card_with_mode(f.user, f.card, CardEnums.CardPlayMode.NORMAL), "hand card is selectable before choosing landing")
 	# Test radius 2 independently from the warrior's movement-stat formula.
-	effect.move_ap_budget = 0
-	effect.target_range_bonus = 2
+	effect.fixed_target_radius = 2
 	var cells := effect.get_landing_target_cells(f, [f.target])
 	_expect(cells.has(Vector2i(4, 5)), "R+1 path permits landing behind the target")
 	_expect(not cells.has(Vector2i(5, 4)), "R+2 detour around occupied target is excluded")
@@ -74,8 +73,7 @@ func _test_zero_move() -> void:
 func _test_range_blocker_and_death() -> void:
 	var f := _fixture()
 	var effect := f.card.effect as ChargeCardEffect
-	effect.move_ap_budget = 0
-	effect.target_range_bonus = 2
+	effect.fixed_target_radius = 2
 	f.target.set_hex_cell(Vector2i(5, 4), f.controller.map_data)
 	_expect(effect.get_landing_target_cells(f, [f.target]).is_empty(), "target outside R is rejected even when a landing is near")
 	f.target.set_hex_cell(Vector2i(4, 4), f.controller.map_data)
@@ -96,8 +94,7 @@ func _test_range_blocker_and_death() -> void:
 func _test_long_charge() -> void:
 	var f := _fixture()
 	f.target.set_hex_cell(Vector2i(8, 4), f.controller.map_data)
-	f.card.effect.move_ap_budget = 0
-	f.card.effect.target_range_bonus = 9
+	f.card.effect.fixed_target_radius = 9
 	var profile: StrikeProfile = f.user.build_strike_profile_object("weapon")
 	var base := profile.primary_base_damage + profile.primary_damage_bonus
 	var hp: int = f.target.get_current_health()
@@ -107,8 +104,7 @@ func _test_long_charge() -> void:
 func _test_detour_counts_real_steps() -> void:
 	var f := _fixture()
 	f.target.set_hex_cell(Vector2i(5, 4), f.controller.map_data)
-	f.card.effect.move_ap_budget = 0
-	f.card.effect.target_range_bonus = 9
+	f.card.effect.fixed_target_radius = 9
 	var wall := [Vector2i(3, 3), Vector2i(3, 4), Vector2i(3, 5)]
 	var next := 0
 	for unit in f.controller.units:

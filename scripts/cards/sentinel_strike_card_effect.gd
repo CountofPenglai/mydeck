@@ -48,7 +48,7 @@ func _after_strike(controller: BattleController, user: BattleUnitState, target_u
 		discount.stacks = 1
 		discount.discount_amount = move_ap_discount
 		user.add_status(discount)
-		controller._emit_log("%s 的下次移动 AP 消耗 -%d。" % [user.get_display_name(), move_ap_discount])
+		controller._emit_log("%s 的下次疾跑 AP 消耗 -%d。" % [user.get_display_name(), move_ap_discount])
 
 func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
 	return true

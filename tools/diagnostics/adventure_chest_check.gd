@@ -89,8 +89,8 @@ func _open(index: int) -> void:
 	_check(not session.claim_reward_resource("gold") and session.get_pending_reward().equipment == reward.equipment, "one gold payout across reload")
 	var id := str(reward.equipment[0].id)
 	var hero := run.party[0]
-	_check(session.claim_reward_candidate(id, hero.adventure_character_id), "claim gear")
-	_check(not session.claim_reward_candidate(id, hero.adventure_character_id), "gear claimed once")
+	_check(session.claim_reward_candidate(id), "claim gear")
+	_check(not session.claim_reward_candidate(id), "gear claimed once")
 	_check(session.settle_pending_reward(), "leave")
 	_check(session.request_move(neighbor.room_id).ok and session.request_move(chest.room_id).ok, "revisit")
 	_check(not session.has_pending_reward() and run.random_streams.to_dict() == after and run.gold == gold + 20, "no repeat loot")

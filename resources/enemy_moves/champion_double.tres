@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"champion_double"
 label = "逐浪连刺"
-description = "近战。进行1次武器打击。若目标的生命不高于一半，则追击1次。"
+description = "近战。进行1次武器打击。若目标的生命不高于一半，则追击1次，该次打击伤害+3。"
 action_ids = PackedStringArray("enemy_073")
 base_caps = PackedInt32Array(3)
 inherit_from = PackedInt32Array(-1)

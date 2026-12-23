@@ -53,11 +53,13 @@ func _test_card_path_movement() -> void:
 	var controller := _create_controller()
 	var warrior := controller.player_units[0] as BattleUnitState
 	warrior.set_hex_cell(Vector2i(2, 4), controller.map_data)
-	var move_ap_limit := 1
-	var cells := controller.get_reachable_cells_for_ap(warrior, move_ap_limit, false)
+	var distance_limit := 2
+	var cells := controller._get_movement_path_costs(warrior)
 	var destination := BattleHexGrid.INVALID_CELL
 	var path: Array[Vector2i] = []
 	for candidate in cells:
+		if int(cells[candidate]) > distance_limit:
+			continue
 		var candidate_path := controller.get_movement_path(warrior, candidate)
 		if candidate_path.size() >= 3:
 			destination = candidate
@@ -69,7 +71,7 @@ func _test_card_path_movement() -> void:
 	controller.surface_state.create_advanced_surface(path[1], BattleSurfaceState.Element.LAVA, controller.battle_round)
 	var movement_logs: Array[String] = []
 	controller.log_message.connect(func(message: String) -> void: movement_logs.append(message))
-	if not controller.apply_card_path_movement_to_cell(warrior, destination, move_ap_limit, false, "diagnostic"):
+	if not controller.apply_card_path_movement_to_cell(warrior, destination, distance_limit, "diagnostic"):
 		_fail("CARD_MOVE_DIAG: card movement rejected a reachable path")
 		return
 	if warrior.cell != destination:

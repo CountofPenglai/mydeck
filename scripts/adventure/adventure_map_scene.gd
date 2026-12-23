@@ -7,6 +7,11 @@ var menu_return_feedback: Label
 var run_state: PartyRunState
 var selected_room_id: String = ""
 
+var backdrop: TextureRect
+var itinerary: PopupPanel
+var region_label: Label
+var room_symbol: TextureRect
+var scene_strip: TextureRect
 var floor_label: Label
 var gold_label: Label
 var camp_label: Label
@@ -22,13 +27,18 @@ var party_list: HBoxContainer
 var modal_layer: ColorRect
 var modal_title: Label
 var modal_body: VBoxContainer
+const ACTION_LIST := preload("res://scripts/adventure/adventure_card_list.gd")
+const INVENTORY_VIEW := preload("res://scripts/adventure/adventure_inventory_view.gd")
 var inventory_hero_id: String = ""
+var _bag_offset := 0
+var _compact_party := false
 var modal_footer_button: Button
 var modal_scroll: ScrollContainer
 var modal_panel: PanelContainer
 var _modal_close_to_map := false
-var _modal_is_deck := false
+var _wide_modal := false
 var reward_screen: AdventureRewardScreen
+var _resume_reward_gear := false
 const REWARD_SCREEN := preload("res://scripts/adventure/adventure_reward_screen.gd")
 const DECK_VIEW := preload("res://scripts/adventure/adventure_deck_view.gd")
 var curse_hero_id: String = ""
@@ -59,10 +69,9 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
-	var background := ColorRect.new()
-	background.color = Color("#191a18")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
+	theme = MenuTheme.create_theme(true)
+	backdrop = MenuTheme.background(self, 1)
+	MenuTheme.shade(self, 0.72)
 	var root_margin := MarginContainer.new()
 	root_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root_margin.add_theme_constant_override("margin_left", 14)
@@ -71,7 +80,7 @@ func _build_ui() -> void:
 	root_margin.add_theme_constant_override("margin_bottom", 12)
 	add_child(root_margin)
 	var root_stack := VBoxContainer.new()
-	root_stack.add_theme_constant_override("separation", 10)
+	root_stack.add_theme_constant_override("separation", 7)
 	root_margin.add_child(root_stack)
 	root_stack.add_child(_build_top_bar())
 	var body := HBoxContainer.new()
@@ -81,6 +90,7 @@ func _build_ui() -> void:
 	var map_panel := PanelContainer.new()
 	map_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	FolioTrim.frame(map_panel, Color("1223288c"))
 	body.add_child(map_panel)
 	map_view = AdventureMapView.new()
 	map_view.custom_minimum_size = Vector2(360.0, 280.0)
@@ -97,54 +107,85 @@ func _build_ui() -> void:
 	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	status_label.add_theme_color_override("font_color", Color("#d7c797"))
 	footer.add_child(status_label)
-	footer.add_child(_build_test_controls())
+	status_label.text = "悬停预览路线，选定地点后在右侧确认前往。"
 	root_stack.add_child(footer)
 	_build_modal_layer()
+	resized.connect(_fit_travel_bar)
+	_fit_travel_bar()
+
+
+func _fit_travel_bar() -> void:
+	var compact := size.x < 1220
+	if compact == _compact_party:
+		return
+	_compact_party = compact
+	floor_label.custom_minimum_size.x = 132 if compact else 246
+	floor_label.get_parent().add_theme_constant_override("separation", 6 if compact else 14)
+	if run_state != null:
+		_refresh_party()
 
 
 func _build_top_bar() -> Control:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(0.0, 54.0)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 12)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_top", 8)
-	margin.add_theme_constant_override("margin_bottom", 8)
-	panel.add_child(margin)
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 12)
-	row.add_theme_constant_override("v_separation", 6)
-	margin.add_child(row)
-	floor_label = _top_label()
+	FolioTrim.frame(panel, Color("101f24f4"), MenuTheme.LINE, 10)
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	row.add_theme_constant_override("separation", 14)
+	floor_label = MenuTheme.label("", 23)
+	floor_label.custom_minimum_size.x = 246
+	row.add_child(floor_label)
 	gold_label = _top_label()
 	camp_label = _top_label()
 	danger_label = _top_label()
-	for label in [floor_label, gold_label, camp_label, danger_label]:
-		row.add_child(label)
-	seed_edit = LineEdit.new()
-	seed_edit.custom_minimum_size = Vector2(130.0, 34.0)
-	seed_edit.placeholder_text = "冒险种子"
-	seed_edit.tooltip_text = "输入整数种子后开始新的 Demo 冒险"
-	row.add_child(seed_edit)
-	var copy_button := Button.new()
-	copy_button.text = "复制种子"
-	copy_button.tooltip_text = "复制当前冒险种子"
-	copy_button.pressed.connect(_copy_seed)
-	row.add_child(copy_button)
-	var new_button := Button.new()
-	new_button.text = "使用种子"
-	new_button.pressed.connect(_start_new_run)
-	row.add_child(new_button)
-	var random_button := Button.new()
-	random_button.text = "随机新冒险"
-	random_button.pressed.connect(_start_random_run)
-	row.add_child(random_button)
+	for pair in [["gold", gold_label], ["camp", camp_label], ["danger", danger_label]]:
+		row.add_child(FolioTrim.seal(pair[0], 26))
+		row.add_child(pair[1])
+	danger_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	danger_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	danger_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	danger_label.add_theme_color_override("font_color", Color("f7ac8a"))
+	_build_itinerary()
+	var options := Button.new()
+	options.text = "旅程设置"
+	options.pressed.connect(func() -> void: itinerary.popup_centered(Vector2i(480, 310)))
+	row.add_child(options)
 	var menu_button := Button.new()
 	menu_button.name = "MainMenuButton"
-	menu_button.text = "主菜单"
+	menu_button.text = "保存并返回标题"
 	menu_button.pressed.connect(_return_to_main_menu)
 	row.add_child(menu_button)
 	return panel
+
+
+func _build_itinerary() -> void:
+	itinerary = PopupPanel.new()
+	itinerary.theme = MenuTheme.create_theme()
+	add_child(itinerary)
+	var col := VBoxContainer.new()
+	itinerary.add_child(col)
+	col.add_child(MenuTheme.label("旅程设置", 24))
+	var row := HBoxContainer.new()
+	col.add_child(row)
+	seed_edit = LineEdit.new()
+	seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_edit.placeholder_text = "冒险种子"
+	row.add_child(seed_edit)
+	var copy_button := MenuTheme.button("复制当前种子")
+	copy_button.pressed.connect(_copy_seed)
+	row.add_child(copy_button)
+	var actions := HBoxContainer.new()
+	col.add_child(actions)
+	for entry in [["使用种子", _start_new_run], ["随机新冒险", _start_random_run]]:
+		var button := MenuTheme.button(entry[0])
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(itinerary.hide)
+		button.pressed.connect(entry[1])
+		actions.add_child(button)
+	col.add_child(HSeparator.new())
+	col.add_child(_build_test_controls())
+	var close := MenuTheme.button("关闭")
+	close.pressed.connect(itinerary.hide)
+	col.add_child(close)
 
 
 func _build_test_controls() -> Control:
@@ -152,6 +193,7 @@ func _build_test_controls() -> Control:
 	row.add_theme_constant_override("separation", 6)
 	var label := Label.new()
 	label.text = "测试：怪物生命"
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	label.tooltip_text = "只影响之后锁定的战斗，默认 100%"
 	row.add_child(label)
 	enemy_health_spin_box = SpinBox.new()
@@ -170,6 +212,7 @@ func _build_test_controls() -> Control:
 func _build_detail_panel() -> Control:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(300.0, 0.0)
+	FolioTrim.frame(panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 14)
 	margin.add_theme_constant_override("margin_top", 14)
@@ -179,20 +222,38 @@ func _build_detail_panel() -> Control:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 10)
 	margin.add_child(stack)
-	detail_title = Label.new()
-	detail_title.add_theme_font_size_override("font_size", 24)
+	scene_strip = AdventureChapterArt.skyline(1, 80)
+	stack.add_child(scene_strip)
+	var heading := HBoxContainer.new()
+	stack.add_child(heading)
+	room_symbol = TextureRect.new()
+	room_symbol.custom_minimum_size = Vector2(48, 48)
+	room_symbol.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	room_symbol.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	heading.add_child(room_symbol)
+	var heading_text := VBoxContainer.new()
+	heading_text.add_theme_constant_override("separation", 0)
+	heading_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(heading_text)
+	region_label = MenuTheme.label("", 14)
+	region_label.add_theme_color_override("font_color", MenuTheme.MUTED)
+	heading_text.add_child(region_label)
+	detail_title = MenuTheme.label("", 24)
 	detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stack.add_child(detail_title)
+	heading_text.add_child(detail_title)
+	stack.add_child(HSeparator.new())
 	detail_body = RichTextLabel.new()
 	detail_body.bbcode_enabled = true
 	detail_body.fit_content = false
+	detail_body.add_theme_constant_override("line_separation", 5)
 	detail_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	detail_body.custom_minimum_size = Vector2(0.0, 140.0)
+	detail_body.custom_minimum_size = Vector2(0.0, 107.0)
 	stack.add_child(detail_body)
 	var separator := HSeparator.new()
 	stack.add_child(separator)
 	var action_scroll := ScrollContainer.new()
-	action_scroll.custom_minimum_size = Vector2(0.0, 120.0)
+	action_scroll.custom_minimum_size = Vector2(0.0, 108.0)
+	action_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	action_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(action_scroll)
 	action_list = VBoxContainer.new()
@@ -203,18 +264,9 @@ func _build_detail_panel() -> Control:
 
 
 func _build_party_bar() -> Control:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(0.0, 86.0)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 10)
-	margin.add_theme_constant_override("margin_right", 10)
-	margin.add_theme_constant_override("margin_top", 8)
-	margin.add_theme_constant_override("margin_bottom", 8)
-	panel.add_child(margin)
 	party_list = HBoxContainer.new()
 	party_list.add_theme_constant_override("separation", 8)
-	margin.add_child(party_list)
-	return panel
+	return party_list
 
 
 func _build_modal_layer() -> void:
@@ -229,7 +281,8 @@ func _build_modal_layer() -> void:
 	modal_layer.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(700.0, 500.0)
-	panel.theme = BattleTheme.create()
+	panel.theme = MenuTheme.create_theme(true)
+	FolioTrim.frame(panel, Color("111f23fc"))
 	modal_panel = panel
 	center.add_child(panel)
 	resized.connect(_layout_modal)
@@ -242,11 +295,12 @@ func _build_modal_layer() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 10)
 	margin.add_child(stack)
-	modal_title = Label.new()
+	modal_title = MenuTheme.label("", 25)
 	modal_title.add_theme_font_size_override("font_size", 25)
 	stack.add_child(modal_title)
 	var scroll := ScrollContainer.new()
 	modal_scroll = scroll
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(scroll)
 	modal_body = VBoxContainer.new()
@@ -283,13 +337,16 @@ func _refresh() -> void:
 		return
 	if run_state.floor_state == null:
 		return
-	floor_label.text = "第 %d/%d 层" % [run_state.floor_index + 1, run_state.floor_count]
+	backdrop.texture = MenuTheme.PLATES[clampi(run_state.floor_index + 1, 1, 2)]
+	AdventureChapterArt.set_chapter(scene_strip, run_state.floor_index + 1)
+	floor_label.text = "Ⅰ   新月河岸" if run_state.floor_index == 0 else "Ⅱ   失落圣垒"
 	gold_label.text = "金币 %d" % run_state.gold
-	camp_label.text = "扎营 %d" % run_state.camp_points
+	camp_label.text = "扎营 %d  ·  物资 %d" % [run_state.camp_points, run_state.camp_supplies]
 	danger_label.text = "危险 %d" % run_state.floor_state.danger
 	var countdown := AdventureDangerService.countdown_text(run_state.floor_state)
 	if not countdown.is_empty():
 		danger_label.text += " · " + countdown
+	danger_label.tooltip_text = danger_label.text
 	seed_edit.text = str(run_state.run_seed)
 	if enemy_health_spin_box != null:
 		syncing_enemy_health_control = true
@@ -313,13 +370,18 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		return
 	var presentation := AdventureMapPresentation.for_room(run_state.floor_state, room, selected_room_id)
 	detail_title.text = str(presentation.get("title", "未知图格"))
-	var state_text := "当前房间" if room.room_id == run_state.floor_state.current_room_id else ("已完成" if room.completed else ("已访问" if room.visited else "未访问"))
-	var lines := PackedStringArray([
-		"[color=#b9aa83]位置[/color]  (%d, %d)" % [room.cell.x, room.cell.y],
-		"[color=#b9aa83]状态[/color]  %s" % state_text,
-	])
+	room_symbol.texture = load(presentation.symbol_path)
+	var steps: int = presentation.path.size()
+	var state_text := "当前位置" if presentation.current else ("已完成" if room.completed else ("已访问" if room.visited else "未访问"))
+	region_label.text = state_text if presentation.terrain.is_empty() else "%s   ·   %s" % [presentation.terrain, state_text]
+	var lines := PackedStringArray()
+	if steps > 0:
+		lines.append("[color=#edc276]行程  %d 格[/color]" % steps)
+	if presentation.current and room.room_type == AdventureEnums.RoomType.START:
+		lines.append("沿河岸前进，寻找穿过隘口的路。" if run_state.floor_index == 0 else "穿过旷野，进入失落圣垒。")
+		lines.append("\n[color=#edc276]首次探索[/color]　危险 +1\n沿原路折返不增加危险。")
 	if not room.content_revealed:
-		lines.append("\n内容将在首次进入时揭示。")
+		lines.append("\n抵达或侦察后揭示。")
 	elif room.is_combat_room():
 		_append_encounter_preview(lines, room)
 	elif room.room_type == AdventureEnums.RoomType.CHEST:
@@ -348,21 +410,21 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 			lines.append("\n%s" % str(event.get("summary", "")))
 		var rules := str(event.get("danger_text", "")) if event.get("auto_battle", false) else str(event.get("rules", ""))
 		if not rules.is_empty():
-			lines.append("\n[color=#d7c797]结算规则[/color]\n%s" % rules)
+			lines.append("\n[color=#e3cc9b]%s[/color]" % rules)
 		_append_encounter_preview(lines, room)
-		var event_options := session.get_current_event_options(room)
-		if not event_options.is_empty():
-			lines.append("\n[color=#d7c797]可选行动[/color]")
-			for option in event_options:
-				var option_line := "• [b]%s[/b]：%s" % [str(option.get("label", "选择")), str(option.get("preview", ""))]
-				if not bool(option.get("available", true)):
-					option_line += " [color=#d57568]不可用：%s[/color]" % str(option.get("reason", "条件不足"))
-				lines.append(option_line)
+		# Actions already carry the cost and preview. Keep scouted consequences visible.
+		for option in session.get_current_event_options(room):
+			if room.scouted and option.get("id") != "leave":
+				var consequence := AdventureEventCurses.preview(room, str(option.get("id", "")))
+				if not consequence.is_empty():
+					lines.append("\n" + consequence)
+			if presentation.current and not bool(option.get("available", true)):
+				lines.append("[color=#eaac83]%s[/color]" % str(option.get("reason", "条件不足")))
 	if displayed_room_id != selected_room_id:
 		lines.append("\n点击房间后可确认移动。")
 	elif room.room_id != run_state.floor_state.current_room_id:
-		if not AdventureTravelService.plan(run_state.floor_state, room.room_id).is_empty():
-			lines.append("\n沿已探索路线前往；首次探索会增加 1 点危险。")
+		if steps > 0:
+			lines.append("\n首次探索时危险 +1。")
 			_add_action("前往此处", _move_to_selected)
 		else:
 			lines.append("\n该房间当前不可直接到达。")
@@ -370,7 +432,14 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		_build_current_room_actions(room)
 	elif room.content_revealed and room.room_type in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.SHOP]:
 		_build_current_room_actions(room)
+	if lines.is_empty() and presentation.current:
+		if room.room_type == AdventureEnums.RoomType.SHOP:
+			lines.append("卡牌归队员，装备和药剂收入共享背包。")
+		elif room.completed:
+			lines.append("这里的事情已经告一段落。选择下一个地点继续前进。")
 	detail_body.text = "\n".join(lines)
+	detail_body.scroll_to_line(0)
+	action_list.get_parent().visible = action_list.get_child_count() > 0
 
 
 func _build_current_room_actions(room: AdventureRoomState) -> void:
@@ -387,8 +456,8 @@ func _build_current_room_actions(room: AdventureRoomState) -> void:
 				return
 			_add_action("免费休息", _rest, room.rest_used)
 			if session.can_deliver_adventurer_remains():
-				_add_action("交付冒险者遗骨 · 本层装备三选一", _begin_remains_delivery, false, "选择装备和接收者后，遗骨任务物品消失。")
-			_add_action("包扎选中角色 (2)", _camp_action.bind("bandage"), false, _camp_activity_description("bandage"))
+				_add_action("交付冒险者遗骨 · 本层装备三选一", _begin_remains_delivery, false, "选好装备并确认后，交还遗骨。")
+			_add_action("包扎队员  ·  2 点", _choose_bandage, run_state.camp_points < 2, _camp_activity_description("bandage"))
 			_add_action("战术推演 (2)", _camp_action.bind("tactics"), false, _camp_activity_description("tactics"))
 			_add_action("侦察 (1)", _show_scout_picker, false, _camp_activity_description("scout"))
 			_add_action("战士 · 废料加工（%d）" % run_state.scrap, _show_workbench, AdventureSalvageService.warrior(run_state) == null, _camp_activity_description("workbench"))
@@ -417,6 +486,7 @@ func _open_altar(destroy: bool) -> void:
 	_open_modal(true)
 	modal_title.text = "摧毁祭坛" if destroy else "净化诅咒"
 	_clear_children(modal_body)
+	modal_body.add_child(AdventureChapterArt.skyline(run_state.floor_index + 1, 116))
 	var panel := AdventureAltarPanel.new()
 	modal_body.add_child(panel)
 	panel.resolved.connect(func(message: String):
@@ -428,12 +498,14 @@ func _open_altar(destroy: bool) -> void:
 
 func _build_shop_actions() -> void:
 	var stock := session.get_shop_stock()
+	if not stock.is_empty():
+		_add_action("浏览货架  ·  %d 件" % stock.size(), _open_market.bind(0))
 	for index in range(stock.size()):
 		var entry := stock[index]
 		var label := "%s  %d 金" % [str(entry.get("name", "物品")), int(entry.get("price", 0))]
 		if bool(entry.get("sold", false)):
 			label = "%s  [售罄]" % str(entry.get("name", "物品"))
-		_add_action(label, _buy_stock.bind(index), bool(entry.get("sold", false)))
+		_add_action(label, _open_market.bind(index), bool(entry.get("sold", false)), "查看详情后购买")
 	var room := run_state.floor_state.get_current_room()
 	if room != null and room.content_id == "wilderness_merchant":
 		return
@@ -449,60 +521,8 @@ func _build_shop_actions() -> void:
 func _refresh_party() -> void:
 	_clear_children(party_list)
 	for hero in run_state.party:
-		if hero == null:
-			continue
-		var panel := PanelContainer.new()
-		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var margin := MarginContainer.new()
-		margin.add_theme_constant_override("margin_left", 10)
-		margin.add_theme_constant_override("margin_right", 10)
-		margin.add_theme_constant_override("margin_top", 6)
-		margin.add_theme_constant_override("margin_bottom", 6)
-		panel.add_child(margin)
-		var stack := VBoxContainer.new()
-		margin.add_child(stack)
-		var name_label := Label.new()
-		name_label.text = "%s · %s" % [hero.get_character_name(), hero.get_class_label()]
-		name_label.add_theme_font_size_override("font_size", 16)
-		stack.add_child(name_label)
-		var state_label := Label.new()
-		state_label.text = "生命 %d/%d   诅咒 %d   祝福 %d" % [
-			hero.current_health, hero.get_max_health(), hero.curse_progress, hero.blessing_progress,
-		]
-		stack.add_child(state_label)
-		var equipment_row := HBoxContainer.new()
-		stack.add_child(equipment_row)
-		var equipment_button := Button.new()
-		equipment_button.text = "装备与背包"
-		equipment_button.tooltip_text = "在战斗外整理背包并更换装备"
-		equipment_button.custom_minimum_size = Vector2(0.0, 28.0)
-		equipment_button.pressed.connect(_show_inventory.bind(hero.adventure_character_id))
-		equipment_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		equipment_row.add_child(equipment_button)
-		var deck_button := Button.new()
-		deck_button.text = "查看卡组"
-		deck_button.tooltip_text = "查看本次冒险中该角色的卡牌、数量与效果"
-		deck_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		deck_button.pressed.connect(_show_deck.bind(hero.adventure_character_id))
-		equipment_row.add_child(deck_button)
-		var curse_button := Button.new()
-		curse_button.text = "诅咒区"
-		curse_button.tooltip_text = "查看牌库中的业与诅咒区中的报"
-		curse_button.custom_minimum_size = Vector2(0.0, 28.0)
-		curse_button.pressed.connect(_show_curse_zone.bind(hero.adventure_character_id))
-		var growth := HBoxContainer.new()
-		stack.add_child(growth)
-		curse_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		growth.add_child(curse_button)
-		var talents := Button.new()
-		talents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var ready := TalentCatalog.ready(hero, "curse") or TalentCatalog.ready(hero, "blessing")
-		talents.text = "天赋 · 可加点" if ready else "天赋树"
-		if hero.ritual_choices > 0:
-			talents.text = "轮回仪式 %d" % hero.ritual_choices
-		talents.pressed.connect(_show_talents.bind(hero.adventure_character_id))
-		growth.add_child(talents)
-		party_list.add_child(panel)
+		if hero != null:
+			party_list.add_child(preload("res://scripts/adventure/adventure_party_strip.gd").create(self, hero, _compact_party))
 
 
 func _show_talents(hero_id: String) -> void:
@@ -532,7 +552,8 @@ func _refresh_curse_zone_modal() -> void:
 	modal_title.text = "%s · 诅咒区" % hero.get_character_name()
 	_clear_children(modal_body)
 	_add_curse_hero_selector()
-	var overview := Label.new()
+	var overview := MenuTheme.label("", 19)
+	overview.add_theme_color_override("font_color", MenuTheme.ACCENT)
 	overview.text = "诅咒进度 %d　祝福进度 %d　已生效的报 %d" % [
 		hero.curse_progress, hero.blessing_progress, hero.get_active_curses().size()]
 	modal_body.add_child(overview)
@@ -544,11 +565,8 @@ func _refresh_curse_zone_modal() -> void:
 		empty.text = "尚未获得诅咒。"
 		modal_body.add_child(empty)
 	for curse in hero.curse_instances:
-		var detail := Label.new()
-		detail.text = curse.get_summary() + "\n" + curse.definition.get_description_for_state(curse.state)
-		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		modal_body.add_child(detail)
+		if curse != null and curse.definition != null:
+			modal_body.add_child(InspectionLeaf.curse_entry(curse))
 
 
 func _add_curse_hero_selector() -> void:
@@ -591,168 +609,30 @@ func _show_deck(hero_id: String) -> void:
 
 func _show_inventory(hero_id: String) -> void:
 	inventory_hero_id = hero_id
+	_bag_offset = 0
 	_refresh_inventory_modal()
 
 
 func _refresh_inventory_modal() -> void:
 	var hero := _get_hero_state(inventory_hero_id)
 	if hero == null:
-		_hide_modal()
+		_close_browser()
 		return
-	_open_modal(true)
-	modal_title.text = "%s · 装备与背包" % hero.get_character_name()
+	_open_modal(true, true)
+	modal_title.text = "装备与背包"
 	_clear_children(modal_body)
-	_add_inventory_hero_selector()
-
-	var equipment_heading := Label.new()
-	equipment_heading.text = "装备栏"
-	equipment_heading.add_theme_font_size_override("font_size", 19)
-	modal_body.add_child(equipment_heading)
-	_add_equipment_slot_row(hero, "武器", CharacterEquipmentModel.SLOT_WEAPON, hero.weapon_equipment)
-	if _is_warrior(hero):
-		_add_equipment_slot_row(
-			hero,
-			tr("备战武器"),
-			CharacterEquipmentModel.SLOT_RESERVE_WEAPON,
-			hero.reserve_weapon_equipment
-		)
-	_add_equipment_slot_row(hero, "防具", CharacterEquipmentModel.SLOT_ARMOR, hero.armor_equipment)
-	_add_equipment_slot_row(hero, "饰品 1", CharacterEquipmentModel.SLOT_ACCESSORY_1, hero.accessory_equipment_1)
-	_add_equipment_slot_row(hero, "饰品 2", CharacterEquipmentModel.SLOT_ACCESSORY_2, hero.accessory_equipment_2)
-	modal_body.add_child(HSeparator.new())
-
-	for index in range(hero.consumable_slots.size()):
-		var item := hero.consumable_slots[index]
-		var button := Button.new()
-		button.text = "消耗品栏%d · %s" % [index + 1, item.item_name + "（卸下）" if item != null else "空"]
-		button.disabled = item == null or hero.get_inventory_item_count() >= hero.inventory_capacity
-		button.pressed.connect(_change_potion.bind(hero.adventure_character_id, index, ""))
-		modal_body.add_child(button)
-	var inventory_header := HBoxContainer.new()
-	var inventory_heading := Label.new()
-	inventory_heading.text = "共享背包  %d/%d" % [hero.get_inventory_item_count(), hero.inventory_capacity]
-	inventory_heading.add_theme_font_size_override("font_size", 19)
-	inventory_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inventory_header.add_child(inventory_heading)
-	var sort_button := Button.new()
-	sort_button.text = "整理"
-	sort_button.tooltip_text = "按装备位、品质和名称排序"
-	sort_button.disabled = hero.inventory.size() < 2
-	sort_button.pressed.connect(_sort_inventory.bind(hero.adventure_character_id))
-	inventory_header.add_child(sort_button)
-	modal_body.add_child(inventory_header)
-
-	var has_items := false
-	for item_stack in hero.inventory:
-		if item_stack == null or item_stack.item_data == null:
-			continue
-		has_items = true
-		_add_inventory_item_row(hero, item_stack)
-	if not has_items:
-		var empty_label := Label.new()
-		empty_label.text = "背包为空。"
-		empty_label.add_theme_color_override("font_color", Color("#aaa69b"))
-		modal_body.add_child(empty_label)
-
-
-func _add_inventory_hero_selector() -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	for hero in run_state.party:
-		if hero == null:
-			continue
-		var button := Button.new()
-		button.text = hero.get_character_name()
-		button.disabled = hero.adventure_character_id == inventory_hero_id
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_show_inventory.bind(hero.adventure_character_id))
-		row.add_child(button)
-	modal_body.add_child(row)
-
-
-func _add_equipment_slot_row(hero: CharacterState, label_text: String, slot: String, equipment: EquipmentData) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var label := Label.new()
-	var instance_id := str(hero.equipment_instance_ids.get(slot, ""))
-	var modifiers := hero.equipment_adventure_modifiers.get(instance_id, {}) as Dictionary
-	label.text = "%s  %s" % [label_text, _equipment_summary(equipment, modifiers)]
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.custom_minimum_size = Vector2(430.0, 34.0)
-	row.add_child(label)
-	var detail_button := Button.new()
-	detail_button.text = "详情"
-	detail_button.disabled = equipment == null
-	detail_button.pressed.connect(_show_equipment_detail.bind(equipment, modifiers, "inventory"))
-	row.add_child(detail_button)
-	var unequip_button := Button.new()
-	unequip_button.text = "卸下"
-	unequip_button.disabled = equipment == null
-	unequip_button.tooltip_text = "将当前装备放回背包"
-	unequip_button.pressed.connect(_unequip_item.bind(hero.adventure_character_id, slot))
-	row.add_child(unequip_button)
-	modal_body.add_child(row)
-
-
-func _add_inventory_item_row(hero: CharacterState, item_stack: InventoryStack) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	var label := Label.new()
-	label.text = _inventory_item_summary(hero, item_stack)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.custom_minimum_size = Vector2(350.0, 38.0)
-	row.add_child(label)
-
-	var equipment := item_stack.item_data as EquipmentData
-	if equipment != null:
-		var modifiers := hero.equipment_adventure_modifiers.get(item_stack.stack_id, {}) as Dictionary
-		var detail_button := Button.new()
-		detail_button.text = "详情"
-		detail_button.pressed.connect(_show_equipment_detail.bind(equipment, modifiers, "inventory"))
-		row.add_child(detail_button)
-		var class_allowed := hero.character_data == null or equipment.is_available_to_class(hero.character_data.character_class)
-		if equipment.is_accessory():
-			_add_equip_button(row, hero, item_stack, CharacterEquipmentModel.SLOT_ACCESSORY_1, "饰品 1", class_allowed)
-			_add_equip_button(row, hero, item_stack, CharacterEquipmentModel.SLOT_ACCESSORY_2, "饰品 2", class_allowed)
-		elif equipment.is_weapon() and _is_warrior(hero):
-			_add_equip_button(
-				row, hero, item_stack, CharacterEquipmentModel.SLOT_WEAPON, tr("装备为当前"), class_allowed
-			)
-			_add_equip_button(
-				row,
-				hero,
-				item_stack,
-				CharacterEquipmentModel.SLOT_RESERVE_WEAPON,
-				tr("装备为备战"),
-				class_allowed
-			)
-		else:
-			var slot := CharacterEquipmentModel.SLOT_WEAPON if equipment.is_weapon() else CharacterEquipmentModel.SLOT_ARMOR
-			_add_equip_button(row, hero, item_stack, slot, "装备", class_allowed)
-	if item_stack.item_data is ConsumableData:
-		for index in range(2):
-			var equip := Button.new()
-			equip.text = "装入栏%d" % (index + 1)
-			equip.pressed.connect(_change_potion.bind(hero.adventure_character_id, index, item_stack.stack_id))
-			row.add_child(equip)
-	var discard := Button.new()
-	discard.text = "丢弃1件"
-	discard.pressed.connect(_discard_item.bind(hero.adventure_character_id, item_stack.stack_id))
-	row.add_child(discard)
-	modal_body.add_child(row)
-	modal_body.add_child(HSeparator.new())
-
-
-func _change_potion(hero_id: String, slot: int, stack_id: String) -> void:
-	if session.change_potion_slot(hero_id, slot, stack_id):
+	var view := INVENTORY_VIEW.new()
+	modal_body.add_child(view)
+	view.bind(session, hero, _bag_offset)
+	view.wearer_changed.connect(func(id: String) -> void:
+		inventory_hero_id = id
+		_bag_offset = view.bag_scroll.scroll_vertical
 		_refresh_inventory_modal()
-
-
-func _discard_item(hero_id: String, stack_id: String) -> void:
-	if session.discard_bag_item(hero_id, stack_id):
-		_refresh_inventory_modal()
+	)
+	view.inspect.connect(func(gear: EquipmentData, modifiers: Dictionary) -> void:
+		_bag_offset = view.bag_scroll.scroll_vertical
+		_show_equipment_detail(gear, modifiers)
+	)
 
 
 func _show_workbench() -> void:
@@ -823,130 +703,38 @@ func _brew(hero_id: String, key: StringName) -> void:
 		_show_brewing()
 
 
-func _add_equip_button(row: HBoxContainer, hero: CharacterState, item_stack: InventoryStack, slot: String, text: String, allowed: bool) -> void:
-	var button := Button.new()
-	button.text = text if allowed else "职业不符"
-	button.disabled = not allowed
-	button.pressed.connect(_equip_inventory_item.bind(hero.adventure_character_id, item_stack.stack_id, slot))
-	row.add_child(button)
-
-
-func _equipment_summary(equipment: EquipmentData, adventure_modifiers: Dictionary = {}) -> String:
-	if equipment == null:
-		return "空"
-	equipment = equipment.with_adventure_modifiers(adventure_modifiers)
-	if equipment.is_weapon():
-		var weapon_summary := "%s · 基础伤害 %d · 范围 %d · %s" % [
-			equipment.item_name, equipment.base_damage, equipment.attack_range, equipment.get_damage_type_label(),
-		]
-		if adventure_modifiers.get("polished", false):
-			weapon_summary += " · 已打磨"
-		return weapon_summary
-	var bonuses := PackedStringArray()
-	if equipment.damage_bonus != 0:
-		bonuses.append("伤害加值 %+d" % equipment.damage_bonus)
-	if equipment.damage_reduction != 0:
-		bonuses.append("伤害减免 %+d" % equipment.damage_reduction)
-	var suffix := " · %s" % " · ".join(bonuses) if not bonuses.is_empty() else ""
-	return "%s%s" % [equipment.item_name, suffix]
-
-
-func _inventory_item_summary(hero: CharacterState, item_stack: InventoryStack) -> String:
-	var item := item_stack.item_data
-	var equipment := item as EquipmentData
-	var count_text := " x%d" % item_stack.count if item_stack.count > 1 else ""
-	if equipment == null:
-		return "%s%s\n%s" % [item.item_name, count_text, RulesTextFormatter.format_item(item)]
-	var modifier_text := ""
-	var modifiers := hero.equipment_adventure_modifiers.get(item_stack.stack_id, {}) as Dictionary
-	equipment = equipment.with_adventure_modifiers(modifiers)
-	if modifiers.get("polished", false):
-		modifier_text = " · 已打磨"
-	return "%s%s\n%s%s" % [
-		equipment.item_name, count_text, RulesTextFormatter.format_equipment_summary(equipment), modifier_text,
-	]
-
-
-func _equip_inventory_item(hero_id: String, stack_id: String, slot: String) -> void:
-	var result := session.equip_inventory_item(hero_id, stack_id, slot)
-	var message := str(result.get("message", ""))
-	if not message.is_empty():
-		_show_status(message)
-	_refresh_inventory_modal()
-
-
-func _unequip_item(hero_id: String, slot: String) -> void:
-	var result := session.unequip_item(hero_id, slot)
-	var message := str(result.get("message", ""))
-	if not message.is_empty():
-		_show_status(message)
-	_refresh_inventory_modal()
-
-
-func _is_warrior(hero: CharacterState) -> bool:
-	return hero != null \
-		and hero.character_data != null \
-		and hero.character_data.character_class == CardEnums.CardClass.WARRIOR
-
-
-func _sort_inventory(hero_id: String) -> void:
-	session.sort_inventory(hero_id)
-	_refresh_inventory_modal()
-
-
-func _transfer_inventory_item(
-	menu_id: int,
-	source_id: String,
-	stack_id: String,
-	receiver_ids: Array[String]
-) -> void:
-	if menu_id < 0 or menu_id >= receiver_ids.size():
-		return
-	var result := session.transfer_inventory_item(source_id, stack_id, receiver_ids[menu_id])
-	if not bool(result.get("ok", false)):
-		_show_status(str(result.get("message", "转交装备失败。")))
-	_refresh_inventory_modal()
-
-
-func _show_equipment_detail(
-	equipment: EquipmentData,
-	adventure_modifiers: Dictionary = {},
-	return_mode: String = "inventory"
-) -> void:
+func _show_equipment_detail(equipment: EquipmentData, adventure_modifiers: Dictionary = {}) -> void:
 	if equipment == null:
 		return
-	_open_modal(return_mode == "inventory")
+	_open_modal(true, true)
 	modal_title.text = equipment.item_name
 	_clear_children(modal_body)
-	var details := Label.new()
-	details.text = _equipment_detail_text(equipment, adventure_modifiers)
-	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	details.custom_minimum_size = Vector2(0.0, 180.0)
-	modal_body.add_child(details)
-	var back := Button.new()
-	back.text = "返回"
-	match return_mode:
-		"reward":
-			back.pressed.connect(_show_reward_modal)
-		"event_reward":
-			back.pressed.connect(_show_event_battle_reward_modal)
-		_:
-			back.pressed.connect(_refresh_inventory_modal)
-	modal_body.add_child(back)
-
-
-func _equipment_detail_text(
-	equipment: EquipmentData,
-	adventure_modifiers: Dictionary = {}
-) -> String:
-	var panel := equipment.with_adventure_modifiers(adventure_modifiers)
-	var lines := PackedStringArray([RulesTextFormatter.format_equipment(panel)])
-	if adventure_modifiers.get("polished", false):
-		lines.append("已打磨，主手基础伤害已计入加值。")
-	var reforge := str(adventure_modifiers.get("reforge", ""))
-	if AdventureReforge.NAMES.has(reforge):
-		lines.append(AdventureReforge.NAMES[reforge] + "  " + AdventureReforge.EFFECTS[reforge])
-	return "\n".join(lines)
+	var showcase := HBoxContainer.new()
+	showcase.custom_minimum_size.y = 490
+	showcase.add_theme_constant_override("separation", 20)
+	modal_body.add_child(showcase)
+	var left := PanelContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	FolioTrim.frame(left, MenuTheme.DARK)
+	showcase.add_child(left)
+	var art := AdventureChapterArt.skyline(run_state.floor_index + 1)
+	art.modulate.a = 0.22
+	left.add_child(art)
+	var center := CenterContainer.new()
+	left.add_child(center)
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	center.add_child(row)
+	var face := EquipmentCardFace.new()
+	face.custom_minimum_size = Vector2(213,284)
+	row.add_child(face)
+	var page := EquipmentInspection.new()
+	showcase.add_child(page)
+	page.face_changed.connect(face.bind_equipment)
+	page.configure(equipment, adventure_modifiers)
+	var back := MenuTheme.button("返回")
+	back.pressed.connect(_refresh_inventory_modal)
+	row.add_child(back)
 
 
 func _show_pending_state() -> void:
@@ -957,7 +745,7 @@ func _show_pending_state() -> void:
 	elif session.has_pending_event_reward():
 		_show_event_battle_reward_modal()
 	elif run_state.run_complete:
-		_show_simple_modal("Demo 通关", "第二层首领已被击败，本次冒险完成。", "关闭", _hide_modal)
+		_show_simple_modal("远征告捷", "失落圣垒的首领已经倒下。你们活着走过了这段路。", "关闭", _hide_modal)
 	elif run_state.pending_transaction != null and run_state.pending_transaction.transaction_type == AdventureEnums.TransactionType.BATTLE:
 		_show_simple_modal("战斗待处理", "遭遇已经锁定，继续后不会重新生成敌群。", "进入战斗", session.resume_pending_battle)
 	elif bool(run_state.adventure_flags.get("interfloor_camp", false)):
@@ -992,6 +780,7 @@ func _open_reward_screen(is_event: bool) -> void:
 func _open_reward_bag() -> void:
 	if run_state.party.is_empty():
 		return
+	_resume_reward_gear = reward_screen.take_equipment != null
 	reward_screen.hide()
 	_show_inventory(run_state.party[0].adventure_character_id)
 
@@ -1023,22 +812,28 @@ func _show_infusion_cards() -> void:
 	var druid_id := _first_hero_id_for_class(CardEnums.CardClass.DRUID)
 	if druid_id.is_empty():
 		return
-	_open_modal()
+	_open_modal(true, true)
 	modal_title.text = "选择自然灌注目标"
 	_clear_children(modal_body)
+	var cards := ACTION_LIST.new()
+	cards.custom_minimum_size.y = 470
+	modal_body.add_child(cards)
 	for hero in run_state.party:
 		if hero == null:
 			continue
+		var first := true
 		for stack in hero.deck:
 			var modifier := hero.card_adventure_modifiers.get(stack.stack_id, {}) as Dictionary if stack != null else {}
 			if stack == null or stack.card_data == null or stack.card_data.is_curse_card() \
 				or modifier.has("element"):
 				continue
+			if first:
+				first = false
+				cards.heading(hero.get_character_name())
 			var button := Button.new()
-			button.text = "%s · %s" % [hero.get_character_name(), stack.card_data.card_name]
 			button.pressed.connect(_show_infusion_elements.bind(druid_id, hero.adventure_character_id, stack.stack_id))
-			modal_body.add_child(button)
-	_add_modal_close_button()
+			cards.add_entry(button, stack.card_data)
+	cards.finish()
 
 
 func _show_infusion_elements(druid_id: String, target_id: String, stack_id: String) -> void:
@@ -1049,7 +844,6 @@ func _show_infusion_elements(druid_id: String, target_id: String, stack_id: Stri
 		button.text = BattleSurfaceState.label(element)
 		button.pressed.connect(_apply_infusion.bind(druid_id, target_id, stack_id, element))
 		modal_body.add_child(button)
-	_add_modal_close_button()
 
 
 func _add_modal_close_button() -> void:
@@ -1063,12 +857,16 @@ func _show_simple_modal(title: String, body: String, action_text: String, callba
 	_open_modal()
 	modal_title.text = title
 	_clear_children(modal_body)
+	if run_state != null:
+		modal_body.add_child(AdventureChapterArt.skyline(run_state.floor_index + 1, 184))
 	var label := Label.new()
 	label.text = body
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(label)
 	var button := Button.new()
 	button.text = action_text
+	FolioTrim.emphasize(button)
+	button.custom_minimum_size.y = 42
 	button.pressed.connect(callback)
 	modal_body.add_child(button)
 
@@ -1080,6 +878,9 @@ func _add_action(label: String, callback: Callable, disabled: bool = false, tool
 	button.tooltip_text = tooltip
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.custom_minimum_size = Vector2(0.0, 38.0)
+	if action_list.get_child_count() == 0:
+		FolioTrim.emphasize(button)
+	button.pressed.connect(FolioMotion.cue.bind(&"click"))
 	button.pressed.connect(callback)
 	action_list.add_child(button)
 
@@ -1162,7 +963,37 @@ func _append_encounter_preview(lines: PackedStringArray, room: AdventureRoomStat
 			continue
 		var enemy := enemy_data as Dictionary
 		var suffix := " · 受咒 伤害+%d" % int(enemy.curse_damage_bonus) if enemy.empowered else ""
-		lines.append("• %s  HP %d%s" % [str(enemy.get("name", "敌人")), int(enemy.get("max_health", 0)), suffix])
+		var damage := int(enemy.get("damage_bonus_percent", 0))
+		var boost := " · 伤害合计 +%d%%" % damage if damage > 0 else ""
+		lines.append("• %s %s  HP %d%s%s" % [enemy.rank, enemy.name, enemy.max_health, boost, suffix])
+
+
+func _choose_bandage() -> void:
+	_open_modal(true)
+	modal_title.text = "包扎  ·  剩余 %d 点" % run_state.camp_points
+	_clear_children(modal_body)
+	modal_body.add_child(AdventureChapterArt.skyline(0, 126))
+	modal_body.add_child(MenuTheme.label(_camp_activity_description("bandage"), 17))
+	var room := run_state.floor_state.get_current_room()
+	for hero in run_state.get_active_party():
+		var button := MenuTheme.button("%s    %d / %d" % [hero.get_character_name(), hero.current_health, hero.get_max_health()])
+		var used: Array = room.runtime_data.get("bandaged_hero_ids", [])
+		if used.has(hero.adventure_character_id):
+			button.text += "    已包扎"
+			button.disabled = true
+		elif hero.current_health >= hero.get_max_health():
+			button.text += "    生命已满"
+			button.disabled = true
+		button.pressed.connect(_bandage.bind(hero.adventure_character_id))
+		modal_body.add_child(button)
+
+
+func _bandage(hero_id: String) -> void:
+	if session.use_camp_activity("bandage", hero_id):
+		_hide_modal()
+		_refresh()
+	else:
+		menu_return_feedback.text = "本次无法包扎这名队员。"
 
 
 func _camp_action(activity_id: String) -> void:
@@ -1203,8 +1034,13 @@ func _begin_remains_delivery() -> void:
 	_show_event_battle_reward_modal()
 
 
-func _buy_stock(index: int) -> void:
-	session.buy_shop_entry(index)
+func _open_market(index: int) -> void:
+	_open_modal(true, true)
+	modal_title.text = "商店"
+	_clear_children(modal_body)
+	var market := preload("res://scripts/adventure/adventure_shop_shelf.gd").new()
+	modal_body.add_child(market)
+	market.open(session, index)
 
 
 func _buy_camp_supply() -> void:
@@ -1235,8 +1071,8 @@ func _begin_event_option(option_id: String) -> void:
 	match str(selection.get("kind", "none")):
 		"hero":
 			_show_event_hero_choice(option_id, selection)
-		"hero_item":
-			_show_event_hero_item_choice(option_id, selection)
+		"item":
+			_show_event_item_choice(option_id, selection)
 		"cards":
 			_show_event_card_choice(option_id, selection)
 		"nature":
@@ -1245,13 +1081,14 @@ func _begin_event_option(option_id: String) -> void:
 			_resolve_event_selection(option_id, {})
 
 
-func _prepare_event_modal(title: String, intro: String) -> void:
-	_open_modal()
+func _prepare_event_modal(title: String, intro: String, wide := false) -> void:
+	_open_modal(wide, wide)
 	modal_title.text = title
 	_clear_children(modal_body)
 	event_card_controls.clear()
 	event_nature_controls.clear()
 	var intro_label := Label.new()
+	intro_label.visible = not intro.is_empty()
 	intro_label.text = intro
 	intro_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro_label.add_theme_color_override("font_color", Color("#d7c797"))
@@ -1264,7 +1101,7 @@ func _prepare_event_modal(title: String, intro: String) -> void:
 
 func _show_event_hero_choice(option_id: String, selection: Dictionary) -> void:
 	var preview := AdventureEventCurses.preview(run_state.floor_state.get_current_room(), option_id)
-	_prepare_event_modal(str(selection.get("title", "选择角色")), "选择后会立即锁定并结算该事件分支。\n" + preview)
+	_prepare_event_modal(str(selection.get("title", "选择角色")), "选定队员后立即生效。\n" + preview)
 	for hero_data in selection.get("heroes", []):
 		if not (hero_data is Dictionary):
 			continue
@@ -1278,59 +1115,55 @@ func _show_event_hero_choice(option_id: String, selection: Dictionary) -> void:
 	_add_modal_close_button()
 
 
-func _show_event_hero_item_choice(option_id: String, selection: Dictionary) -> void:
-	_prepare_event_modal(str(selection.get("title", "选择物品")), "每个按钮同时确定获得的消耗品与收入背包的角色。")
-	for item_data in selection.get("items", []):
-		if not (item_data is Dictionary):
-			continue
-		var item := item_data as Dictionary
-		var heading := Label.new()
-		heading.text = "%s\n%s" % [str(item.get("name", "消耗品")), str(item.get("description", ""))]
-		heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		heading.add_theme_font_size_override("font_size", 17)
-		modal_body.add_child(heading)
+func _show_event_item_choice(option_id: String, selection: Dictionary) -> void:
+	_prepare_event_modal(selection.title, session.bag_summary() + "　·　选中一件后直接入包。")
+	for item in selection.items:
 		var row := HBoxContainer.new()
-		for hero_data in selection.get("heroes", []):
-			if not (hero_data is Dictionary):
-				continue
-			var hero := hero_data as Dictionary
-			var button := Button.new()
-			button.text = "交给 %s · 空位 %d" % [str(hero.get("name", "角色")), int(hero.get("inventory_space", 0))]
-			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			button.disabled = not bool(hero.get("available", true))
-			button.pressed.connect(_resolve_event_selection.bind(option_id, {"hero_id": str(hero.get("id", "")), "item_path": str(item.get("path", ""))}))
-			row.add_child(button)
+		row.add_child(FolioTrim.seal("flask", 42))
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(text)
+		text.add_child(MenuTheme.label(str(item.name), 20))
+		var effect := MenuTheme.label(str(item.get("description", "")), 16)
+		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_child(effect)
+		var take := MenuTheme.button("收入共享背包")
+		take.disabled = not session.has_bag_space()
+		take.pressed.connect(_resolve_event_selection.bind(option_id, {"item_path": item.path}))
+		row.add_child(take)
 		modal_body.add_child(row)
 	_add_modal_close_button()
 
 
 func _show_event_card_choice(option_id: String, selection: Dictionary) -> void:
 	var preview := AdventureEventCurses.preview(run_state.floor_state.get_current_room(), option_id)
-	_prepare_event_modal(str(selection.get("title", "选择牌")), "只能选择同一名角色的 1 至 2 张牌。\n" + preview)
-	for hero_data in selection.get("heroes", []):
-		if not (hero_data is Dictionary):
+	_prepare_event_modal("选择同一名队员的 1 至 2 张牌", "", true)
+	var cards := ACTION_LIST.new()
+	cards.explain(preview)
+	modal_body.add_child(cards)
+	for entry: Dictionary in selection.get("heroes", []):
+		var hero := _get_hero_state(entry.id)
+		if hero == null:
 			continue
-		var hero := hero_data as Dictionary
-		var heading := Label.new()
-		heading.text = "%s · 最多选择 %d 张" % [str(hero.get("name", "角色")), int(hero.get("max_count", 1))]
-		heading.add_theme_font_size_override("font_size", 17)
-		modal_body.add_child(heading)
+		cards.heading("%s · 最多选择 %d 张" % [entry.name, entry.max_count])
 		var controls: Array[Dictionary] = []
-		for card_data in hero.get("cards", []):
-			if not (card_data is Dictionary):
+		var by_id := {}
+		for stack in hero.deck:
+			if stack != null:
+				by_id[stack.stack_id] = stack
+		for option: Dictionary in entry.cards:
+			var stack := by_id.get(option.id) as CardStack
+			if stack == null or stack.card_data == null:
 				continue
-			var card := card_data as Dictionary
 			var check := CheckBox.new()
-			check.text = "%s · %s" % [str(card.get("name", "卡牌")), str(card.get("description", ""))]
-			check.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			controls.append({"button": check, "stack_id": str(card.get("id", ""))})
-			modal_body.add_child(check)
-		event_card_controls[str(hero.get("id", ""))] = controls
-	var confirm := Button.new()
-	confirm.text = "确认焚毁所选牌"
+			controls.append({"button": check, "stack_id": stack.stack_id})
+			cards.add_entry(check, stack.card_data, AdventureDeckView.infusion_note(hero, stack))
+		event_card_controls[entry.id] = controls
+	cards.finish()
+	var confirm := MenuTheme.button("确认焚毁所选牌")
+	FolioTrim.emphasize(confirm)
 	confirm.pressed.connect(_confirm_event_cards.bind(option_id))
 	modal_body.add_child(confirm)
-	_add_modal_close_button()
 
 
 func _confirm_event_cards(option_id: String) -> void:
@@ -1413,6 +1246,7 @@ func _show_event_result(event_title: String, message: String, completed: bool) -
 	_open_modal()
 	modal_title.text = "%s · %s" % [event_title, "结算完成" if completed else "暂缓处理"]
 	_clear_children(modal_body)
+	modal_body.add_child(AdventureChapterArt.skyline(run_state.floor_index + 1, 156))
 	var label := Label.new()
 	label.text = message
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1526,13 +1360,15 @@ func _copy_seed() -> void:
 	_show_status("种子已复制。")
 
 
-func _open_modal(close_to_map: bool = false, deck_browser: bool = false) -> void:
+func _open_modal(close_to_map: bool = false, wide: bool = false) -> void:
 	_modal_close_to_map = close_to_map
-	_modal_is_deck = deck_browser
+	_wide_modal = wide
 	_layout_modal()
 	modal_footer_button.text = "关闭" if close_to_map else "保存并回到主菜单"
 	menu_return_feedback.text = ""
 	modal_scroll.scroll_vertical = 0
+	if not modal_layer.visible:
+		FolioMotion.reveal(modal_panel, 0.13)
 	modal_layer.visible = true
 
 
@@ -1540,8 +1376,8 @@ func _layout_modal() -> void:
 	if modal_panel == null:
 		return
 	modal_panel.custom_minimum_size = Vector2(
-		minf(1000 if _modal_is_deck else 700, size.x - 48),
-		minf(760 if _modal_is_deck else 500, size.y - 48)
+		minf(1000 if _wide_modal else 832, size.x - 48),
+		minf(760 if _wide_modal else 604, size.y - 48)
 	)
 
 
@@ -1561,6 +1397,11 @@ func _input(event: InputEvent) -> void:
 
 func _close_browser() -> void:
 	_hide_modal()
+	if _resume_reward_gear:
+		_resume_reward_gear = false
+		if session.has_pending_reward() or session.has_pending_event_reward():
+			reward_screen.resume_equipment()
+			return
 	_show_pending_state()
 
 
@@ -1596,7 +1437,7 @@ func _first_hero_id_for_class(card_class: int) -> String:
 
 func _top_label() -> Label:
 	var label := Label.new()
-	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_font_size_override("font_size", 17)
 	return label
 
 

@@ -114,7 +114,7 @@ func _test_shared_stealth() -> void:
 	if not hidden.intent_rows.is_empty() or hidden.compact_text != "潜行中":
 		_fail("stealth leaks intention details")
 	c.force_move_toward(player, enemy.cell, 2, enemy)
-	if player.cell != Vector2i(3, 2) or enemy.is_stealthed() or not player.first_step_available:
+	if player.cell != Vector2i(3, 2) or enemy.is_stealthed() or player.movement_spent != 0:
 		_fail("forced movement reveals adjacent enemy without spending a basic move")
 	player.set_hex_cell(Vector2i(1, 2), c.map_data)
 	player.enter_stealth()

@@ -64,14 +64,12 @@ static func is_path_valid(controller: BattleController, unit: BattleUnitState, p
 
 ## 返回共享结果；行动内调用者须在下一正文步骤读取最终steps/reached。
 ## 每个落脚点是独立步骤，完成其地表触发／死亡检查后才继续前进。
-static func advance_path(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i]) -> Dictionary:
-	var result := {"started": false, "reached": false, "steps": 0}
-	var run := func(): _queue_path(controller, unit, path, result)
-	if controller.resolution_runner.action_active:
-		run.call()
-	else:
-		controller.push_action_frame(BattleActionFrame.create(run, [], 0, "逐格移动"))
+static func advance_walk(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i]) -> Dictionary:
+	var bonus := unit.get_next_move_distance_bonus({"controller": controller, "config": controller.config})
+	var result := {"started": false, "reached": false, "steps": 0, "walk_bonus": bonus}
+	_queue_path(controller, unit, path, result)
 	return result
+
 
 static func _queue_path(c: BattleController, unit: BattleUnitState, path: Array[Vector2i], result: Dictionary, pass_units := false) -> void:
 	if not is_path_valid(c, unit, path, pass_units) or c.phase != BattleController.Phase.BATTLE \
@@ -104,6 +102,16 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 	var resume := Callable(BattleCardPathMovement, "_advance_one_landing").bind(c, unit, path, state, result)
 	if OpportunityStatus.interrupt(c, unit, path[end], state, resume):
 		return
+	# 只有普通移动携带这份预算。借机攻击截停时尚未迈步，不扣费。
+	# 飞越经过的格子一起收费，落脚前重读地形。优先使用仅本次有效的装备加值。
+	if result.has("walk_bonus"):
+		var cost := c._get_path_movement_cost(unit, path.slice(index - 1, end + 1))
+		var bonus := mini(cost, int(result.walk_bonus))
+		if cost - bonus > unit.remaining_movement(c.config):
+			state.stopped = true
+			return
+		result.walk_bonus -= bonus
+		unit.movement_spent += cost - bonus
 	# 飞越不能落脚的格子是一次原子跨越，不在空隙／被占格触发站立地表。
 	var previous := unit.cell
 	unit.set_hex_cell(path[end], c.map_data)

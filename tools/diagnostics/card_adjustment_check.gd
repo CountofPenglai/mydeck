@@ -206,7 +206,7 @@ func _test_tri_phase_dissection(ranger: BattleUnitState) -> void:
 
 
 func _find_charge_target_cell(controller: BattleController, warrior: BattleUnitState) -> Vector2i:
-	var max_range := controller.get_ap_movement_distance(warrior, 2) + 3
+	var max_range := warrior.get_move_distance(controller.config) + 3
 	for cell: Vector2i in controller.map_data.get_all_cells():
 		if BattleHexGrid.distance(warrior.cell, cell) != CHARGE_TARGET_DISTANCE \
 				or CHARGE_TARGET_DISTANCE > max_range:

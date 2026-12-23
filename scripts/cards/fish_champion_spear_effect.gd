@@ -18,4 +18,4 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		if recall:
 			FishChampionRules.switch_weapon(c, u, null)
 		elif target is BattleUnitState and target.is_alive() and EnemyTendencyRules.health_ratio(target) <= 0.5 and u.cell_distance_to(target) <= u.get_attack_range():
-			strike_target(context, target), [], 0, "枪击后续", context)
+			strike_target(context, target, 3), [], 0, "枪击后续", context)

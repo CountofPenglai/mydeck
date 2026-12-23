@@ -1,7 +1,13 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=6 format=3]
 [ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/items/effects/druid_weapon_effect.gd" id="2"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_2.webp" id="3"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3")
+region = Rect2(770, 1, 380, 250)
+filter_clip = true
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
 weapon_kind = 1
@@ -9,7 +15,7 @@ weapon_kind = 1
 script = ExtResource("1")
 item_name = "猎豹"
 description = "本回合已主动移动至少2格时，武器打击后对仍在范围内的同一目标追加1次武器打击，每个自身回合限一次。"
-icon = ExtResource("3")
+icon = SubResource("Icon")
 base_damage = 3
 attack_range = 1
 damage_type = 1
@@ -22,7 +28,7 @@ trigger_effects = [SubResource("Effect")]
 script = ExtResource("1")
 item_name = "疾风魔杖 / 猎豹"
 description = "敏捷+1。你的回合内，主动移动累计达到2格时抽1张牌，每回合限一次。"
-icon = ExtResource("3")
+icon = SubResource("Icon")
 base_damage = 5
 attack_range = 3
 range_type = 1

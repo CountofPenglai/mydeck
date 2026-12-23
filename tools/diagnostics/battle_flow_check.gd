@@ -472,11 +472,13 @@ func _test_movement_ap_completion() -> void:
 	if not controller.move_unit_to_cell(unit, destination):
 		_fail("FLOW_DIAG: movement AP diagnostic action was rejected")
 		return
-	var spent := ap_before - unit.current_ap
-	if spent <= 0:
-		_fail("FLOW_DIAG: movement AP diagnostic did not spend AP")
-	_assert_ap_records(status, [spent], "movement")
-	_assert_runner_idle(controller, "movement AP finalization")
+	if unit.current_ap != ap_before:
+		_fail("FLOW_DIAG: walking spent AP")
+	_assert_ap_records(status, [], "walking")
+	if not controller.dash(unit) or unit.current_ap != ap_before - 2:
+		_fail("FLOW_DIAG: dash must pay two AP")
+	_assert_ap_records(status, [2], "dash")
+	_assert_runner_idle(controller, "dash AP finalization")
 
 
 func _test_basic_attack_ap_completion() -> void:
@@ -630,10 +632,10 @@ func _test_stun_rules() -> void:
 	if damage.amount != 4:
 		_fail("FLOW_DIAG: stun must not alter incoming damage")
 	var config := BattleConfig.new()
-	config.base_move_cells_per_ap = 5
-	var stunned_move := unit.get_move_distance_per_ap(config)
+	config.base_movement = 5
+	var stunned_move := unit.get_move_distance(config)
 	unit.remove_status("stun")
-	var normal_move := unit.get_move_distance_per_ap(config)
+	var normal_move := unit.get_move_distance(config)
 	unit.add_status(stun)
 	if stunned_move != normal_move:
 		_fail("FLOW_DIAG: stun must not reduce movement")
@@ -683,7 +685,7 @@ func _prepare_player_turn(controller: BattleController) -> BattleUnitState:
 
 
 func _find_reachable_destination(controller: BattleController, unit: BattleUnitState) -> Vector2i:
-	for cell in controller.get_reachable_cells(unit, 1):
+	for cell in controller.get_reachable_cells(unit):
 		if cell != unit.cell:
 			return cell
 	return BattleHexGrid.INVALID_CELL

@@ -8,14 +8,14 @@ const RIDES := [&"penitent_ride", &"penitent_stampede"]
 
 
 static func check_health(u: BattleUnitState) -> void:
-	if u.enemy_state != null and u.enemy_state.enemy_data.archetype_id == &"punishment_knight" and u.get_current_health() <= 21:
+	if u.enemy_state != null and u.enemy_state.enemy_data.archetype_id == &"punishment_knight" and u.get_current_health() * 2 <= u.get_max_health():
 		u.enemy_state.runtime_state.broken = true
 
 
 static func permits(u: BattleUnitState, id: StringName) -> bool:
 	if id in RIDES and u.enemy_state.last_move_id in RIDES:
 		return false
-	var broken := u.enemy_state.runtime_state.has("broken") or u.get_current_health() <= 21
+	var broken := u.enemy_state.runtime_state.has("broken") or u.get_current_health() * 2 <= u.get_max_health()
 	return (id in BROKEN) if broken else (id in NORMAL)
 
 

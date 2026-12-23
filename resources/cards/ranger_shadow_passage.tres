@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_shadow_passage.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/ranger_shadow_passage.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_shadow_passage_effect.tres" id="3"]
 [resource]
 script = ExtResource("1")
@@ -8,8 +8,8 @@ card_id = &"ranger_018"
 card_name = "猎影穿行"
 card_tags = 8
 description = "连击计数低于5时，转移至范围3内与敌人相邻的1个空格，本回合你的下一次武器攻击行动获得+2伤害加值。连击计数不低于5时，转移至范围3内的1个空格，进入潜行，抽1张牌。"
-card_text = "连击计数低于5时，转移至范围3内与敌人相邻的1个空格，本回合你的下一次武器攻击行动获得+2伤害加值。连击计数不低于5时，转移至范围3内的1个空格，进入潜行，抽1张牌。"
-resolution_rules = "按出牌前连击计数选择分支。转移只结算落点，可越过障碍；触发落点地表与陷阱。"
+card_text = "转移至 3 格内的空格。\n连击不足 5　必须落在敌人身旁。本回合下次武器攻击伤害 +2。\n连击达到 5　可任选空格。进入潜行，抽 1 张牌。"
+resolution_rules = "按出牌前的连击计数选择效果。转移可越过障碍，只触发落点的地表与陷阱。"
 artwork = ExtResource("2")
 rarity = 4
 card_class = 3

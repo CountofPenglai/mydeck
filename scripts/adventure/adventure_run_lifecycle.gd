@@ -42,12 +42,15 @@ static func get_menu_state(session: AdventureSessionService) -> Dictionary:
 	}
 
 
-static func build_run(seed_value: int, definition: AdventureDefinition) -> PartyRunState:
+static func build_run(seed_value: int, definition: AdventureDefinition, party: Array[ExpeditionMember] = []) -> PartyRunState:
 	if seed_value == 0:
 		var rng := RandomNumberGenerator.new()
 		rng.randomize()
 		seed_value = rng.randi()
 	var heroes: Array[CharacterState] = []
+	if not party.is_empty() and party.size() != AdventureSessionService.HERO_PATHS.size():
+		return null
+	var names: Array[String] = []
 	for path in AdventureSessionService.HERO_PATHS:
 		var template := load(path) as CharacterState
 		if template == null:
@@ -55,6 +58,11 @@ static func build_run(seed_value: int, definition: AdventureDefinition) -> Party
 		var hero := template.duplicate(true) as CharacterState
 		hero.adventure_source_path = path
 		hero.ensure_initialized()
+		if not party.is_empty():
+			var member := party[heroes.size()]
+			if member == null or names.has(member.travel_name) or not member.apply_to(hero):
+				return null
+			names.append(member.travel_name)
 		hero.current_health = hero.get_max_health()
 		heroes.append(hero)
 	var run := PartyRunState.new()
@@ -64,13 +72,13 @@ static func build_run(seed_value: int, definition: AdventureDefinition) -> Party
 	return run
 
 
-static func start_new_game(session: AdventureSessionService, seed_value: int = 0, confirmed: bool = false) -> Dictionary:
+static func start_new_game(session: AdventureSessionService, seed_value: int = 0, confirmed: bool = false, party: Array[ExpeditionMember] = []) -> Dictionary:
 	var state := get_menu_state(session)
 	if not state.can_start:
 		return _failure(state.reason)
 	if state.requires_confirmation and not confirmed:
 		return _failure("请先确认开始新冒险；当前进度将被替换。")
-	var candidate := build_run(seed_value, session.definition)
+	var candidate := build_run(seed_value, session.definition, party)
 	if candidate == null:
 		return _failure("无法加载初始队伍。")
 	var error := session.save_store.replace_with_new_run(candidate)

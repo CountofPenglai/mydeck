@@ -54,7 +54,7 @@ static func first_threat(c: BattleController, u: BattleUnitState) -> Variant:
 	var ap := u.current_ap if current else u.get_max_ap(c.config)
 	var steps := 0
 	if u.can_start_voluntary_movement():
-		steps = maxi(0, ap - 2) * u.get_move_distance_per_ap(c.config, 0, not current) + int(not current or u.first_step_available)
+		steps = u.walk_budget(c.config, not current).reach(ap - c.config.basic_attack_ap_cost)
 		var limit := u.enemy_state.enemy_data.voluntary_step_limit
 		if limit >= 0:
 			steps = mini(steps, maxi(0, limit - (u.voluntary_steps if current else 0)))

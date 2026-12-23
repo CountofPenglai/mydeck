@@ -65,9 +65,9 @@ func _ready() -> void:
 	c.stop_flying_at = BattleHexGrid.INVALID_CELL
 	c.completed_moves = 0
 	var before_ap := u.current_ap
-	var expected_cost := u.get_move_ap_cost(3, c.config)
+	var expected_cost := int(c.get_movement_costs(u).get(Vector2i(3, 0), -1))
 	check(c.move_unit_to_cell(u, Vector2i(3, 0)), "basic flight starts")
-	check(u.cell == Vector2i(3, 0) and before_ap - u.current_ap == expected_cost, "preview and paid movement agree")
+	check(u.cell == Vector2i(3, 0) and u.current_ap == before_ap and u.movement_spent == expected_cost, "preview and paid movement agree")
 	check(c.completed_moves == 1, "movement completes once")
 	c.map_data = BattleTemplateFixtures.map_from_rows(["...", "..~", "..."])
 	c.surface_state.setup(c.map_data)
@@ -77,23 +77,24 @@ func _ready() -> void:
 	u.equipment_runtime_states.clear()
 	u.notify_equipment_battle_started({"controller": c})
 	c.resolve_effect_queue()
-	var occupied := u.get_occupied_cells()
-	check(occupied.size() == 2, "slime finds an adjacent floor body without using gap")
-	var extra := BattleHexGrid.INVALID_CELL
-	for cell in occupied:
-		check(c.map_data.is_valid_cell(cell), "both slime bodies begin on floor")
-		if cell != u.cell:
-			extra = cell
-	check(c.move_unit_to_cell(u, Vector2i(2, 2)), "slime active body can walk around gap")
-	check(u.get_occupied_cells().has(extra), "independent slime body does not translate with active body")
-	var prior := u.cell
-	check(not c.apply_transfer_to_cell(u, extra, "双体转移") and u.cell == prior, "transfer rejects its other occupied body")
-	var empty := BattleHexGrid.INVALID_CELL
-	for cell in c.map_data.get_all_cells():
-		if cell != u.cell and cell != extra and c.targeting.is_unit_cell_clear(u, cell, false):
-			empty = cell
-			break
-	check(empty != BattleHexGrid.INVALID_CELL and c.apply_transfer_to_cell(u, empty, "双体转移"), "slime transfers to a legal empty cell")
-	check(u.cell == empty and u.get_occupied_cells().has(extra), "transfer leaves the other slime body in place")
+	# 黏菌守卫是独立占格的友军。换图后重置前一场飞行消耗的距离。
+	u.start_turn(c.config)
+	var runtime := u.get_equipment_runtime_state(u.character_state.weapon_equipment)
+	var guard := runtime.get_data("guardian") as DruidGuardian
+	check(guard != null and guard.is_deployed and c.map_data.is_valid_cell(guard.cell), "guardian deploys on floor")
+	if guard != null:
+		var extra := guard.cell
+		check(c.map_data.get_distance(extra, u.cell) == 1 and extra != u.cell, "guardian starts adjacent")
+		check(c.move_unit_to_cell(u, Vector2i(2, 2)), "druid can walk around gap")
+		check(guard.cell == extra, "walking leaves guardian in place")
+		var prior := u.cell
+		check(not c.apply_transfer_to_cell(u, extra, "转移") and u.cell == prior, "transfer rejects guardian cell")
+		var empty := BattleHexGrid.INVALID_CELL
+		for cell in c.map_data.get_all_cells():
+			if cell != u.cell and cell != extra and c.targeting.is_unit_cell_clear(u, cell, false):
+				empty = cell
+				break
+		check(empty != BattleHexGrid.INVALID_CELL and c.apply_transfer_to_cell(u, empty, "转移"), "transfer onto empty floor")
+		check(u.cell == empty and guard.cell == extra, "transfer leaves guardian in place")
 	print("BATTLE_TEMPLATE_MOVEMENT_CHECK: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)

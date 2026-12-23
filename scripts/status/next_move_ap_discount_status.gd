@@ -6,17 +6,17 @@ class_name NextMoveApDiscountStatus
 
 func _init() -> void:
 	status_id = "next_move_ap_discount"
-	display_name = "下次移动减费"
+	display_name = "下次疾跑减费"
 
 
-func modify_move_ap_cost(_unit: BattleUnitState, current_cost: int, _context: Dictionary = {}) -> int:
+func modify_dash_ap_cost(_unit: BattleUnitState, current_cost: int, _context: Dictionary = {}) -> int:
 	if stacks <= 0:
 		return current_cost
 
 	return maxi(0, current_cost - discount_amount)
 
 
-func on_move_ap_cost_paid(_unit: BattleUnitState, _context: Dictionary = {}) -> void:
+func on_dash_paid(_unit: BattleUnitState, _context: Dictionary = {}) -> void:
 	if stacks <= 0:
 		return
 

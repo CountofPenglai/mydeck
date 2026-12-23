@@ -2,7 +2,12 @@
 
 [ext_resource type="Script" uid="uid://bxgxj2vwoapii" path="res://scripts/items/equipment_data.gd" id="1_equipment"]
 [ext_resource type="Script" uid="uid://bxatdc1negqjt" path="res://scripts/items/effects/ranger_paired_weapon_effect.gd" id="2_effect"]
-[ext_resource type="Texture2D" uid="uid://u4g25gm5ac32" path="res://icon.svg" id="3_icon"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_1.webp" id="3_icon"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3_icon")
+region = Rect2(2, 252, 380, 254)
+filter_clip = true
 
 [sub_resource type="Resource" id="TrackingBow"]
 script = ExtResource("1_equipment")
@@ -13,7 +18,7 @@ damage_type = 1
 equip_category = 2
 item_name = "寻迹短弓"
 description = "装备者完成远程武器打击后，本回合下一次主动移动的移动距离 +1；完成该次移动或回合结束时移除。"
-icon = ExtResource("3_icon")
+icon = SubResource("Icon")
 
 [sub_resource type="Resource" id="Effect_wolf"]
 script = ExtResource("2_effect")
@@ -28,4 +33,4 @@ passive_effects = Array[Resource]([SubResource("Effect_wolf")])
 trigger_effects = Array[Resource]([SubResource("Effect_wolf")])
 item_name = "乌狼猎刀 / 寻迹短弓"
 description = "装备者完成一次非强制移动后，本回合下一次近战武器打击获得 +1 伤害加值；发动该次打击或回合结束时移除。"
-icon = ExtResource("3_icon")
+icon = SubResource("Icon")

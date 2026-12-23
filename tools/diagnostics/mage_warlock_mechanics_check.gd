@@ -102,9 +102,13 @@ func _test_warlock_orientation_and_corruption() -> void:
 	var state := (load("res://resources/characters/battle_warlock_state.tres") as CharacterState).duplicate(true) as CharacterState
 	var curse := state.acquire_curse(load("res://resources/curses/blood.tres") as CurseDefinition)
 	curse.transform_to_report()
+	# Simulate the later battle where this report is already active.
+	curse.report_active = true
 	var unit := BattleUnitState.new()
 	unit.setup_player(102, state, 24.0)
 	unit.add_curse_to_zone(curse)
+	if not unit.is_curse_effect_active(curse):
+		_fail("MAGE_WARLOCK: orientation fixture needs an active report")
 	if not unit.set_warlock_curse_face_down(curse, true) or unit.warlock_state.get_mana() != 1 \
 			or unit.is_curse_effect_active(curse):
 		_fail("MAGE_WARLOCK: curse face-down transition failed")

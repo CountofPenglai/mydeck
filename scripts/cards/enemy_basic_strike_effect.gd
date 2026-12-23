@@ -1,7 +1,9 @@
 extends CardEffect
 class_name EnemyBasicStrikeEffect
 
-## 两种通用打击共享效果；组件由CardData.attack_mode解析，不按名字判断。
+## 组件由攻击关键词解析。普通打击为零，派生的突进、追击可在卡牌资源上指定加值。
+@export var base_strike_bonus := 0
+
 func _init() -> void:
 	uses_strike = true
 
@@ -19,6 +21,7 @@ func strike_target(context: Dictionary, target: Variant, bonus: int = 0) -> int:
 	var card := context.get("card") as CardData
 	if controller == null or user == null or card == null:
 		return 0
+	bonus += base_strike_bonus
 	var resolved := AttackComponentRules.resolve(user, card, context)
 	if not resolved.ok:
 		return 0

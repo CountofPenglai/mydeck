@@ -6,21 +6,21 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
-base_damage = 5
+base_damage = 12
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_062"
 card_name = "沉钟回响"
-description = "锁定距本体2至3格的区域。对区域内所有敌人造成5点力量伤害。"
-card_text = "锁定距本体2至3格的区域。对区域内所有敌人造成5点力量伤害。"
-resolution_rules = "锁定原有地格，移动和仇恨变化不改变范围。区域为空仍发动。"
+description = "对预告中心周围1格内的敌人造成6点基础力量伤害并施加1层眩晕，对距离2至4格的敌人造成12点基础力量伤害。"
+card_text = "对预告中心周围1格内的敌人造成6点基础力量伤害并施加1层眩晕，对距离2至4格的敌人造成12点基础力量伤害。"
+resolution_rules = "预告时固定中心与范围。自身被移动后仍按原中心计算内外圈，区域为空也会发动。"
 reward_eligible = false
 artwork = ExtResource("3")
 card_type = 0
 damage_type = 0
 target_type = 4
 override_range = true
-card_range = 3
+card_range = 4
 ap_cost = 3
 effect = SubResource("Effect")

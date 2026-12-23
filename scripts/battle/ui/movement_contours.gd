@@ -6,12 +6,12 @@ class_name MovementContours
 const VERTEX_PRECISION := 100.0
 
 
-static func build_layers(map_data: BattleMapData, costs: Dictionary, ap_budget: int, origin: Vector2i) -> Array[Dictionary]:
+static func build_layers(map_data: BattleMapData, costs: Dictionary, distance_budget: int, origin: Vector2i) -> Array[Dictionary]:
 	var layers: Array[Dictionary] = []
 	if map_data == null or costs.is_empty():
 		return layers
 	var previous_cells: Array[Vector2i] = []
-	for budget in range(maxi(0, ap_budget) + 1):
+	for budget in range(maxi(0, distance_budget) + 1):
 		var cells: Array[Vector2i] = []
 		for cell in map_data.get_all_cells():
 			if cell != origin and costs.has(cell) and int(costs[cell]) <= budget:
@@ -33,7 +33,7 @@ static func build_layers(map_data: BattleMapData, costs: Dictionary, ap_budget: 
 				if midpoint.y < best_y:
 					best_y = midpoint.y
 					label_position = midpoint
-		layers.append({"ap_cost": budget, "segments": segments, "label_position": label_position, "cells": cells})
+		layers.append({"distance": budget, "segments": segments, "label_position": label_position, "cells": cells})
 	return layers
 
 

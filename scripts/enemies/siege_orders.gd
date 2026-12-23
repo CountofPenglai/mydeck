@@ -120,7 +120,7 @@ static func opening(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 	var path := SiegeGeometry.closest(c, u, goal, 3, budget)
 	if path.size() < 2:
 		return null
-	return EnemyOpeningMovementPlanner._move(path.back(), u.get_move_ap_cost(c._get_path_movement_cost(u, path), c.config), path)
+	return EnemyOpeningMovementPlanner._move(path.back(), u.required_dash_ap(c._get_path_movement_cost(u, path), c.config), path)
 
 
 static func warnings(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan) -> Array[Dictionary]:

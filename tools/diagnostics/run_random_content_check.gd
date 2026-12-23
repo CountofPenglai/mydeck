@@ -3,6 +3,7 @@ extends Node
 var failures := 0
 
 func _ready() -> void:
+	_test_rarity_progress()
 	for fixture in [[1, "hungry_fish"], [2, "gray_shield_guard"], [2, "gray_bastion_paladin"], [2, "spectral_knight"]]:
 		var records := AdventureEnemySnapshot.generate(fixture[0], [fixture[1]])
 		var copy := AdventureEnemySnapshot.restore(fixture[0], records[0])
@@ -104,3 +105,41 @@ func _check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("RUN_RANDOM_CONTENT: FAIL " + message)
+
+
+func _test_rarity_progress() -> void:
+	var run := AdventureRunLifecycle.build_run(4217, AdventureDefinition.new())
+	var twin := AdventureRunLifecycle.build_run(4217, AdventureDefinition.new())
+	var service := AdventureRewardService.new()
+	var rules := AdventureRewardService.CardRewardRules
+	var types := [AdventureEnums.EncounterTier.WEAK, AdventureEnums.EncounterTier.MIXED, AdventureEnums.EncounterTier.STRONG, AdventureEnums.EncounterTier.ELITE, AdventureEnums.EncounterTier.BOSS]
+	var before := run.random_streams.to_dict()
+	for chapter in 2:
+		run.floor_index = chapter
+		for wins in 8:
+			run.floor_state.battle_victories = wins
+			var p := 6 * chapter + mini(6, wins)
+			var expected := [Vector2i(4 + 2*p, p), Vector2i(7 + 2*p, p), Vector2i(12 + 2*p, 1+p), Vector2i(32 + 2*p, 4+p), Vector2i(85 - 2*p, 15 + 2*p)]
+			for i in types.size():
+				var count := Vector2i.ZERO
+				var rates := rules.rates(run, types[i])
+				for roll in 100:
+					var rarity := rules.rarity(rates, roll)
+					count.x += int(rarity == CardEnums.Rarity.RARE)
+					count.y += int(rarity == CardEnums.Rarity.EPIC)
+				_check(count == expected[i], "rarity boundaries chapter %d wins %d tier %d" % [chapter, wins, i])
+	_check(run.random_streams.to_dict() == before, "reading chances is pure")
+	run.floor_index = 0
+	_check(service.generate_shop_stock(run, run.random_streams.get_stream(&"shop")) == service.generate_shop_stock(twin, twin.random_streams.get_stream(&"shop")), "victories never bias shop stock")
+	_check(AdventureShopStockFactory.restock_item(run, run.random_streams.get_stream(&"shop")) == AdventureShopStockFactory.restock_item(twin, twin.random_streams.get_stream(&"shop")), "victories never bias restock")
+	var room := AdventureRoomState.new()
+	room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
+	var start := run.random_streams.to_dict()
+	var reward := service.create_cards_only_reward(run, room, AdventureEnums.EncounterTier.STRONG)
+	_check(reward.cards.size() == 5, "ordinary candidate count")
+	run.random_streams = RunRandomStreams.from_dict(start)
+	_check(reward.cards == service.create_battle_reward(run, room, AdventureEnums.EncounterTier.STRONG).cards, "danger event and battle use same curve")
+	room.room_type = AdventureEnums.RoomType.BOSS_BATTLE
+	run.floor_index = 1
+	var boss := service.create_battle_reward(run, room, AdventureEnums.EncounterTier.BOSS)
+	_check(boss.cards.size() == 6 and boss.cards.all(func(card): return card.rarity in [CardEnums.Rarity.RARE, CardEnums.Rarity.EPIC]), "boss gives two per hero with rare floor")

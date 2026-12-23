@@ -21,13 +21,18 @@ static func target(c: BattleController, id: int) -> BattleUnitState:
 	return null
 
 
-static func closest(c: BattleController, u: BattleUnitState, goal: Vector2i, steps: int, budget: int = 999) -> Array[Vector2i]:
+static func closest(c: BattleController, u: BattleUnitState, goal: Vector2i, steps: int, budget: int = -1, next_turn := false) -> Array[Vector2i]:
 	var best := -INF
 	var path: Array[Vector2i] = [u.cell]
 	for cell in c.map_data.get_cells_in_range(u.cell, steps):
 		var candidate := BattleCardPathMovement.query_path(c, u, u.cell, cell, steps)
-		if candidate.is_empty() or u.get_move_ap_cost(c._get_path_movement_cost(u, candidate), c.config) > budget:
+		if candidate.is_empty():
 			continue
+		# 只有普通走位检查步行预算。掩护撤退按行动牌自己的距离执行。
+		if budget >= 0:
+			var cost := u.required_dash_ap(c._get_path_movement_cost(u, candidate), c.config, next_turn)
+			if cost < 0 or cost > budget:
+				continue
 		var value := -float(c.map_data.get_distance(cell, goal)) - 0.01 * candidate.size()
 		if value > best:
 			best = value
@@ -121,7 +126,7 @@ static func breach(c: BattleController, s: BattleUnitState, k: BattleUnitState, 
 
 
 static func recall(c: BattleController, o: SiegeOrder, s: BattleUnitState, k: BattleUnitState, h: BattleUnitState) -> bool:
-	o.gather = k.cell if s == null else closest(c, s, h.cell, 3, 2).back()
+	o.gather = k.cell if s == null else closest(c, s, h.cell, 3, 2, true).back()
 	o.route = [h.cell]
 	var value := -INF
 	for cell in c.map_data.get_cells_in_range(h.cell, 2):

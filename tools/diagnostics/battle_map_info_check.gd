@@ -55,6 +55,7 @@ func _ready() -> void:
 		_expect(not panel.visible, "map hover opened detail panel at %s" % cell)
 		map.mouse_exited.emit()
 	_expect(_tooltip(map, plain).is_empty(), "ordinary ground still shows information")
+	_expect(map._make_custom_tooltip(_tooltip(map, plain)) == null, "ordinary ground created an empty tooltip frame")
 	_expect(_tooltip(map, Vector2i(-1, -1)).is_empty(), "outside map still shows information")
 	var permanent_text := _tooltip(map, special)
 	_expect(permanent_text.contains("岩浆裂隙") and permanent_text.contains("永久") and permanent_text.contains("3 点环境伤害"), "permanent terrain lost its name, duration or effect")

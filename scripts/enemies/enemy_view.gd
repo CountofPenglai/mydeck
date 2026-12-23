@@ -94,7 +94,7 @@ func _refresh_deck_list() -> void:
 
 	for move in _enemy_state.enemy_data.moves:
 		var row := Label.new()
-		row.text = move.label + "　" + move.description + ("\n【收尾·驻足】" if move.stand_after else "")
+		row.text = move.label + "　" + move.display_summary()
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		deck_list.add_child(row)
 	for stack in _enemy_state.deck:

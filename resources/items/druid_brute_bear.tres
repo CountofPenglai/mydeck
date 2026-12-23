@@ -2,7 +2,12 @@
 
 [ext_resource type="Script" uid="uid://bxgxj2vwoapii" path="res://scripts/items/equipment_data.gd" id="1"]
 [ext_resource type="Script" uid="uid://ccnl6cv7j2ous" path="res://scripts/items/effects/druid_weapon_effect.gd" id="2"]
-[ext_resource type="Texture2D" uid="uid://u4g25gm5ac32" path="res://icon.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_2.webp" id="3"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3")
+region = Rect2(2, 1, 380, 250)
+filter_clip = true
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
@@ -16,7 +21,7 @@ passive_effects = Array[Resource]([SubResource("Effect")])
 trigger_effects = Array[Resource]([SubResource("Effect")])
 item_name = "巨熊"
 description = "你的回合内，第一次武器打击获得等于你当前护甲的伤害加值，最高+4。"
-icon = ExtResource("3")
+icon = SubResource("Icon")
 [resource]
 script = ExtResource("1")
 strike_motion = 1
@@ -29,4 +34,4 @@ passive_effects = Array[Resource]([SubResource("Effect")])
 trigger_effects = Array[Resource]([SubResource("Effect")])
 item_name = "蛮力魔杖 / 巨熊"
 description = "你的回合内，首次将牌置入法力区后，获得2点护甲。"
-icon = ExtResource("3")
+icon = SubResource("Icon")

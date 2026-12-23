@@ -58,7 +58,10 @@ var reserved_weapon_action_bonuses: Dictionary = {}
 var active_attack_lifesteal_cards: Dictionary = {}
 var turn_serial: int = 0
 var voluntary_steps := 0
-var first_step_available := true
+# 普通移动按地形记账。疾跑只在发动时记录本次增加的距离，不因换装备反复刷新。
+var movement_spent := 0
+var dash_distance := 0
+var _spent_before_dash := 0
 var opening_hand_pending := false
 var stealth_expires_turn_serial := -1
 var block_lost_rounds: Dictionary = {}
@@ -98,7 +101,7 @@ func get_trap_limit() -> int:
 
 func setup_player(id: int, state: CharacterState, default_token_radius: float) -> void:
 	unit_id = id
-	voluntary_steps = 0
+	_reset_turn_movement()
 	turn_order_index = id
 	faction = Faction.PLAYER
 	character_state = state
@@ -125,7 +128,6 @@ func setup_player(id: int, state: CharacterState, default_token_radius: float) -
 	active_attack_lifesteal_cards.clear()
 	turn_serial = 0
 	stealth_expires_turn_serial = -1
-	first_step_available = true
 	opening_hand_pending = false
 	block_lost_rounds.clear()
 	curse_wave = 0
@@ -142,7 +144,7 @@ func setup_player(id: int, state: CharacterState, default_token_radius: float) -
 
 func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> void:
 	unit_id = id
-	voluntary_steps = 0
+	_reset_turn_movement()
 	turn_order_index = id
 	faction = Faction.ENEMY
 	character_state = null
@@ -170,7 +172,6 @@ func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> voi
 	active_attack_lifesteal_cards.clear()
 	turn_serial = 0
 	stealth_expires_turn_serial = -1
-	first_step_available = true
 	opening_hand_pending = false
 	block_lost_rounds.clear()
 	curse_wave = 0
@@ -217,10 +218,16 @@ func draw_opening_hand(config: BattleConfig, rng: RandomNumberGenerator) -> void
 		})
 
 
+func _reset_turn_movement() -> void:
+	voluntary_steps = 0
+	movement_spent = 0
+	dash_distance = 0
+	_spent_before_dash = 0
+
+
 func start_turn(config: BattleConfig) -> void:
 	turn_serial += 1
-	voluntary_steps = 0
-	first_step_available = true
+	_reset_turn_movement()
 	current_ap = get_max_ap(config)
 	druid_prepare_used = false
 	druid_max_health_loss = 0
@@ -389,7 +396,7 @@ func is_warlock_adventurer() -> bool:
 
 func setup_curse_proxy(id: int, owner: BattleUnitState, display_name: String, max_health: int, hostile: bool, mirrors_damage: bool, depth: int) -> void:
 	unit_id = id
-	voluntary_steps = 0
+	_reset_turn_movement()
 	turn_order_index = id
 	is_curse_proxy = true
 	curse_proxy_owner = owner
@@ -1229,9 +1236,9 @@ func get_max_ap(config: BattleConfig) -> int:
 	return config.base_ap
 
 
-func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0, next_turn: bool = false) -> int:
+func get_move_distance(config: BattleConfig, agility_modifier: int = 0, next_turn: bool = false) -> int:
 	var effective_agility := maxi(0, get_agility() + agility_modifier)
-	var distance := config.base_move_cells_per_ap + BattleReportRules.count(self, "ascension") + BattleReportRules.wings(self)
+	var distance := config.base_movement + BattleReportRules.count(self, "ascension") + BattleReportRules.wings(self)
 	if config.agility_per_move_cell > 0:
 		distance += floori(float(effective_agility) / float(config.agility_per_move_cell))
 	var context := {
@@ -1241,19 +1248,19 @@ func get_move_distance_per_ap(config: BattleConfig, agility_modifier: int = 0, n
 		"effective_agility": effective_agility,
 	}
 	for status in statuses:
-		if status != null and status.has_method("modify_move_distance_per_ap"):
-			distance = status.modify_move_distance_per_ap(self, distance, context)
+		if status != null and status.has_method("modify_move_distance"):
+			distance = status.modify_move_distance(self, distance, context)
 	for entry in _get_equipment_effect_entries():
 		var effect := entry.get("effect") as EquipmentEffect
 		if effect != null:
-			distance = effect.modify_move_distance_per_ap(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, distance, context)
+			distance = effect.modify_move_distance(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, distance, context)
 	if enemy_state != null:
 		distance = EnemyRuleDispatcher.modify_move_distance(self, distance)
 
 	return maxi(1, distance)
 
 
-## 限制实际主动行经的步数。地表的额外移动消耗、第一格免费均不改变所走步数。
+## 限制实际主动行经的步数。卡牌步行也计入专属上限，地形的额外消耗不增加步数。
 func permits_steps(steps: int, next_turn: bool = false) -> bool:
 	if enemy_state == null or enemy_state.enemy_data == null:
 		return true
@@ -1261,27 +1268,62 @@ func permits_steps(steps: int, next_turn: bool = false) -> bool:
 	return limit < 0 or (0 if next_turn else voluntary_steps) + steps <= limit
 
 
-func get_move_ap_cost(distance: int, config: BattleConfig, basic_movement: bool = true, next_turn: bool = false) -> int:
-	# 仅普通移动按路径费用抵扣。深渊格消耗 2 点，余下的 1 点仍需支付。
-	var remaining := maxi(0, distance - int(basic_movement and (next_turn or first_step_available)))
-	if remaining == 0:
-		return 0
-	var move_per_ap := get_move_distance_per_ap(config, 0, next_turn)
-	var bonus := get_next_move_distance_bonus({"config": config, "distance": distance})
-	var cost := maxi(1, ceili(float(remaining - bonus) / float(move_per_ap)))
-	var context := {
-		"config": config,
-		"distance": distance,
-		"move_distance_per_ap": move_per_ap,
-	}
+func grant_dash(config: BattleConfig) -> void:
+	_spent_before_dash = movement_spent
+	dash_distance = get_move_distance(config)
+
+
+## 回合速度随敏捷及状态变化。减速不能让已走完的路倒欠距离，侵占新获得的疾跑。
+## 例如走了 4 点后速度降至 2，仍可疾跑再走 2 点，恢复到 4 时也不会多送 2 点。
+func remaining_movement(config: BattleConfig, next_turn := false) -> int:
+	var speed := get_move_distance(config, 0, next_turn)
+	return speed if next_turn else maxi(0, maxi(speed, _spent_before_dash) + dash_distance - movement_spent)
+
+
+func walk_range(config: BattleConfig, next_turn := false) -> int:
+	var extra := 0 if next_turn else get_next_move_distance_bonus({"controller": battle_controller, "config": config})
+	return remaining_movement(config, next_turn) + extra
+
+
+func dash_cost(config: BattleConfig, next_turn := false) -> int:
+	var cost := config.dash_ap_cost
+	var context := {"config": config, "next_turn": next_turn}
 	for status in statuses:
-		if status != null and status.has_method("modify_move_ap_cost"):
-			cost = status.modify_move_ap_cost(self, cost, context)
+		if status != null:
+			cost = status.modify_dash_ap_cost(self, cost, context)
 	for curse in curse_zone:
 		if is_curse_effect_active(curse) and curse.definition != null and curse.definition.effect != null:
-			cost = curse.definition.effect.modify_move_ap_cost(self, curse, cost, context)
-
+			cost = curse.definition.effect.modify_dash_ap_cost(self, curse, cost, context)
 	return maxi(0, cost)
+
+
+## 同一轮寻路只计算一次可用距离与费用。免费疾跑和无需疾跑都可能报价 0。
+class WalkBudget:
+	var available: int
+	var after_dash: int
+	var cost: int
+
+	func required_ap(distance: int) -> int:
+		if distance <= available:
+			return 0
+		return cost if distance <= after_dash else -1
+
+	func reach(ap: int) -> int:
+		return after_dash if ap >= cost else available
+
+
+func walk_budget(config: BattleConfig, next_turn := false) -> WalkBudget:
+	var result := WalkBudget.new()
+	result.available = walk_range(config, next_turn)
+	result.after_dash = result.available
+	if next_turn or dash_distance == 0:
+		result.after_dash += get_move_distance(config, 0, next_turn)
+	result.cost = dash_cost(config, next_turn)
+	return result
+
+
+func required_dash_ap(distance: int, config: BattleConfig, next_turn := false) -> int:
+	return walk_budget(config, next_turn).required_ap(distance)
 
 
 func get_next_move_distance_bonus(context: Dictionary = {}) -> int:
@@ -1300,10 +1342,8 @@ func can_start_voluntary_movement() -> bool:
 	return true
 
 
-func notify_move_ap_cost_paid(context: Dictionary = {}) -> void:
-	# 仅在路径和费用重验通过后占用机会。预览、卡牌移动和强制位移均不经过此入口。
-	first_step_available = false
-	_notify_status_effects("on_move_ap_cost_paid", [], _with_unit_context(context))
+func notify_dash_paid(context: Dictionary = {}) -> void:
+	_notify_status_effects("on_dash_paid", [], _with_unit_context(context))
 	notify_action_category_used(CardEnums.ActionCategory.MOVE, context)
 
 	remove_expired_statuses()
@@ -2431,15 +2471,17 @@ func add_status(status: StatusEffect) -> void:
 	_notify_distortion_negative_status_added(status)
 
 
-func get_distortion_draw_count() -> int:
-	var result := preview_distortion_draw_count()
+func get_draw_phase_count(config: BattleConfig) -> int:
+	var result := preview_draw_phase_count(config)
 	if distortion_state.has_field("enlightenment") and curse_wave > 0:
 		consume_curse_wave(1, {"controller": battle_controller, "reason": "distortion_enlightenment"})
 	return result
 
 
-func preview_distortion_draw_count() -> int:
-	var result := 3 if distortion_state.has_field("beast_heart") else 1
+func preview_draw_phase_count(config: BattleConfig) -> int:
+	var result := config.player_draw_count if faction == Faction.PLAYER else 1
+	if distortion_state.has_field("beast_heart"):
+		result = 3
 	if turn_serial == 1 and BattleTalentRules.has(self, "bloodlust"):
 		result += 1
 	if distortion_state.has_field("enlightenment") and curse_wave > 0:
@@ -2712,6 +2754,8 @@ func _notify_card_drawn(card: CardData, context: Dictionary = {}) -> void:
 
 
 func _notify_draw_action_completed(cards: Array[CardData], context: Dictionary = {}) -> void:
+	if faction == Faction.PLAYER and not cards.is_empty():
+		BattleEffectEvent.publish(battle_controller, BattleEffectEvent.Kind.DRAW, self, self, cards.size())
 	var event_context := _with_unit_context(context)
 	event_context["drawn_cards"] = cards.duplicate()
 	_notify_curse_effects("on_draw_action_completed", [cards], event_context)
@@ -3077,7 +3121,8 @@ func _invoke_immediate_trigger(callback: Callable, args: Array) -> void:
 
 func _publish_defense_gain(status: StatusEffect, amount: int) -> void:
 	if amount > 0 and status.status_id in ["armor", "block"]:
-		BattleEffectEvent.publish(battle_controller, BattleEffectEvent.Kind.SHIELD, self, self, amount)
+		BattleEffectEvent.publish(battle_controller, BattleEffectEvent.Kind.SHIELD, self, self, amount,
+			BattleStrikeFeedback.Motion.IMPACT, status.status_id)
 
 func notify_attacked(context: Dictionary = {}) -> void:
 	var event_context := _with_unit_context(context)

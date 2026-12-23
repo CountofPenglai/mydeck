@@ -82,8 +82,8 @@ func _capture_size(target: Vector2i) -> void:
 	battle._refresh()
 	(hud.get_node("%BattleMessagePanel") as Control).hide()
 	var map := battle.get_node("%MapView") as BattleMapView
-	if controller.has_method("get_movement_ap_costs"):
-		var costs: Dictionary = controller.call("get_movement_ap_costs", unit)
+	if controller.has_method("get_movement_costs"):
+		var costs: Dictionary = controller.call("get_movement_costs", unit)
 		for cell in costs:
 			if cell != unit.cell and int(costs[cell]) == 2:
 				var event := InputEventMouseMotion.new()

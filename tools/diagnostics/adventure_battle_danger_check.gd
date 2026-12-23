@@ -9,6 +9,7 @@ func _ready() -> void:
 	_countdowns()
 	_elites()
 	_assignments()
+	_rank_scaling()
 	_damage()
 	_preview()
 	print("HEX_BATTLE_DANGER: %s" % ("PASS" if failures == 0 else "FAIL"))
@@ -63,7 +64,8 @@ func _assignments() -> void:
 				snap.curse_id = "blood"
 				for i in entry.enemies.size():
 					var enemy := EnemyCatalogRouter.create_enemy(chapter, StringName(entry.enemies[i]), 44)
-					var base := enemy.get_max_health_with_danger(20)
+					var rank: Vector2i = Service.RANK_BONUS.get(enemy.enemy_data.enemy_rank, Vector2i.ZERO)
+					var base := enemy.get_max_health_with_danger(20 + rank.x)
 					Service.apply_enemy(enemy, snap, i)
 					Service.apply_enemy(enemy, snap, i)
 					var bonus := int(Service.HEALTH[chapter]) if i == entry.empowered_slot else 0
@@ -80,6 +82,32 @@ func _assignments() -> void:
 		_check(transferred.curse_health_bonus == state.curse_health_bonus and transferred.battle_curse_id == "blood", "form keeps curse")
 		Service.apply_enemy(state, snap, 0, true)
 		_check(state.battle_curse_id == "" and state.curse_damage_bonus == 0 and state.danger_bonus_percent == 20, "reinforcement only scales")
+
+
+func _rank_scaling() -> void:
+	var c := EnemyReworkFixture.create([&"bandit_blade"])
+	var source := c.current_unit
+	for entry in [
+		[1, "bandit_blade", 0, 0], [1, "fish_priest", 35, 15], [1, "fish_champion", 35, 15],
+		[1, "fish_guard", 35, 15], [2, "standard_bearer", 35, 15], [2, "punishment_knight", 35, 15],
+		[1, "phalanx", 50, 20], [2, "spectral_knight", 50, 20], [1, "abyss_scale", 60, 25],
+		[2, "gray_bastion_paladin", 60, 25], [2, "military_god_remains", 60, 25],
+	]:
+		var enemy := EnemyCatalogRouter.create_enemy(entry[0], StringName(entry[1]), 7)
+		var hp := enemy.get_max_health()
+		var snap := {"chapter": entry[0], "bonus_percent": 10, "empowered_slot": -1}
+		Service.apply_enemy(enemy, snap, 0)
+		Service.apply_enemy(enemy, snap, 0)
+		source.enemy_state = enemy
+		_check(enemy.get_max_health() == ceili(hp * (110 + entry[2]) / 100.0), "rank health " + entry[1])
+		_check(Service.scale_damage(20, source) == roundi(20 * (110 + entry[3]) / 100.0), "rank damage " + entry[1])
+		_check(Service.scale_damage(20, source, DamageContext.fixed_metadata()) == 20, "fixed damage " + entry[1])
+		if entry[1] == "punishment_knight":
+			enemy.current_health = ceili(enemy.get_max_health() * 0.5) + 1
+			_check(not PenitentRules.permits(source, &"penitent_blood"), "knight above half")
+			enemy.current_health = floori(enemy.get_max_health() * 0.5)
+			PenitentRules.check_health(source)
+			_check(PenitentRules.permits(source, &"penitent_blood"), "knight half health scales")
 
 
 func _damage() -> void:

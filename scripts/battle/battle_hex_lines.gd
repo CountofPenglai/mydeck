@@ -1,15 +1,16 @@
 extends RefCounted
 class_name BattleHexLines
 
-## 六向直线按轴坐标推进。宽线从前方三格分别起算，每一条只在自身遇到永久墙体或地图边界时停止。
+## 六向直线按轴坐标推进。宽线由中轴向两侧逐对展开，每一条只在自身遇到永久墙体或地图边界时停止。
 static func cells(map: BattleMapData, origin: Vector2i, direction: int, length: int, width: int = 1) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	if direction < 0 or direction >= 6 or length < 1 or width not in [1, 3]:
+	if direction < 0 or direction >= 6 or length < 1 or width not in [1, 3, 5]:
 		return result
 	var start := BattleHexGrid.offset_to_axial(origin)
 	var forward := BattleHexGrid.AXIAL_DIRECTIONS[direction]
-	for lane in ([0, -1, 1] if width == 3 else [0]):
-		var first := start + BattleHexGrid.AXIAL_DIRECTIONS[posmod(direction + lane, 6)]
+	for lane in width:
+		var side := 0 if lane == 0 else (-1 if lane % 2 == 1 else 1)
+		var first := start + BattleHexGrid.AXIAL_DIRECTIONS[posmod(direction + side, 6)] * maxi(1, (lane + 1) / 2)
 		for i in length:
 			var cell := BattleHexGrid.axial_to_offset(first + forward * i)
 			if map.blocks_static_sight(cell):

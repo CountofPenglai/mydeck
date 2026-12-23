@@ -10,7 +10,6 @@ var safe_area := Control.new()
 var name_label := Label.new()
 var range_label := Label.new()
 var category_label := Label.new()
-var level_label := Label.new()
 var _equipment: EquipmentData
 var _border: StyleBoxFlat
 var _art_rect := Rect2()
@@ -19,24 +18,32 @@ var _art_rect := Rect2()
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = FACE_SIZE
-	background.add_theme_stylebox_override("panel", BattleTheme.panel(BattleTheme.PAPER, Color.TRANSPARENT, 0))
+	background.add_theme_stylebox_override("panel", BattleCardFace.FOLIO_PAPER)
 	background.show_behind_parent = true
 	add_child(background)
 	artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	artwork.clip_contents = true
 	add_child(artwork)
 	_border = BattleTheme.panel(Color.TRANSPARENT)
 	frame.add_theme_stylebox_override("panel", _border)
 	add_child(frame)
+	frame.draw.connect(_draw_trim)
 	add_child(safe_area)
 	safe_area.name = "ContentSafeArea"
-	for label in [name_label, range_label, category_label, level_label]:
+	for label in [name_label, range_label, category_label]:
 		label.add_theme_color_override("font_color", BattleTheme.INK)
 		label.add_theme_font_size_override("font_size", 14)
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		safe_area.add_child(label)
-	name_label.add_theme_font_size_override("font_size", 18)
+	name_label.add_theme_font_size_override("font_size", 17)
+	name_label.add_theme_font_override("font", MenuTheme.titles())
+	name_label.add_theme_constant_override("line_spacing", -3)
+	for label in [range_label, category_label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	range_label.add_theme_color_override("font_color", InspectionLeaf.OXIDE)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.max_lines_visible = 2
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -51,9 +58,14 @@ func _init() -> void:
 func bind_equipment(equipment: EquipmentData) -> void:
 	_equipment = equipment
 	name_label.text = equipment.item_name
-	range_label.text = "范围  %s" % ("%s · %d格" % [equipment.get_range_type_label(), equipment.attack_range] if equipment.is_weapon() else "—")
-	category_label.text = "类别  %s" % (equipment.get_equip_category_label() + "武器" if equipment.is_weapon() else equipment.get_equip_slot_label())
-	level_label.text = "等级  %s" % equipment.get_rarity_label()
+	name_label.add_theme_font_size_override("font_size", 14 if name_label.text.length() > 14 else 17)
+	range_label.text = "%s　%d 格" % [equipment.get_range_type_label(), equipment.attack_range] if equipment.is_weapon() else "全职业"
+	if not equipment.is_weapon() and not equipment.allowed_classes.is_empty():
+		var classes := PackedStringArray()
+		for id in equipment.allowed_classes:
+			classes.append(CardEnums.class_label(id))
+		range_label.text = "、".join(classes)
+	category_label.text = equipment.get_equip_category_label() + "武器" if equipment.is_weapon() else equipment.get_equip_slot_label()
 	# Engine branding is not item art. A native category emblem is the fallback.
 	artwork.texture = equipment.icon if equipment.icon != null and equipment.icon.resource_path != "res://icon.svg" else null
 	_layout()
@@ -70,20 +82,34 @@ func _layout() -> void:
 	safe_area.position = Vector2(10, 10)
 	safe_area.size = size - Vector2(20, 20)
 	# Reserve real font metrics first; CJK fallback fonts can exceed a 20 px row.
-	var row_height := 24.0
-	for label in [range_label, category_label, level_label]:
+	var row_height := 21.0
+	for label in [range_label, category_label]:
 		row_height = maxf(row_height, label.get_minimum_size().y)
-	var facts_top := safe_area.size.y - row_height * 3
-	name_label.position = Vector2(0, facts_top - 60)
-	name_label.size = Vector2(safe_area.size.x, 56)
-	_art_rect = Rect2(Vector2(10, 10), Vector2(safe_area.size.x, maxf(0, name_label.position.y - 4)))
+	var facts_top := safe_area.size.y - row_height * 2
+	name_label.position = Vector2(0, facts_top - 49)
+	name_label.size = Vector2(safe_area.size.x, 46)
+	_art_rect = Rect2(Vector2(7, 7), Vector2(size.x - 14, maxf(0, name_label.position.y)))
 	artwork.position = _art_rect.position
 	artwork.size = _art_rect.size
-	for index in range(3):
-		var label: Label = [range_label, category_label, level_label][index]
+	for index in range(2):
+		var label: Label = [range_label, category_label][index]
 		label.position = Vector2(0, facts_top + index * row_height)
 		label.size = Vector2(safe_area.size.x, row_height)
+	frame.queue_redraw()
 	queue_redraw()
+
+
+func _draw_trim() -> void:
+	var edge := Color("855731")
+	frame.draw_rect(Rect2(Vector2(4,4), size-Vector2(8,8)), edge, false)
+	if _equipment != null:
+		RarityRim.draw(frame, _art_rect.grow(2), _equipment.rarity)
+	var rule_y := range_label.position.y + safe_area.position.y - 2
+	frame.draw_line(Vector2(14,rule_y),Vector2(size.x - 14,rule_y),Color("9466349a"))
+	for side: int in [-1, 1]:
+		var x := 13.0 if side == 1 else size.x - 13
+		var p := Vector2(x,rule_y)
+		frame.draw_colored_polygon([p-Vector2(3,0),p-Vector2(0,3),p+Vector2(3,0),p+Vector2(0,3)], edge)
 
 
 func _draw() -> void:

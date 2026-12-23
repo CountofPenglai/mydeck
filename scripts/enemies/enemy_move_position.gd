@@ -6,6 +6,9 @@ static func reserve(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 	var cost := 0
 	var abyss_reserved := false
 	for id in move.action_ids:
+		# 单目标战斗没有可点名的第二人，折返不会占用走位预算。
+		if StringName(id) == CardIds.ENEMY_ABYSS_RETURN and not AbyssScaleRules.can_pair(c, u):
+			break
 		var card := CardRegistry.get_card(StringName(id))
 		var next := c.get_card_ap_cost(u, card)
 		# 预留同一回合的组合费用时深渊只计一次，真正发动每步仍读取当时地形。

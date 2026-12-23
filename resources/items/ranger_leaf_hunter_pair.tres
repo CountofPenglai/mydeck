@@ -1,8 +1,13 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_equipment"]
 [ext_resource type="Script" path="res://scripts/items/effects/ranger_paired_weapon_effect.gd" id="2_effect"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="3_icon"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_1.webp" id="3_icon"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3_icon")
+region = Rect2(386, 252, 380, 254)
+filter_clip = true
 
 [sub_resource type="Resource" id="Effect_leaf"]
 script = ExtResource("2_effect")
@@ -12,7 +17,7 @@ weapon_kind = 4
 script = ExtResource("1_equipment")
 item_name = "树海猎手"
 description = "敌方单位的行动取消装备者的潜行后，若该敌人仍存活且位于本组件范围内，装备者自动使用本组件对其完成 1 次武器打击；来源无效、已死亡、属于友方或超出范围时不反击。"
-icon = ExtResource("3_icon")
+icon = SubResource("Icon")
 max_stack = 1
 base_damage = 4
 attack_range = 3
@@ -27,7 +32,7 @@ rarity = 1
 script = ExtResource("1_equipment")
 item_name = "叶影猎刀 / 树海猎手"
 description = "装备者主动退出潜行并使用本组件打击时，潜行伤害倍率至少为 x2。"
-icon = ExtResource("3_icon")
+icon = SubResource("Icon")
 max_stack = 1
 base_damage = 3
 attack_range = 1

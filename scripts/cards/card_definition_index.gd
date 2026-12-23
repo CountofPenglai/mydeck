@@ -23,6 +23,7 @@ const PATHS := {
 	CardIds.ENEMY_LAKE_HEAL: "res://resources/cards/monster_cards/lake_heal.tres",
 	CardIds.ENEMY_LAKE_SPRING: "res://resources/cards/monster_cards/lake_spring.tres",
 	CardIds.ENEMY_LAKE_WAVE: "res://resources/cards/monster_cards/lake_wave.tres",
+	CardIds.ENEMY_ABYSS_RETURN: "res://resources/cards/monster_cards/abyss_return.tres",
 	CardIds.ENEMY_ABYSS_CHARGE: "res://resources/cards/monster_cards/abyss_charge.tres",
 	CardIds.ENEMY_ABYSS_SINK: "res://resources/cards/monster_cards/abyss_sink.tres",
 	CardIds.ENEMY_ABYSS_HUNT: "res://resources/cards/monster_cards/abyss_hunt.tres",

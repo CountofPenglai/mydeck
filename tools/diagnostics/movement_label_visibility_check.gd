@@ -141,7 +141,7 @@ func check_labels(map: BattleMapView, state: String) -> void:
 		if label.has("anchor") and not label.get("hover", false):
 			var distance := INF
 			for layer in map._move_contour_layers:
-				if int(layer.ap_cost) != int(label.ap_cost):
+				if int(layer.distance) != int(label.distance):
 					continue
 				for segment in layer.segments:
 					for i in range(segment.size() - 1):
@@ -156,11 +156,11 @@ func check_labels(map: BattleMapView, state: String) -> void:
 					visible = true
 		var found := false
 		for label in labels:
-			if label.text == "%d AP" % int(layer.ap_cost) and not label.get("hover", false):
+			if label.text == "%d 点" % int(layer.distance) and not label.get("hover", false):
 				found = true
-		expect(not visible or found, "%s visible %d AP boundary lacks a label" % [state, layer.ap_cost])
+		expect(not visible or found, "%s visible %d point boundary lacks a label" % [state, layer.distance])
 	if map.controller.map_data.is_valid_cell(map._move_hover_cell):
-		var expected := "%d AP" % int(map._move_preview_costs[map._move_hover_cell]) if map._move_preview_costs.has(map._move_hover_cell) else "无法移动"
+		var expected := "消耗 %d" % int(map._move_preview_costs[map._move_hover_cell]) if map._move_preview_costs.has(map._move_hover_cell) else "无法移动"
 		var found := false
 		for label in labels:
 			if label.text == expected:

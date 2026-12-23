@@ -1,7 +1,13 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=6 format=3]
 [ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/items/effects/druid_weapon_effect.gd" id="2"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_2.webp" id="3"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3")
+region = Rect2(1154, 1, 380, 250)
+filter_clip = true
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
 weapon_kind = 8
@@ -9,7 +15,7 @@ weapon_kind = 8
 script = ExtResource("1")
 item_name = "黏菌魔像"
 description = "换形时与黏菌守卫换位。每完成一次攻击行动，所有具有【根系】的友方各恢复2点生命。"
-icon = ExtResource("3")
+icon = SubResource("Icon")
 strike_motion = 1
 base_damage = 6
 attack_range = 1
@@ -25,7 +31,7 @@ activated_effects = [SubResource("Effect")]
 script = ExtResource("1")
 item_name = "双身根杖 / 黏菌魔像"
 description = "开战时在范围2内最近的空格部署1名黏菌守卫。启动【渗流】将弃牌堆顶1张牌置入法力区，可使守卫移动至多2格，每个自身回合限一次。换形时与守卫换位。"
-icon = ExtResource("3")
+icon = SubResource("Icon")
 strike_motion = 1
 base_damage = 2
 attack_range = 4

@@ -2,7 +2,7 @@ extends RefCounted
 class_name BattleEffectEvent
 
 # 规则层只发布已经发生的事实。保留落点快照，死亡／销毁后仍可播放；表现不反向修改规则。
-enum Kind { STRIKE, SHIELD, HIT, BLOCK }
+enum Kind { STRIKE, SHIELD, HIT, BLOCK, DRAW, HEAL }
 
 var kind: Kind
 var target_ref: WeakRef
@@ -10,6 +10,7 @@ var target_position := Vector2.ZERO
 var source_position := Vector2.ZERO
 var radius := 22.0
 var amount := 0
+var shield_status: StringName
 var is_trigger := false
 var action_id := 0
 var motion: int = BattleStrikeFeedback.Motion.IMPACT
@@ -29,11 +30,12 @@ static func publish_damage(controller: BattleController, source, target, actual_
 		publish(controller, Kind.BLOCK, source, target)
 
 
-static func publish(controller: BattleController, event_kind: Kind, source, target, value: int = 0, strike_motion: int = BattleStrikeFeedback.Motion.IMPACT) -> void:
+static func publish(controller: BattleController, event_kind: Kind, source, target, value: int = 0, strike_motion: int = BattleStrikeFeedback.Motion.IMPACT, shield_status: StringName = &"") -> void:
 	if controller == null or target == null:
 		return
 	var event := BattleEffectEvent.new()
 	event.kind = event_kind
+	event.shield_status = shield_status
 	event.target_ref = weakref(target)
 	event.target_id = target.get_instance_id()
 	event.source_id = source.get_instance_id() if source != null else 0

@@ -32,6 +32,7 @@ var _map: BattleMapData
 var _static_signature: Array = []
 var _meshes: Dictionary = {}
 var _stone: ShaderMaterial
+var _paving: ShaderMaterial
 var _water: ShaderMaterial
 var _display_extent := Vector2(1280, 720)
 var _view_signature: Array = []
@@ -47,12 +48,14 @@ static func projected_map_bounds(map: BattleMapData) -> Rect2:
 
 func _ready() -> void:
 	own_world_3d = true
-	transparent_bg = false
+	transparent_bg = true
 	gui_disable_input = true
 	msaa_3d = Viewport.MSAA_2X
 	render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_stone = ShaderMaterial.new()
 	_stone.shader = load(KIT + "materials/painted_stone.gdshader") as Shader
+	_paving = _stone.duplicate() as ShaderMaterial
+	_paving.set_shader_parameter("paving", true)
 	_water = ShaderMaterial.new()
 	_water.shader = load(KIT + "materials/shallow_water.gdshader") as Shader
 	static_root = Node3D.new()
@@ -158,7 +161,7 @@ func _rebuild_terrain(surface: BattleSurfaceState) -> void:
 		child.queue_free()
 	static_revision += 1
 	var batches := {}
-	var reef := _map.theme_id == &"reef"
+	var reef := _map.theme_id in [&"reef", &"abyss_ship"]
 	for cell in _map.get_layout_cells():
 		if _is_void(cell, surface):
 			continue
@@ -206,7 +209,13 @@ func _rebuild_terrain(surface: BattleSurfaceState) -> void:
 		var instance := MultiMeshInstance3D.new()
 		instance.name = model
 		instance.multimesh = multimesh
-		instance.material_override = _water if model == "hex_shallow_water" else _stone
+		match model:
+			"hex_shallow_water":
+				instance.material_override = _water
+			"hex_bastion_ground":
+				instance.material_override = _paving
+			_:
+				instance.material_override = _stone
 		static_root.add_child(instance)
 
 func _is_void(cell: Vector2i, surface: BattleSurfaceState) -> bool:

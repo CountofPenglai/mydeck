@@ -1,0 +1,160 @@
+extends RefCounted
+class_name BattleThreatOverlay
+
+## 徽记与观察连线只消费同一帧的 BattleThreat。小琥珀表示公开的 AP 预算，不推算伤害。
+const Marks = preload("res://scripts/battle/ui/battle_map_marks.gd")
+const STEP_WIDTH := 24
+const BADGE_HEIGHT := 28
+
+
+static func extent(font: Font, threat: BattleThreat, expanded: bool) -> Vector2:
+	var width := _glyph_width(threat)
+	if expanded and not threat.hidden:
+		width = maxf(width, minf(138, font.get_string_size(threat.headline, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x) + 16)
+		return Vector2(width, BADGE_HEIGHT + 18)
+	return Vector2(width, BADGE_HEIGHT)
+
+
+static func _glyph_width(threat: BattleThreat) -> float:
+	var width := 10 + (60 if threat.hidden else maxi(1, threat.steps.size()) * STEP_WIDTH)
+	if threat.fixed_area:
+		width += 22
+	if not threat.locks.is_empty() or threat.lost_lock:
+		width += 22 + 22 * threat.locks.size() + 14 * int(threat.lost_lock)
+	if threat.first != null:
+		width += 47
+	return width
+
+
+static func draw_badge(view: Control, font: Font, rect: Rect2, threat: BattleThreat, focused: bool) -> void:
+	Marks.plaque(view, rect, Marks.PAPER if focused else Marks.GOLD)
+	var center := rect.get_center().round()
+	var p := Vector2(center.x - _glyph_width(threat) * 0.5 + 5, rect.end.y - BADGE_HEIGHT * 0.5).round()
+	if rect.size.y > BADGE_HEIGHT:
+		var title := threat.headline
+		while title.length() > 2 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > rect.size.x - 12:
+			title = title.left(-2) + "…"
+		view.draw_string(font, rect.position + Vector2(5, 16), title, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 10, 12, Marks.PAPER)
+	if threat.hidden:
+		Marks.eye(view, p + Vector2(11, 0), Color("c3bedb"), true)
+		view.draw_string(font, p + Vector2(23, 5), "潜行中", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.PAPER)
+		p.x += 60
+	elif threat.steps.is_empty():
+		Marks.step(view, p + Vector2(12, 0), EnemyIntentCategory.Type.APPROACH if threat.wandering else -1)
+		p.x += STEP_WIDTH
+	else:
+		for row in threat.steps:
+			var ap: int = row.remaining if row.allocated else row.cap
+			if row.fallback:
+				view.draw_dashed_line(p + Vector2(0, -8), p + Vector2(0, 8), Marks.GOLD, 1, 3)
+			Marks.step(view, p + Vector2(12, -2), row.category)
+			for i in ap:
+				var center_x := 12 + (i - (ap - 1) * 0.5) * 4.5
+				view.draw_circle(p + Vector2(center_x, 9), 1.7, Color("ffcd73"), true, -1, true)
+			p.x += STEP_WIDTH
+	if threat.fixed_area:
+		Marks.fixed_area(view, p + Vector2(10, 0))
+		p.x += 22
+	if not threat.locks.is_empty() or threat.lost_lock:
+		Marks.padlock(view, p + Vector2(11, 0))
+		p.x += 22
+		for target in threat.locks:
+			Marks.cameo(view, p + Vector2(10, 0), target, Marks.LOCK)
+			p.x += 22
+		if threat.lost_lock:
+			view.draw_line(p - Vector2(0, 5), p + Vector2(10, 5), Marks.LOCK, 2, true)
+			view.draw_line(p + Vector2(0, 5), p + Vector2(10, -5), Marks.LOCK, 2, true)
+			p.x += 14
+	if threat.first != null:
+		view.draw_line(p + Vector2(1, -8), p + Vector2(1, 8), Color(Marks.GOLD, 0.55))
+		Marks.eye(view, p + Vector2(14, 0))
+		Marks.cameo(view, p + Vector2(35, 0), threat.first, Marks.THREAT)
+
+
+static func draw_legend(view: Control, font: Font, rect: Rect2) -> void:
+	Marks.plaque(view, rect)
+	var p := rect.position + Vector2(17, 14)
+	Marks.eye(view, p)
+	view.draw_string(font, p + Vector2(13, 5), "第一仇恨", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.THREAT)
+	p.x += 81
+	Marks.padlock(view, p)
+	view.draw_string(font, p + Vector2(11, 5), "点名", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.PAPER)
+	p.x += 56
+	view.draw_dashed_line(p - Vector2(10, 0), p + Vector2(10, 0), Marks.TRACKING, 2, 4)
+	view.draw_string(font, p + Vector2(15, 5), "跟随目标", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.TRACKING)
+	p.x += 82
+	Marks.fixed_area(view, p)
+	view.draw_string(font, p + Vector2(12, 5), "锁区", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.LOCK)
+	p.x += 54
+	view.draw_circle(p + Vector2(0, 1), 2.5, Color("ffcd73"))
+	view.draw_string(font, p + Vector2(8, 5), "AP", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.PAPER)
+
+
+static func draw_links(view: BattleMapView, threat: BattleThreat, focus: Variant, expanded: bool) -> void:
+	var outgoing: bool = expanded or focus == threat.source
+	if threat.first != null and (outgoing or focus == threat.first):
+		_path(view, threat.source, threat.first, false)
+	for target in threat.locks:
+		if outgoing or focus == target:
+			_path(view, threat.source, target, true)
+
+
+static func _path(view: BattleMapView, source: BattleUnitState, target: Variant, locked: bool) -> void:
+	var start := view.map_to_screen(source.position)
+	var end: Vector2
+	var margin: float
+	var color := Marks.LOCK if locked else Marks.THREAT
+	if target is BattleObjectState:
+		var bounds := view.terrain_renderer.object_screen_bounds(target)
+		end = bounds.get_center()
+		margin = maxf(bounds.size.length() * 0.33, 10.0)
+		Marks.crosshair(view, end, margin, color)
+	else:
+		end = view.map_to_screen(target.position)
+		margin = view._display_token_radius(target) * view.view_zoom + 5
+	var span := start.distance_to(end)
+	if span < 1:
+		return
+	# 仇恨和点名即使同向也走不同的弧线。贴身时只绕过两者之间的窄缝。
+	var h := start.direction_to(end).orthogonal() * (-1 if locked else 1)
+	var radius := view._display_token_radius(source) * view.view_zoom + 3
+	var bend := clampf(span * 0.18, 12, 66)
+	if span < (radius + margin + 12):
+		bend = maxf(radius, margin) * 1.4
+	var mid := start.lerp(end, 0.5) + h * bend
+	start += start.direction_to(mid) * radius
+	end += end.direction_to(mid) * margin
+	var points := PackedVector2Array([start])
+	var steps := maxi(5, ceili((start.distance_to(mid) + mid.distance_to(end)) / 7))
+	for i in range(1, steps + 1):
+		var t := float(i) / steps
+		points.append(start.bezier_interpolate(start.lerp(mid, 0.67), end.lerp(mid, 0.67), end, t))
+	view.draw_polyline(points, Color(Marks.INK, 0.75), 4.0, true)
+	if locked:
+		view.draw_polyline(points, color, 2.0, true)
+	else:
+		for i in range(1, steps + 1, 2):
+			view.draw_line(points[i - 1], points[i], color, 2.1, true)
+	var d := points[-2].direction_to(end)
+	var length := clampf(start.distance_to(end) * 0.55, 5, 10)
+	var wing := d.orthogonal() * length * 0.5
+	var head := PackedVector2Array([end, end - d * length + wing, end - d * length * 0.8, end - d * length - wing])
+	view.draw_polyline(head + PackedVector2Array([end]), Marks.INK, 2, true)
+	view.draw_colored_polygon(head, color)
+
+
+static func draw_locks(view: BattleMapView, threats: Array[BattleThreat]) -> void:
+	var marked := {}
+	for threat in threats:
+		for target in threat.locks:
+			if marked.has(target):
+				continue
+			marked[target] = true
+			var center := view.map_to_screen(target.position)
+			var radius := view._display_token_radius(target) * view.view_zoom + 5
+			view.draw_arc(center, radius, 0, TAU, 48, Color("631f19"), 4, true)
+			view.draw_arc(center, radius, 0, TAU, 48, Marks.LOCK, 2, true)
+			var p := (center + Vector2(0.71, -0.71) * radius).round()
+			view.draw_circle(p, 9.0, Marks.INK, true, -1.0, true)
+			view.draw_arc(p, 9.0, 0, TAU, 28, Marks.LOCK, 1.3, true)
+			Marks.padlock(view, p)

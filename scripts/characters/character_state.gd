@@ -8,6 +8,7 @@ class_name CharacterState
 @export_group("Adventure Identity")
 @export var adventure_character_id: String = ""
 @export var next_instance_serial: int = 1
+@export var travel_name := ""
 @export var adventure_source_path: String = ""
 @export var equipment_instance_ids: Dictionary = {}
 @export var equipment_adventure_modifiers: Dictionary = {}
@@ -175,7 +176,7 @@ func get_character_name() -> String:
 	if character_data == null:
 		return "未绑定角色"
 
-	return character_data.character_name
+	return character_data.character_name if travel_name.is_empty() else travel_name
 
 
 func get_class_label() -> String:

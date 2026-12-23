@@ -36,7 +36,25 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			BattleHexCharge.execute(c, u, line, card.card_name, func(cells, _reef):
 				var area := BattleHexLines.cells(c.map_data, step.warning_origin, step.warning_direction, cells.size(), 3 if wide else 1)
 				area = area.filter(func(cell): return step.warning_cells.has(cell))
-				_damage(context, area, 6 if wide else 8, cells if wide else []))
+				_damage(context, area, 8 if wide else 10, cells if wide else [])
+				if wide:
+					for cell in cells:
+						var blocker := c.get_unit_at_cell(cell)
+						if blocker != null and blocker != u:
+							c.enqueue_effect(Callable(BattleShoulderAside, "push_sideways"), [c, u, blocker, cell, step.warning_direction, 2], 0, "奔踏撞开", context)
+				# 落脚、撞开和派生伤害全部结算后，再从当前相邻敌人中选一次追斩目标。
+				c.enqueue_effect(_slash, [context], 0, "奔踏追斩", context))
+
+
+func _slash(context: Dictionary) -> void:
+	var c := context.controller as BattleController
+	var u := context.user as BattleUnitState
+	if not u.is_alive() or not u.is_deployed:
+		return
+	var adjacent := BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(u.cell, 1))
+	var target := EnemyTargetSelectionService.select(c, u, adjacent) as BattleUnitState
+	if target != null:
+		c.perform_strike(u, target, context.card, "奔踏追斩")
 
 
 func _damage(context: Dictionary, area: Array, base: int, center: Array = [], excluded: BattleUnitState = null) -> void:
@@ -50,5 +68,5 @@ func _damage(context: Dictionary, area: Array, base: int, center: Array = [], ex
 		if card.card_id == CardIds.ENEMY_PENITENT_RIDE and t.faction == u.faction:
 			continue
 		var bonus := u.get_damage_bonus({"controller": c, "target": t, "card": card, "resolved_damage_type": CardEnums.DamageType.STRENGTH})
-		c.apply_damage(u, t, (10 if center.has(t.cell) else base) + bonus, card.card_name, {"source_card": card, "attack": true})
+		c.apply_damage(u, t, (13 if center.has(t.cell) else base) + bonus, card.card_name, {"source_card": card, "attack": true})
 	c.resolution_runner.end_attack_scope()

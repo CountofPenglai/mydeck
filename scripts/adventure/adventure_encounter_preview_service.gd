@@ -9,7 +9,7 @@ static func describe(run: PartyRunState, room: AdventureRoomState) -> Dictionary
 	var predicted_danger := int(payload.get("danger_snapshot", {}).get("danger", run.floor_state.danger)) if locked else run.floor_state.danger + (0 if room.visited else 1)
 	if not locked and ChapterOneEliteSelection.is_pending(run, room):
 		var curse_hint := " · 诅咒强化" if AdventureDangerService.due(run.floor_state) else " · 50%概率受咒"
-		return {"text": "精英战斗：具体遭遇入场确定。预计危险 %d，敌人数值增幅 %d%%%s" % [predicted_danger, AdventureDangerService.bonus_percent(predicted_danger), curse_hint],
+		return {"text": "精英战斗：具体遭遇入场确定。预计危险 %d，危险增幅 %d%%%s" % [predicted_danger, AdventureDangerService.bonus_percent(predicted_danger), curse_hint],
 			"enemies": [], "danger_snapshot": {}, "current_danger": run.floor_state.danger, "predicted_danger": predicted_danger,
 			"damage_bonus_percent": AdventureDangerService.bonus_percent(predicted_danger), "locked": false, "encounter_pending": true}
 	if not locked:
@@ -32,8 +32,9 @@ static func describe(run: PartyRunState, room: AdventureRoomState) -> Dictionary
 		AdventureBattleDangerService.apply_enemy(enemy, snapshot, index)
 		enemies.append({
 			"name": enemy.get_enemy_name(),
-			"max_health": enemy.get_max_health_with_danger(int(snapshot.get("bonus_percent", 0))),
-			"damage_bonus_percent": int(snapshot.get("bonus_percent", 0)),
+			"max_health": enemy.get_max_health(),
+			"rank": enemy.get_rank_label(),
+			"damage_bonus_percent": enemy.danger_damage_bonus_percent,
 			"empowered": index == empowered,
 			"curse_damage_bonus": enemy.curse_damage_bonus,
 		})

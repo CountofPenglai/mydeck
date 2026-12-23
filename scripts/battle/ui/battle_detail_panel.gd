@@ -10,6 +10,8 @@ var _showing_locked := false
 const CARD_CONTENT := preload("res://scripts/battle/ui/card_inspection_content.gd")
 var card_content := CARD_CONTENT.new()
 var enemy_content := preload("res://scripts/battle/ui/enemy_inspection_content.gd").new()
+var _equipment_page := EquipmentInspection.new()
+var _leaf := InspectionLeaf.new()
 var _enemy_identity: BattleUnitState
 var _clear_serial := 0
 var _pointer_inside := false
@@ -27,7 +29,37 @@ func _ready() -> void:
 	custom_minimum_size.x = BattleTheme.DETAIL_WIDTH
 	size.x = BattleTheme.DETAIL_WIDTH
 	theme = BattleTheme.create()
-	add_theme_stylebox_override("panel", BattleTheme.inspection_background())
+	title_label.add_theme_font_override("font", MenuTheme.titles())
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	add_child(_leaf)
+	move_child(_leaf, 0)
+	add_child(_equipment_page)
+	_equipment_page.hide()
+	_equipment_page.close.show()
+	_equipment_page.close.pressed.connect(dismiss)
+	InspectionLeaf.small_button(close_button)
+	title_label.add_theme_color_override("font_color", InspectionLeaf.TITLE)
+	subtitle_label.add_theme_color_override("font_color", Color("add0bc"))
+	subtitle_label.add_theme_font_size_override("font_size", 15)
+	art_rect.custom_minimum_size = Vector2(82, 82)
+	art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art_rect.draw.connect(func() -> void:
+		art_rect.draw_rect(Rect2(Vector2.ZERO,art_rect.size).grow(1), InspectionLeaf.GOLD, false, 2)
+	)
+	var header := $Margin/Stack/Header as HBoxContainer
+	header.custom_minimum_size.y = 82
+	header.add_theme_constant_override("separation", 12)
+	$Margin/Stack/Header/TitleStack.alignment = BoxContainer.ALIGNMENT_CENTER
+	$Margin.add_theme_constant_override("margin_left", 24)
+	$Margin.add_theme_constant_override("margin_right", 22)
+	$Margin/Stack/Divider.hide()
+	$Margin/Stack.add_theme_constant_override("separation", 26)
+	InspectionLeaf.scrollbar($Margin/Stack/Scroll)
+	header.resized.connect(func() -> void: _leaf.divide(header.size.y + 27))
+	_leaf.divide(109)
+	body_label.add_theme_color_override("default_color", InspectionLeaf.INK)
+	body_label.add_theme_constant_override("line_separation", 6)
+	close_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	close_button.pressed.connect(dismiss)
 	add_child(card_content)
 	$Margin/Stack/Scroll.add_child(enemy_content)
@@ -63,15 +95,22 @@ func preview_movement(unit: BattleUnitState, controller: BattleController) -> vo
 		and unit.faction == BattleUnitState.Faction.PLAYER and controller.phase == BattleController.Phase.BATTLE \
 		and controller.turn_flow_state == BattleController.TurnFlowState.ACTIVE and not controller.is_resolving_actions()
 	var reason := MovementActionCard.unavailable_reason(unit, controller, interactive)
-	var body := "点击移动卡进入选点，不立即移动或支付 AP。地图边界显示各档 AP 可达区域；悬停落点查看实际路线与费用，点击合法落点后结算。\n\n路线费用遵循地形、障碍与占格、进入后停止、飞行，以及当前敏捷、装备和状态修正。"
+	var facts := "选择落点"
+	var body := "可分段移动，按实际走过的地形消耗距离。普通地面每格消耗 1，毒沼和没有地表覆盖的浅水、深渊每格消耗 2。"
 	if unit != null and controller != null:
-		body += "\n\n当前 AP：%d\n每 AP 基础可移动距离：%d 格（实际落点以路径费用为准）" % [unit.current_ap,unit.get_move_distance_per_ap(controller.config)]
-		body += "\n每回合首次普通移动抵扣 1 点移动距离（%s）。" % ("可用" if unit.first_step_available else "已用")
+		var speed := unit.get_move_distance(controller.config)
+		facts = "剩余移动 %d　·　每回合 %d" % [unit.remaining_movement(controller.config), speed]
+		if unit.dash_distance > 0:
+			body += "\n本回合已疾跑，额外获得 %d 点移动距离。" % unit.dash_distance
+		else:
+			body += "\n每回合可花费 %d AP 疾跑一次，增加 %d 点移动距离。" % [unit.dash_cost(controller.config), speed]
 		var bonus := unit.get_next_move_distance_bonus({"controller":controller,"config":controller.config})
-		if bonus > 0: body += "\n下次移动距离加值：%d" % bonus
-	body += "\n\n" + ("当前可移动。若修正允许免费移动，0 AP 也可选择对应落点。" if reason.is_empty() else "不可用：" + reason)
-	body += "\n\n右键 / F1：固定查看。Esc：按当前操作顺序关闭详情或取消选点。查看不消耗移动增益或 AP。"
-	_show_preview({"kind":"movement", "identity":unit,"title":"移动", "subtitle":"基础操作 · 选择落点后支付实际 AP", "art":MovementActionCard.ART, "body":body,"available":reason.is_empty()})
+		if bonus > 0:
+			body += "\n下次移动距离 +%d 格。" % bonus
+	if not reason.is_empty():
+		body += "\n" + reason
+	_show_preview({"kind":"movement", "identity":unit,"title":"移动", "subtitle":"基础行动", "art":MovementActionCard.ART,
+		"facts": facts, "body":body,"available":reason.is_empty()})
 
 
 func refresh_movement_inspection(unit: BattleUnitState, controller: BattleController) -> void:
@@ -93,12 +132,14 @@ func preview_equipment(equipment: EquipmentData, unit: BattleUnitState = null) -
 		clear_preview()
 		return
 	var body := RulesTextFormatter.format_equipment(equipment)
+	var runtime := ""
 	if unit != null:
-		var runtime := unit.get_equipment_runtime_summary({"unit": unit})
+		runtime = unit.get_equipment_runtime_summary({"unit": unit})
 		if not runtime.is_empty():
 			body += "\n\n战斗状态：" + runtime
 	_show_preview({
 		"kind": "equipment",
+		"runtime": runtime,
 		"identity": equipment,
 		"title": equipment.item_name,
 		"subtitle": "%s · %s" % [equipment.get_rarity_label(), equipment.get_range_type_label()],
@@ -341,16 +382,18 @@ func _render(model: Dictionary) -> void:
 	else:
 		_enemy_identity = null
 	card_content.visible = is_card
-	$Margin.visible = not is_card
-	# Card content owns its translucent background; an opaque parent would mask it.
-	if is_card:
-		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	else:
-		add_theme_stylebox_override("panel", BattleTheme.inspection_background())
+	var gear: bool = model.get("kind") == "equipment"
+	_equipment_page.visible = gear
+	if gear:
+		_equipment_page.configure(model.identity, {}, model.runtime)
+	$Margin.visible = not is_card and not gear
+	_leaf.visible = $Margin.visible
 	title_label.text = str(model.get("title", "详情"))
 	subtitle_label.text = str(model.get("subtitle", ""))
 	art_rect.texture = model.get("art") as Texture2D
 	art_rect.visible = art_rect.texture != null
+	if not is_enemy and not is_card and not gear:
+		$Margin/Stack/Scroll.scroll_vertical = 0
 	var rules := str(model.get("resolution_rules", "")).strip_edges()
 	var rules_expanded := bool(model.get("rules_expanded", false))
 	resolution_rules_button.visible = not rules.is_empty()

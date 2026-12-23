@@ -9,7 +9,7 @@
 - 战斗场景：`res://scenes/battle_scene.tscn`
 - 战斗地图主题与设计指南：[battle_map_design_guide.md](docs/design/battle_map_design_guide.md)，供后续关卡开发与场景美术制作参考。
 - 全局冒险服务：`res://scripts/adventure/adventure_session.gd`
-- 开发约定见 [AGENTS.md](AGENTS.md)，玩法更新见[更新日志](docs/card_lists/CHANGELOG.md)。
+- 开发约定见 [AGENTS.md](AGENTS.md)。
 
 ## 运行项目
 
@@ -60,9 +60,14 @@ mkdir -p "$out"
 
 检查导出日志中是否有脚本错误。两章的战场检查应显示 `failures=0`，主菜单检查应显示 `MAIN_MENU_SMOKE: PASS`。这两项读取导出的资源包，Windows 可执行文件仍需在 Windows 上验证。
 
-## 当前卡牌内容
+## 卡牌与敌人设计
 
-德鲁伊现有 17 张顶层 `CardData`（基础 3、稀有 8、史诗 6），全项目顶层玩家牌为 78 张。本轮新增的四张史诗已进入显式奖励池与图鉴，不修改初始卡组；卡面与详细裁定见[德鲁伊牌表](docs/card_lists/druid.md)和[机制记录](docs/card_lists/druid_rework_mechanics.md)。平衡实测仍待后续。
+| 主题 | 当前内容 | 已生效改动 | 后续工作 |
+| --- | --- | --- | --- |
+| 卡牌 | [图鉴、牌组与裁定](docs/card_lists/README.md) | [卡牌日志](docs/card_lists/CHANGELOG.md) | [卡牌计划](docs/card_lists/PLAN.md) |
+| 敌人 | [两章编队、招式与预警](docs/enemies/README.md) | [敌人日志](docs/enemies/CHANGELOG.md) | [敌人计划](docs/enemies/PLAN.md) |
+
+职业运营另见[五层天赋](docs/design/talents.md)、[共享背包与营地回收](docs/design/shared_inventory_and_warrior_salvage.md)、[药剂调制](docs/design/consumables_and_ranger_brewing.md)与[祭坛净化](docs/design/altars_and_druid_purification.md)。
 
 ## 目录
 

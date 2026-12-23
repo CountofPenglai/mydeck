@@ -8,7 +8,7 @@
 
 **Tech Stack:** Godot 4、GDScript、`.tres`资源及现有`tools/diagnostics/*.tscn`行为诊断。
 
-**Spec:** [战士架势、终势与卡牌／武器重做](../../card_lists/warrior_stance_rework.md)，包含2026-11-14确认的结算结构与7组实施裁定；本计划不重新决定玩法。
+**Spec:** [战士架势、终势与卡牌／武器重做](https://github.com/CountofPenglai/mydeck/blob/c551e2dbac46afbc44e1c3d89007a67b5ccd5c2a/docs/card_lists/warrior_stance_rework.md)，包含2026-11-14确认的结算结构与7组实施裁定；本计划不重新决定玩法。
 
 **Status:** 11项任务已顺序实施，三名Terra智能体完成审查，发现的问题已修复并复核；33项相关诊断通过。未运行全量测试；2026-11-17用户授权沿用相关模块测试直接提交推送。实际验证记录见文末。
 

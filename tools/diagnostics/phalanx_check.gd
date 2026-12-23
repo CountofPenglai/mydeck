@@ -6,6 +6,7 @@ var behavior := TacticalEnemyBehavior.new()
 
 func _ready() -> void:
 	_tracking()
+	_impact()
 	_fixed()
 	_mobility()
 	_stealth()
@@ -67,11 +68,26 @@ func _tracking() -> void:
 	a.enter_stealth()
 	_check(c.rng.state == before and plan.declarations[0].target_ids == PackedInt64Array([a.unit_id]), "preview preserves lock and RNG")
 	_check(_next(c) and not _next(c) and u.current_ap == 0, "hammer paid")
-	_check(a.get_current_health() == 100 and b.get_current_health() == 87, "diagonal dodge and collateral")
+	_check(a.get_current_health() == 100 and b.get_current_health() == 84, "diagonal dodge and collateral")
 	_check(a.is_stealthed(), "aim without contact cannot reveal")
 	_check(EnemyIntentPresentation.area_warnings(c).is_empty(), "warning cleared")
 	for child in EnemyMovePlanner.candidates(c, u).children:
 		_check(child.node_id != &"phalanx_hammer", "one turn interval")
+
+
+func _impact() -> void:
+	var c := _fixture()
+	var a := c.player_units[0]
+	var b := c.player_units[1]
+	a.set_hex_cell(Vector2i(7, 4), c.map_data)
+	b.set_hex_cell(Vector2i(8, 3), c.map_data)
+	var step := _declare(c, &"phalanx_hammer").declarations[0]
+	var area := EnemyMoveWarning.cells(c, c.current_unit, step)
+	_check(area.cells.has(b.cell), "shockwave shown beyond hammer line")
+	_check(_next(c) and a.get_current_health() == 84 and b.get_current_health() == 89, "line wins overlap, shockwave only once")
+	c.map_data.layout_rows = PackedStringArray(["............", "............", "............", "............", "......#.....", "............", "............", "............", "............"])
+	var zones := PhalanxAttackEffect.aimed(c.map_data, Vector2i(3, 4), Vector2i(7, 4), CardIds.ENEMY_PHALANX_HAMMER)
+	_check(zones.line.back() == Vector2i(5, 4) and zones.area.has(Vector2i(5, 3)) and not zones.area.has(Vector2i(7, 4)), "last floor before wall is impact")
 
 
 func _fixed() -> void:
@@ -80,23 +96,28 @@ func _fixed() -> void:
 	_declare(c, &"phalanx_echo")
 	var warnings := EnemyIntentPresentation.area_warnings(c)
 	_check(not warnings.is_empty() and not warnings[0].tracking, "red rings")
+	u.set_hex_cell(Vector2i(2, 4), c.map_data)
 	c.player_units[0].set_hex_cell(Vector2i(4, 4), c.map_data)
 	c.player_units[1].set_hex_cell(Vector2i(8, 4), c.map_data)
 	var latest := EnemyIntentPresentation.area_warnings(c)
 	_check(not latest.is_empty() and latest[0].cells == warnings[0].cells, "fixed warning")
-	_check(_next(c) and not _next(c) and u.current_ap == 1, "empty rings still launch and stand")
-	_check(c.player_units[0].get_current_health() == 100 and c.player_units[1].get_current_health() == 100, "safe inside or outside")
+	_check(_next(c) and not _next(c) and u.current_ap == 1, "fixed echo launches and stands")
+	_check(c.player_units[0].get_current_health() == 91 and c.player_units[0].has_status("stun") and c.player_units[1].get_current_health() == 100, "inner stun at original center, outside safe")
 	c = _fixture()
+	c.player_units[1].set_hex_cell(Vector2i(7, 4), c.map_data)
 	_declare(c, &"phalanx_echo")
-	_check(_next(c) and c.player_units[0].get_current_health() == 92 and c.player_units[1].get_current_health() == 92, "rings damage")
+	_check(_next(c) and c.player_units[0].get_current_health() == 85 and c.player_units[1].get_current_health() == 85 and not c.player_units[0].has_status("stun"), "outer damage at two and four")
 
 
 func _mobility() -> void:
 	var c := _fixture()
 	var u := c.enemy_units[0]
+	c.player_units[1].set_hex_cell(Vector2i(7, 4), c.map_data)
+	c.player_units[0].set_hex_cell(Vector2i(6, 4), c.map_data)
 	_declare(c, &"phalanx_press")
-	_check(_next(c) and u.voluntary_steps == 1 and _next(c), "advance then press")
-	_check(c.player_units[0].get_current_health() == 91, "press damage")
+	_check(EnemyIntentPresentation.area_warnings(c)[0].cells.has(c.player_units[0].cell), "press predicts from landing")
+	_check(_next(c) and u.voluntary_steps == 2 and u.current_ap == 2, "two-step press inside one paid action")
+	_check(c.player_units[0].get_current_health() == 88 and c.player_units[0].has_status("stun"), "press damage and stun")
 	c = _fixture()
 	u = c.enemy_units[0]
 	c.player_units[0].set_hex_cell(Vector2i(9, 4), c.map_data)

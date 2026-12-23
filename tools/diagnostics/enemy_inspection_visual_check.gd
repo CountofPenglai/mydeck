@@ -4,15 +4,18 @@ extends Node
 func _ready() -> void:
 	var s := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
 	s.scene_prototype = null
-	s.enemies = [ChapterTwoEnemyCatalog.create_enemy(&"corrupt_heart_veil", 911)]
+	s.enemies = [ChapterOneEnemyCatalog.create_enemy(&"abyss_scale", 911)]
 	var c := BattleController.new()
 	c.setup(s)
 	var u: BattleUnitState = c.enemy_units[0]
 	u.current_ap = 3
-	var p := u.enemy_state.intent_plan
-	p.configure_scheme(PackedInt32Array([2, 1]), PackedInt32Array([3, 1]), 4, 1, &"heavy_guard")
-	p.reduce_public_intent_budget(0, false, 1, 4)
-	p.prepare_execution(4)
+	var moves := u.enemy_state.enemy_data.moves
+	var move := moves[0]
+	for candidate in moves:
+		if candidate.action_ids.size() > move.action_ids.size():
+			move = candidate
+	var p := EnemyMovePlanner.commit(c, u, move, 1)
+	u.enemy_state.intent_plan = p
 	p.declarations[0].status = &"executing"
 	var background := ColorRect.new()
 	background.color = BattleTheme.SLATE
@@ -31,12 +34,21 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		var grid := panel.enemy_content.get_child(1) as GridContainer
+		var vitals := panel.enemy_content.get_node("Vitals")
+		var toggle := panel.enemy_content.get_node("ToggleTraits") as Button
+		if vitals.get_child_count() != 3 or panel.enemy_content.has_node("AttributeTable"):
+			push_error("ENEMY_INSPECTION_VISUAL_DIAG: long stats precede the action")
+			get_tree().quit(1)
+			return
+		get_viewport().get_texture().get_image().save_png(DiagnosticArtifacts.path("screenshots/enemy_inspection/%dx%d.png" % [extent.x, extent.y]))
+		toggle.pressed.emit()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var grid := panel.enemy_content.get_node("AttributeTable") as GridContainer
 		if grid.get_child(1).size.x < 100 or grid.get_child(1).size.y > 50:
 			push_error("ENEMY_INSPECTION_VISUAL_DIAG: stat value column collapsed")
 			get_tree().quit(1)
 			return
-		get_viewport().get_texture().get_image().save_png(DiagnosticArtifacts.path("screenshots/enemy_inspection/%dx%d.png" % [extent.x, extent.y]))
 		var scroll := panel.get_node("Margin/Stack/Scroll") as ScrollContainer
 		scroll.scroll_vertical = 180
 		var before := scroll.scroll_vertical
@@ -48,10 +60,6 @@ func _ready() -> void:
 			push_error("ENEMY_INSPECTION_VISUAL_DIAG: refresh moved reading position")
 			get_tree().quit(1)
 			return
-		var toggle := panel.enemy_content.get_child(panel.enemy_content.get_child_count() - 1) as Button
-		toggle.pressed.emit()
-		await get_tree().process_frame
-		await get_tree().process_frame
 		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw

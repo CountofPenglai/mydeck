@@ -103,7 +103,7 @@ func _capture(filename: String, window_size: Vector2i, scene: Control) -> void:
 	var error := image.save_png(OUTPUT.path_join(filename))
 	_check(error == OK, "screenshot saved: " + filename)
 	_check(scene.map_view.size.x > 0 and scene.map_view.size.y > 0, "map retains usable region")
-	_check(scene.detail_body.get_global_rect().end.x <= float(window_size.x), "detail pane fits window")
+	_check(scene.detail_body.get_global_rect().end.x <= float(window_size.x), "detail pane fits " + filename)
 	_check(scene.enemy_health_spin_box.get_global_rect().end.y <= float(window_size.y), "footer remains fully visible " + filename)
 
 func _check(ok: bool, label: String) -> void:

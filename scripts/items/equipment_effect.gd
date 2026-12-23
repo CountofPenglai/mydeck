@@ -49,7 +49,7 @@ func modify_attack_range(_owner: BattleUnitState, _root: EquipmentData, _compone
 	return current_range
 
 
-func modify_move_distance_per_ap(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, current_distance: int, _context: Dictionary = {}) -> int:
+func modify_move_distance(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, current_distance: int, _context: Dictionary = {}) -> int:
 	return current_distance
 
 

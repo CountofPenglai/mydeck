@@ -8,7 +8,7 @@
 
 **Tech Stack:** Godot 4.7.2、GDScript、CardData `.tres`、现有 `.tscn` 非视觉诊断、Godot 场景 UI。
 
-**Spec:** [德鲁伊更新文档](../../card_lists/druid_rework_mechanics.md)，重点为第二节逐牌目标调整、第七节 11～17、第八节元素、第九节双生法术。2026-09-22 用户补充确认元素牌正位共鸣 1，并要求稀有牌优先采用 2～3 字短名。
+**Spec:** [德鲁伊更新文档](https://github.com/CountofPenglai/mydeck/blob/c551e2dbac46afbc44e1c3d89007a67b5ccd5c2a/docs/card_lists/druid_rework_mechanics.md)，重点为第二节逐牌目标调整、第七节 11～17、第八节元素、第九节双生法术。2026-09-22 用户补充确认元素牌正位共鸣 1，并要求稀有牌优先采用 2～3 字短名。
 
 ## Global Constraints
 

@@ -51,7 +51,7 @@ func _ready() -> void:
 	result.battle_id = payload.battle_id
 	store.reject = true
 	_check(not session.resolve_pending_battle_result(result), "result save rejected")
-	_check(run.random_streams.to_dict() == locked and run.pending_transaction.payload == payload, "failed result rolls back")
+	_check(run.floor_state.battle_victories == 0 and run.random_streams.to_dict() == locked and run.pending_transaction.payload == payload, "failed result rolls back victory and streams")
 	store.reject = false
 	_check(session.resolve_pending_battle_result(result), "result committed")
 	_check(BattleRandomContext.capture(run.random_streams.get_stream(&"battle")) == working.to_snapshot(), "final cursor published")
@@ -59,6 +59,7 @@ func _ready() -> void:
 	_check(session.resolve_pending_battle_result(result) and run.random_streams.to_dict() == after, "duplicate result idempotent")
 	var resumed := store._deserialize_run(JSON.parse_string(JSON.stringify(store._serialize_run(run))))
 	_check(resumed != null and resumed.random_streams.to_dict() == after, "save/load keeps all six cursors")
+	_check(resumed.floor_state.battle_victories == 1 and run.floor_state.battle_victories == 1, "duplicate result and reload still count just one victory")
 	var next: AdventureRoomState = rooms[1] if rooms.size() > 1 else room
 	_check(session._prepare_battle_transaction(next, AdventureEnums.EncounterTier.WEAK), "second battle prepared")
 	_check(run.pending_transaction.payload.battle_id != payload.battle_id, "battle IDs distinct")

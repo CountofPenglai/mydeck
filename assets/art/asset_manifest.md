@@ -1,5 +1,18 @@
 # Art Asset Manifest
 
+## Twilight Belt interface · 2026-12-17
+
+| Surface | Game assets | Use |
+| --- | --- | --- |
+| Title and chapter scenery | [Departure](ui/folio/threshold.webp), [Crescent shore](ui/folio/crescent.webp), [Bastion](ui/folio/bastion.webp) | Three 16∶9 murals. The chapter crop above the party is reused for the journey panels and the battle backdrop. [Masters and briefs](../../../art_source_archive/2026-12-17/folio/) live outside the project. |
+| Party register and tokens | [Alan](portraits/warrior_alan_portrait.png), [Lina](ui/folio/lina.webp), [Mira](ui/folio/mira.webp) | Lina and Mira use 520×780 derivatives of the [workshop portrait](../../../art_source_archive/2026-12-15/hero-color-study/lina-verdigris.png) and [earth portrait](../../../art_source_archive/2026-12-15/mira-earth-study/mira-earth-10.png). Mira's [Moonlight portrait](portraits/druid_mira_moonlight.png) and character resource binding are preserved. |
+| Starting cards | [猎影穿行](cards/tactical/ranger_shadow_passage.webp), [野性觉醒](cards/tactical/druid_verdant_strike.webp) | Two 512×512 WebPs, selected indigo and wind compositions. The same artwork is used for both orientations of 野性觉醒. |
+| Equipment | [Arms](ui/folio/relics_1.webp) and [relics](ui/folio/relics_2.webp) | Two 1536×1024 WebP atlases. 31 items use 32 regions, including a separate reverse image for the star bow. Rewards, stores, the shared pack and inspection pages all use the item texture. [Source sheets](../../../art_source_archive/2026-12-17/inspection/) are archived separately. |
+| Potion cards | [掠空袭击](cards/sketches/sky_strike.webp) and [烈焰吐息](cards/sketches/flame_breath.webp) | Two 256×192 WebP sketches, about 19 KiB together. [Original sheet](../../../art_source_archive/2026-12-17/inspection/potion-cards.png). |
+| Adventure map | [Map illustration and symbols](adventure/hex_tiles/README.md) | Reusable SVG layers and room icons. |
+
+The [title theme and seven short cues](../audio/folio/) are mono WAVs. The four combat cues mark successful draws, armor gain, damage and healing. [Battle sound source](../../../art_source_archive/2026-12-17/inspection/battle_audio.py) and [interface close-ups](../../../mydeck-artifacts/screenshots/2026-12-17-inspection/index.html) are archived outside the game. [Composition source](../../../art_source_archive/2026-12-17/folio/compose.py) and [in-game gallery](../../../mydeck-artifacts/screenshots/2026-12-17-folio/index.html) are local review material.
+
 ## Alan · 2026-12-16
 
 The [fortress portrait](portraits/warrior_alan_portrait.png) with a low steel gorget and the [long-sword figure](battle_units/warrior_alan_battle.png) replace the earlier pair below. The portrait is 512×768 and the transparent figure is 512×512. [Character data](../../resources/characters/sample_warrior_data.tres) and both import UIDs are unchanged. Godot verified the bindings, portrait tokens, turn order, bottom HUD and detail view at 1280×720 and 1920×1080. Full figures remain a separate composition preview. [Selected artwork and previous files](../../../art_source_archive/2026-12-16/hero-release/绘制记录.md) are kept outside the game.

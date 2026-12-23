@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"lake_wave"
 label = "覆舟大潮"
-description = "对预告的宽3格、长4格直线区域内的所有敌人造成9点法术伤害。"
+description = "对预告的宽5格、长4格区域内的所有敌人造成14点法术伤害，沿潮水方向击退至多2格，并在该区域铺水。所有站在水上的其他友军获得4点护甲和【借机攻击】，借机攻击持续至主祭的下个回合开始。"
 action_ids = PackedStringArray("enemy_078")
 base_caps = PackedInt32Array(4)
 inherit_from = PackedInt32Array(-1)

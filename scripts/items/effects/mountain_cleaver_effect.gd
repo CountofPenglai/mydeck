@@ -30,5 +30,7 @@ func activate(owner: BattleUnitState, root: EquipmentData, _component: Equipment
 		c.perform_strike(owner, target, root, "砍山刀启动")
 	return true
 
-func get_runtime_summary(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> String:
-	return "启动已使用（切入刷新）" if runtime.get_flag(STARTUP_USED) else "启动可用（需要架势）"
+func get_runtime_summary(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> String:
+	if runtime.get_flag(STARTUP_USED):
+		return "已发动。再次切入后可用。"
+	return "可发动终势。" if owner != null and WarriorStanceService.has_stance(owner) else "进入架势后可发动终势。"

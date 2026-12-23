@@ -72,6 +72,7 @@ func _ready() -> void:
 	_check_phase(true, false)
 	_check_opening()
 	_check_opening_draw()
+	_check_turn_draws()
 	_check_enemy_priority()
 	print("BATTLE_TURN_PHASES: %d failures" % failures)
 	get_tree().quit(failures)
@@ -149,6 +150,20 @@ func _check_enemy_priority() -> void:
 	u.set_current_health(5)
 	BattleTurnPhaseService.begin_turn(c, u)
 	_expect(u.get_current_health() == 5 and u.hand.is_empty(), "standing in water does not restore passive healing or enemy draw")
+
+
+func _check_turn_draws() -> void:
+	var f := _fixture()
+	var c: BattleController = f.c
+	var u: BattleUnitState = f.u
+	for leftover in [4, 1, 0]:
+		var before := u.hand.size()
+		BattleTurnPhaseService.begin_turn(c, u)
+		_expect(u.hand.size() == before + 2, "player draws two even on first turn")
+		u.current_ap = leftover
+		c.push_action_frame(BattleActionFrame.create(c._resolve_turn_end_action, [u]))
+		_expect(u.current_ap == 0 and u.hand.size() == before + 2, "unused AP expires without drawing")
+		c.turn_flow_state = BattleController.TurnFlowState.START_PENDING
 
 
 func _check_opening_draw() -> void:

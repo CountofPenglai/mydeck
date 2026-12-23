@@ -6,6 +6,7 @@ enum EnemyRank {
 	NORMAL,
 	ELITE,
 	BOSS,
+	STRONG,
 }
 
 static func rank_label(value: int) -> String:
@@ -14,6 +15,8 @@ static func rank_label(value: int) -> String:
 			return "爪牙"
 		EnemyRank.NORMAL:
 			return "普通"
+		EnemyRank.STRONG:
+			return "强怪"
 		EnemyRank.ELITE:
 			return "精英"
 		EnemyRank.BOSS:

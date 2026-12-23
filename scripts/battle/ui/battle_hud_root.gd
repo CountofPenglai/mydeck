@@ -9,7 +9,6 @@ const COMPACT_WIDTH := 1400.0
 const WIDE_BOTTOM_MAX_WIDTH := 1560.0
 const MAP_HORIZONTAL_INSET := 24.0
 const MAP_VERTICAL_SHIFT_RATIO := 0.42
-const VITALS_OVERFLOW_HEIGHT := 0.0
 
 var battle_scene: BattleScene
 var controller: BattleController
@@ -35,6 +34,16 @@ var _card_hover_serial := 0
 
 func _ready() -> void:
 	theme = BattleTheme.create()
+	FolioTrim.frame(deployment_panel as PanelContainer)
+	FolioTrim.emphasize(start_battle_button)
+	menu_button.add_theme_font_override("font", MenuTheme.titles())
+	menu_button.add_theme_color_override("font_color", MenuTheme.ACCENT)
+	menu_button.add_theme_font_size_override("font_size", 18)
+	menu_button.custom_minimum_size = Vector2(64, 64)
+	menu_button.text = "战斗\n菜单"
+	battle_message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	battle_message_label.max_lines_visible = 3
+	battle_message_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(_apply_responsive_layout)
 	start_battle_button.pressed.connect(func() -> void: start_battle_pressed.emit())
 	call_deferred("_apply_responsive_layout")
@@ -103,7 +112,8 @@ func get_battle_safe_rect() -> Rect2:
 	var right := size.x - MAP_HORIZONTAL_INSET
 	if deployment_panel.visible:
 		left = maxf(left,deployment_panel.position.x + deployment_panel.size.x + 12.0)
-	if detail_panel.visible:
+	# 临时悬停面板不改变战场坐标，避免拿起手牌的瞬间目标跟着镜头移动。
+	if detail_panel.visible and detail_panel.is_locked():
 		right = minf(right,detail_panel.position.x - 12.0)
 	return Rect2(Vector2(left,88),Vector2(maxf(1,right - left),maxf(1,bottom_hud.position.y - 96)))
 
@@ -154,10 +164,16 @@ func _refresh_deployment() -> void:
 	for unit in controller.player_units:
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(0.0, 34.0)
-		button.text = "%s  %s" % [unit.get_display_name(), "已部署" if unit.is_deployed else "待部署"]
+		button.icon = BattleTheme.portrait_crop(UnitPortraitToken.portrait_for(unit))
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 26)
+		button.add_theme_font_size_override("font_size", 14)
+		button.text = "%s  %s" % ["✓" if unit.is_deployed else "◇", unit.get_display_name()]
+		button.clip_text = true
+		button.tooltip_text = "%s  %s" % [unit.get_display_name(), "已部署" if unit.is_deployed else "待部署"]
 		button.disabled = controller.is_resolving_actions()
-		button.button_pressed = unit == selected_unit
 		button.toggle_mode = true
+		button.button_pressed = unit == selected_unit
 		button.pressed.connect(func() -> void: deployment_unit_selected.emit(unit))
 		deploy_list.add_child(button)
 	start_battle_button.disabled = controller.is_resolving_actions() or not controller.can_start_battle()
@@ -168,7 +184,10 @@ func _refresh_turn_order() -> void:
 		turn_order_bar.call("bind_round", [], -1, 0)
 		return
 	turn_order_bar.call("set_compact", _compact_mode)
-	turn_order_bar.call("bind_round", controller.turn_order, controller.current_turn_index, controller.battle_round)
+	if controller.phase == BattleController.Phase.DEPLOYMENT:
+		turn_order_bar.call("bind_deployment", controller.player_units)
+	else:
+		turn_order_bar.call("bind_round", controller.turn_order, controller.current_turn_index, controller.battle_round)
 
 
 func _refresh_bottom_hud() -> void:
@@ -207,6 +226,7 @@ func refresh_movement_action() -> void:
 	var interactive := controller != null and unit != null and unit == controller.current_unit \
 		and unit.faction == BattleUnitState.Faction.PLAYER and controller.phase == BattleController.Phase.BATTLE \
 		and controller.turn_flow_state == BattleController.TurnFlowState.ACTIVE and not controller.is_resolving_actions()
+	bottom_hud.bind_dash(unit, controller, interactive)
 	bottom_hud.movement_card.bind_action(unit,controller,interactive,
 		battle_scene != null and battle_scene.input_mode == BattleScene.InputMode.MOVE)
 
@@ -226,11 +246,13 @@ func _get_display_unit() -> BattleUnitState:
 func _connect_bottom_hud(scene: BattleScene) -> void:
 	var bindings := {
 		"move_pressed": Callable(scene, "_on_move_pressed"),
+		"dash_pressed": Callable(scene, "_on_dash_pressed"),
 		"end_turn_pressed": Callable(scene, "_on_end_turn_pressed"),
 		"deck_pressed": Callable(scene, "_on_deck_pressed"),
 		"discard_pressed": Callable(scene, "_on_discard_pressed"),
 		"curse_pressed": Callable(scene, "_show_curse_popup"),
-		"enchant_pressed": Callable(scene, "_on_discard_pressed"),
+		"enchant_pressed": Callable(scene, "_on_enchant_pressed"),
+		"mana_pressed": Callable(scene, "_on_mana_pressed"),
 	}
 	for signal_name in bindings:
 		var callable: Callable = bindings[signal_name]
@@ -267,11 +289,14 @@ func _on_card_hovered(card: CardData) -> void:
 		return
 	var unit := _get_display_unit()
 	if unit != null and unit.hand.has(card):
-		detail_panel.call("preview_card", card, _card_context(card))
+		var context := _card_context(card)
+		bottom_hud.class_seal.preview(card, context)
+		detail_panel.call("preview_card", card, context)
 		_apply_responsive_layout()
 
 
 func _on_card_unhovered(_card: CardData) -> void:
+	bottom_hud.class_seal.preview(null)
 	_card_hover_serial += 1
 	detail_panel.call("request_clear_preview")
 
@@ -447,6 +472,7 @@ func _on_class_action_pressed(action_id: StringName, unit: BattleUnitState) -> v
 
 func _on_detail_lock_changed(_locked: bool) -> void:
 	equipment_popup.call("close")
+	layout_changed.emit(get_battle_safe_rect())
 
 
 func _get_primary_equipment(unit: BattleUnitState) -> EquipmentData:
@@ -480,12 +506,11 @@ func _apply_responsive_layout() -> void:
 	turn_order_bar.position = Vector2((size.x - turn_width) * 0.5, 12.0)
 	turn_order_bar.size = Vector2(turn_width, 68.0)
 
-	var message_width := minf(560.0, size.x - 48.0)
-	battle_message_panel.position = Vector2(
-		(size.x - message_width) * 0.5,
-		bottom_hud.position.y - VITALS_OVERFLOW_HEIGHT - 48.0
-	)
-	battle_message_panel.size = Vector2(message_width, 38.0)
+	# Leave the bottom row of tactical cells and cost contours unobstructed.
+	var message_x := turn_order_bar.position.x + turn_order_bar.size.x + 14
+	var message_width := minf(520, size.x - message_x - 14)
+	battle_message_panel.position = Vector2(message_x, 14)
+	battle_message_panel.size = Vector2(message_width, 64)
 
 	var detail_width := BattleTheme.DETAIL_WIDTH
 	detail_panel.size = Vector2(detail_width, minf(680.0, floorf(bottom_hud.position.y - 108.0)))

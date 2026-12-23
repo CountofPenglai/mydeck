@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"god_rain"
 label = "天降审判"
-description = "每名敌人的原格各落下1柄断剑，对本格及相邻的所有敌人造成8点伤害。【收尾·驻足】"
+description = "每名敌人的原格各落下1柄断剑，对本格及相邻的所有敌人造成10点伤害。【收尾·驻足】"
 action_ids = PackedStringArray("enemy_133")
 base_caps = PackedInt32Array(4)
 inherit_from = PackedInt32Array(-1)

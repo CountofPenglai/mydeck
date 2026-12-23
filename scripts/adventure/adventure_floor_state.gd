@@ -12,6 +12,8 @@ class_name AdventureFloorState
 @export var triggered_thresholds: PackedInt32Array = []
 
 @export var normal_battle_victories: int = 0
+## 本章全部胜场用于卡牌品质。普通遭遇的分档仍只读普通胜场。
+@export var battle_victories: int = 0
 
 
 func get_room(room_id: String) -> AdventureRoomState:
@@ -85,6 +87,7 @@ func to_dict() -> Dictionary:
 		"triggered_thresholds": Array(triggered_thresholds),
 		"curse_countdowns": Array(curse_countdowns),
 		"normal_battle_victories": normal_battle_victories,
+		"battle_victories": battle_victories,
 	}
 
 
@@ -103,4 +106,5 @@ static func from_dict(data: Dictionary) -> AdventureFloorState:
 	result.curse_countdowns = PackedInt32Array(data.get("curse_countdowns", []))
 	result.triggered_thresholds = PackedInt32Array(data.get("triggered_thresholds", []))
 	result.normal_battle_victories = int(data.get("normal_battle_victories", 0))
+	result.battle_victories = int(data.get("battle_victories", 0))
 	return result

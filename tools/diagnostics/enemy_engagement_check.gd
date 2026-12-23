@@ -44,7 +44,7 @@ func _test_far_defense(ranged: bool) -> void:
 	_check(trace.path_expansions <= 64 and trace.legality_checks <= 12, "approach keeps bounded search")
 	if move == null:
 		return
-	_check(move.ap_cost <= 2 and move.ap_cost > 0 and BattleCardPathMovement.is_path_valid(c, u, move.path), "approach has legal paid path")
+	_check(move.ap_cost == u.required_dash_ap(c._get_path_movement_cost(u, move.path), c.config) and move.ap_cost in [0, 2] and BattleCardPathMovement.is_path_valid(c, u, move.path), "approach pays only when it needs to dash")
 	var ap := u.current_ap
 	_check(c.move_unit_along_path(u, move.path) and u.current_ap == ap - move.ap_cost, "movement spends actual AP")
 	p.prepare_execution(u.current_ap, true)
@@ -98,7 +98,10 @@ func _test_exceptions() -> void:
 	var move := EnemyOpeningMovementPlanner.choose(c, u, p)
 	_check(move != null and move.ap_cost <= 1, "low AP never borrows movement resources")
 	u.current_ap = 0
-	_check(EnemyOpeningMovementPlanner.choose(c, u, p) == null, "zero AP cannot move")
+	move = EnemyOpeningMovementPlanner.choose(c, u, p)
+	_check(move != null and move.ap_cost == 0, "zero AP can still walk")
+	u.movement_spent = u.get_move_distance(c.config)
+	_check(EnemyOpeningMovementPlanner.choose(c, u, p) == null, "zero AP cannot dash after exhausting movement")
 	u.current_ap = 4
 	c.player_units[0].set_current_health(0)
 	_check(EnemyOpeningMovementPlanner.choose(c, u, p) == null, "no hostile target means no purposeless move")
@@ -106,7 +109,8 @@ func _test_exceptions() -> void:
 func _test_move_into_attack() -> void:
 	var c := _fixture()
 	var u := c.enemy_units[0]
-	c.config.base_move_cells_per_ap = 1
+	c.config = c.config.duplicate() as BattleConfig
+	c.config.base_movement = 1
 	c.config.agility_per_move_cell = 0
 	c.player_units[0].set_hex_cell(Vector2i(4, 4), c.map_data)
 	var p := _plan(u, true)
@@ -134,7 +138,8 @@ func _test_detour_cap() -> void:
 	var c := _fixture(true)
 	var u := c.enemy_units[0]
 	var p := _plan(u)
-	c.config.base_move_cells_per_ap = 1
+	c.config = c.config.duplicate() as BattleConfig
+	c.config.base_movement = 1
 	c.config.agility_per_move_cell = 0
 	c.map_data.layout_rows = PackedStringArray(["###########", "#.#######.#", "#.#######.#", "#.........#", "###########"])
 	c.map_data.rebuild_layout_geometry()

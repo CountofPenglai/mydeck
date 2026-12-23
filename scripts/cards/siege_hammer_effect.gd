@@ -45,7 +45,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 				cells.append(o.shield if occupant != null and occupant.faction != u.faction else o.small_hit)
 			c.enqueue_effect(func():
 				if u.is_alive():
-					_smash(context, cells, 8 if wide else 4, 4), [], 0, "重锤落地")
+					_smash(context, cells, 12 if wide else 4, 6), [], 0, "重锤落地")
 
 
 func _fallback(c: BattleController, u: BattleUnitState, goal: Vector2i) -> Vector2i:

@@ -367,12 +367,12 @@ static func _get_spec(id: StringName) -> Dictionary:
 			"trait": "一哄而散。每轮首次受到近战打击后远离攻击者至多2格，护甲完全吸收也触发。",
 		},
 		&"punishment_knight": {
-			"name": "刑罚骑士", "base_health": 27, "strength": 5, "agility": 5, "intelligence": 2,
+			"name": "刑罚骑士", "rank": EnemyEnums.EnemyRank.STRONG, "base_health": 27, "strength": 5, "agility": 5, "intelligence": 2,
 			"weapon": {"name": "刑罚巨刃", "damage": 5, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
-			"trait": "生命首次降至21或以下后失控。下次起招式扩大范围，可能伤及友军。",
+			"trait": "生命首次降至一半或以下后失控。下次起招式扩大范围，可能伤及友军。",
 		},
 		&"standard_bearer": {
-			"name": "执旗官", "base_health": 20, "strength": 3, "agility": 7, "intelligence": 4,
+			"name": "执旗官", "rank": EnemyEnums.EnemyRank.STRONG, "base_health": 20, "strength": 3, "agility": 7, "intelligence": 4,
 			"weapon": {"name": "军旗", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.MELEE},
 			"trait": "战旗范围3内友军伤害与减伤各+1。友军阵亡或出现斩杀机会时插旗，拔剑参战。", "reserve": {"name": "军官佩剑", "damage": 5, "range": 1, "damage_type": CardEnums.DamageType.AGILITY},
 		},

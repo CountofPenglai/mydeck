@@ -1,8 +1,9 @@
 extends StatusEffect
 class_name OpportunityStatus
 
-## 每个行动回合可借机一次。角色自己的回合开始后解除警戒。
+## 每个行动回合可借机一次。默认持续至自身回合开始，外部授予时由授予者收回。
 var spent_turn := -1
+var expires_with := -1
 
 
 func _init() -> void:
@@ -11,7 +12,24 @@ func _init() -> void:
 
 
 func on_turn_start(unit: BattleUnitState, _context: Dictionary = {}) -> void:
-	unit.remove_status(status_id)
+	if expires_with == -1:
+		unit.remove_status(status_id)
+
+
+static func grant_until_turn(unit: BattleUnitState, source: BattleUnitState) -> void:
+	var watch := unit.get_status("opportunity") as OpportunityStatus
+	if watch == null:
+		watch = OpportunityStatus.new()
+		unit.add_status(watch)
+	# 共用本回合已发动的记录，不因重复授予刷新。
+	watch.expires_with = source.unit_id
+
+
+static func expire_from(c: BattleController, source: BattleUnitState) -> void:
+	for unit in c.units:
+		var watch := unit.get_status("opportunity") as OpportunityStatus
+		if watch != null and watch.expires_with == source.unit_id:
+			unit.remove_status(watch.status_id)
 
 
 static func sources(c: BattleController, mover: BattleUnitState, origin: Vector2i, destination: Vector2i) -> Array[BattleUnitState]:

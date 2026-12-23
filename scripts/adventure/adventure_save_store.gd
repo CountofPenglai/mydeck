@@ -349,6 +349,7 @@ func _serialize_character(hero: CharacterState) -> Dictionary:
 			pool_values[pool.get_resource_name()] = pool.current_value
 	return {
 		"source": hero.adventure_source_path,
+		"travel_name": hero.travel_name,
 		"id": hero.adventure_character_id,
 		"next_instance_serial": hero.next_instance_serial,
 		"health": hero.current_health,
@@ -390,6 +391,9 @@ func _deserialize_character(data: Dictionary) -> CharacterState:
 		return null
 	var hero := template.duplicate(true) as CharacterState
 	hero.adventure_source_path = source_path
+	var saved_name: Variant = data.get("travel_name", "")
+	if saved_name is String and ExpeditionMember.valid_name(saved_name):
+		hero.travel_name = saved_name
 	hero.adventure_character_id = str(data.get("id", ""))
 	hero.next_instance_serial = int(data["next_instance_serial"])
 	hero.level = int(data.get("level", 1))

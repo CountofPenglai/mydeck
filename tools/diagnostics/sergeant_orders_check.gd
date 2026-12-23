@@ -131,7 +131,7 @@ func _jump(occupied: bool) -> void:
 		_expect(_use(c,2) and hp - t.get_current_health() == 13 and h.cell_distance_to(t) == 1, "small jump + assist")
 	else:
 		_expect(s.cell == o.shield and s.enemy_state.runtime_state.get("braced") == 1 and s.current_ap <= 2, "walk and brace")
-		_expect(_use(c,2) and h.cell == o.landing and hp - t.get_current_health() == 8, "big jump on declared cells")
+		_expect(_use(c,2) and h.cell == o.landing and hp - t.get_current_health() == 12, "big jump on declared cells")
 
 
 func _flank() -> void:

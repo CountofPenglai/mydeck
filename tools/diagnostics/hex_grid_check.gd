@@ -75,8 +75,10 @@ func _test_controller_authority(_map_data: BattleMapData) -> void:
 	controller.phase = BattleController.Phase.BATTLE
 	var destination := Vector2i(mover.cell.x + 2, mover.cell.y)
 	var distance := controller.map_data.get_distance(mover.cell, destination)
-	if mover.get_move_ap_cost(distance, controller.config) != ceili(float(distance) / float(mover.get_move_distance_per_ap(controller.config))):
-		_fail("HEX_DIAG: movement AP cost is not based on integer cell distance")
+	controller.current_unit = mover
+	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	if mover.required_dash_ap(distance, controller.config) != 0:
+		_fail("HEX_DIAG: two steps should fit within normal movement")
 	var discount := NextMoveApDiscountStatus.new()
 	discount.stacks = 1
 	discount.discount_amount = 1
@@ -84,13 +86,12 @@ func _test_controller_authority(_map_data: BattleMapData) -> void:
 	mover.current_ap = 0
 	var free_neighbor := Vector2i(mover.cell.x + 1, mover.cell.y)
 	if not controller.get_reachable_cells(mover).has(free_neighbor):
-		_fail("HEX_DIAG: AP discount was omitted from reachable-cell query")
-	var extended_distance := mover.get_move_distance_per_ap(controller.config) * 2
-	var extended_destination := Vector2i(mover.cell.x + extended_distance, mover.cell.y)
-	if not controller.can_unit_reach_cell_with_ap(mover, extended_destination, 1, false, true):
-		_fail("HEX_DIAG: AP discount did not extend normal movement validation")
-	if controller.can_unit_reach_cell_with_ap(mover, extended_destination, 1, false, false):
-		_fail("HEX_DIAG: free card movement incorrectly borrowed an AP discount")
+		_fail("HEX_DIAG: movement must remain available at zero AP")
+	var speed := mover.get_move_distance(controller.config)
+	if mover.required_dash_ap(speed * 2, controller.config) != 1 or mover.walk_range(controller.config) != speed:
+		_fail("HEX_DIAG: discount must only reduce the dash cost")
+	if mover.required_dash_ap(speed * 2 + 1, controller.config) != -1:
+		_fail("HEX_DIAG: distance beyond one dash must remain inaccessible")
 	mover.statuses.erase(discount)
 	var invalid_move := controller.apply_movement_effect(mover, Vector2i(-1, -1), 0, true, 1)
 	if bool(invalid_move.get("success", false)):

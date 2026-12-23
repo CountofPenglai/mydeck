@@ -52,12 +52,13 @@ var _preplay_play_mode: int = CardEnums.CardPlayMode.NORMAL
 var _preplay_extra_context: Dictionary = {}
 var _preplay_targets: Array = []
 var _hand_card_choice_popup: PopupPanel
-var _hand_card_choice_list: VBoxContainer
+const HAND_GALLERY := preload("res://scripts/battle/ui/battle_selection_view.gd")
+var _hand_gallery: HAND_GALLERY
 var _hand_card_choice_selected: Array[CardData] = []
 var _zone_card_picker
 var _unit_target_picker
-var _discard_popup: PopupPanel
-var _discard_list: VBoxContainer
+const PILE_BROWSER := preload("res://scripts/battle/ui/battle_pile_browser.gd")
+var _discard_popup: PILE_BROWSER
 var _draw_choice_popup: PopupPanel
 var _draw_choice_list: VBoxContainer
 var _draw_choice_card: CardData
@@ -94,7 +95,7 @@ var _intent_choice_card: CardData
 var _intent_choice_play_mode: int = CardEnums.CardPlayMode.NORMAL
 var _intent_choice_extra_context: Dictionary = {}
 var _manifest_popup: PopupPanel
-var _manifest_list: VBoxContainer
+var _manifest_view := preload("res://scripts/battle/ui/battle_selection_view.gd").new()
 var _manifest_selected: Array[CardData] = []
 var _pending_curse: CurseInstance
 var _pending_curse_action_id: String = ""
@@ -108,6 +109,7 @@ var _adventure_battle_bound := false
 
 @onready var map_view: BattleMapView = %MapView
 var _movement_action_unit: BattleUnitState
+var hand_input: BattleHandInput
 
 @onready var battle_hud_root: Control = %BattleHudRoot
 @onready var battle_menu: Control = %BattleMenu
@@ -127,12 +129,16 @@ func _ready() -> void:
 	move_child(backdrop,0)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for panel in battle_menu.find_children("*", "PanelContainer", true, false):
-		panel.add_theme_stylebox_override("panel", BattleTheme.panel())
+		FolioTrim.frame(panel as PanelContainer)
+	FolioTrim.emphasize(%ResumeBattleButton)
 	controller.log_message.connect(_append_log)
 	controller.state_changed.connect(_schedule_refresh)
 	controller.battle_finished.connect(_on_battle_finished)
 	map_view.setup(self, controller)
 	battle_hud_root.layout_changed.connect(map_view.set_fit_safe_rect)
+	hand_input = BattleHandInput.new()
+	add_child(hand_input)
+	hand_input.setup(self, battle_hud_root.bottom_hud)
 	battle_hud_root.bind_battle(self, controller)
 	map_view.set_fit_safe_rect(battle_hud_root.get_battle_safe_rect())
 	resume_battle_button.pressed.connect(_close_battle_menu)
@@ -180,6 +186,9 @@ func _ready() -> void:
 		startup_scenario.enemies.append(ChapterOneEnemyCatalog.create_enemy(&"hungry_fish", 1001))
 		startup_scenario.enemies.append(ChapterOneEnemyCatalog.create_enemy(&"harpoon_fish", 1002))
 	controller.setup(startup_scenario)
+	var sounds := BattleSounds.new()
+	add_child(sounds)
+	controller.effect_presented.connect(sounds.receive)
 	if animate_effects:
 		effect_player = BattleEffectPlayer.new()
 		add_child(effect_player)
@@ -223,8 +232,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		pass
 	elif not battle_menu.visible and input_mode != InputMode.NONE:
 		_clear_input()
-		map_view.invalidate_preview_cache()
-		map_view.queue_redraw()
+		_refresh()
 	else:
 		_set_battle_menu_visible(not battle_menu.visible)
 	get_viewport().set_input_as_handled()
@@ -239,6 +247,8 @@ func _close_battle_menu() -> void:
 
 
 func _set_battle_menu_visible(value: bool) -> void:
+	if value:
+		hand_input.cancel_drag()
 	battle_menu.visible = value
 	controller.resolution_runner.timing.paused = value
 	if value:
@@ -339,7 +349,7 @@ func _on_return_to_map_pressed() -> void:
 	adventure_session.call("complete_pending_battle", _adventure_result)
 
 
-func handle_map_click(position: Vector2) -> void:
+func handle_map_click(position: Vector2, cancel_on_rejection := false) -> void:
 	if _actions_locked():
 		return
 	var cell := controller.map_data.map_to_cell(position)
@@ -373,11 +383,14 @@ func handle_map_click(position: Vector2) -> void:
 		InputMode.BASIC_ATTACK_TARGET:
 			_handle_basic_attack_target(clicked_unit, clicked_object)
 		InputMode.CARD_TARGET:
-			_handle_card_target(cell, clicked_unit, clicked_object)
+			if not _handle_card_target(cell, clicked_unit, clicked_object) and cancel_on_rejection:
+				_clear_input()
 		InputMode.CARD_LANDING:
-			_handle_card_landing(cell)
+			if not _handle_card_landing(cell) and cancel_on_rejection:
+				_clear_input()
 		InputMode.MOVE:
-			if controller.move_current_unit_to_cell(cell):
+			var moved := controller.move_current_unit_to_cell(cell)
+			if moved or cancel_on_rejection:
 				_clear_input()
 		InputMode.CURSE_TARGET:
 			_resolve_pending_curse_action({"target": clicked_unit})
@@ -427,14 +440,23 @@ func _handle_basic_attack_target(
 		_append_log("请选择一个敌方目标或可破坏对象进行普通攻击。")
 
 
+# 只在控制器接受并支付后开始出牌动画，不改变行动帧、选择暂停或效果计时。
+func _submit_card(user: BattleUnitState, card: CardData, targets: Array, context: Dictionary, mode: int) -> bool:
+	var accepted := controller.play_card(user, card, targets, context, mode)
+	if accepted and hand_input != null:
+		hand_input.played(card)
+	return accepted
+
+
+# 接受一个合法步骤（包括等待下一次选择）即返回 true。拒绝时拖放归位，点击仍允许重新选点。
 func _handle_card_target(
 	cell: Vector2i,
 	clicked_unit: BattleUnitState,
 	clicked_object: BattleObjectState = null
-) -> void:
+) -> bool:
 	if pending_card == null:
 		_clear_input()
-		return
+		return false
 
 	var played := false
 	var target_type := _get_pending_card_target_type()
@@ -446,20 +468,21 @@ func _handle_card_target(
 		if pending_card.effect is DruidElementInvocationCardEffect:
 			var ctx := _build_card_choice_context(pending_card, pending_play_mode, play_context)
 			if not pending_card.effect.get_area_target_cells(ctx).has(cell):
-				return
+				return false
 			if not play_context.has("selected_cell"):
 				pending_extra_context["selected_cell"] = cell
 				_append_log("再选择另一格元素地表。" if int(ctx.druid_orientation) == 1 else "选择第2格，或再次点击第1格只铺设1格。")
 				_refresh()
-				return
+				return true
 			if int(ctx.druid_orientation) == 0:
 				play_context["surface_cells"] = [ctx.selected_cell] if cell == ctx.selected_cell else [ctx.selected_cell, cell]
 				if pending_card.effect.requires_weapon_choice(ctx):
 					_continue_card_with_extra_context(pending_card, pending_play_mode, play_context)
-					return
-			if controller.play_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode):
+					return true
+			played = _submit_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode)
+			if played:
 				_clear_input()
-			return
+			return played
 		play_context["selected_cell"] = cell
 		if pending_card.effect is RangerWaitingPreyCardEffect:
 			var first_context := play_context.duplicate()
@@ -467,39 +490,39 @@ func _handle_card_target(
 			first_context["controller"] = controller
 			first_context["user"] = controller.current_unit
 			if not pending_card.effect.get_area_target_cells(first_context).has(cell):
-				return
+				return false
 			_continue_card_with_extra_context(pending_card, pending_play_mode, play_context)
-			return
+			return true
 		if _get_card_target_type(pending_card, pending_play_mode, play_context) == CardEnums.TargetType.AREA:
-			played = controller.play_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode)
+			played = _submit_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode)
 			if played:
 				_clear_input()
-			return
+			return played
 		_continue_card_with_extra_context(pending_card, pending_play_mode, play_context)
-		return
+		return true
 	if target_type == CardEnums.TargetType.AREA:
-		played = controller.play_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode)
+		played = _submit_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode)
 	elif clicked_unit != null:
 		# 两阶段选点按效果能力接入，不逐一枚举卡牌类型。
 		if pending_card.effect != null and pending_card.effect.requires_landing_choice(play_context) and not play_context.has("landing_cell"):
 			if not controller.can_preview_card_targets(controller.current_unit, pending_card, [clicked_unit], pending_equipment_slot, pending_play_mode, play_context):
-				return
+				return false
 			pending_unit_target = clicked_unit
 			input_mode = InputMode.CARD_LANDING
 			_append_log("选择合法落点。")
 			_refresh()
-			return
+			return true
 		if pending_card.effect is RangerStealPlanCardEffect and not play_context.has("selected_enemy_card") and not clicked_unit.hand.is_empty():
 			_show_ranger_enemy_hand_choice(clicked_unit)
-			return
+			return true
 		var selected_targets: Array = [clicked_unit]
 		if _needs_posttarget_configuration(pending_card, pending_play_mode, play_context, selected_targets):
 			_show_posttarget_configuration(pending_card, pending_play_mode, play_context, selected_targets)
 			_refresh()
-			return
-		played = controller.play_card(controller.current_unit, pending_card, selected_targets, play_context, pending_play_mode)
+			return true
+		played = _submit_card(controller.current_unit, pending_card, selected_targets, play_context, pending_play_mode)
 	elif clicked_object != null and pending_card.can_target_objects():
-		played = controller.play_card(
+		played = _submit_card(
 			controller.current_unit,
 			pending_card,
 			[clicked_object],
@@ -512,25 +535,39 @@ func _handle_card_target(
 	if played:
 		_clear_input()
 		_hide_discard_popup()
+	return played
 
 
-func _handle_card_landing(cell: Vector2i) -> void:
+func _handle_card_landing(cell: Vector2i) -> bool:
 	if pending_card == null or pending_unit_target == null:
 		_clear_input()
-		return
+		return false
 	var play_context := pending_extra_context.duplicate()
 	play_context["equipment_slot"] = pending_equipment_slot
 	play_context["play_mode"] = pending_play_mode
 	play_context["landing_cell"] = cell
-	if controller.play_card(controller.current_unit, pending_card, [pending_unit_target], play_context, pending_play_mode):
+	var played := _submit_card(controller.current_unit, pending_card, [pending_unit_target], play_context, pending_play_mode)
+	if played:
 		_clear_input()
 		_hide_discard_popup()
+	return played
 
 
 func _on_start_pressed() -> void:
 	if _actions_locked():
 		return
 	controller.start_battle()
+	_refresh()
+
+
+func _on_dash_pressed() -> void:
+	if _actions_locked() or controller.current_unit == null or controller.current_unit.faction != BattleUnitState.Faction.PLAYER:
+		return
+	if not controller.can_dash(controller.current_unit):
+		return
+	_clear_input()
+	controller.dash(controller.current_unit)
+	map_view.invalidate_preview_cache()
 	_refresh()
 
 
@@ -559,56 +596,19 @@ func _on_attack_pressed() -> void:
 
 
 func _on_deck_pressed() -> void:
-	if _actions_locked():
-		return
-
-	var unit := controller.current_unit
-	if unit == null or unit.faction != BattleUnitState.Faction.PLAYER:
-		_append_log("当前没有可查看牌库的玩家单位。")
-		return
-
-	var preview: PackedStringArray = []
-	for card in unit.draw_pile:
-		if card != null:
-			preview.append(card.card_name)
-
-	var preview_text := "无"
-	if not preview.is_empty():
-		var visible_preview := PackedStringArray()
-		for i in range(mini(preview.size(), 8)):
-			visible_preview.append(preview[i])
-		preview_text = "、".join(visible_preview)
-		if preview.size() > 8:
-			preview_text += "……"
-
-	_append_log("牌库 %d / 手牌 %d / 弃牌 %d：%s" % [
-		unit.draw_pile.size(),
-		unit.hand.size(),
-		unit.discard_pile.size(),
-		preview_text,
-	])
+	_discard_popup.open(self, "draw")
 
 
 func _on_discard_pressed() -> void:
-	if _actions_locked():
-		return
-	if _discard_popup == null:
-		return
-	if _discard_popup.visible:
-		_hide_discard_popup()
-		return
+	_discard_popup.open(self, "discard")
 
-	var visible_size := get_viewport_rect().size
-	var popup_size := Vector2i(
-		maxi(260, mini(360, int(visible_size.x) - 32)),
-		maxi(220, mini(320, int(visible_size.y) - 96))
-	)
-	var popup_position := Vector2i(
-		16,
-		maxi(16, int(visible_size.y) - popup_size.y - 80)
-	)
-	_discard_popup.popup(Rect2i(popup_position, popup_size))
-	_refresh_discard_popup()
+
+func _on_enchant_pressed() -> void:
+	_discard_popup.open(self, "enchant")
+
+
+func _on_mana_pressed() -> void:
+	_discard_popup.open(self, "mana")
 
 
 func _on_end_turn_pressed() -> void:
@@ -718,73 +718,67 @@ func _activate_discard_action(card: CardData) -> void:
 	_refresh()
 
 
+# 拖出时只准备棋盘预览。付款、选项和直接结算均等到松手才进入原点击流程。
+func begin_hand_drag(card: CardData) -> bool:
+	if _actions_locked():
+		return false
+	if card == null:
+		if MovementActionCard.unavailable_reason(controller.current_unit, controller, true) != "":
+			return false
+		_clear_input()
+		input_mode = InputMode.MOVE
+		_movement_action_unit = controller.current_unit
+		return true
+	if _druid_prepare_hand_choice_active:
+		return true
+	if pending_card == card and input_mode in [InputMode.CARD_TARGET, InputMode.CARD_LANDING]:
+		return true
+	var modes := _available_hand_play_modes(card)
+	if modes.is_empty():
+		return false
+	_clear_input()
+	if _needs_mode_choice(card, modes) or _card_prompt(card, modes[0], {}, true).is_valid():
+		return true
+	var mode := modes[0]
+	var first_cell := card.requires_preplay_cell(_build_card_choice_context(card, mode))
+	if first_cell or not _is_direct_card_target(card, mode):
+		pending_card = card
+		pending_play_mode = mode
+		input_mode = InputMode.CARD_TARGET
+		if first_cell:
+			pending_extra_context["preplay_cell_pending"] = true
+	return true
+
+
+func _needs_mode_choice(card: CardData, modes: Array[int]) -> bool:
+	var unit := controller.current_unit
+	return modes.size() > 1 or (BattleTalentRules.has(unit, "blood_throne") and controller.get_card_ap_cost(unit, card) > unit.current_ap)
+
+
 func _select_card(card: CardData) -> void:
 	if _actions_locked():
 		return
-
 	if _druid_prepare_hand_choice_active:
 		_select_druid_prepare_card(card)
 		return
-
 	_clear_input()
 	var play_modes := _available_hand_play_modes(card)
 	if play_modes.is_empty():
 		_append_log("%s 当前无法打出。" % card.card_name)
+		_refresh()
 		return
-	var life_payment := BattleTalentRules.has(controller.current_unit, "blood_throne") and controller.get_card_ap_cost(controller.current_unit, card) > controller.current_unit.current_ap
-	if play_modes.size() > 1 or life_payment:
+	if _needs_mode_choice(card, play_modes):
 		_show_play_choice(card, play_modes)
+		_refresh()
 		return
-
-	_select_card_with_mode(card, int(play_modes[0]))
+	_select_card_with_mode(card, play_modes[0])
 
 
 func _select_card_with_mode(card: CardData, play_mode: int) -> void:
 	if _actions_locked():
 		return
-
 	_clear_input()
-	if play_mode == CardEnums.CardPlayMode.NORMAL and controller.current_unit.is_druid():
-		var variants := DruidTalentRules.choices(controller, controller.current_unit, card)
-		if not variants.is_empty():
-			_show_druid_variants(card, variants)
-			return
-	var choice_context := {
-		"controller": controller,
-		"user": controller.current_unit,
-		"card": card,
-		"play_mode": play_mode,
-	}
-	if _needs_card_choice(card, play_mode):
-		_show_card_choice(card, play_mode)
-		_refresh()
-		return
-	if _needs_preplay_configuration(card, play_mode):
-		_show_preplay_configuration(card, play_mode)
-		_refresh()
-		return
-	if card.requires_ranger_recipe_choice(choice_context):
-		_show_ranger_card_recipe_popup(card, play_mode, choice_context)
-		_refresh()
-		return
-	if _needs_draw_pile_choice(card, play_mode):
-		_show_draw_pile_choice(card, play_mode)
-		_refresh()
-		return
-	if card.requires_curse_choice(choice_context):
-		_show_curse_choice(card, play_mode, {})
-		_refresh()
-		return
-	if _needs_ordered_discard_choice(card, play_mode):
-		_show_ordered_discard_choice(card, play_mode)
-		_refresh()
-		return
-	if _needs_inventory_weapon_choice(card, play_mode):
-		_show_inventory_weapon_choice(card, play_mode)
-		_refresh()
-		return
-
-	_continue_card_with_extra_context(card, play_mode)
+	_continue_card_with_extra_context(card, play_mode, {}, true)
 
 
 func _begin_card_targeting(card: CardData, play_mode: int = CardEnums.CardPlayMode.NORMAL) -> void:
@@ -886,6 +880,7 @@ func _refresh() -> void:
 		_clear_enemy_inspection()
 	map_view.invalidate_preview_cache()
 	map_view.queue_redraw()
+	hand_input.refresh()
 	var current := controller.current_unit
 	if not _actions_locked() and current != null and current.is_ranger() \
 			and current.ranger_state.pending_hand_discard_count > 0 \
@@ -908,80 +903,7 @@ func _clear_enemy_inspection() -> void:
 
 
 func _refresh_discard_popup() -> void:
-	if _discard_popup == null or _discard_list == null or not _discard_popup.visible:
-		return
-
-	_clear_children(_discard_list)
-	var unit := controller.current_unit
-	if unit == null:
-		return
-
-	var discard_title := Label.new()
-	discard_title.text = "弃牌堆"
-	_discard_list.add_child(discard_title)
-
-	if unit.discard_pile.is_empty():
-		var label := Label.new()
-		label.text = "为空"
-		_discard_list.add_child(label)
-	else:
-		for card in unit.discard_pile:
-			if card == null:
-				continue
-			var button := Button.new()
-			var can_discard_action := controller.can_activate_discard_card(unit, card)
-			button.text = card.get_discard_action_label({"controller": controller, "user": unit, "card": card}) if can_discard_action else _discard_card_button_text(card)
-			button.tooltip_text = _build_card_tooltip(card)
-			button.disabled = _actions_locked() or (not can_discard_action and not controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.MOMENTUM))
-			if not button.disabled:
-				if can_discard_action:
-					button.pressed.connect(_activate_discard_action.bind(card))
-				else:
-					button.pressed.connect(_select_discard_card.bind(card))
-			_discard_list.add_child(button)
-
-	var separator := HSeparator.new()
-	_discard_list.add_child(separator)
-
-	var exile_title := Label.new()
-	exile_title.text = "放逐区"
-	_discard_list.add_child(exile_title)
-
-	if unit.exiled_pile.is_empty():
-		var exile_empty := Label.new()
-		exile_empty.text = "为空"
-		_discard_list.add_child(exile_empty)
-	else:
-		for exiled_card in unit.exiled_pile:
-			if exiled_card == null:
-				continue
-			var exile_button := Button.new()
-			exile_button.text = _exiled_card_button_text(unit, exiled_card)
-			exile_button.tooltip_text = _build_card_tooltip(exiled_card)
-			exile_button.disabled = _actions_locked() or not controller.can_activate_exiled_card(unit, exiled_card)
-			if not exile_button.disabled:
-				exile_button.pressed.connect(_activate_exiled_card.bind(exiled_card))
-			_discard_list.add_child(exile_button)
-
-	_discard_list.add_child(HSeparator.new())
-	var enchant_title := Label.new()
-	enchant_title.text = "附魔区"
-	_discard_list.add_child(enchant_title)
-	if unit.enchant_zone.is_empty():
-		var enchant_empty := Label.new()
-		enchant_empty.text = "为空"
-		_discard_list.add_child(enchant_empty)
-	else:
-		for enchant_card in unit.enchant_zone:
-			if enchant_card == null:
-				continue
-			var enchant_button := Button.new()
-			enchant_button.text = _enchant_card_button_text(unit, enchant_card)
-			enchant_button.tooltip_text = _build_card_tooltip(enchant_card)
-			enchant_button.disabled = _actions_locked() or not controller.can_activate_enchant_card(unit, enchant_card)
-			if not enchant_button.disabled:
-				enchant_button.pressed.connect(_activate_enchant_card.bind(enchant_card))
-			_discard_list.add_child(enchant_button)
+	_discard_popup.refresh()
 
 
 func _discard_card_button_text(card: CardData) -> String:
@@ -1152,7 +1074,7 @@ func _play_direct_card(card: CardData, play_mode: int, extra_context: Dictionary
 	var play_context := extra_context.duplicate()
 	play_context["equipment_slot"] = pending_equipment_slot
 	play_context["play_mode"] = pending_play_mode
-	var played := controller.play_card(controller.current_unit, card, targets, play_context, play_mode)
+	var played := _submit_card(controller.current_unit, card, targets, play_context, play_mode)
 	if played:
 		_clear_input()
 		_hide_discard_popup()
@@ -1324,7 +1246,7 @@ func _on_preplay_configuration_confirmed(configuration: Dictionary) -> void:
 	_preplay_extra_context.clear()
 	_preplay_targets.clear()
 	if not targets.is_empty():
-		if controller.play_card(controller.current_unit, card, targets, extra_context, play_mode):
+		if _submit_card(controller.current_unit, card, targets, extra_context, play_mode):
 			_clear_input()
 			_hide_discard_popup()
 		_refresh()
@@ -1337,6 +1259,7 @@ func _cancel_preplay_configuration() -> void:
 	_preplay_extra_context.clear()
 	if not _preplay_targets.is_empty():
 		_clear_input()
+		_schedule_refresh()
 	_preplay_targets.clear()
 
 
@@ -1346,37 +1269,13 @@ func _create_hand_card_choice_popup() -> void:
 	_hand_card_choice_popup.exclusive = true
 	_hand_card_choice_popup.popup_hide.connect(_on_hand_card_choice_popup_hidden)
 	add_child(_hand_card_choice_popup)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 12)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	_hand_card_choice_popup.add_child(margin)
-	_hand_card_choice_list = VBoxContainer.new()
-	_hand_card_choice_list.custom_minimum_size = Vector2(360, 0)
-	margin.add_child(_hand_card_choice_list)
+	_hand_gallery = HAND_GALLERY.new()
+	_hand_gallery.attach(_hand_card_choice_popup)
 
 
 func _create_discard_popup() -> void:
-	_discard_popup = PopupPanel.new()
-	_discard_popup.title = "弃牌堆"
-	_discard_popup.exclusive = false
+	_discard_popup = PILE_BROWSER.new()
 	add_child(_discard_popup)
-
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 10)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_right", 10)
-	margin.add_theme_constant_override("margin_bottom", 10)
-	_discard_popup.add_child(margin)
-
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(280, 220)
-	margin.add_child(scroll)
-
-	_discard_list = VBoxContainer.new()
-	_discard_list.add_theme_constant_override("separation", 6)
-	scroll.add_child(_discard_list)
 
 
 func _create_draw_choice_popup() -> void:
@@ -1560,7 +1459,7 @@ func _on_ranger_enemy_hand_selected(enemy_card: CardData) -> void:
 	play_context["equipment_slot"] = pending_equipment_slot
 	play_context["play_mode"] = pending_play_mode
 	play_context["selected_enemy_card"] = enemy_card
-	if controller.play_card(controller.current_unit, pending_card, [target], play_context, pending_play_mode):
+	if _submit_card(controller.current_unit, pending_card, [target], play_context, pending_play_mode):
 		_clear_input()
 		_hide_discard_popup()
 	_refresh()
@@ -1831,41 +1730,47 @@ func _on_draw_pile_choice_pressed(draw_card: CardData) -> void:
 	_continue_card_with_extra_context(card, play_mode, {"selected_draw_card": draw_card})
 
 
-func _continue_card_with_extra_context(card: CardData, play_mode: int, extra_context: Dictionary = {}) -> void:
+# 点击和拖动共享同一套前置选择顺序。返回回调而不打开弹窗，避免拖动中途抢占鼠标。
+func _card_prompt(card: CardData, play_mode: int, extra_context: Dictionary, opening: bool) -> Callable:
+	var unit := controller.current_unit
+	if opening and play_mode == CardEnums.CardPlayMode.NORMAL and unit.is_druid():
+		var variants := DruidTalentRules.choices(controller, unit, card)
+		if not variants.is_empty():
+			return _show_druid_variants.bind(card, variants)
+	if _needs_card_choice(card, play_mode, extra_context):
+		return _show_card_choice.bind(card, play_mode, extra_context)
+	if _needs_preplay_configuration(card, play_mode, extra_context):
+		return _show_preplay_configuration.bind(card, play_mode, extra_context)
+	if opening:
+		var recipe := {"controller": controller, "user": unit, "card": card, "play_mode": play_mode}
+		if card.requires_ranger_recipe_choice(recipe):
+			return _show_ranger_card_recipe_popup.bind(card, play_mode, recipe)
+		if _needs_draw_pile_choice(card, play_mode):
+			return _show_draw_pile_choice.bind(card, play_mode)
+	var choice_context := _build_card_choice_context(card, play_mode, extra_context)
+	if card.requires_curse_choice(choice_context) and not extra_context.has("selected_curse"):
+		return _show_curse_choice.bind(card, play_mode, extra_context)
+	if _needs_ordered_discard_choice(card, play_mode, extra_context):
+		return _show_ordered_discard_choice.bind(card, play_mode, extra_context)
+	if _needs_inventory_weapon_choice(card, play_mode, extra_context):
+		return _show_inventory_weapon_choice.bind(card, play_mode, extra_context)
+	if card.requires_weapon_choice(choice_context) and _needs_weapon_choice(unit) \
+			and str(choice_context.get("equipment_slot", "")).is_empty():
+		return _show_weapon_choice.bind(InputMode.CARD_TARGET, card, play_mode, extra_context)
+	if card.requires_enemy_intent_choice(choice_context) and not extra_context.has("enemy_intent_choice"):
+		return _show_intent_choice.bind(card, play_mode, extra_context)
+	return Callable()
+
+
+func _continue_card_with_extra_context(card: CardData, play_mode: int, extra_context: Dictionary = {}, opening := false) -> void:
 	if card == null:
 		return
-	if _needs_card_choice(card, play_mode, extra_context):
-		_show_card_choice(card, play_mode, extra_context)
+	var prompt := _card_prompt(card, play_mode, extra_context, opening)
+	if prompt.is_valid():
+		prompt.call()
 		_refresh()
 		return
-	if _needs_preplay_configuration(card, play_mode, extra_context):
-		_show_preplay_configuration(card, play_mode, extra_context)
-		_refresh()
-		return
-	if card.requires_curse_choice(_build_card_choice_context(card, play_mode, extra_context)) and not extra_context.has("selected_curse"):
-		_show_curse_choice(card, play_mode, extra_context)
-		_refresh()
-		return
-
-	if _needs_ordered_discard_choice(card, play_mode, extra_context):
-		_show_ordered_discard_choice(card, play_mode, extra_context)
-		_refresh()
-		return
-	if _needs_inventory_weapon_choice(card, play_mode, extra_context):
-		_show_inventory_weapon_choice(card, play_mode, extra_context)
-		_refresh()
-		return
-
 	var choice_context := _build_card_choice_context(card, play_mode, extra_context)
-	if card.requires_weapon_choice(choice_context) and _needs_weapon_choice(controller.current_unit) \
-			and str(choice_context.get("equipment_slot", "")).is_empty():
-		_show_weapon_choice(InputMode.CARD_TARGET, card, play_mode, extra_context)
-		_refresh()
-		return
-	if card.requires_enemy_intent_choice(choice_context) and not extra_context.has("enemy_intent_choice"):
-		_show_intent_choice(card, play_mode, extra_context)
-		_refresh()
-		return
 	if card.requires_preplay_cell(choice_context) and not extra_context.has("selected_cell"):
 		pending_card = card
 		pending_play_mode = play_mode
@@ -1971,6 +1876,7 @@ func _on_intent_choice_popup_hidden() -> void:
 func _create_curse_choice_popup() -> void:
 	_curse_choice_popup = PopupPanel.new()
 	_curse_choice_popup.title = "选择诅咒"
+	_curse_choice_popup.theme = MenuTheme.create_theme(true)
 	_curse_choice_popup.exclusive = true
 	add_child(_curse_choice_popup)
 	var margin := MarginContainer.new()
@@ -2019,6 +1925,7 @@ func _on_curse_choice_selected(curse: CurseInstance) -> void:
 func _create_curse_popup() -> void:
 	_curse_popup = PopupPanel.new()
 	_curse_popup.title = "诅咒区"
+	_curse_popup.theme = MenuTheme.create_theme(true)
 	_curse_popup.exclusive = false
 	add_child(_curse_popup)
 	var margin := MarginContainer.new()
@@ -2027,12 +1934,19 @@ func _create_curse_popup() -> void:
 	margin.add_theme_constant_override("margin_right", 12)
 	margin.add_theme_constant_override("margin_bottom", 12)
 	_curse_popup.add_child(margin)
+	var stack := VBoxContainer.new()
+	margin.add_child(stack)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(520, 420)
-	margin.add_child(scroll)
+	scroll.custom_minimum_size = Vector2(626, 400)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	stack.add_child(scroll)
 	_curse_list = VBoxContainer.new()
+	_curse_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_curse_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(_curse_list)
+	var close := MenuTheme.button("返回战场", "", false)
+	close.pressed.connect(_curse_popup.hide)
+	stack.add_child(close)
 
 
 func _create_manifest_popup() -> void:
@@ -2040,20 +1954,11 @@ func _create_manifest_popup() -> void:
 	_manifest_popup.title = "选择显化牌"
 	_manifest_popup.exclusive = true
 	add_child(_manifest_popup)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_bottom", 14)
-	_manifest_popup.add_child(margin)
-	_manifest_list = VBoxContainer.new()
-	_manifest_list.custom_minimum_size = Vector2(480, 260)
-	_manifest_list.add_theme_constant_override("separation", 8)
-	margin.add_child(_manifest_list)
+	_manifest_view.attach(_manifest_popup)
 
 
 func _refresh_manifest_popup() -> void:
-	if _manifest_popup == null or _manifest_list == null:
+	if _manifest_popup == null:
 		return
 	var unit := controller.current_unit
 	var waiting := controller.phase == BattleController.Phase.BATTLE \
@@ -2067,25 +1972,13 @@ func _refresh_manifest_popup() -> void:
 	for selected in _manifest_selected.duplicate():
 		if not eligible.has(selected):
 			_manifest_selected.erase(selected)
-	_clear_children(_manifest_list)
-	var title := Label.new()
-	title.text = "%s · 显化 0–2 张" % unit.get_display_name()
-	title.add_theme_font_size_override("font_size", 18)
-	_manifest_list.add_child(title)
-	for card in eligible:
-		var toggle := CheckBox.new()
-		toggle.text = "%s · %s" % [card.card_name, card.get_mutation_label()]
-		toggle.tooltip_text = RulesTextFormatter.format_card(card, {"user": unit})
-		toggle.button_pressed = _manifest_selected.has(card)
-		toggle.disabled = _manifest_selected.size() >= 2 and not toggle.button_pressed
-		toggle.toggled.connect(_on_manifest_card_toggled.bind(card))
-		_manifest_list.add_child(toggle)
-	var confirm := Button.new()
-	confirm.text = "确认显化" if not _manifest_selected.is_empty() else "跳过显化"
+	var request := {"owner": unit, "max_count": 2, "prompt": "%s · 显化 0–2 张" % unit.get_display_name()}
+	_manifest_view.display(request, eligible, _manifest_selected, _on_manifest_card_toggled)
+	var confirm := MenuTheme.button("确认显化" if not _manifest_selected.is_empty() else "跳过显化", "", false)
+	FolioTrim.emphasize(confirm)
 	confirm.pressed.connect(_confirm_manifest_selection)
-	_manifest_list.add_child(confirm)
-	if not _manifest_popup.visible:
-		_manifest_popup.popup_centered()
+	_manifest_view.footer.add_child(confirm)
+	_manifest_view.present()
 
 
 func _on_manifest_card_toggled(enabled: bool, card: CardData) -> void:
@@ -2127,7 +2020,9 @@ func _refresh_curse_popup(force: bool = false) -> void:
 		heading.text = "%s · 诅咒区 %d" % [unit.get_display_name(), display_curses.size()]
 		if unit.is_warlock_adventurer():
 			heading.text += " · 咒波 %d" % unit.curse_wave
-		heading.add_theme_font_size_override("font_size", 17)
+		heading.add_theme_font_size_override("font_size", 21)
+		heading.add_theme_font_override("font", MenuTheme.titles())
+		heading.add_theme_color_override("font_color", MenuTheme.ACCENT)
 		_curse_list.add_child(heading)
 		if display_curses.is_empty():
 			var empty := Label.new()
@@ -2147,12 +2042,8 @@ func _refresh_curse_popup(force: bool = false) -> void:
 				source_label.modulate = Color(0.78, 0.72, 0.66)
 				_curse_list.add_child(source_label)
 		for curse in display_curses:
-			if curse == null:
-				continue
-			var summary := Label.new()
-			summary.text = RulesTextFormatter.format_curse(curse)
-			summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_curse_list.add_child(summary)
+			if curse != null and curse.definition != null:
+				_curse_list.add_child(InspectionLeaf.curse_entry(curse))
 	if controller.current_unit != null and controller.current_unit.faction == BattleUnitState.Faction.PLAYER:
 		var actions := controller.current_unit.get_curse_actions({"controller": controller, "phase": "action"})
 		if not actions.is_empty():
@@ -2180,6 +2071,9 @@ func _refresh_curse_popup(force: bool = false) -> void:
 				distortion_button.disabled = controller.turn_flow_state != BattleController.TurnFlowState.ACTIVE or _actions_locked()
 				distortion_button.pressed.connect(_on_distortion_action_pressed.bind(str(action.get("id", ""))))
 				_curse_list.add_child(distortion_button)
+
+	if _curse_list.get_child_count() == 0:
+		_curse_list.add_child(MenuTheme.label("当前没有生效的诅咒或畸变。", 17))
 
 
 func _on_distortion_action_pressed(action_id: String) -> void:
@@ -2437,31 +2331,19 @@ func _refresh_hand_card_choice_popup() -> void:
 	for selected in _hand_card_choice_selected.duplicate():
 		if not live_cards.has(selected):
 			_hand_card_choice_selected.erase(selected)
-	_clear_children(_hand_card_choice_list)
-	var title := Label.new()
-	title.text = str(choice.prompt)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hand_card_choice_list.add_child(title)
-	for card in live_cards:
-		var toggle := CheckBox.new()
-		toggle.text = "%s | %s" % [card.card_name, card.get_card_type_label()]
-		toggle.tooltip_text = _build_card_tooltip(card)
-		toggle.button_pressed = _hand_card_choice_selected.has(card)
-		toggle.disabled = _hand_card_choice_selected.size() >= int(choice.max_count) and not toggle.button_pressed
-		toggle.toggled.connect(_on_hand_card_choice_toggled.bind(card))
-		_hand_card_choice_list.add_child(toggle)
+	_hand_gallery.display(choice, live_cards, _hand_card_choice_selected, _on_hand_card_choice_toggled)
 	var confirm := Button.new()
 	confirm.text = "确认"
 	confirm.disabled = _hand_card_choice_selected.size() < int(choice.min_count)
 	confirm.pressed.connect(_submit_hand_card_choice)
-	_hand_card_choice_list.add_child(confirm)
+	FolioTrim.emphasize(confirm)
+	_hand_gallery.footer.add_child(confirm)
 	if int(choice.min_count) == 0:
 		var skip := Button.new()
 		skip.text = "跳过"
 		skip.pressed.connect(_skip_hand_card_choice)
-		_hand_card_choice_list.add_child(skip)
-	if not _hand_card_choice_popup.visible:
-		_hand_card_choice_popup.popup_centered()
+		_hand_gallery.footer.add_child(skip)
+	_hand_gallery.present()
 
 
 func _on_hand_card_choice_toggled(pressed: bool, card: CardData) -> void:

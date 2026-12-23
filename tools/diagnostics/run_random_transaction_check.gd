@@ -61,6 +61,19 @@ func _ready() -> void:
 	_check(store._serialize_run(original) == before, "event getters preserve all state")
 	restored = store._deserialize_run(JSON.parse_string(JSON.stringify(before)))
 	_check(restored.floor_state.get_current_room().runtime_data.event_consumables_take_supply == choices, "event candidates survive reload")
+	var supply := session.get_event_selection("take_supply")
+	_check(supply.kind == "item" and supply.items == choices and not supply.has("heroes"), "hermit asks for an item only")
+	if not choices.is_empty():
+		var choice := {"item_path": choices[0].path}
+		var count := hero.get_inventory_item_count()
+		store.reject = true
+		_check(not session.resolve_current_event("take_supply", choice).ok and store._serialize_run(original) == before, "failed shared claim is rolled back")
+		store.reject = false
+		_check(session.resolve_current_event("take_supply", choice).ok, "hermit supply goes directly to shared bag")
+		_check(not session.resolve_current_event("take_supply", choice).ok, "supply cannot be claimed twice")
+		var saved := store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
+		for member in saved.party:
+			_check(member.get_inventory_item_count() == count + 1 and is_same(member.inventory, saved.party[0].inventory), "shared item survives reload")
 	session.free()
 	_check_curse_atomicity()
 	_check_scout_and_equipment()

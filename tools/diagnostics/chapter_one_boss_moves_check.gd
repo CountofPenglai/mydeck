@@ -112,12 +112,32 @@ func _wave() -> void:
 		_expect(_weights(c).keys() == [&"lake_wave"], "fourth turn forced")
 		c._lock_enemy_intent(p)
 		var d := p.enemy_state.intent_plan.declarations[0]
-		_expect(d.warning_cells.has(t.cell), "red warning")
+		_expect(d.warning_cells.has(t.cell) and d.warning_cells.size() == 20 and d.warning_direction == 0, "five lanes locked")
+		var ally := c.enemy_units[1]
+		var outside := c.enemy_units[2]
+		ally.set_hex_cell(d.warning_cells[5], c.map_data)
+		outside.set_hex_cell(Vector2i(1, 7), c.map_data)
+		c.apply_base_surface_element(outside.cell, BattleSurfaceState.Element.WATER)
+		var armor := ally.get_armor_stacks()
+		var other_armor := outside.get_armor_stacks()
 		var hp := t.get_current_health()
 		p.set_hex_cell(Vector2i(1, 1), c.map_data)
 		p.current_ap = ap
 		_step(c)
-		_expect(hp - t.get_current_health() == (9 if ap == 4 else 0), "fixed wave after push and AP check " + str(ap))
+		_expect(hp - t.get_current_health() == (14 if ap == 4 else 0), "fixed wave after push and AP check " + str(ap))
+		if ap == 4:
+			_expect(t.cell == Vector2i(8, 4), "push along locked direction")
+			for cell in d.warning_cells:
+				_expect(BattleCombatConditions.on_water(c, cell), "wave water " + str(cell))
+			_expect(ally.get_armor_stacks() == armor + 4 and outside.get_armor_stacks() == other_armor + 4, "rally new and old water")
+			_expect(ally.has_status("opportunity") and outside.has_status("opportunity") and not p.has_status("opportunity"), "only other water allies guard")
+			if ally.has_status("opportunity"):
+				ally.get_status("opportunity").on_turn_start(ally)
+				_expect(ally.has_status("opportunity"), "guard through ally turn")
+			c.push_action_frame(BattleActionFrame.create(func(): EnemyRuleDispatcher.on_turn_started(c, p)))
+			_expect(not ally.has_status("opportunity") and not outside.has_status("opportunity"), "guard expires on priest turn")
+		else:
+			_expect(not ally.has_status("opportunity") and not BattleCombatConditions.on_water(c, d.warning_cells[0]), "unpaid wave no effects")
 		p.turn_serial = 4
 		_expect(not _weights(c).has(&"lake_wave"), "no retry")
 		p.turn_serial = 7

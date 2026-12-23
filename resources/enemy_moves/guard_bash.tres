@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"guard_bash"
 label = "盾击"
-description = "近战。对1名相邻敌人进行1次获得−2伤害加值的武器打击，然后施加1层眩晕。"
+description = "近战。对1名相邻敌人进行1次武器打击，然后施加1层眩晕。"
 action_ids = PackedStringArray("enemy_065")
 base_caps = PackedInt32Array(3)
 inherit_from = PackedInt32Array(-1)

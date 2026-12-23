@@ -32,12 +32,15 @@ class DescendantBehavior extends EnemyBehavior:
 class MovementObserver extends StatusEffect:
 	var saw_unallocated := false
 	var saw_finalization := false
-	func on_move_ap_cost_paid(unit: BattleUnitState, _context: Dictionary = {}) -> void:
+	func on_dash_paid(unit: BattleUnitState, _context: Dictionary = {}) -> void:
 		saw_unallocated = not unit.enemy_state.intent_plan.execution_prepared
 	func on_ap_action_completed(unit: BattleUnitState, _spent: int, _context: Dictionary = {}) -> void:
 		saw_finalization = not unit.enemy_state.intent_plan.execution_prepared
 
 class DiscardAfterHeal extends StatusEffect:
+	# 显式制造回合末治疗，不依赖已经撤下的圣杯被动。
+	func on_turn_end(unit: BattleUnitState, context: Dictionary = {}) -> void:
+		context.controller.heal_unit(unit, unit, 2, "测试治疗")
 	func on_after_heal_received(unit: BattleUnitState, context: Dictionary = {}) -> void:
 		var c := context.get("controller") as BattleController
 		c.enqueue_effect(func(): unit.hand.clear(), [], 0, "diagnostic healing descendant")
@@ -196,21 +199,18 @@ func _test_runtime_budget() -> void:
 	behavior.on_turn_start({"controller": c}, enemy)
 	_check(enemy.current_ap == 3, "theft unavailable before movement")
 	_check(not plan.execution_prepared, "no allocation before opening movement completes")
-	enemy.current_ap -= 1 # Simulates already-settled, paid movement for budget unit test.
+	enemy.current_ap -= 2 # 模拟疾跑已扣除 2 AP。
 	plan.call("prepare_execution", enemy.current_ap, true)
 	var total := plan.residual_ap
 	for allocation in plan.primary_allocations:
 		total += allocation
-	_check(total == 2, "movement remainder allocated without double theft")
+	_check(total == 1, "movement remainder allocated without double theft")
 
 
 func _test_catalog_configuration() -> void:
 	for state in [ChapterOneEnemyCatalog.create_enemy(&"bandit_bow", 9), ChapterTwoEnemyCatalog.create_enemy(&"gray_shield_guard", 9)]:
 		_check(not state.enemy_data.get("intent_tags").is_empty(), "enemy file declares tags")
-		if state.enemy_data.archetype_id == &"bandit_bow":
-			_check(state.enemy_data.moves.size() == 2 and state.enemy_data.behavior_pool.is_empty(), "bow uses only configured moves")
-		else:
-			_check(not state.enemy_data.get("behavior_pool").is_empty(), "enemy file declares behavior pool")
+		_check(state.enemy_data.moves.size() == 2 and state.enemy_data.behavior_pool.is_empty(), "both chapters use configured moves")
 		for stack in state.deck:
 			_check(not StringName(stack.card_data.get("card_id")).is_empty(), "all generated enemy cards have stable keys")
 
@@ -273,6 +273,9 @@ func _test_real_opening_movement() -> void:
 	var c := _controller()
 	var enemy: BattleUnitState = c.enemy_units[0]
 	_place(c, enemy, c.player_units[0], 5)
+	c.config = c.config.duplicate() as BattleConfig
+	c.config.base_movement = 2
+	c.config.agility_per_move_cell = 0
 	enemy.enemy_state.enemy_data.intent_tags = PackedStringArray(["aggressive"])
 	enemy.enemy_state.enemy_data.behavior_pool = PackedStringArray(["cards"])
 	var card := _card("movement_followup", 1)
@@ -323,10 +326,7 @@ func _test_state_and_tag_isolation() -> void:
 func _test_lock_after_turn_end_descendants() -> void:
 	var c := _controller()
 	var enemy: BattleUnitState = c.enemy_units[0]
-	enemy.enemy_state.enemy_data.archetype_id = &"gray_bastion_paladin"
-	enemy.enemy_state.enemy_data.chapter = 2
 	enemy.enemy_state.enemy_data.behavior_pool = PackedStringArray(["cards"])
-	enemy.enemy_state.runtime_state["badges"] = PackedStringArray(["cup"])
 	enemy.enemy_state.current_health -= 5
 	enemy.hand = [_card("must_disappear_before_lock", 1)]
 	enemy.statuses.append(DiscardAfterHeal.new())
@@ -364,6 +364,9 @@ func _test_initial_lock_after_opening_effects() -> void:
 	enemy.enemy_state.enemy_data.behavior_pool = PackedStringArray(["cards"])
 	var player: BattleUnitState = c.player_units[0]
 	player.character_state.weapon_equipment = player.character_state.weapon_equipment.duplicate(true)
+	var stack := CardStack.new()
+	stack.card_data = CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)
+	enemy.enemy_state.deck = [stack]
 	var observer := ClearDeckOnBattleStart.new()
 	player.character_state.weapon_equipment.trigger_effects.append(observer)
 	_check(c.start_battle(), "real battle can start")
@@ -573,6 +576,11 @@ func _controller(player_count: int = 1, enemy_count: int = 1) -> BattleControlle
 	scenario.enemies = [ChapterOneEnemyCatalog.create_enemy(&"hungry_fish", 871)]
 	if enemy_count == 2:
 		scenario.enemies.append(ChapterOneEnemyCatalog.create_enemy(&"hungry_fish", 872))
+	# 持牌敌人的历史用例需要显式创建牌池，正式敌人改用独立招式。
+	for state in scenario.enemies:
+		state.enemy_data.moves.clear()
+		state.enemy_data.deck_rule = EnemyDeckRule.new()
+		state.enemy_data.behavior_pool = PackedStringArray(["cards"])
 	var c := BattleController.new()
 	c.setup(scenario)
 	_controllers.append(c)

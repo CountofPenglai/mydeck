@@ -1,7 +1,13 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=6 format=3]
 [ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/items/effects/druid_weapon_effect.gd" id="2"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_1.webp" id="3"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3")
+region = Rect2(2, 759, 380, 264)
+filter_clip = true
+
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
 weapon_kind = 4
@@ -9,7 +15,7 @@ weapon_kind = 4
 script = ExtResource("1")
 item_name = "巫蛊毒蝰"
 description = "装备者的武器打击不造成即时伤害，改为使目标获得等于该伤害数值的咒波。每轮每名敌人首次在装备者距离 3 内开始回合时，将 1 张“咒害·蛊蚀”置入其弃牌堆。蛊爆：对武器范围内列表中的首名至少具有 10 层咒波的敌人，移除 10 层咒波，使其失去当前生命一半、向上取整的生命，并施加等于其最大 AP、至少 1 层的眩晕；没有合法敌人时不能发动。"
-icon = ExtResource("3")
+icon = SubResource("Icon")
 base_damage = 3
 attack_range = 1
 damage_type = 2
@@ -24,7 +30,7 @@ activated_effects = [SubResource("Effect")]
 script = ExtResource("1")
 item_name = "混沌皿 / 巫蛊毒蝰"
 description = "装备者的武器打击不造成即时伤害，改为向目标施加等于该伤害数值的异常；目标下次回合开始时失去等于异常层数的生命，然后移除全部异常。混沌转化：自动选择武器范围内最近的、具有可读元素的格，从除其首个可读元素外的基础元素中随机选择 1 种，在该格留下元素残留，并使装备者本回合后续武器打击携带该元素；没有合法格时发动失败。"
-icon = ExtResource("3")
+icon = SubResource("Icon")
 base_damage = 2
 attack_range = 2
 range_type = 1

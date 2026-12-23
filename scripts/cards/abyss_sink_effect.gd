@@ -27,7 +27,7 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log
 func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Array[BattleUnitState]:
 	if targets.size() != 1:
 		return []
-	return BattleHexLines.opponents(context.controller, context.user, context.controller.map_data.get_cells_in_range(targets[0], 1))
+	return BattleHexLines.opponents(context.controller, context.user, context.controller.map_data.get_cells_in_range(targets[0], AbyssScaleRules.SINK_RADIUS))
 
 
 func play(context: Dictionary = {}, targets: Array = []) -> void:
@@ -38,8 +38,19 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	c.consume_ranger_stealth_for_attack(u)
 	c.enqueue_effect(func():
 		if not movement.reached or not u.is_alive():
-			u.enemy_state.intent_plan.followup_cancelled = true
 			return
-		for t in get_target_declaration(context, targets):
-			c.enqueue_effect(c.perform_strike_with_options.bind(u, t, context.card, 0, 1.0, "咬碎船体", "weapon", {"area_strike": true}), [], 0, "船体撞击", context)
+		# 先记录冲击范围。中心空置时依然产生冲击并摧毁甲板。
+		var victims := get_target_declaration(context, targets)
+		for t in victims:
+			if t.get_occupied_cells().has(center):
+				c.enqueue_effect(c.perform_strike_with_options.bind(u, t, context.card, 0, 1.0, "咬碎船体", "weapon", {"area_strike": true}), [], 0, "船体撞击", context)
+		for t in victims:
+			c.enqueue_effect(_stun, [c, u, t], 0, "船体震荡", context)
 		c.enqueue_effect(c.surface_state.set_terrain.bind(center, BattleSurfaceState.Terrain.ABYSS), [], 0, "甲板沉没", context), [], 0, "咬碎船体", context)
+
+
+func _stun(c: BattleController, u: BattleUnitState, t: BattleUnitState) -> void:
+	if t.is_alive() and not c.should_cancel_hostile_effect(u, t, "船体震荡"):
+		var stun := StunStatus.new()
+		stun.stacks = 2
+		t.add_status(stun)

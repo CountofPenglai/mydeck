@@ -95,8 +95,10 @@ static func try_create_payload(run: PartyRunState, room: AdventureRoomState, tie
 		var rng := run.random_streams.get_stream(&"battle")
 		var template := BattleMapTemplateService.select(int(payload.enemy_chapter), int(payload.encounter_tier), payload.enemy_archetypes, 0, rng)
 		var is_boss := int(payload.encounter_tier) == AdventureEnums.EncounterTier.BOSS
-		var map := BattleMapTemplateService.freeze_fixed_map(scenario.map_data) if is_boss else BattleMapTemplateService.build(template, 0, bool(payload.force_abyss_features), rng)
-		if map == null:
+		var use_scene_map := is_boss and template == null
+		var map := BattleMapTemplateService.freeze_fixed_map(scenario.map_data) if use_scene_map else BattleMapTemplateService.build(template, 0, bool(payload.force_abyss_features), rng)
+		# 有专属场地的首领依赖场地机制，模板错误时回滚入场，不以通用地图替代。
+		if map == null and not is_boss:
 			template = BattleMapTemplateService.get_template(&"compatibility_field")
 			map = BattleMapTemplateService.build(template, 0, bool(payload.force_abyss_features), rng)
 			payload["battlefield_fallback"] = true
@@ -108,7 +110,7 @@ static func try_create_payload(run: PartyRunState, room: AdventureRoomState, tie
 				failure.errors.append_array(spawn.errors)
 			else:
 				payload["battlefield_generation_version"] = 2
-				payload["battlefield_layout"] = BattleLayoutSnapshot.encode(map, &"fixed_boss" if is_boss else template.template_id, 1 if is_boss else template.version, spawn.cells)
+				payload["battlefield_layout"] = BattleLayoutSnapshot.encode(map, &"fixed_boss" if use_scene_map else template.template_id, 1 if use_scene_map else template.version, spawn.cells)
 				payload["generate_battlefield_features"] = false
 				if not is_boss:
 					AdventureDangerService.enter_battle(run.floor_state)

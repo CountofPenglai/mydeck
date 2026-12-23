@@ -1,24 +1,35 @@
 extends RefCounted
 class_name AdventureMapPresentation
 
+const Terrain := preload("res://scripts/adventure/adventure_map_terrain.gd")
+
 
 static func for_room(floor: AdventureFloorState, room: AdventureRoomState, selected_room_id: String) -> Dictionary:
 	var revealed := room.content_revealed
 	var current := floor != null and room.room_id == floor.current_room_id
-	var reachable := floor != null and current == false and not AdventureTravelService.plan(floor, room.room_id).is_empty()
+	var path := AdventureTravelService.plan(floor, room.room_id)
 	var back_type := room.back_type
-	var symbol := _symbol_path(back_type if not revealed else _front_symbol_type(room))
+	var region := Terrain.region_at(floor, room.cell)
+	var face_type := _front_symbol_type(room) if revealed else back_type
+	var symbol := _symbol_path(face_type)
 	if revealed and room.room_type == AdventureEnums.RoomType.CHEST:
 		symbol = "res://assets/art/adventure/hex_tiles/symbols/chest.svg"
+	elif revealed and room.room_type == AdventureEnums.RoomType.EVENT:
+		symbol = "res://assets/art/adventure/hex_tiles/symbols/event.svg"
 	return {
 		"room_id": room.room_id,
 		"back_type": back_type,
+		"face_type": face_type,
 		"revealed": revealed,
 		"symbol_path": symbol,
 		"title": _title(room, revealed),
 		"selected": room.room_id == selected_room_id,
 		"current": current,
-		"reachable": reachable,
+		"reachable": not path.is_empty(),
+		"path": path,
+		"terrain": Terrain.LABELS[region],
+		"region": region,
+		"scouted": revealed and room.scouted,
 		"visited": room.visited,
 		"completed": room.completed,
 	}

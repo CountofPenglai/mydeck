@@ -1,0 +1,278 @@
+extends Node
+
+## 只用专项场景。验证公开信息、真实输入和只读性，--capture 另存三档实画。
+var failures := 0
+var viewport: SubViewport
+var battle: BattleScene
+var c: BattleController
+var view: BattleMapView
+
+
+func _ready() -> void:
+	viewport = SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	viewport.gui_embed_subwindows = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(viewport)
+	battle = load("res://scenes/battle_scene.tscn").instantiate() as BattleScene
+	var scenario := load("res://resources/battle/sample_battle_scenario.tres").duplicate(true) as BattleScenario
+	scenario.scene_prototype = null
+	scenario.generate_battlefield_features = false
+	scenario.enemies.assign([ChapterOneEnemyCatalog.create_enemy(&"phalanx", 7),
+		ChapterOneEnemyCatalog.create_enemy(&"sunken_anchor", 8), ChapterOneEnemyCatalog.create_enemy(&"drowned_hunter", 9)])
+	battle.scenario = scenario
+	viewport.add_child(battle)
+	await _settle()
+	c = battle.controller
+	view = battle.map_view
+	c.map_data = BattleMapData.new()
+	c.map_data.theme_id = &"reef"
+	c.battle_objects.clear()
+	c.surface_state = BattleSurfaceState.new()
+	c.surface_state.setup(c.map_data)
+	var player_cells := [Vector2i(4, 4), Vector2i(5, 2), Vector2i(3, 6)]
+	var enemy_cells := [Vector2i(7, 4), Vector2i(6, 6), Vector2i(8, 2)]
+	for i in 3:
+		c.player_units[i].is_deployed = true
+		c.player_units[i].set_hex_cell(player_cells[i], c.map_data)
+		c.enemy_units[i].set_hex_cell(enemy_cells[i], c.map_data)
+	c.phase = BattleController.Phase.BATTLE
+	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	c.battle_round = 2
+	c._rebuild_turn_order()
+	c.current_unit = c.player_units[0]
+	c.current_turn_index = c.turn_order.find(c.current_unit)
+	c.current_unit.current_ap = 4
+	c.current_unit.hand.clear()
+	for id in ["battle_slam", "battle_charge", "defensive_stance", "battle_slam"]:
+		c.current_unit.hand.append(load("res://resources/cards/%s.tres" % id).duplicate(true))
+	c.current_unit.gain_armor(8)
+	await _observe()
+	await _preview_camera()
+	await _aim()
+	viewport.queue_free()
+	await get_tree().process_frame
+	print("BATTLE_THREAT_CHECK: %d failures" % failures)
+	get_tree().quit(failures)
+
+
+func _observe() -> void:
+	var a := c.enemy_units[0]
+	var b := c.enemy_units[1]
+	var hidden := c.enemy_units[2]
+	var named := c.player_units[0]
+	var other := c.player_units[1]
+	named.threat_level_modifier = 2
+	a.enemy_state.enemy_data.move_weights = {&"phalanx_hammer": 10}
+	b.enemy_state.enemy_data.move_weights = {&"anchor_slam": 10}
+	c._lock_all_enemy_intents()
+	hidden.enter_stealth()
+	hidden.enemy_state.regular_plan = b.enemy_state.intent_plan
+	var oracle := OracleStatus.new()
+	oracle.warning = a.enemy_state.intent_plan.declarations[0]
+	oracle.display_name = "不可见追加动作"
+	hidden.add_status(oracle)
+	var first := BattleThreat.new(c, a)
+	_expect(first.locks == [named] and first.first == named, "pointed target missing")
+	other.threat_level_modifier = 8
+	var before := _snapshot()
+	battle._refresh()
+	battle.battle_hud_root.battle_message_panel.hide()
+	await _settle()
+	var second := BattleThreat.new(c, a)
+	_expect(second.locks == [named] and second.first == other, "changed aggro replaced a locked target")
+	_expect(second.steps[0].cap == 4 and second.steps[0].category == EnemyIntentCategory.Type.ATTACK, "disclosed action or budget lost")
+	_expect(BattleThreat.new(c, b).fixed_area, "fixed area missing")
+	var concealed := BattleThreat.new(c, hidden)
+	_expect(concealed.hidden and concealed.first != null and concealed.steps.is_empty() and concealed.locks.is_empty() and not concealed.fixed_area, "stealth leaked on badge")
+	var info := EnemyInspectionModel.build(hidden, c)
+	_expect(info.intent_rows.is_empty() and not info.plain_text.contains(oracle.display_name) and not info.plain_text.contains(b.enemy_state.intent_plan.get_headline()), "stealth leaked on inspection")
+	var tip := view._get_tooltip(view.map_to_screen(hidden.position))
+	_expect(tip.contains("潜行中") and tip.contains("第一仇恨") and not tip.contains(oracle.warning.card_label), "stealth leaked on hover")
+	var pointer := view.map_to_screen(a.position)
+	var motion := InputEventMouseMotion.new()
+	motion.position = pointer
+	motion.global_position = motion.position
+	viewport.notify_mouse_entered()
+	viewport.push_input(motion, true)
+	_expect(view._hover_target == a, "portrait hover not found")
+	_expect(view._get_tooltip(pointer).contains(named.get_display_name()) and view._get_tooltip(pointer).contains(other.get_display_name()), "hover lost distinct aggro or lock")
+	await _capture("hover")
+	motion.position = Vector2(100, 300)
+	motion.global_position = motion.position
+	viewport.push_input(motion, true)
+	await _capture("idle")
+	for extent in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1080)]:
+		viewport.size = extent
+		await _settle()
+		_shift(true)
+		await _settle()
+		var labels := BattleTokenLabels.new(view, view.get_theme_default_font())
+		_expect(view.observing and labels.legend.has_area(), "Shift did not show legend")
+		var bounds: Array[Rect2] = [labels.legend]
+		for entry in labels.labels:
+			_expect(view._get_fit_safe_rect().encloses(entry.rect), "badge clipped at %s" % extent)
+			for prior in bounds:
+				_expect(not prior.intersects(entry.rect), "overlapping badges at %s" % extent)
+			bounds.append(entry.rect)
+		await _capture("observe")
+		_shift(false)
+		_expect(not view.observing, "Shift release did not close observation")
+	_expect(_snapshot() == before, "observation spent resources, changed target or advanced random state")
+	viewport.size = Vector2i(1280, 720)
+	await _settle()
+	var trap := c.spawn_battle_object(BattleObjectDefinition.Kind.ELEMENTAL_TRAP, Vector2i(6, 3))
+	trap.threat_level = 20
+	battle._refresh()
+	var object_focus := BattleThreat.new(c, a)
+	_expect(object_focus.first == trap and object_focus.locks == [named], "object cannot attract aggro independently")
+	var button := battle.battle_hud_root.turn_order_bar.get_node("Margin/Row/Observe") as Button
+	await _settle()
+	_hold(button, true)
+	_expect(view.observing, "hold control did not show observation")
+	var bounds := view.terrain_renderer.object_screen_bounds(trap)
+	for entry in BattleTokenLabels.new(view, view.get_theme_default_font()).labels:
+		_expect(not entry.rect.intersects(bounds), "label covers a targeted trap")
+	await _capture("object")
+	_hold(button, false)
+	_expect(not view.observing, "release control left observation visible")
+	named.is_deployed = false
+	var lost := BattleThreat.new(c, a)
+	_expect(lost.lost_lock and lost.locks.is_empty() and lost.first == trap, "lost lock retargeted")
+	named.is_deployed = true
+	hidden.enemy_state.regular_plan = null
+	hidden.remove_status("oracle")
+	_check_additional(a, named)
+
+
+func _check_additional(a: BattleUnitState, named: BattleUnitState) -> void:
+	var plan := a.enemy_state.intent_plan
+	var single := EnemyIntentDeclaration.new()
+	single.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
+	single.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
+	single.target_ids = PackedInt64Array([named.unit_id])
+	var warning := EnemyMoveWarning.cells(c, a, single)
+	_expect(warning.get("marker_only", false) and warning.target == named, "single lock marked as an area")
+	var move: EnemyMoveDefinition
+	for candidate in a.enemy_state.enemy_data.moves:
+		if candidate.move_id == &"phalanx_echo":
+			move = candidate
+	_expect(EnemyAdditionalIntent.prepend(c, a, move), "additional fixture")
+	var before := _snapshot()
+	var intent := BattleThreat.new(c, a)
+	_expect(intent.fixed_area and intent.locks == [named], "additional action replaced a public lock")
+	var fixed := false
+	var tracking := false
+	for area in EnemyIntentPresentation.area_warnings(c):
+		if area.owner == a:
+			fixed = fixed or not area.tracking
+			tracking = tracking or (area.tracking and area.target == named)
+	_expect(fixed and tracking and before == _snapshot(), "warning query lost the regular plan or changed state")
+	EnemyAdditionalIntent.resume(a)
+	_expect(a.enemy_state.intent_plan == plan and not BattleThreat.new(c, a).fixed_area, "resumed plan left a stale area")
+
+
+func _preview_camera() -> void:
+	var hud := battle.battle_hud_root as BattleHudRoot
+	var point := view.map_to_screen(c.enemy_units[0].position)
+	var original := view.fit_safe_rect
+	hud.detail_panel.preview_card(c.current_unit.hand[0], hud._card_context(c.current_unit.hand[0]))
+	hud._apply_responsive_layout()
+	await _settle()
+	_expect(view.map_to_screen(c.enemy_units[0].position).is_equal_approx(point), "card hover moved target")
+	hud.detail_panel.dismiss()
+	hud._preview_movement()
+	await _settle()
+	_expect(view.fit_safe_rect == original and view.map_to_screen(c.enemy_units[0].position).is_equal_approx(point), "move hover moved target")
+	hud.detail_panel.lock_current()
+	_expect(view.fit_safe_rect.end.x < original.end.x, "pinned details do not reserve space")
+	hud.detail_panel.dismiss()
+	_expect(view.fit_safe_rect == original and view.map_to_screen(c.enemy_units[0].position).is_equal_approx(point), "dismissal did not restore camera")
+
+
+func _aim() -> void:
+	var user := c.current_unit
+	var target := c.enemy_units[0]
+	target.set_hex_cell(Vector2i(5, 4), c.map_data)
+	var object := c.spawn_battle_object(BattleObjectDefinition.Kind.WATER_CISTERN, Vector2i(3, 4))
+	battle.pending_card = user.hand[0]
+	battle.input_mode = BattleScene.InputMode.CARD_TARGET
+	battle._refresh()
+	await _settle()
+	var before := _snapshot()
+	var p := view.map_to_screen(target.position)
+	var edge := p + Vector2.DOWN * (view._display_token_radius(target) * view.view_zoom + 1)
+	_expect(view.is_legal_target_at(edge) and c.map_data.map_to_cell(view._pick_map_position(edge)) == target.cell, "portrait rim does not snap")
+	_expect(view.is_legal_target_at(view.terrain_renderer.object_screen_bounds(object).get_center()), "object body not selectable")
+	_expect(not view.is_legal_target_at(view.map_to_screen(user.position)) and not view.is_legal_target_at(Vector2(-1, 0)), "illegal self or map edge marked")
+	var motion := InputEventMouseMotion.new()
+	motion.position = p
+	motion.global_position = motion.position
+	viewport.push_input(motion, true)
+	await _capture("aim")
+	battle.pending_card = user.hand[1]
+	battle.pending_unit_target = target
+	battle.input_mode = BattleScene.InputMode.CARD_LANDING
+	battle._refresh()
+	var landing := Vector2i(5, 5)
+	_expect(view.is_legal_target_at(view.map_to_screen(c.map_data.cell_to_map(landing))), "legal landing not highlighted")
+	_expect(not view.is_legal_target_at(p), "occupied landing marked legal")
+	battle._on_move_pressed()
+	battle._refresh()
+	_expect(view.is_legal_target_at(view.map_to_screen(c.map_data.cell_to_map(Vector2i(4, 5)))) and not view.is_legal_target_at(p), "movement preview disagrees with occupied tile")
+	_expect(_snapshot() == before, "aim changed gameplay or random state")
+	# 同一处头像边缘，方向牌选地面，不能沿用单体的吸附。
+	var fan := load("res://resources/cards/flame_breath.tres").duplicate(true) as CardData
+	user.hand.append(fan)
+	battle.pending_card = fan
+	battle.input_mode = BattleScene.InputMode.CARD_TARGET
+	battle._refresh()
+	before = _snapshot()
+	_expect(view._pick_map_position(edge).is_equal_approx(view.screen_to_map(edge)), "area snapped to portrait")
+	_expect(view.is_legal_target_at(p) and not view.is_legal_target_at(view.map_to_screen(user.position)), "directional area lost the facing rule")
+	var far := view.map_to_screen(c.map_data.cell_to_map(Vector2i(10, 4)))
+	_expect(not view.is_legal_target_at(far), "directional area reaches past range")
+	_expect(_snapshot() == before, "area preview changed gameplay or random state")
+
+
+func _shift(pressed: bool) -> void:
+	var key := InputEventKey.new()
+	key.keycode = KEY_SHIFT
+	key.pressed = pressed
+	viewport.push_input(key, true)
+
+
+func _hold(button: Button, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = button.get_global_rect().get_center()
+	event.pressed = pressed
+	viewport.push_input(event, true)
+
+
+func _snapshot() -> Array:
+	var u := c.current_unit
+	return [c.rng.state, u.current_ap, u.cell, u.hand.duplicate(), u.get_current_health(), u.get_armor_stacks(),
+		c.enemy_units[0].enemy_state.intent_plan.declarations[0].target_ids.duplicate()]
+
+
+func _capture(label: String) -> void:
+	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().has("--capture"):
+		return
+	await _settle()
+	if label == "hover":
+		await get_tree().create_timer(0.75).timeout
+	await RenderingServer.frame_post_draw
+	var file := "screenshots/battle-threat/%s-%dx%d.png" % [label, viewport.size.x, viewport.size.y]
+	_expect(viewport.get_texture().get_image().save_png(DiagnosticArtifacts.path(file)) == OK, "screenshot failed")
+
+
+func _settle() -> void:
+	for i in 4:
+		await get_tree().process_frame
+
+
+func _expect(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)

@@ -1,32 +1,63 @@
 extends RefCounted
 class_name AbyssScaleRules
 
-## 沿用当前战场的部署区作为甲板。专属地图接入后同样从部署格读取，场地遮挡由地图本身提供。
-static func prepare_deck(c: BattleController) -> void:
-	for cell in c.map_data.get_all_cells():
-		if c.map_data.is_player_deployment_cell(cell):
-			c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.NONE)
-		else:
-			c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
+const SINK_RADIUS := 2
 
-
+## 甲板沉没时只有当前战斗的地形变化，原始部署区保留在布局快照中。
 static func is_deck(c: BattleController, cell: Vector2i) -> bool:
 	return c.map_data.is_player_deployment_cell(cell) and c.surface_state.get_terrain(cell) != BattleSurfaceState.Terrain.ABYSS
+
+
+static func can_pair(c: BattleController, u: BattleUnitState) -> bool:
+	var found := false
+	for target in c.get_opposing_units(u):
+		if target.is_deployed and target.is_alive():
+			if found:
+				return true
+			found = true
+	return false
+
+
+## 折返目标只在公开时按预计落点评分。经过甲板的加分每条线只计一次。
+static func return_target(c: BattleController, u: BattleUnitState, first: BattleUnitState, targets: Array) -> BattleUnitState:
+	var origin: Vector2i = BattleHexCharge.towards(c, u, first, 6).path.back()
+	var best: BattleUnitState
+	var highest := -INF
+	for t in targets:
+		if t == first or not t is BattleUnitState:
+			continue
+		var line := BattleHexCharge.towards(c, u, t, 6, origin)
+		var score := EnemyTargetSelectionService.score(c, u, t, origin)
+		for cell in line.cells:
+			if is_deck(c, cell):
+				score += 12.0
+				break
+		score += 6.0 * maxi(0, BattleHexLines.opponents(c, u, line.cells).size() - 1)
+		if score > highest or (is_equal_approx(score, highest) and best != null and EnemyTargetSelectionService.precedes(c, u, t, best, origin, origin)):
+			best = t
+			highest = score
+	return best
 
 
 static func sink_center(c: BattleController, u: BattleUnitState, centers: Array) -> Vector2i:
 	var best := BattleHexGrid.INVALID_CELL
 	var count := -1
 	var threat := -INF
+	var direct := false
 	var adjacent := -1
 	for cell in centers:
-		var victims := BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, 1))
-		var target: Variant = EnemyTargetSelectionService.select(c, u, victims)
+		var victims := BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, SINK_RADIUS))
+		var occupant := c.get_unit_at_cell(cell)
+		var hit := occupant != null and victims.has(occupant)
+		var target: Variant = occupant if hit else EnemyTargetSelectionService.select(c, u, victims)
 		var score := EnemyTargetSelectionService.score(c, u, target) if target != null else -INF
 		var neighbors := 0
 		for other in BattleHexGrid.neighbors(cell):
 			neighbors += int(is_deck(c, other))
-		if victims.size() > count or (victims.size() == count and (score > threat or (score == threat and neighbors > adjacent))):
+		# 同样能震到多人时优先咬有敌人的甲板，仍允许预告空格。
+		var better := hit if hit != direct else (score > threat or (score == threat and neighbors > adjacent))
+		if victims.size() > count or (victims.size() == count and better):
+			direct = hit
 			count = victims.size()
 			threat = score
 			adjacent = neighbors
@@ -88,7 +119,7 @@ static func weight(c: BattleController, u: BattleUnitState, id: StringName, targ
 			enhanced = BattleHexLines.opponents(c, u, BattleHexCharge.towards(c, u, t, 6).cells).size() >= 2
 		&"abyss_sink":
 			var cell := sink_center(c, u, targets)
-			enhanced = BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, 1)).size() >= 2
+			enhanced = BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, SINK_RADIUS)).size() >= 2
 		&"abyss_hunt":
 			for t in targets:
 				if EnemyTendencyRules.health_ratio(t) <= 0.5:

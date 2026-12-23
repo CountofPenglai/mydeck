@@ -1,8 +1,13 @@
-[gd_resource type="Resource" script_class="EquipmentData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="EquipmentData" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_equipment"]
 [ext_resource type="Script" path="res://scripts/items/effects/ranger_paired_weapon_effect.gd" id="2_effect"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="3_icon"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/relics_2.webp" id="3_icon"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("3_icon")
+region = Rect2(2, 509, 380, 248)
+filter_clip = true
 
 [sub_resource type="Resource" id="Effect_beloved"]
 script = ExtResource("2_effect")
@@ -12,7 +17,7 @@ weapon_kind = 6
 script = ExtResource("1_equipment")
 item_name = "游荡者的挚爱"
 description = "每场战斗装入 3 发（2 发普通弹、1 发压轴弹），最后一发为压轴弹。压轴弹打击半血以下目标时伤害 ×1.5；打击后远程报废，进入潜行，近战获得 +3 伤害加值。"
-icon = ExtResource("3_icon")
+icon = SubResource("Icon")
 max_stack = 1
 base_damage = 6
 attack_range = 4
@@ -27,7 +32,7 @@ rarity = 2
 script = ExtResource("1_equipment")
 item_name = "折弦短刃 / 游荡者的挚爱"
 description = "近战武器打击造成实际伤害后，补入 1 发普通弹，置于压轴弹之前；每场至多补 2 发，每次行动至多补 1 发。远程组件报废后，本组件获得 +3 伤害加值。"
-icon = ExtResource("3_icon")
+icon = SubResource("Icon")
 max_stack = 1
 base_damage = 2
 attack_range = 1

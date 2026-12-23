@@ -10,7 +10,7 @@ func _init() -> void:
 	display_name = "协同推进"
 
 
-func modify_move_distance_per_ap(_unit: BattleUnitState, current_distance: int, _context: Dictionary = {}) -> int:
+func modify_move_distance(_unit: BattleUnitState, current_distance: int, _context: Dictionary = {}) -> int:
 	return current_distance + 1
 
 

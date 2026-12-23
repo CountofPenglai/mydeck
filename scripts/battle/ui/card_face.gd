@@ -19,6 +19,7 @@ var _border := StyleBoxFlat.new()
 var _resting_edge := EDGE
 var _hand_paper := false
 var _engraving: Control
+var rarity := -1
 
 
 func _init(hand_paper: bool = false) -> void:
@@ -65,6 +66,7 @@ func _init(hand_paper: bool = false) -> void:
 		safe_area.add_child(label)
 	if hand_paper:
 		name_label.theme_type_variation = &"FolioHeading"
+		name_label.add_theme_font_override("font", MenuTheme.titles())
 		name_label.add_theme_constant_override("line_spacing", -3)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -79,7 +81,8 @@ func _init(hand_paper: bool = false) -> void:
 		cost_label.add_theme_color_override("font_color", Color("f6ecda"))
 	badge.set_corner_radius_all(3)
 	cost_label.add_theme_stylebox_override("normal", badge)
-	state_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	state_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	state_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	for node in [background, artwork, frame, safe_area]:
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(_layout)
@@ -99,19 +102,21 @@ func bind_card(card: CardData, context: Dictionary = {}) -> void:
 	name_band.visible = not _hand_paper
 	name_label.add_theme_color_override("font_color", INK)
 	name_band.add_theme_stylebox_override("panel", BattleTheme.panel(PAPER, Color.TRANSPARENT, 0))
-	name_label.text = card.get_display_name_for_context(context)
+	rarity = card.rarity
+	name_label.text = str(context.get("face_caption", card.get_display_name_for_context(context)))
 	artwork.texture = card.artwork
 	var ap_cost := int(context.get("effective_ap_cost", card.get_ap_cost_for_context(context)))
-	cost_label.text = ("%dAP" if _hand_paper else "%d AP") % ap_cost
+	cost_label.text = ("%dAP" if _hand_paper and _compact else "%d AP") % ap_cost
 	var playable := bool(context.get("playable", true))
 	state_label.text = "✓" if context.get("selected", false) else ("×" if not playable else "")
-	state_label.add_theme_color_override("font_color", Color(0.55,0.12,0.07))
+	state_label.add_theme_color_override("font_color", Color("ffe8a9") if playable or context.get("selected", false) else Color("ffcab3"))
 	_border.border_color = BattleTheme.SELECTED if context.get("selected", false) else _resting_edge
 	artwork.modulate = Color.WHITE if playable else Color(0.65,0.65,0.65)
 	_layout()
 
 
 func bind_action(title: String, texture: Texture2D, selected: bool, available: bool) -> void:
+	rarity = -1
 	name_label.text = title
 	name_band.visible = true
 	name_label.add_theme_color_override("font_color", BattleTheme.MOVE)
@@ -135,21 +140,25 @@ func set_highlighted(highlighted: bool) -> void:
 func _layout() -> void:
 	background.size = size
 	frame.size = size
-	var inset := 6.0 if _compact else 12.0
+	var inset := 6.0 if _compact or _hand_paper else 12.0
 	safe_area.position = Vector2.ONE * inset
 	safe_area.size = (size - Vector2.ONE * inset * 2.0).max(Vector2.ZERO)
 	var title_height := 36.0 if _compact else 48.0
 	name_label.add_theme_font_size_override("font_size", 14 if _compact else 18)
 	if _hand_paper:
 		var font := name_label.get_theme_font("font")
-		var text_width := font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var heading_size := 14 if _compact else 17
+		var text_width := font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, heading_size).x
 		if text_width > safe_area.size.x:
-			name_label.add_theme_font_size_override("font_size", 12)
-			text_width = font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		title_height = 40.0 if text_width > safe_area.size.x else 22.0
+			heading_size -= 2
+			text_width = font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, heading_size).x
+		name_label.add_theme_font_size_override("font_size", heading_size)
+		title_height = 22.0 if _compact else 30.0
+		if text_width > safe_area.size.x:
+			title_height = 40.0 if _compact else 46.0
 	cost_label.add_theme_font_size_override("font_size", 14)
 	state_label.add_theme_font_size_override("font_size", 16)
-	name_label.position = Vector2(0, maxf(0, safe_area.size.y - title_height))
+	name_label.position = Vector2(0, maxf(0, safe_area.size.y - title_height - (1.0 if _hand_paper else 0.0)))
 	name_label.size = Vector2(safe_area.size.x, title_height)
 	name_band.position = safe_area.position + name_label.position
 	name_band.size = name_label.size
@@ -188,6 +197,12 @@ func _draw_hand_engraving() -> void:
 		var tab := PackedVector2Array([
 			Vector2(4, 8), Vector2(8, 4), Vector2(46, 4), Vector2(39, 24), Vector2(4, 24)
 		])
-		_engraving.draw_colored_polygon(tab, Color("443525"))
+		_engraving.draw_colored_polygon(tab, Color("362b22"))
 		var trim := PackedVector2Array([Vector2(4, 24), Vector2(39, 24), Vector2(46, 4)])
 		_engraving.draw_polyline(trim, Color("c3a273"), 1.0, true)
+		RarityRim.draw(_engraving, Rect2(3, 3, size.x - 6, title_top - 2), rarity)
+	if not state_label.text.is_empty():
+		var center := safe_area.position + state_label.get_rect().get_center()
+		var picked := state_label.text == "✓"
+		_engraving.draw_circle(center, 11, Color("f1d58c") if picked else Color("af7856"), true, -1, true)
+		_engraving.draw_circle(center, 9.5, Color("16574a") if picked else Color("58241e"), true, -1, true)

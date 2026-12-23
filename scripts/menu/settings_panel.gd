@@ -3,6 +3,9 @@ class_name SettingsPanel
 
 signal back_requested
 
+var pace := OptionButton.new()
+var title_music := CheckButton.new()
+var sounds := CheckButton.new()
 var service: DisplaySettingsService
 var fullscreen: CheckButton
 var resolution: OptionButton
@@ -12,10 +15,11 @@ var confirmation: ConfirmationDialog
 
 func _ready() -> void:
 	theme = MenuTheme.create_theme()
+	MenuTheme.shade(self, 0.78)
 	if service == null:
 		service = get_node_or_null("/root/DisplaySettings") as DisplaySettingsService
 	var stack := VBoxContainer.new()
-	MenuTheme.margin(self, 48).add_child(stack)
+	MenuTheme.margin(self, 28).add_child(stack)
 	var header := HBoxContainer.new()
 	stack.add_child(header)
 	var title := MenuTheme.label("设置", 32)
@@ -24,17 +28,21 @@ func _ready() -> void:
 	var back := MenuTheme.button("返回主菜单")
 	back.pressed.connect(_back)
 	header.add_child(back)
-	stack.add_child(MenuTheme.label("显示设置单独保存，不影响冒险进度。", 18))
+
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(center)
+	var pair := HBoxContainer.new()
+	center.add_child(pair)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 620
-	center.add_child(panel)
+	FolioTrim.frame(panel, MenuTheme.DEEP, MenuTheme.LINE, 22)
+	panel.custom_minimum_size.x = 496
+	pair.add_child(panel)
 	var form := VBoxContainer.new()
 	form.add_theme_constant_override("separation", 22)
 	panel.add_child(form)
 	form.add_child(MenuTheme.label("画面与窗口", 26))
+	form.add_child(HSeparator.new())
 	fullscreen = CheckButton.new()
 	fullscreen.text = "全屏显示"
 	fullscreen.toggled.connect(func(enabled: bool) -> void: resolution.disabled = enabled)
@@ -49,13 +57,15 @@ func _ready() -> void:
 	form.add_child(note)
 	var actions := HBoxContainer.new()
 	form.add_child(actions)
-	var apply_button := MenuTheme.button("应用设置")
+	var apply_button := MenuTheme.button("应用显示设置")
+	FolioTrim.emphasize(apply_button)
 	apply_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	apply_button.pressed.connect(_apply)
 	actions.add_child(apply_button)
 	var defaults := MenuTheme.button("恢复默认")
 	defaults.pressed.connect(func() -> void: _set_draft(service.reset_draft()))
 	actions.add_child(defaults)
+	_build_feedback_options(pair)
 	feedback = MenuTheme.label("")
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(feedback)
@@ -69,6 +79,40 @@ func _ready() -> void:
 	service.preview_changed.connect(_preview_changed)
 	_set_draft(service.get_settings())
 	apply_button.grab_focus()
+
+
+func _build_feedback_options(pair: Control) -> void:
+	var panel := PanelContainer.new()
+	FolioTrim.frame(panel, MenuTheme.DEEP, MenuTheme.LINE, 22)
+	panel.custom_minimum_size.x = 496
+	pair.add_child(panel)
+	var form := VBoxContainer.new()
+	form.add_theme_constant_override("separation", 22)
+	panel.add_child(form)
+	form.add_child(MenuTheme.label("声音与动效", 26))
+	form.add_child(HSeparator.new())
+	title_music.text = "标题音乐"
+	title_music.set_pressed_no_signal(FolioMotion.music)
+	sounds.text = "界面与战斗音效"
+	sounds.set_pressed_no_signal(FolioMotion.effects)
+	for toggle in [title_music, sounds]:
+		form.add_child(toggle)
+		toggle.toggled.connect(_save_feedback.unbind(1))
+	form.add_child(MenuTheme.label("界面动效速度"))
+	for speed in ["标准", "快速", "减少动效"]:
+		pace.add_item(speed)
+	pace.select(FolioMotion.speed)
+	pace.item_selected.connect(_save_feedback.unbind(1))
+	form.add_child(pace)
+	var note := MenuTheme.label("声音与动效即时保存。战斗结算速度保持不变。", 17)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	form.add_child(note)
+
+
+func _save_feedback() -> void:
+	var result := FolioMotion.save_preferences(pace.selected, title_music.button_pressed, sounds.button_pressed)
+	feedback.text = "声音与动效已保存" if result == OK else "设置仅在本次游戏生效，保存失败。"
+	FolioMotion.cue(&"deal")
 
 
 func _exit_tree() -> void:

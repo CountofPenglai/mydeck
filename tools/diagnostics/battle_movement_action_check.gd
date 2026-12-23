@@ -23,6 +23,11 @@ func _ready() -> void:
 	for i in range(20): u.hand.append(card)
 	battle._refresh()
 	await settle()
+	if OS.get_cmdline_user_args().has("--capture") and DisplayServer.get_name() != "headless":
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		var path := DiagnosticArtifacts.path("screenshots/turn-movement-dash/hud.png")
+		expect(viewport.get_texture().get_image().save_png(path) == OK, "capture movement HUD")
 	var hud := battle.get_node("%BattleHudRoot")
 	var bottom := hud.get_node("%BattleBottomHud")
 	var action := bottom.find_child("MovementActionCard", true, false) as Button
@@ -68,20 +73,21 @@ func _ready() -> void:
 		expect(battle.input_mode == BattleScene.InputMode.NONE, "disabled movement enters MOVE")
 		c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 		u.current_ap = 0
-		# 首格减免按地面费用计算。0 AP 普通地面可走，深渊不能走。
-		expect(u.get_move_ap_cost(1,c.config) == 0 and u.get_move_ap_cost(2,c.config) == 1, "first step offsets one movement point")
-		var initial := c.get_movement_ap_costs(u)
-		expect(not initial.is_empty() and u.first_step_available, "first step preview")
+		# 仅剩一点移动距离时，0 AP 能走平地，不能走深渊。
+		var speed := u.get_move_distance(c.config)
+		u.movement_spent = speed - 1
+		var initial := c.get_movement_costs(u)
+		expect(not initial.is_empty() and u.movement_spent == speed - 1, "preview preserves remaining movement")
 		if not initial.is_empty():
 			var cell: Vector2i = initial.keys()[0]
 			var original_terrain := c.surface_state.get_terrain(cell)
 			c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
-			expect(not c.get_movement_ap_costs(u).has(cell), "abyss still costs movement")
+			expect(not c.get_movement_costs(u).has(cell), "abyss still costs movement")
 			c.surface_state.set_terrain(cell, original_terrain)
-			expect(c.move_unit_to_cell(u, cell) and u.cell == cell and not u.first_step_available, "free step consumed once")
-			expect(c.get_movement_ap_costs(u).is_empty(), "no second free step")
+			expect(c.move_unit_to_cell(u, cell) and u.cell == cell and u.movement_spent == speed, "last point consumed")
+			expect(c.get_movement_costs(u).is_empty(), "movement exhausted")
 			u.start_turn(c.config)
-			expect(u.first_step_available, "free step refreshes on own turn")
+			expect(u.movement_spent == 0 and u.dash_distance == 0, "movement refreshes on own turn")
 			u.current_ap = 0
 		var status := NextMoveApDiscountStatus.new()
 		status.stacks = 1
@@ -93,7 +99,7 @@ func _ready() -> void:
 			action.preview_requested.emit()
 			hud.call("inspect_movement")
 			expect(status.stacks == 1 and readonly == snapshot(battle,u),"movement detail consumes one-shot discount or state")
-		var free: Dictionary = c.get_movement_ap_costs(u)
+		var free: Dictionary = c.get_movement_costs(u)
 		expect(not free.is_empty(), "free destination fixture missing")
 		if not free.is_empty():
 			action.pressed.emit()
@@ -103,8 +109,15 @@ func _ready() -> void:
 			expect(u.cell == destination and u.current_ap == 0, "free destination fails real scene submission")
 			expect(u.hand.size() == 20, "movement action enters card zones")
 			expect(battle.input_mode == BattleScene.InputMode.NONE,"successful move does not clear selected mode")
+		var dash := battle.find_child("HudDashButton", true, false) as Button
+		expect(dash != null and dash.disabled and status.stacks == 1, "ordinary walk preserves dash discount")
 		u.current_ap = 4
 		battle._refresh()
+		if dash != null:
+			expect(not dash.disabled, "dash enabled after gaining AP")
+			dash.pressed.emit()
+			await settle()
+			expect(u.current_ap == 3 and u.dash_distance == speed and dash.disabled, "button pays discounted cost and locks")
 		action.pressed.emit()
 		c.current_unit = c.player_units[1]
 		battle._refresh()
@@ -116,7 +129,7 @@ func _ready() -> void:
 	if failures.is_empty(): print("BATTLE_MOVEMENT_ACTION_CHECK: PASS")
 	get_tree().quit(0 if failures.is_empty() else 1)
 func snapshot(b: BattleScene,u: BattleUnitState) -> Array:
-	return [u.current_ap,u.cell,u.hand.duplicate(),u.draw_pile.duplicate(),u.discard_pile.duplicate(),b.controller.rng.state,b.pending_card]
+	return [u.current_ap,u.movement_spent,u.dash_distance,u.cell,u.hand.duplicate(),u.draw_pile.duplicate(),u.discard_pile.duplicate(),b.controller.rng.state,b.pending_card]
 func settle() -> void:
 	for i in range(4): await get_tree().process_frame
 func expect(ok: bool, message: String) -> void:

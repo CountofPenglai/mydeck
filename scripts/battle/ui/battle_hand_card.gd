@@ -1,43 +1,41 @@
-extends Button
+extends BattleCardButton
 class_name BattleHandCard
 
 signal inspect_requested(card: CardData)
 signal play_requested(card: CardData)
+signal departing
 
-const CARD_FACE := preload("res://scripts/battle/ui/card_face.gd")
 var card: CardData
-var face := CARD_FACE.new(true)
+var owner_unit: BattleUnitState
 var _interactive := false
-var _selected := false
+var _orientation := -1
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(84,112)
+	super()
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	focus_mode = Control.FOCUS_ALL
-	face.name = "CardFace"
-	add_child(face)
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	pressed.connect(_on_pressed)
 	focus_entered.connect(func() -> void: face.set_highlighted(true))
-	focus_exited.connect(func() -> void: face.set_highlighted(_selected))
-	resized.connect(func() -> void: face.set_face_size(size, true))
+	focus_exited.connect(func() -> void: face.set_highlighted(selected))
 
 
 func bind_card(value: CardData, context: Dictionary, playable: bool) -> void:
+	owner_unit = context.get("user")
+	var orientation := owner_unit.get_druid_card_orientation(value) if value.is_druid_dual_card and owner_unit != null else 0
+	if card == value and orientation != _orientation:
+		turn_face()
+	_orientation = orientation
 	card = value
 	_interactive = bool(context.get("interactive", false))
-	_selected = bool(context.get("selected", false))
+	set_selected(bool(context.get("selected", false)))
 	set_meta("card", card)
 	var display_context := context.duplicate()
-	display_context["playable"] = playable
+	display_context["playable"] = playable or playing
 	face.bind_card(card, display_context)
-	face.set_highlighted(has_focus() or _selected)
-	tooltip_text = "%s\n右键 / F1：查看详情" % card.get_display_name_for_context(context)
-	if not playable:
-		tooltip_text += "\n" + str(context.get("unavailable_reason", "当前无法打出"))
+	face.set_highlighted(has_focus() or selected or playing)
+	accessibility_name = card.get_display_name_for_context(context)
+	accessibility_description = "" if playable else str(context.get("unavailable_reason", "当前无法打出"))
 
 
 func _on_pressed() -> void:
@@ -47,11 +45,5 @@ func _on_pressed() -> void:
 		inspect_requested.emit(card)
 
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-		accept_event()
-		if event.pressed:
-			inspect_requested.emit(card)
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1:
-		accept_event()
-		inspect_requested.emit(card)
+func inspect() -> void:
+	inspect_requested.emit(card)

@@ -122,7 +122,8 @@ static func _is_valid_floor(value: Variant) -> bool:
 		if not _is_integer(remaining) or remaining < previous or remaining > 2:
 			return false
 		previous = int(remaining)
-	if not _is_integer(floor["normal_battle_victories"]):
+	var wins: Variant = floor.get("battle_victories", 0)
+	if not _is_integer(floor["normal_battle_victories"]) or not _is_integer(wins) or wins < 0:
 		return false
 	if not (floor["grid_size"] is Array) or (floor["grid_size"] as Array).size() != 2:
 		return false

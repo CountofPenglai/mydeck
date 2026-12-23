@@ -4,6 +4,7 @@ class_name BattleMapTemplateService
 # Explicit resource dependencies survive export. New battle construction owns
 # selection, validation and whole-roster placement; saved layouts use the codec.
 const TEMPLATES := [preload("res://resources/battle/templates/reef_pass.tres"), preload("res://resources/battle/templates/bastion_gate.tres")]
+const ABYSS_SHIP := preload("res://resources/battle/templates/abyss_ship.tres")
 const FALLBACK := preload("res://resources/battle/templates/compatibility_field.tres")
 
 ## 固定首领场地也转换为完整布局快照；保留格子与出生区域，不另抽地图。
@@ -23,6 +24,8 @@ static func freeze_fixed_map(source: BattleMapData) -> BattleMapData:
 	return map
 
 static func get_template(id: StringName) -> BattleMapTemplate:
+	if id == ABYSS_SHIP.template_id:
+		return ABYSS_SHIP
 	for template: BattleMapTemplate in TEMPLATES:
 		if template.template_id == id:
 			return template
@@ -30,7 +33,8 @@ static func get_template(id: StringName) -> BattleMapTemplate:
 
 static func select(chapter: int, tier: int, enemy_archetypes: Array, seed: int, source_rng: RandomNumberGenerator = null) -> BattleMapTemplate:
 	if tier == AdventureEnums.EncounterTier.BOSS:
-		return null
+		# 首领专属地图按出场身份选择，不能混入章节随机模板池。
+		return ABYSS_SHIP if chapter == 1 and enemy_archetypes.has(&"abyss_scale") else null
 	var choices: Array[BattleMapTemplate] = []
 	for template: BattleMapTemplate in TEMPLATES:
 		if template.chapter != chapter or not template.allowed_tiers.has(tier):
@@ -52,6 +56,15 @@ static func build(template: BattleMapTemplate, feature_seed: int, force_abyss: b
 	map.rebuild_layout_geometry()
 	if not validate(template, map).is_empty():
 		return null
+	if template.template_id == ABYSS_SHIP.template_id:
+		# 甲板就是部署区。冻结其余可站立格的深渊，使部署、开战和读档看到相同的地形。
+		for cell in map.get_all_cells():
+			if not map.is_player_deployment_cell(cell):
+				var abyss := BattleTerrainCell.new()
+				abyss.cell = cell
+				abyss.terrain = BattleSurfaceState.Terrain.ABYSS
+				map.terrain_cells.append(abyss)
+		return map if validate(template, map).is_empty() else null
 	if force_abyss and template.terrain_candidates.is_empty():
 		return null
 	BattlefieldFeatureGenerator.populate_template(template, map, feature_seed, force_abyss, source_rng)

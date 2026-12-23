@@ -240,7 +240,7 @@ func modify_damage_reduction(owner: BattleUnitState, curse: CurseInstance, _cont
 	return -int(floor(float(owner.curse_wave) / float(divisor)))
 
 
-func modify_move_ap_cost(_owner: BattleUnitState, curse: CurseInstance, current_cost: int, _context: Dictionary = {}) -> int:
+func modify_dash_ap_cost(_owner: BattleUnitState, curse: CurseInstance, current_cost: int, _context: Dictionary = {}) -> int:
 	if curse_id == "cripple" and curse.state == CurseInstance.State.FRUIT:
 		return current_cost + 1
 	return current_cost

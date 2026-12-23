@@ -199,6 +199,7 @@ func _test_chapter_router() -> void:
 	})
 	if legacy != null:
 		_fail("an incomplete battle snapshot must never create new enemies")
+	session.free()
 
 
 func _test_formation_and_distortion() -> void:
@@ -406,6 +407,7 @@ func _test_archived_gospel_and_load() -> void:
 		if owner.get_current_health() != health_before - 1:
 			_fail("gospel report turn-end penalty is incorrect")
 	session.save_store.delete_save()
+	session.free()
 
 
 func _make_controller(archetypes: Array) -> BattleController:

@@ -23,7 +23,7 @@ func _test_damage_baselines() -> void:
 		[&"hungry_fish", CardIds.ENEMY_HUNGRY_BITE, 100, 4],
 		[&"harpoon_fish", CardIds.ENEMY_STRIKE_MELEE, 100, 6],
 		[&"drowned_hunter", CardIds.ENEMY_HUNTER_PULL, 100, 2],
-		[&"drowned_hunter", CardIds.ENEMY_HUNTER_CUT, 100, 7],
+		[&"drowned_hunter", CardIds.ENEMY_HUNTER_CUT, 100, 9],
 		[&"kraken", CardIds.ENEMY_KRAKEN_STRANGLE, 100, 3],
 	]:
 		var c := EnemyReworkFixture.create([row[0], &"bandit_blade"])
@@ -83,7 +83,7 @@ func _test_water_turn() -> void:
 		var c := _fixture(id)
 		var u := c.enemy_units[0]
 		var agility := u.get_agility()
-		var movement := u.get_move_distance_per_ap(c.config)
+		var movement := u.get_move_distance(c.config)
 		var strike := u.build_strike_profile_object().primary_damage_bonus
 		var damage := u.get_damage_bonus()
 		c.apply_base_surface_element(u.cell, BattleSurfaceState.Element.WATER)
@@ -95,7 +95,7 @@ func _test_water_turn() -> void:
 		u.set_hex_cell(Vector2i(3, 4), c.map_data)
 		_check(u.current_ap == 4 and u.get_agility() == agility, "no AP or agility bonus")
 		_check(u.build_strike_profile_object().primary_damage_bonus == strike + 2, "strike profile uses water status")
-		_check(u.get_damage_bonus() == damage + 2 and u.get_move_distance_per_ap(c.config) == movement + 1, "keeps water bonus after leaving")
+		_check(u.get_damage_bonus() == damage + 2 and u.get_move_distance(c.config) == movement + 1, "keeps water bonus after leaving")
 		RiverBlessingStatus.settle(c, u)
 		_check(not u.has_status("river_blessing") and u.get_damage_bonus() == damage, "expires after own turn")
 		c.scenario.feature_chapter = 2
