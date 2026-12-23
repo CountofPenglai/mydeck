@@ -6,7 +6,6 @@ const CurseCatalog = preload("res://scripts/curses/curse_catalog.gd")
 signal state_changed
 signal status_message(message: String)
 
-const REMAINS_ITEM := "res://resources/items/adventurer_remains.tres"
 const MAP_SCENE_PATH := "res://scenes/adventure_map_scene.tscn"
 const BATTLE_SCENE_PATH := "res://scenes/battle_scene.tscn"
 const HERO_PATHS := [
@@ -392,12 +391,12 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 		return _failure("当前没有待选择的事件奖励。")
 	var reward := current_run.adventure_flags["pending_event_reward"] as Dictionary
 	# 单选事件的接收者不能通过传入另一事件的操作跳过代价。
-	var special := {"sealed_reliquary": "sealed_reliquary", "arcanist": "arcanist_pendant", "remains_curse": "remains_curse"}
+	var special := {"sealed_reliquary": "sealed_reliquary", "arcanist": "arcanist_pendant"}
 	var required := str(special.get(reward.get("kind", ""), ""))
 	if (not required.is_empty() or action_id in special.values()) and action_id != required:
 		return _failure("该操作不属于当前奖励。")
 	var hero := _get_hero(hero_id)
-	if action_id in ["card", "remains_curse"] and hero == null:
+	if action_id == "card" and hero == null:
 		return _failure("请选择奖励接收者。")
 	match action_id:
 		"sealed_reliquary":
@@ -410,21 +409,18 @@ func _claim_pending_event_reward(action_id: String, hero_id: String, candidate_i
 			if not bool(result.get("ok", false)):
 				return result
 			return _finish_pending_event_reward(result.message)
-		"remains_curse":
-			var room := _current_room_of_type(AdventureEnums.RoomType.EVENT)
-			if room == null or room.room_id != reward.get("room_id") or room.content_id != "adventurer_remains":
-				return _failure("遗骨事件已经结束。")
-			var received := AdventureEventCurses.grant(room, "take_remains", hero, 1)
-			if received.is_empty():
-				return _failure("遗骨事件的诅咒记录无效。")
-			return _finish_pending_event_reward("掷骰结果为 %d，%s 获得%s。" % [int(reward.roll), hero.get_character_name(), received])
 		"equipment":
 			if not str(reward.get("claimed_equipment", "")).is_empty():
 				return _failure("已经选择过装备奖励。")
 			var candidate := _find_reward_candidate(reward.get("equipment", []) as Array, candidate_id)
 			if candidate.is_empty():
 				return _failure("所选装备不在本次候选中。")
-			var result := _store_reward_item(str(candidate.get("path", "")), reward.get("remains_delivery", false))
+			var path := str(candidate.get("path", ""))
+			var result: Dictionary
+			if AdventureQuestDelivery.is_delivery(reward):
+				result = AdventureQuestDelivery.exchange(shared_bag(), _current_room_of_type(AdventureEnums.RoomType.SHELTER), reward, path, reward_service)
+			else:
+				result = _store_reward_item(path)
 			if not bool(result.get("ok", false)):
 				return result
 			current_run.mark_equipment_reward_drawn(str(candidate.get("path", "")))
@@ -467,8 +463,8 @@ func _settle_pending_event_reward() -> Dictionary:
 	if not has_pending_event_reward():
 		return _failure("当前没有待结算的事件奖励。")
 	var reward := current_run.adventure_flags["pending_event_reward"] as Dictionary
-	if reward.get("kind") in ["remains_curse", "sealed_reliquary", "arcanist"]:
-		return _failure("请先选择诅咒承受者。" if reward.kind == "remains_curse" else "请先领取饰品。")
+	if reward.get("kind") in ["sealed_reliquary", "arcanist"]:
+		return _failure("请先领取饰品。")
 	if int(reward.get("required_equipment", 0)) > 0 and str(reward.get("claimed_equipment", "")).is_empty():
 		return _failure("请先选择 1 件装备。")
 	var required_hero_ids := reward.get("required_card_hero_ids", []) as Array
@@ -605,43 +601,32 @@ func rest_at_current_shelter() -> bool:
 	return true
 
 
-func can_deliver_adventurer_remains() -> bool:
+func deliverable_items() -> Array[InventoryStack]:
+	var result: Array[InventoryStack] = []
+	if not _camp_is_available():
+		return result
 	var room := _current_room_of_type(AdventureEnums.RoomType.SHELTER)
-	return room != null and _camp_is_available() and room.shelter_type == AdventureEnums.ShelterType.OUTPOST \
-		and bool(current_run.adventure_flags.get("adventurer_remains", false)) and _remains_index() >= 0 \
-		and not has_pending_event_reward()
+	var bag := shared_bag()
+	if bag != null:
+		for stack in bag.inventory:
+			if AdventureQuestDelivery.accepts(stack, room):
+				result.append(stack)
+	return result
 
 
-func begin_adventurer_remains_delivery() -> Dictionary:
-	var result: Variant = AdventureRunCommand.execute(self, _begin_adventurer_remains_delivery)
-	return result if result is Dictionary else _failure("无法准备遗骨奖励。")
+func begin_item_delivery(stack_id: String) -> Dictionary:
+	var result: Variant = AdventureRunCommand.execute(self, _begin_item_delivery.bind(stack_id))
+	return result if result is Dictionary else _failure("无法准备交付奖励。")
 
-func _begin_adventurer_remains_delivery() -> Dictionary:
-	if not can_deliver_adventurer_remains():
-		return _failure("只有携带遗骨抵达据点时才能交付。")
+
+func _begin_item_delivery(stack_id: String) -> Dictionary:
+	if not _camp_is_available():
+		return _failure("当前无法交付道具。")
 	var room := _current_room_of_type(AdventureEnums.RoomType.SHELTER)
-	var candidates := reward_service.get_equipment_candidates(current_run, room.room_id.hash() + 5700, 3, current_run.floor_index)
-	if candidates.is_empty():
-		return _failure("当前楼层没有可用的装备候选。")
-	current_run.adventure_flags["pending_event_reward"] = {
-		"event_id": "adventurer_remains_delivery",
-		"room_id": room.room_id,
-		"title": "交付冒险者遗骨",
-		"kind": "equipment",
-		"instructions": "据点确认了死者身份。选 1 件装备，交还遗骨。",
-		"starts_battle": false,
-		"complete_room": false,
-		"remains_delivery": true,
-		"completion_message": "遗骨已交还，装备已收入共享背包。",
-		"required_equipment": 1,
-		"equipment": candidates,
-		"claimed_equipment": "",
-		"cards": [],
-		"required_card_hero_ids": [],
-		"claimed_cards": {},
-	}
-	_save_and_emit("据点已确认遗骨身份，请选择 1 件本层装备作为报酬。")
-	return {"ok": true, "message": "请选择 1 件本层装备。", "pending_event_reward": true}
+	var result := AdventureQuestDelivery.begin(current_run, shared_bag(), room, stack_id, reward_service)
+	if result.ok:
+		_save_and_emit(result.message)
+	return result
 
 
 func use_camp_activity(activity_id: String, hero_id: String = "") -> bool:
@@ -716,10 +701,8 @@ func discard_bag_item(stack_id: String) -> bool:
 	for i in range(bag.inventory.size()):
 		var stack := bag.inventory[i]
 		if stack != null and stack.stack_id == stack_id:
-			if stack.item_data != null and stack.item_data.resource_path == REMAINS_ITEM:
-				if get_pending_event_reward().get("remains_delivery", false):
-					return false
-				_clear_remains_task()
+			if AdventureQuestDelivery.locks_item(get_pending_event_reward(), stack_id):
+				return false
 			CharacterEquipmentModel.remove_inventory_item_at(bag, i)
 			if stack.count == 0:
 				bag.equipment_adventure_modifiers.erase(stack_id)
@@ -968,19 +951,6 @@ func _resolve_current_event(option_id: String, selection_value: Variant) -> Dict
 				return stored
 			room.completed = true
 			message = stored.message
-		"take_remains":
-			var stored := _store_reward_item(REMAINS_ITEM)
-			if not stored.ok:
-				return stored
-			current_run.adventure_flags["adventurer_remains"] = true
-			var roll := _event_roll(room)
-			if roll >= 5:
-				_create_pending_remains_curse(room, roll)
-				message = "遗骨已收入共享背包。掷出 %d 点，请继续选择 1 名角色承受随机普通业。" % roll
-				_save_and_emit(message)
-				return {"ok": true, "message": message, "pending_event_reward": true, "completed": false}
-			room.completed = true
-			message = "遗骨已收入共享背包。掷出 %d 点，没有额外惩罚。抵达下一座据点后可交付遗骨。" % roll
 		"accept_fall":
 			if hero == null or not _most_reports_hero_entries().any(func(entry: Dictionary) -> bool: return str(entry.get("id", "")) == hero.adventure_character_id):
 				return _failure("请选择当前诅咒区牌数最多的角色。")
@@ -1228,26 +1198,6 @@ func _create_pending_card_event_reward(room: AdventureRoomState, hero: Character
 	}
 
 
-func _create_pending_remains_curse(room: AdventureRoomState, roll: int) -> void:
-	current_run.adventure_flags["pending_event_reward"] = {
-		"event_id": room.content_id,
-		"room_id": room.room_id,
-		"title": "冒险者遗骨 · 诅咒承受者",
-		"kind": "remains_curse",
-		"curse_id": str(room.runtime_data.event_curses.take_remains[0]),
-		"instructions": "掷骰结果为 %d。请选择 1 名队员获得%s。" % [roll, CurseCatalog.find(room.runtime_data.event_curses.take_remains[0]).display_name + "之业"],
-		"starts_battle": false,
-		"complete_room": true,
-		"required_equipment": 0,
-		"equipment": [],
-		"claimed_equipment": "",
-		"cards": [],
-		"required_card_hero_ids": [],
-		"claimed_cards": {},
-		"roll": roll,
-	}
-
-
 func _find_reward_candidate(candidates: Array, candidate_id: String) -> Dictionary:
 	for candidate_data in candidates:
 		if candidate_data is Dictionary and str(candidate_data.get("id", "")) == candidate_id:
@@ -1255,43 +1205,22 @@ func _find_reward_candidate(candidates: Array, candidate_id: String) -> Dictiona
 	return {}
 
 
-func can_store_equipment_reward(exchange_remains: bool) -> bool:
-	return _remains_index() >= 0 if exchange_remains else has_bag_space()
+func can_store_equipment_reward() -> bool:
+	var reward := get_pending_event_reward()
+	if AdventureQuestDelivery.is_delivery(reward):
+		return AdventureQuestDelivery.pending_slot(shared_bag(), _current_room_of_type(AdventureEnums.RoomType.SHELTER), reward) >= 0
+	return has_bag_space()
 
 
-func _store_reward_item(item_path: String, exchange_remains := false) -> Dictionary:
-	var index := _remains_index() if exchange_remains else -1
-	if exchange_remains and index < 0:
-		return _failure("背包里没有可交还的遗骨。")
-	if index < 0 and not has_bag_space():
+func _store_reward_item(item_path: String) -> Dictionary:
+	if not has_bag_space():
 		return _failure("共享背包已满，请先整理。")
 	var bag := shared_bag()
 	var stack := reward_service.create_item_stack(item_path, bag.allocate_instance_id())
 	if stack == null:
 		return _failure("奖励物品资源无效。")
-	if exchange_remains:
-		# 同一条冒险命令中原位换取报酬，满包也能交还，取消或存档失败不会提前消耗遗骨。
-		bag.inventory[index] = stack
-		_clear_remains_task()
-	else:
-		bag.inventory.append(stack)
+	bag.inventory.append(stack)
 	return {"ok": true, "message": "「%s」已收入共享背包。" % stack.item_data.item_name}
-
-
-func _remains_index() -> int:
-	var bag := shared_bag()
-	if bag == null:
-		return -1
-	for i in bag.inventory.size():
-		var stack := bag.inventory[i]
-		if stack != null and stack.item_data != null and stack.item_data.resource_path == REMAINS_ITEM:
-			return i
-	return -1
-
-
-func _clear_remains_task() -> void:
-	current_run.adventure_flags.erase("adventurer_remains")
-	current_run.adventure_flags.erase("adventurer_remains_carrier")
 
 
 func _finish_pending_event_reward(message: String) -> Dictionary:
@@ -1340,9 +1269,6 @@ func _get_event_option_availability(room: AdventureRoomState, option_id: String)
 			elif _get_locked_event_consumables(room, option_id).is_empty():
 				available = false
 				reason = "当前资源中没有可用消耗品。"
-		"take_remains":
-			available = has_bag_space()
-			reason = "共享背包已满，无法携带遗骨。" if not available else ""
 		"accept_fall":
 			available = not current_run.party.is_empty()
 		"alchemy_roll":

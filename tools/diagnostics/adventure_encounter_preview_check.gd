@@ -1,6 +1,6 @@
 extends Node
 
-const CARD_ONLY_EVENTS := ["hermit_house", "adventurer_remains", "nature_blessing"]
+const CARD_ONLY_EVENTS := ["hermit_house", "nature_blessing"]
 
 var failures := 0
 

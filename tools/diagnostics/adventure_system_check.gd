@@ -897,7 +897,7 @@ func _test_repeatable_druid_infusion() -> void:
 
 func _test_event_choices_and_feedback() -> void:
 	var event_ids := [
-		"hermit_house", "adventurer_remains", "the_fall",
+		"hermit_house", "the_fall",
 		"sealed_chapel", "wilderness_merchant", "creation_ascetic", "alchemy_lesson",
 		"nature_blessing", "trapped_arcanist", "master_forging", "chaos_gate",
 	]
@@ -909,7 +909,7 @@ func _test_event_choices_and_feedback() -> void:
 			if not (option is Dictionary) or str(option.get("preview", "")).is_empty():
 				_fail("ADVENTURE_DIAG: event %s has an option without effect preview" % event_id)
 
-	for archived in ["fallen_altar", "cursed_wanderer"]:
+	for archived in ["fallen_altar", "cursed_wanderer", "adventurer_remains"]:
 		if AdventureContentAllocator.EVENT_CONTENT_IDS.has(archived):
 			_fail("ADVENTURE_DIAG: retired ritual event in map pool")
 
@@ -985,43 +985,6 @@ func _test_event_choices_and_feedback() -> void:
 			or card_choice_hero.get_deck_card_count() != deck_size_before + 1 or card_choice_room.completed:
 		_fail("ADVENTURE_DIAG: repeatable event card choice did not add the chosen card without closing the room")
 	card_choice_service.save_store.delete_save()
-
-	var delivery_service := _create_event_service("adventurer_remains", "event_remains_delivery_diagnostic")
-	var delivery_hero := delivery_service.current_run.party[0]
-	var remains_stack := delivery_service.reward_service.create_item_stack("res://resources/items/adventurer_remains.tres", "diagnostic_remains")
-	delivery_hero.inventory.append(remains_stack)
-	for slot in range(delivery_hero.get_inventory_item_count(), delivery_hero.inventory_capacity):
-		delivery_hero.inventory.append(delivery_service.reward_service.create_item_stack("res://resources/items/training_sword.tres", delivery_hero.allocate_instance_id()))
-	var full_count := delivery_hero.get_inventory_item_count()
-	delivery_service.current_run.adventure_flags["adventurer_remains"] = true
-	var outpost: AdventureRoomState
-	for room in delivery_service.current_run.floor_state.rooms:
-		if room != null and room.room_type == AdventureEnums.RoomType.SHELTER:
-			outpost = room
-			break
-	if outpost != null:
-		outpost.shelter_type = AdventureEnums.ShelterType.OUTPOST
-		delivery_service.current_run.floor_state.current_room_id = outpost.room_id
-	var delivery_result := delivery_service.begin_adventurer_remains_delivery()
-	var delivery_reward := delivery_service.get_pending_event_reward()
-	var delivery_candidates := delivery_reward.get("equipment", []) as Array
-	if outpost == null or not bool(delivery_result.get("ok", false)) or delivery_candidates.size() != 3:
-		_fail("ADVENTURE_DIAG: remains delivery did not expose a three-equipment choice at an outpost")
-	else:
-		var selected_equipment := delivery_candidates[0] as Dictionary
-		if delivery_service.discard_bag_item(remains_stack.stack_id) or not delivery_service.can_store_equipment_reward(true):
-			_fail("ADVENTURE_DIAG: an active exchange must retain its trade-in")
-		var exchange := delivery_service.claim_pending_event_reward("equipment", "", str(selected_equipment.get("id", "")))
-		var settled := delivery_service.settle_pending_event_reward()
-		if not exchange.ok or not settled.ok or delivery_service.shared_bag().get_inventory_item_count() != full_count:
-			_fail("ADVENTURE_DIAG: exchange needs neither a recipient nor a spare slot")
-		var still_has_remains := false
-		for item_stack in delivery_service.shared_bag().inventory:
-			if item_stack != null and item_stack.item_data != null and item_stack.item_data.resource_path == "res://resources/items/adventurer_remains.tres":
-				still_has_remains = true
-		if still_has_remains or bool(delivery_service.current_run.adventure_flags.get("adventurer_remains", false)):
-			_fail("ADVENTURE_DIAG: remains task item was not removed after claiming the outpost reward")
-	delivery_service.save_store.delete_save()
 
 	var chaos_service := _create_event_service("chaos_gate", "event_chaos_diagnostic")
 	var chaos_result := chaos_service.resolve_current_event("event_battle", {})

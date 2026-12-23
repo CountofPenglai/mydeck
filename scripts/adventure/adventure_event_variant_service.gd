@@ -2,7 +2,7 @@ extends RefCounted
 class_name AdventureEventVariantService
 
 const CARD_ONLY_EVENTS: PackedStringArray = [
-	"hermit_house", "adventurer_remains", "nature_blessing",
+	"hermit_house", "nature_blessing",
 ]
 const DANGER_TEXT := "危险 18+：改为进入一场普通战斗。胜利后仅获得卡牌奖励，不获得本事件的原有效果或其他战斗奖励。"
 

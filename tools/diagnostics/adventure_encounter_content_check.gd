@@ -22,7 +22,7 @@ func _ready() -> void:
 	event.room_id = "event"
 	event.cell = Vector2i(2,1)
 	event.room_type = AdventureEnums.RoomType.EVENT
-	event.content_id = "adventurer_remains"
+	event.content_id = "hermit_house"
 	floor.rooms.append(event)
 	content.populate(floor)
 	for i in range(1,7):

@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="QuestItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/quest_item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+item_name = "测试信件"
+description = "在据点交付，换取一件装备。"

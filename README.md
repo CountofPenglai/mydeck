@@ -60,7 +60,9 @@ mkdir -p "$out"
 
 检查导出日志中是否有脚本错误。两章的战场检查应显示 `failures=0`，主菜单检查应显示 `MAIN_MENU_SMOKE: PASS`。这两项读取导出的资源包，Windows 可执行文件仍需在 Windows 上验证。
 
-## 卡牌与敌人设计
+## 冒险、卡牌与敌人设计
+
+[冒险更新计划](docs/design/PLAN.md)记录营地、侦查、魔法物品和新月河岸事件的设计进度。章节背景与分支见[黄昏带世界观与冒险路线](docs/design/twilight_belt_world_and_routes.md)。
 
 | 主题 | 当前内容 | 已生效改动 | 后续工作 |
 | --- | --- | --- | --- |

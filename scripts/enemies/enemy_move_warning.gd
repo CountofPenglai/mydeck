@@ -64,7 +64,12 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 	elif plan.move == u.enemy_state.curse_move:
 		EnemyCurseRules.publish(c, u, d, plan.move)
 	elif d.card_id in [CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_ANCHOR_SLAM, CardIds.ENEMY_ABYSS_SINK]:
-		var centers: Array = BattlePlanningQueries.evaluate(c, func(): return EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, false)))
+		# 破隐可能发生在出牌过程中，此时公开已提交的落点，避免触发效果改变局面后另选一格。
+		var centers: Array
+		if plan.pending_declaration == d and plan.pending_action != null:
+			centers = plan.pending_action.targets
+		else:
+			centers = BattlePlanningQueries.evaluate(c, func(): return EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, false)))
 		var center := BattleHexGrid.INVALID_CELL
 		if d.card_id == CardIds.ENEMY_ABYSS_SINK:
 			center = AbyssScaleRules.sink_center(c, u, centers)

@@ -225,9 +225,9 @@ func _item(stack: InventoryStack) -> void:
 	discard.custom_minimum_size.y = 32
 	discard.add_theme_font_size_override("font_size", 14)
 	discard.add_theme_color_override("font_color", Color("e9af91"))
-	if stack.item_data.resource_path == AdventureSessionService.REMAINS_ITEM:
-		discard.disabled = _session.get_pending_event_reward().get("remains_delivery", false)
-		discard.tooltip_text = "正在交还遗骨" if discard.disabled else "丢弃后无法在据点换取装备"
+	if stack.item_data is QuestItemData:
+		discard.disabled = AdventureQuestDelivery.locks_item(_session.get_pending_event_reward(), stack.stack_id)
+		discard.tooltip_text = "正在交付这件道具" if discard.disabled else "丢弃后无法用它换取装备"
 	discard.toggle_mode = true
 	discard.toggled.connect(_confirm_discard.bind(discard, stack.stack_id))
 	actions.add_child(discard)

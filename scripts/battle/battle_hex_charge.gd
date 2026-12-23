@@ -38,5 +38,7 @@ static func execute(c: BattleController, u: BattleUnitState, line: Dictionary, l
 	c.enqueue_effect(func():
 		if not u.is_alive() or not movement.started:
 			return
-		var traversed: Array[Vector2i] = line.cells if movement.reached else line.cells.slice(0, movement.steps)
-		on_finish.call(traversed, movement.reached and line.reef), [], 0, label + "命中")
+		# 最后一个可落脚格也可能触发截停。抵达该格不代表能继续穿过被占的尾段。
+		var completed := bool(movement.reached) and not bool(movement.get("stopped", false))
+		var traversed: Array[Vector2i] = line.cells if completed else line.cells.slice(0, movement.steps)
+		on_finish.call(traversed, completed and line.reef), [], 0, label + "命中")

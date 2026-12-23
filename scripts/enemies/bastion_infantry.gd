@@ -51,8 +51,7 @@ static func weight(c: BattleController, u: BattleUnitState, move: EnemyMoveDefin
 			return 20 if adjacent_count(c, u, u.cell) == 0 else 10
 		&"wall_watch":
 			var best := 0
-			var free := u.get_max_ap(c.config) - EnemyMovePosition.reserve(c, u, move, u.get_max_ap(c.config))
-			for cell in EnemyMovePosition.origins(c, u, move, free, costs):
+			for cell in EnemyMovePosition.origins(c, u, move, u.get_max_ap(c.config), costs, true):
 				best = maxi(best, wall_score(c, u, cell))
 			return best
 		&"holy_stab":

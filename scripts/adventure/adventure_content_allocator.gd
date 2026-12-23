@@ -10,7 +10,6 @@ const BASE_BACK_QUOTAS := {
 }
 const EVENT_CONTENT_IDS := [
 	"hermit_house",
-	"adventurer_remains",
 	"the_fall",
 	"sealed_chapel",
 	"creation_ascetic",

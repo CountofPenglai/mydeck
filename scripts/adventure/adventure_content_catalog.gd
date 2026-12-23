@@ -8,12 +8,6 @@ const EVENT_DEFINITIONS := {
 		"rules": "任选 1 份药剂。共享背包需有 1 个空位。",
 		"options": [{"id": "take_supply", "label": "挑选赠礼", "preview": "选一份收入共享背包，无需支付。"}, {"id": "leave", "label": "暂时离开", "preview": "保留事件，之后可以回访。"}],
 	},
-	"adventurer_remains": {
-		"title": "冒险者遗骨", "risk": "中", "reward": "据点装备",
-		"summary": "腐朽行囊里留着一枚身份牌。带走它会占用背包，但下一座据点会认得这位死者。",
-		"rules": "遗骨占 1 格。掷出 5 或 6 点时，选 1 人承受随机普通业。在据点交还遗骨，三选一领取装备。",
-		"options": [{"id": "take_remains", "label": "拾取遗骨", "preview": "收入共享背包并掷 d6，只有 5-6 时才继续选择诅咒承受者。"}, {"id": "leave", "label": "不惊扰遗骨", "preview": "保留事件，之后可以回访。"}],
-	},
 	"the_fall": {
 		"title": "堕落", "risk": "两个普通业", "reward": "职业史诗牌",
 		"summary": "某种力量愿意把答案交给诅咒区牌数最多的人，但索取的代价也会落在同一人身上。",

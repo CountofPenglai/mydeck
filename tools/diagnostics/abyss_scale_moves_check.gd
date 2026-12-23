@@ -8,12 +8,14 @@ var behavior := TacticalEnemyBehavior.new()
 func _ready() -> void:
 	_ship()
 	_charge()
+	_wire_edge()
 	_double_charge()
 	_pull()
 	_center()
 	_coast()
 	_hunt()
 	_sink()
+	_hidden_sink()
 	_hide()
 	_feast()
 	print("ABYSS_SCALE: %d failures" % failures)
@@ -156,6 +158,22 @@ func _pair() -> BattleController:
 	return c
 
 
+func _wire_edge() -> void:
+	var c := _new()
+	var u := c.current_unit
+	var t := c.player_units[0]
+	c.map_data.layout_rows = PackedStringArray(["............", "............", "............", "............", ".......#....", "............", "............", "............", "............"])
+	t.set_hex_cell(Vector2i(6, 4), c.map_data)
+	t.trap_limit_modifier = 1
+	var wire := c.trap_controller.place_movement_trap(t, Vector2i(5, 4), Vector2i(5, 5), BattleObjectDefinition.Kind.TRIPWIRE_TRAP)
+	_declare(c, &"abyss_charge")
+	var hp := t.get_current_health()
+	var start := u.get_current_health()
+	_expect(wire != null and _step(c) and u.cell == Vector2i(5, 4) and u.has_status("ranger_rooted"), "wire at last legal landing stops charge")
+	_expect(t.get_current_health() == hp, "no hit beyond wire on occupied tail")
+	_expect(u.get_current_health() < start and not u.enemy_state.intent_plan.followup_cancelled, "trap triggers without reef beyond wire")
+
+
 func _double_charge() -> void:
 	for mode in ["clear", "reef", "lost", "short", "coast"]:
 		var c := _pair()
@@ -257,6 +275,19 @@ func _sink() -> void:
 	for cell in c.map_data.get_all_cells():
 		c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
 	_expect(not _weights(c).has(&"abyss_sink"), "exhausted deck disabled")
+
+
+func _hidden_sink() -> void:
+	var c := _new()
+	var u := c.current_unit
+	var t := c.player_units[0]
+	t.set_hex_cell(Vector2i(1, 6), c.map_data)
+	u.enter_stealth()
+	_declare(c, &"abyss_sink")
+	var d := u.enemy_state.intent_plan.declarations[0]
+	_expect(d.warning_cells.is_empty() and AbyssScaleRules.is_deck(c, t.cell), "hidden sink not locked early")
+	_expect(_step(c) and d.warning_origin == t.cell, "hidden sink aims at occupied deck on reveal")
+	_expect(not AbyssScaleRules.is_deck(c, t.cell) and t.has_status("stun"), "revealed center matches actual destruction")
 
 
 func _hide() -> void:

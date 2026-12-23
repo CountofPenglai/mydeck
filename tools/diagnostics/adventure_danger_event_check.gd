@@ -11,7 +11,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var resolver: Script = load(resolver_path)
-	for event_id in ["hermit_house", "adventurer_remains", "nature_blessing"]:
+	for event_id in ["hermit_house", "nature_blessing"]:
 		var normal: Dictionary = resolver.resolve(event_id, 17)
 		var dangerous: Dictionary = resolver.resolve(event_id, 18)
 		_check(not normal.auto_battle and dangerous.auto_battle, "event threshold must replace only at 18")
@@ -20,7 +20,7 @@ func _ready() -> void:
 		var copy: Dictionary = resolver.resolve(event_id, 18)
 		copy["normal_text"] = "changed"
 		_check(resolver.resolve(event_id, 18).normal_text != "changed", "no shared mutable event definition")
-	var untouched: Array = AdventureContentCatalog.EVENT_DEFINITIONS.keys().filter(func(id): return id not in ["hermit_house", "adventurer_remains", "nature_blessing"])
+	var untouched: Array = AdventureContentCatalog.EVENT_DEFINITIONS.keys().filter(func(id): return id not in ["hermit_house", "nature_blessing"])
 	untouched.append("unknown")
 	for event_id in untouched:
 		_check(not resolver.resolve(event_id, 24).auto_battle, "unlisted event must not be converted")
@@ -60,7 +60,7 @@ func _check(value: bool, message: String) -> void:
 		printerr("HEX_DANGER_EVENT: " + message)
 
 func _test_session_cards_only() -> void:
-	for event_id in ["hermit_house", "adventurer_remains", "nature_blessing"]:
+	for event_id in ["hermit_house", "nature_blessing"]:
 		var session := AdventureSessionService.new()
 		session.save_store = AdventureSaveStore.new("hex_diagnostic_event_reward_v7")
 		var run := AdventureRunLifecycle.build_run(734, AdventureDefinition.new())
@@ -96,7 +96,7 @@ func _test_session_cards_only() -> void:
 		_check(run.pending_transaction.transaction_type == AdventureEnums.TransactionType.REWARD, "reward transaction retained")
 		_check(not room.completed, "card choice precedes event completion")
 		_check(run.gold == gold_before and hero.current_health == 7, "no fixed loot or original healing")
-		_check(not run.adventure_flags.has("adventurer_remains") and not session.has_pending_event_reward(), "no original callback/delivery")
+		_check(not session.has_pending_event_reward(), "no original callback")
 		var reloaded := session.save_store.load_run()
 		_check(reloaded != null, "pending reward restorable")
 		if reloaded != null:

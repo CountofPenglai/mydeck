@@ -6,6 +6,8 @@ signal selection_submitted(selected: Array[CardData])
 signal selection_cancelled
 signal zone_browsed(zone: String)
 
+const ZONE_LABELS := {"hand": "手牌", "discard": "弃牌堆", "draw": "牌库", "mana": "法力区"}
+
 var _gallery := preload("res://scripts/battle/ui/battle_selection_view.gd").new()
 var _list := _gallery.list
 var _scroll := _gallery.scroll
@@ -40,7 +42,7 @@ func show_choice(choice) -> void:
 	if _choice.zones.size() > 1:
 		for zone in _choice.zones:
 			var browse := Button.new()
-			browse.text = "查看牌库" if zone == "draw" else "查看弃牌堆"
+			browse.text = "查看" + str(ZONE_LABELS.get(zone, zone))
 			browse.disabled = zone == _active_zone
 			browse.pressed.connect(_browse_zone.bind(str(zone)))
 			_gallery.sections.add_child(browse)

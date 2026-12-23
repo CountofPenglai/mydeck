@@ -56,6 +56,7 @@ func _ready() -> void:
 	_jump(true)
 	_flank()
 	_recall()
+	_shield_budget()
 	_casualties()
 	_teams()
 	print("SERGEANT: %d failures" % failures)
@@ -169,6 +170,26 @@ func _recall() -> void:
 	var predicted := BattleShoulderAside.landing(c, h.cell, t.cell, s.cell)
 	c.push_action_frame(BattleActionFrame.create(func(): BattleShoulderAside.follow(c,h,path,s.cell,2), [], 0, "突围"))
 	_expect(h.cell == path[2] and t.cell == predicted and hp - t.get_current_health() == 2, "shoulder aside")
+
+
+func _shield_budget() -> void:
+	for key in [&"siege_brace", &"siege_cover"]:
+		var c := _scene()
+		var s := c.enemy_units[0]
+		c.config = c.config.duplicate() as BattleConfig
+		c.config.base_movement = 2
+		c.config.agility_per_move_cell = 0
+		var goal := Vector2i(6, 3)
+		var order := SiegeOrder.new(&"test", 1, {S: key})
+		order.gather = goal
+		order.shield = goal
+		SiegeOrders.assign(c, s, order)
+		c.surface_state.set_terrain(goal, BattleSurfaceState.Terrain.ABYSS)
+		_expect(_use(c, 0) and s.cell != goal and s.current_ap == 4, "shield leaves AP for abyss surcharge " + str(key))
+		if key == &"siege_cover":
+			_expect(_step(c) and s.has_status("guard"), "cover at affordable landing")
+		else:
+			_expect(not _step(c) and not s.enemy_state.runtime_state.has("braced"), "brace cannot move off declared cell")
 
 
 func _casualties() -> void:

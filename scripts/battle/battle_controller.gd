@@ -1434,6 +1434,11 @@ func perform_unit_strike_with_options_and_after_effects(attacker: BattleUnitStat
 
 
 func get_card_ap_cost(user: BattleUnitState, card: CardData, context: Dictionary = {}) -> int:
+	return card_cost_before_terrain(user, card, context) + int(_is_abyss_card_surcharge_pending(user, card))
+
+
+## 实际付款只读当前格。走位预估复用相同的卡牌费用，另按候选落点计算地形费。
+func card_cost_before_terrain(user: BattleUnitState, card: CardData, context: Dictionary = {}) -> int:
 	if user == null or card == null:
 		return 0
 
@@ -1443,18 +1448,17 @@ func get_card_ap_cost(user: BattleUnitState, card: CardData, context: Dictionary
 	cost_context["card"] = card
 	if not cost_context.has("druid_orientation"):
 		cost_context["druid_orientation"] = _get_druid_orientation_for_card(user, card)
-	var result := 0 if DruidTalentRules.orbit_free(user, card) else user.get_card_ap_cost(card, cost_context)
-	if _is_abyss_card_surcharge_pending(user, card):
-		result += 1
-	return result
+	return 0 if DruidTalentRules.orbit_free(user, card) else user.get_card_ap_cost(card, cost_context)
 
 
-func _is_abyss_card_surcharge_pending(user: BattleUnitState, card: CardData) -> bool:
+func _is_abyss_card_surcharge_pending(user: BattleUnitState, card: CardData, origin := BattleHexGrid.INVALID_CELL, next_turn := false) -> bool:
 	if user == null or card == null or card.card_type == CardEnums.CardType.CURSE:
 		return false
-	if not surface_state.is_terrain_effective(user.cell, BattleSurfaceState.Terrain.ABYSS):
+	if origin == BattleHexGrid.INVALID_CELL:
+		origin = user.cell
+	if not surface_state.is_terrain_effective(origin, BattleSurfaceState.Terrain.ABYSS):
 		return false
-	return int(user.battle_action_flags.get("abyss_card_surcharge_turn", -1)) != user.turn_serial
+	return next_turn or int(user.battle_action_flags.get("abyss_card_surcharge_turn", -1)) != user.turn_serial
 
 
 func get_card_ap_cost_for_mode(user: BattleUnitState, card: CardData, play_mode: int, context: Dictionary = {}) -> int:

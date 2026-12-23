@@ -78,10 +78,9 @@ static func _can_declare(c: BattleController, u: BattleUnitState, move: EnemyMov
 
 static func reachable(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, costs: EnemyMovementCosts) -> Array:
 	var total := u.get_max_ap(c.config)
-	var budget := total - EnemyMovePosition.reserve(c, u, move, total)
 	var card := CardRegistry.get_card(StringName(move.action_ids[0]))
 	var targets: Array = []
-	for cell in EnemyMovePosition.origins(c, u, move, budget, costs):
+	for cell in EnemyMovePosition.origins(c, u, move, total, costs, true):
 		for option in EnemyMovePosition.opening_options(c, u, move, card, cell):
 			if move.move_id == &"champion_cleave":
 				# 横斩采用同一落点同一朝向下可同时命中的角色，不能合并不同朝向的人数。

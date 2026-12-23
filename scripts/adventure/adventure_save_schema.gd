@@ -3,8 +3,8 @@ class_name AdventureSaveSchema
 
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
-# 旧快照已固化撤下的遭遇、敌人牌组和商品，不能在加载时重新抽选。
-const VERSION := 19
+# 旧地图已固化撤下的事件、任务物品和待领奖励，不能在加载时重新抽选。
+const VERSION := 20
 
 enum LoadStatus {
 	NONE,

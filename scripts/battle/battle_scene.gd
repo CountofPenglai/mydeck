@@ -740,10 +740,12 @@ func begin_hand_drag(card: CardData) -> bool:
 	if _needs_mode_choice(card, modes) or _card_prompt(card, modes[0], {}, true).is_valid():
 		return true
 	var mode := modes[0]
-	var first_cell := card.requires_preplay_cell(_build_card_choice_context(card, mode))
+	var choice_context := _build_card_choice_context(card, mode)
+	var first_cell := card.requires_preplay_cell(choice_context)
 	if first_cell or not _is_direct_card_target(card, mode):
 		pending_card = card
 		pending_play_mode = mode
+		pending_equipment_slot = str(choice_context.get("equipment_slot", ""))
 		input_mode = InputMode.CARD_TARGET
 		if first_cell:
 			pending_extra_context["preplay_cell_pending"] = true
@@ -1754,8 +1756,9 @@ func _card_prompt(card: CardData, play_mode: int, extra_context: Dictionary, ope
 		return _show_ordered_discard_choice.bind(card, play_mode, extra_context)
 	if _needs_inventory_weapon_choice(card, play_mode, extra_context):
 		return _show_inventory_weapon_choice.bind(card, play_mode, extra_context)
+	# 计算射程时解析出的默认组件，不代表玩家已选择过武器。
 	if card.requires_weapon_choice(choice_context) and _needs_weapon_choice(unit) \
-			and str(choice_context.get("equipment_slot", "")).is_empty():
+			and str(extra_context.get("equipment_slot", pending_equipment_slot)).is_empty():
 		return _show_weapon_choice.bind(InputMode.CARD_TARGET, card, play_mode, extra_context)
 	if card.requires_enemy_intent_choice(choice_context) and not extra_context.has("enemy_intent_choice"):
 		return _show_intent_choice.bind(card, play_mode, extra_context)

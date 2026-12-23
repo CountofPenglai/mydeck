@@ -2,31 +2,47 @@ extends RefCounted
 class_name EnemyMovePosition
 
 ## 制定时只证明存在合法出手位置。执行时重新取实时 AP、地形和目标，不复用上回合的路径。
-static func reserve(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, total: int) -> int:
+static func reserve(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, total: int, origin := BattleHexGrid.INVALID_CELL, next_turn := false) -> int:
 	var cost := 0
 	var abyss_reserved := false
+	var first := true
 	for id in move.action_ids:
 		# 单目标战斗没有可点名的第二人，折返不会占用走位预算。
 		if StringName(id) == CardIds.ENEMY_ABYSS_RETURN and not AbyssScaleRules.can_pair(c, u):
 			break
 		var card := CardRegistry.get_card(StringName(id))
-		var next := c.get_card_ap_cost(u, card)
-		# 预留同一回合的组合费用时深渊只计一次，真正发动每步仍读取当时地形。
-		if c._is_abyss_card_surcharge_pending(u, card):
-			if abyss_reserved:
-				next -= 1
+		var next := c.card_cost_before_terrain(u, card)
+		if not abyss_reserved and c._is_abyss_card_surcharge_pending(u, card, origin, next_turn):
+			next += 1
 			abyss_reserved = true
+		# 后续动作可因 AP 不足跳过，但不能把连第一招都付不起的落点当成零费用。
 		if cost + next > total:
-			break
+			return next if first else cost
 		cost += next
+		first = false
 	return cost
 
 
-static func origins(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, budget: int, costs: EnemyMovementCosts) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = [u.cell]
+## 普通招式和军令共用落点预算。缓存只在同一次、同一招式的查询中复用。
+static func walk_budget(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, total: int, cell: Vector2i, next_turn: bool, reserves: Dictionary) -> int:
+	if move == null:
+		return total
+	var abyss := c.surface_state.is_terrain_effective(cell, BattleSurfaceState.Terrain.ABYSS)
+	if not reserves.has(abyss):
+		reserves[abyss] = reserve(c, u, move, total, cell, next_turn)
+	return total - int(reserves[abyss])
+
+
+static func origins(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, total: int, costs: EnemyMovementCosts, next_turn := false) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var reserves := {}
+	if walk_budget(c, u, move, total, u.cell, next_turn, reserves) >= 0:
+		cells.append(u.cell)
 	if move.allow_opening and u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
-		for cell in costs.reachable_cells(budget):
-			if cell != u.cell and BattlePathfinder.can_land(c, u, cell):
+		for cell in costs.reachable_cells(total):
+			if cell == u.cell or not BattlePathfinder.can_land(c, u, cell):
+				continue
+			if costs.get_ap_cost(cell) <= walk_budget(c, u, move, total, cell, next_turn, reserves):
 				cells.append(cell)
 	return cells
 
@@ -60,14 +76,11 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 	if not move.allow_opening or move.action_ids.is_empty():
 		return null
 	var card := CardRegistry.get_card(StringName(move.action_ids[0]))
-	if c.get_card_ap_cost(u, card) > u.current_ap:
-		return null
-	var free := u.current_ap - reserve(c, u, move, u.current_ap)
 	var costs := EnemyMovementCosts.new(c, u)
 	var best := u.cell
 	var best_score := -INF
 	var d := u.enemy_state.intent_plan.declarations[0]
-	for cell in origins(c, u, move, free, costs):
+	for cell in origins(c, u, move, u.current_ap, costs):
 		for option in opening_options(c, u, move, card, cell, d):
 			# 起点能打到同一目标时优先省下步数，位移牌自行决定其落点。
 			var score := -0.1 * c.map_data.get_distance(u.cell, cell) - 3.0 * EnemyOpeningMovementPlanner.landing_damage(c, u, cell)

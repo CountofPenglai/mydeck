@@ -21,7 +21,8 @@ static func target(c: BattleController, id: int) -> BattleUnitState:
 	return null
 
 
-static func closest(c: BattleController, u: BattleUnitState, goal: Vector2i, steps: int, budget: int = -1, next_turn := false) -> Array[Vector2i]:
+static func closest(c: BattleController, u: BattleUnitState, goal: Vector2i, steps: int, total_ap: int = -1, next_turn := false, move: EnemyMoveDefinition = null) -> Array[Vector2i]:
+	var reserves := {}
 	var best := -INF
 	var path: Array[Vector2i] = [u.cell]
 	for cell in c.map_data.get_cells_in_range(u.cell, steps):
@@ -29,9 +30,9 @@ static func closest(c: BattleController, u: BattleUnitState, goal: Vector2i, ste
 		if candidate.is_empty():
 			continue
 		# 只有普通走位检查步行预算。掩护撤退按行动牌自己的距离执行。
-		if budget >= 0:
+		if total_ap >= 0:
 			var cost := u.required_dash_ap(c._get_path_movement_cost(u, candidate), c.config, next_turn)
-			if cost < 0 or cost > budget:
+			if cost < 0 or cost > EnemyMovePosition.walk_budget(c, u, move, total_ap, cell, next_turn, reserves):
 				continue
 		var value := -float(c.map_data.get_distance(cell, goal)) - 0.01 * candidate.size()
 		if value > best:
@@ -43,6 +44,8 @@ static func closest(c: BattleController, u: BattleUnitState, goal: Vector2i, ste
 static func prepare_jump(c: BattleController, o: SiegeOrder, s: BattleUnitState, h: BattleUnitState, t: BattleUnitState) -> bool:
 	if not h.can_start_voluntary_movement():
 		return false
+	var brace := o.move_for(s) if s != null else null
+	var reserves := {}
 	var best := -INF
 	for cell in c.map_data.get_cells_in_range(h.cell, 2):
 		var occupant := c.get_unit_at_cell(cell)
@@ -54,8 +57,13 @@ static func prepare_jump(c: BattleController, o: SiegeOrder, s: BattleUnitState,
 			if occupant == t:
 				if BattleApproachPath.adjacent(c, s, s.cell, cell, 3).is_empty():
 					continue
-			elif BattleCardPathMovement.query_path(c, s, s.cell, cell, 3).is_empty():
-				continue
+			else:
+				var path := BattleCardPathMovement.query_path(c, s, s.cell, cell, 3)
+				if path.is_empty():
+					continue
+				var dash := s.required_dash_ap(c._get_path_movement_cost(s, path), c.config, true)
+				if dash < 0 or dash > EnemyMovePosition.walk_budget(c, s, brace, s.get_max_ap(c.config), cell, true, reserves):
+					continue
 		var distance := c.map_data.get_distance(cell, t.cell)
 		if s == null and (distance != 1 or occupant != null):
 			continue
@@ -126,7 +134,7 @@ static func breach(c: BattleController, s: BattleUnitState, k: BattleUnitState, 
 
 
 static func recall(c: BattleController, o: SiegeOrder, s: BattleUnitState, k: BattleUnitState, h: BattleUnitState) -> bool:
-	o.gather = k.cell if s == null else closest(c, s, h.cell, 3, 2, true).back()
+	o.gather = k.cell if s == null else closest(c, s, h.cell, 3, s.get_max_ap(c.config), true, o.move_for(s)).back()
 	o.route = [h.cell]
 	var value := -INF
 	for cell in c.map_data.get_cells_in_range(h.cell, 2):

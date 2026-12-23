@@ -21,3 +21,13 @@ func _init(key: StringName, odds: float, members: Dictionary) -> void:
 	id = key
 	weight = odds
 	moves = members
+
+
+## 制定时估算费用与执行时分派使用同一份招式定义。
+func move_for(unit: BattleUnitState) -> EnemyMoveDefinition:
+	var data := unit.enemy_state.enemy_data
+	var key: StringName = moves.get(data.archetype_id, &"")
+	for move in data.moves:
+		if move.move_id == key:
+			return move
+	return null

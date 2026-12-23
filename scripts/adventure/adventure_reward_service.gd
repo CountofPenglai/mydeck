@@ -235,6 +235,13 @@ func ritual_cards(run: PartyRunState, hero: CharacterState, removed_id: String) 
 	return result
 
 
+## 同一据点可依次交付多件同类物品，候选和随机序列只在首次交付该实例时推进。
+func delivery_equipment(run: PartyRunState, stack_id: String, count: int) -> Array[Dictionary]:
+	_ensure_catalog()
+	return _equipment_candidates(run, run.random_streams.get_stream(&"equipment_rewards"),
+		count, run.floor_index, "delivery:" + stack_id, true)
+
+
 func get_equipment_candidates(run_state: PartyRunState, salt: int, count: int = 3, floor_override: int = -1, required := false) -> Array[Dictionary]:
 	_ensure_catalog()
 	var rng := run_state.random_streams.get_stream(&"equipment_rewards")

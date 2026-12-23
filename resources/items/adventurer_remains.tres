@@ -1,9 +1,0 @@
-[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
-
-[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
-
-[resource]
-script = ExtResource("1_item")
-item_name = "冒险者遗骨"
-description = "占用 1 格。抵达据点后交还遗骨，可从 3 件装备中选 1 件收入共享背包。"
-max_stack = 1

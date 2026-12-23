@@ -18,6 +18,7 @@ func _ready() -> void:
 	_test_cancelled_second()
 	_test_scheduled_turn()
 	_test_dash_then_strike()
+	_test_landing_surcharge()
 	_test_denial()
 	_test_bow()
 	_test_wander()
@@ -147,6 +148,29 @@ func _test_dash_then_strike() -> void:
 	c.resolve_effect_queue()
 	_check(u.dash_distance == 2 and u.movement_spent == 4 and c.map_data.get_distance(u.cell, t.cell) == 1, "enemy pays for one dash and walks four cells")
 	_check(plan.is_finished() and t.get_current_health() < hp and c.current_unit == t, "opening dash settles before the reserved strike")
+
+
+func _test_landing_surcharge() -> void:
+	var c := _fixture(&"bandit_blade")
+	var u := c.current_unit
+	var t := c.player_units[0]
+	t.set_hex_cell(Vector2i(9, 4), c.map_data)
+	var plan := _declare(c, &"blade_pursuit")
+	# 制定后，能打到目标的格子全变为深渊。疾跑后只剩 2 AP，无法支付 3 AP 的追斩。
+	for cell in BattleHexGrid.neighbors(t.cell):
+		c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
+	var costs := EnemyMovementCosts.new(c, u, true, true)
+	_check(EnemyMovePlanner.reachable(c, u, plan.move, costs).is_empty(), "dash plus landing surcharge exceeds AP")
+	_check(EnemyMovePosition.opening(c, u, plan.move) == null, "do not dash into an unaffordable strike")
+	u.battle_action_flags["abyss_card_surcharge_turn"] = u.turn_serial
+	_check(EnemyMovePosition.opening(c, u, plan.move) != null and EnemyMovePlanner.reachable(c, u, plan.move, costs).is_empty(), "paid surcharge expires next turn")
+	u.battle_action_flags.erase("abyss_card_surcharge_turn")
+	for cell in BattleHexGrid.neighbors(t.cell):
+		c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.NONE)
+	c.surface_state.set_terrain(u.cell, BattleSurfaceState.Terrain.ABYSS)
+	_check(EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true)).has(t), "can dash out of abyss")
+	var hp := t.get_current_health()
+	_check(_next(c) and u.current_ap == 2 and _next(c) and t.get_current_health() < hp, "ordinary landing leaves two AP to strike")
 
 
 func _test_denial() -> void:

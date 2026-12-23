@@ -72,10 +72,7 @@ static func assign(c: BattleController, u: BattleUnitState, order: SiegeOrder) -
 	var role := state.enemy_data.archetype_id
 	var selected: EnemyMoveDefinition
 	if order != null:
-		for move in state.enemy_data.moves:
-			if move.move_id == order.moves.get(role):
-				selected = move
-				break
+		selected = order.move_for(u)
 		if selected == null:
 			push_error("军令 %s 缺少 %s 的行动 %s" % [order.id, role, order.moves.get(role)])
 	state.runtime_state.last_order = order.id if order != null else &"wander"
@@ -114,10 +111,11 @@ static func assign(c: BattleController, u: BattleUnitState, order: SiegeOrder) -
 
 static func opening(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan) -> EnemyIntentAction:
 	var goal := plan.order.shield if plan.move.move_id == &"siege_brace" else plan.order.gather
-	var budget := maxi(0, u.current_ap - 2)
-	if plan.move.move_id == &"siege_brace" and (c.get_unit_at_cell(goal) != null and goal != u.cell or u.current_ap < 2):
-		budget = u.current_ap
-	var path := SiegeGeometry.closest(c, u, goal, 3, budget)
+	# 盾格被占时只能靠近待命，无需为无法发动的架盾留费。
+	var reserved := plan.move
+	if plan.move.move_id == &"siege_brace" and goal != u.cell and c.get_unit_at_cell(goal) != null:
+		reserved = null
+	var path := SiegeGeometry.closest(c, u, goal, 3, u.current_ap, false, reserved)
 	if path.size() < 2:
 		return null
 	return EnemyOpeningMovementPlanner._move(path.back(), u.required_dash_ap(c._get_path_movement_cost(u, path), c.config), path)

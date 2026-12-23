@@ -269,16 +269,8 @@ func _test_events(screen: AdventureRewardScreen) -> void:
 	screen.show_cards(str(candidate.hero_id))
 	screen.candidate_buttons[str(candidate.id)].pressed.emit()
 	_check(not screen.continue_button.disabled and screen.continue_button.text.contains("战斗"), "mixed event never becomes ready for forced battle")
-	for kind in ["sealed_reliquary", "arcanist", "remains_curse"]:
+	for kind in ["sealed_reliquary", "arcanist"]:
 		session.current_run.adventure_flags.pending_event_reward = {"kind": kind, "title": kind, "room_id": reward.room_id, "complete_room": false, "instructions": "选择一名冒险者。"}
-		if kind == "remains_curse":
-			var floor := session.current_run.floor_state
-			var target := floor.rooms.filter(func(r): return r.content_id == "adventurer_remains")[0] as AdventureRoomState
-			floor.current_room_id = target.room_id
-			target.visited = true
-			target.content_revealed = true
-			session.current_run.adventure_flags.pending_event_reward.room_id = target.room_id
-			session._create_pending_remains_curse(target, 6)
 		screen.open(session, true)
 		_check(screen.continue_button.disabled, "special event can be skipped: " + kind)
 		screen._continue()
@@ -288,12 +280,28 @@ func _test_events(screen: AdventureRewardScreen) -> void:
 		await _settle()
 		_check_layout(screen, Vector2i(1280,720))
 		await _capture(kind + "_1280")
-		if kind == "remains_curse":
-			screen.receiver_buttons[hero.adventure_character_id].pressed.emit()
-		else:
-			_check(screen.receiver_buttons.is_empty() and screen.take_equipment != null, "no direct shared item claim")
-			screen.take_equipment.pressed.emit()
+		_check(screen.receiver_buttons.is_empty() and screen.take_equipment != null, "no direct shared item claim")
+		screen.take_equipment.pressed.emit()
 		_check(not session.has_pending_event_reward(), "special event did not complete: " + kind)
+	var floor := session.current_run.floor_state
+	var outpost := floor.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.SHELTER)[0] as AdventureRoomState
+	floor.current_room_id = outpost.room_id
+	outpost.shelter_type = AdventureEnums.ShelterType.OUTPOST
+	outpost.visited = true
+	outpost.content_revealed = true
+	var bag := session.shared_bag()
+	var id := bag.allocate_instance_id()
+	bag.inventory.append(session.reward_service.create_item_stack("res://tools/diagnostics/fixtures/delivery_item.tres", id))
+	var begin := session.begin_item_delivery(id)
+	_check(begin.ok, "item delivery opens an equipment choice")
+	if begin.ok:
+		screen.open(session, true)
+		screen.show_equipment()
+		_check(screen.take_equipment.text == "交付道具并领取" and not screen.take_equipment.disabled, "delivery confirmation")
+		screen.take_equipment.pressed.emit()
+		_check(not screen.continue_button.disabled and session.get_pending_event_reward().claimed_equipment != "", "delivery unlocks continue")
+		screen._continue()
+		_check(not session.has_pending_event_reward(), "delivery settled")
 
 
 func _check_layout(screen: AdventureRewardScreen, target: Vector2i) -> void:

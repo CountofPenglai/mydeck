@@ -1,10 +1,9 @@
 extends RefCounted
 class_name AdventureEventCurses
 
-## 复用现有交易作为占位。遗骨只有一份任务物品，另外两种交易各放两格。
-const LAYOUT := ["adventurer_remains", "the_fall", "the_fall", "creation_ascetic", "creation_ascetic"]
+## 两种诅咒交易各放两格，其余事件由普通事件池填充。
+const LAYOUT := ["the_fall", "the_fall", "creation_ascetic", "creation_ascetic"]
 const OFFERS := {
-	"adventurer_remains": {"option": "take_remains", "count": 1},
 	"the_fall": {"option": "accept_fall", "count": 2},
 	"creation_ascetic": {"option": "remove_card", "count": 2},
 }
@@ -84,8 +83,6 @@ static func preview(room: AdventureRoomState, option: String) -> String:
 	var text := PackedStringArray()
 	if option == "remove_card":
 		text.append("每移除一张牌，按顺序获得一张诅咒，最多两张。")
-	elif option == "take_remains":
-		text.append("掷出 5 或 6 时获得一张诅咒。")
 	else:
 		text.append("接受后获得两张诅咒。")
 	if room.scouted:

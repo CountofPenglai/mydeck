@@ -45,6 +45,7 @@ func _ready() -> void:
 	await _check_choice()
 	await _check_timing()
 	await _check_return()
+	await _check_ranger_components()
 	viewport.queue_free()
 	await _frames()
 	for message in failures:
@@ -325,6 +326,33 @@ func _check_return() -> void:
 	_expect(battle.hand_input.get_child_count() == 0 and _slot(0).card == card, "card still had a discard ghost after returning")
 	await _wait(0.28)
 	_expect(not _slot(0).paper.top_level and _slot(0).paper.modulate.a == 1, "returned card did not settle")
+
+
+func _check_ranger_components() -> void:
+	var c := battle.controller
+	unit = c.player_units[1]
+	c.current_unit = unit
+	c.current_turn_index = c.turn_order.find(unit)
+	unit.character_state.weapon_equipment = load("res://resources/items/ranger_dagger_crossbow.tres")
+	unit.equipment_runtime_states.clear()
+	unit.current_ap = 4
+	unit.enter_stealth()
+	for id in ["ranger_final_hunt_declaration", "ranger_hunt_moment"]:
+		var card := _card(id)
+		await _hand([card])
+		_click(_center(0))
+		await _frames()
+		_expect(battle._weapon_choice_popup.visible and unit.current_ap == 4, id + " asks for a component before payment")
+		if battle._weapon_choice_popup.visible:
+			battle._on_weapon_choice_pressed("paired")
+			await _frames()
+			_expect(not battle._weapon_choice_popup.visible and battle.pending_equipment_slot == "paired" and battle.pending_card == card, id + " confirms paired component once")
+	var shot := _card("ranger_followup_shot")
+	await _hand([shot])
+	_drag(_center(0), BOARD)
+	_expect(battle.pending_card == shot and battle.pending_equipment_slot == "paired", "drag shows the ranged component of the crossbow")
+	_button(false)
+	await _frames()
 
 
 func _move(at: Vector2) -> void:

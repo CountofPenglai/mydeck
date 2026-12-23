@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_zone_choice_suspends_and_revalidates()
 	await _test_zone_picker_selection_lifecycle()
 	await _test_zone_picker_browse_and_cancel()
+	await _test_zone_labels()
 	await _test_zone_picker_hides_non_candidates()
 	await _test_mounted_hide_cancels_runner_choice()
 	await _test_mounted_submit_closes_completed_choice()
@@ -180,6 +181,26 @@ func _test_zone_picker_browse_and_cancel() -> void:
 	_expect(_picker_browsed_deck and _find_card_button(picker, "deck twin") != null, "deck browse is explicit and observable")
 	picker._cancel_selection()
 	_expect(_picker_cancelled, "picker exposes a non-submitting cancel path")
+	picker.queue_free()
+
+
+func _test_zone_labels() -> void:
+	var owner := BattleUnitState.new()
+	var hand := CardData.new()
+	hand.card_name = "reserve from hand"
+	owner.hand.append(hand)
+	owner.discard_pile.append(CardData.new())
+	var choice: Variant = BattleCardChoiceState.create(owner, CardData.new(), 0, 1, "蓄灵", Callable())
+	choice.zones = PackedStringArray(["hand", "discard"])
+	var picker := BattleZoneCardPicker.new()
+	add_child(picker)
+	await get_tree().process_frame
+	picker.show_choice(choice)
+	var tabs := picker._gallery.sections.get_children()
+	_expect(tabs.size() == 2 and tabs[0].text == "查看手牌" and tabs[1].text == "查看弃牌堆", "reserve distinguishes hand and discard")
+	if tabs.size() == 2:
+		tabs[0].pressed.emit()
+		_expect(_find_card_button(picker, "reserve from hand") != null, "hand tab shows live cards from hand")
 	picker.queue_free()
 
 

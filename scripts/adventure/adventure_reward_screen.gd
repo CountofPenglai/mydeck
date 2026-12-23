@@ -10,7 +10,7 @@ const CARD_DETAIL := preload("res://scripts/battle/ui/card_inspection_content.gd
 const EQUIPMENT_FACE := preload("res://scripts/adventure/equipment_card_face.gd")
 const SYMBOLS := {"金币":"gold", "扎营":"camp", "卡牌":"cards", "装备":"weapon", "诅咒":"curse", "背包":"bag"}
 const RESOURCE_LABELS := {"gold": "金币", "camp_supplies": "扎营物资"}
-const SPECIAL_KINDS := ["sealed_reliquary", "arcanist", "remains_curse"]
+const SPECIAL_KINDS := ["sealed_reliquary", "arcanist"]
 const CARD_SIZE := Vector2(180, 240)
 
 var session: AdventureSessionService
@@ -422,12 +422,12 @@ func _refresh_equipment_detail() -> void:
 	if _equipment == null:
 		return
 	detail.configure(_equipment)
-	var exchange := bool(_reward.get("remains_delivery", false))
-	var space := session.can_store_equipment_reward(exchange)
+	var exchange := AdventureQuestDelivery.is_delivery(_reward)
+	var space := session.can_store_equipment_reward()
 	take_equipment.disabled = not space or (_equipment_action == "equipment" and (_selected.is_empty() or _equipment_unavailable(_selected)))
 	if exchange:
-		take_equipment.text = "交还遗骨并领取"
-		feedback.text = "装备用遗骨原来的格子。"
+		take_equipment.text = "交付道具并领取"
+		feedback.text = "装备将放在任务道具原来的格子。"
 		return
 	take_equipment.text = "收入共享背包" if space else "共享背包已满"
 	feedback.text = session.bag_summary() + ("　·　请先整理出一个空位。" if not space else "")
@@ -467,13 +467,11 @@ func _special_overview(rows: Control) -> void:
 			_overview_row(rows, "封印圣匣", "查看饰品  ›").pressed.connect(_show_special.bind("sealed_reliquary"))
 		"arcanist":
 			_overview_row(rows, "奥能坠饰", "查看饰品  ›").pressed.connect(_show_special.bind("arcanist_pendant"))
-		"remains_curse":
-			_overview_row(rows, "承受普通业", "选择承受者  ›").pressed.connect(_show_special.bind("remains_curse"))
 
 
 func _show_special(action: String) -> void:
 	_reset("recipient")
-	var labels := {"sealed_reliquary": "封印圣匣", "arcanist_pendant": "奥能坠饰", "remains_curse": "承受普通业"}
+	var labels := {"sealed_reliquary": "封印圣匣", "arcanist_pendant": "奥能坠饰"}
 	title.text = str(labels.get(action, "选择奖励"))
 	hint.text = "选择一名冒险者承受诅咒。返回列表可稍后决定。"
 	if action in ["sealed_reliquary", "arcanist_pendant"]:
@@ -499,11 +497,9 @@ func _show_special(action: String) -> void:
 	var curse := CurseCatalog.find(str(_reward.get("curse_id", "")))
 	if curse != null:
 		title.text = curse.display_name + "之业"
-		hint.text = str(_reward.instructions) if action == "remains_curse" else "领取后加入牌库，不占普通选牌次数。打出时危险度和个人诅咒进度各加 1。"
+		hint.text = "领取后加入牌库，不占普通选牌次数。打出时危险度和个人诅咒进度各加 1。"
 		notes.add_child(InspectionLeaf.curse_note("业", curse.display_name + "之业 · 加入牌库", curse.industry_description))
 		notes.add_child(InspectionLeaf.curse_note("报", curse.display_name + "之报 · 本图后续战斗生效", curse.report_description))
-	else:
-		notes.add_child(InspectionLeaf.curse_note("业", "遗骨的代价", str(_reward.get("instructions", ""))))
 	var stack := VBoxContainer.new()
 	stack.custom_minimum_size.x = InspectionLeaf.WIDTH
 	stack.add_theme_constant_override("separation", 12)

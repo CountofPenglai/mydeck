@@ -60,6 +60,10 @@ static func _select_action(c: BattleController, u: BattleUnitState, step: EnemyI
 	var actions: Array[EnemyIntentAction] = []
 	var plan := u.enemy_state.intent_plan
 	var choices := EnemyMovePosition.opening_options(c, u, plan.move, card, u.cell, step) if plan.move_step == 0 else EnemyMovePosition.options(c, u, card, u.cell, step)
+	# 潜行中尚未公开中心时，同样按甲板覆盖和直接命中选点。已公开的中心不重新选。
+	if step.card_id == CardIds.ENEMY_ABYSS_SINK and step.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
+		var center := AbyssScaleRules.sink_center(c, u, choices.map(func(option): return option.targets[0]))
+		choices = choices.filter(func(option): return option.targets[0] == center)
 	for choice in choices:
 		var action := EnemyIntentAction.new()
 		action.card = card

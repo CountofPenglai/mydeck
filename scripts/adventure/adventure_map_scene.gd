@@ -455,8 +455,8 @@ func _build_current_room_actions(room: AdventureRoomState) -> void:
 			if room.camp_visit_closed:
 				return
 			_add_action("免费休息", _rest, room.rest_used)
-			if session.can_deliver_adventurer_remains():
-				_add_action("交付冒险者遗骨 · 本层装备三选一", _begin_remains_delivery, false, "选好装备并确认后，交还遗骨。")
+			for stack in session.deliverable_items():
+				_add_action("交付%s · 选择装备" % stack.item_data.item_name, _begin_item_delivery.bind(stack.stack_id), false, stack.item_data.description)
 			_add_action("包扎队员  ·  2 点", _choose_bandage, run_state.camp_points < 2, _camp_activity_description("bandage"))
 			_add_action("战术推演 (2)", _camp_action.bind("tactics"), false, _camp_activity_description("tactics"))
 			_add_action("侦察 (1)", _show_scout_picker, false, _camp_activity_description("scout"))
@@ -1026,10 +1026,10 @@ func _exchange_supply() -> void:
 	session.exchange_camp_supply()
 
 
-func _begin_remains_delivery() -> void:
-	var result := session.begin_adventurer_remains_delivery()
+func _begin_item_delivery(stack_id: String) -> void:
+	var result := session.begin_item_delivery(stack_id)
 	if not bool(result.get("ok", false)):
-		_show_status(str(result.get("message", "当前无法交付遗骨。")))
+		_show_status(str(result.get("message", "当前无法交付道具。")))
 		return
 	_show_event_battle_reward_modal()
 

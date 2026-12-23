@@ -52,7 +52,7 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 	if actual_shops != 2 or hidden_shops != 1:
 		errors.append("expected one visible and one hidden actual shop")
 	if curse_count != AdventureEventCurses.LAYOUT.size() or not near_curse:
-		errors.append("expected five curse events including one near start")
+		errors.append("expected %d curse events including one near start" % AdventureEventCurses.LAYOUT.size())
 	if chest_count != AdventureContentAllocator.CHEST_COUNT:
 		errors.append("expected exactly three hidden chests")
 	var start := _single_room(floor, AdventureEnums.BackType.START)
