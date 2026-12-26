@@ -79,6 +79,7 @@ static func _step(c: BattleController, state: Dictionary) -> void:
 		return
 	var previous := unit.cell
 	unit.set_hex_cell(next, c.map_data)
+	c.step_presented.emit(unit, previous, true)
 	BattleCardPathMovement.reveal_adjacent(c, unit)
 	state.moved = int(state.moved) + 1
 	state.remaining = int(state.remaining) - 1

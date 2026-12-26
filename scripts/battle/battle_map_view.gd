@@ -5,7 +5,6 @@ const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
 const ShipSurface = preload("res://scripts/battle/ui/abyss_ship_surface.gd")
 const MovementContours = preload("res://scripts/battle/ui/movement_contours.gd")
-const UnitPortraitToken = preload("res://scripts/battle/ui/unit_portrait_token.gd")
 const TerrainRenderer = preload("res://scripts/battle/battle_terrain_renderer_3d.gd")
 const MOVE_BLUE := Color(0.48, 0.72, 0.9, 0.95)
 const MOVEMENT_STATE_POLL_INTERVAL := 0.15
@@ -63,6 +62,7 @@ func setup(scene: BattleScene, battle_controller: BattleController) -> void:
 		terrain_renderer = TerrainRenderer.new()
 		add_child(terrain_renderer)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	clip_contents = true
 	if not mouse_exited.is_connected(_clear_movement_hover):
 		mouse_exited.connect(_clear_movement_hover)
@@ -305,6 +305,7 @@ func _draw() -> void:
 	if observing or focus != null:
 		for threat in labels.threats:
 			BattleThreatOverlay.draw_links(self, threat, focus, observing)
+	_draw_unit_label_links(labels)
 	_draw_screen_space_units()
 	_draw_battle_objects()
 	BattleThreatOverlay.draw_locks(self, labels.threats)
@@ -987,13 +988,7 @@ func _draw_units() -> void:
 
 
 func _draw_screen_space_units() -> void:
-	# Portraits intentionally remain foreground tokens, including behind tall cover.
-	for unit in controller.units:
-		if not unit.is_deployed or not unit.is_alive():
-			continue
-		var color := Color(0.78, 0.38, 0.3) if unit.faction == BattleUnitState.Faction.ENEMY else Color(0.45, 0.67, 0.79)
-		UnitPortraitToken.draw_token(self, unit, map_to_screen(unit.position),
-			_display_token_radius(unit) * view_zoom, color, unit == controller.current_unit, unit == inspected_enemy)
+	BattleFigureDraw.draw_all(self)
 
 
 func _draw_range_cells(origin_cell: Vector2i, cell_range: int, require_clear: bool, stroke: Color = LEGAL_STROKE) -> void:
@@ -1011,15 +1006,17 @@ func _draw_hex_cell(cell: Vector2i, fill: Color, stroke: Color) -> void:
 	draw_polyline(polygon + PackedVector2Array([polygon[0]]), stroke, 1.5, true)
 
 
+func _size_multiplier(unit: BattleUnitState) -> float:
+	return 1.35 if unit.get_status("consumable_giant") != null else (0.75 if unit.get_status("consumable_small") != null else 1.0)
+
+
 func _display_token_radius(unit: BattleUnitState) -> float:
-	# Keep portrait identity readable at the minimum supported viewport.
-	# Cell occupation and targeting continue to use the unit's actual geometry.
-	var scale_factor := 1.35 if unit.get_status("consumable_giant") != null else (0.75 if unit.get_status("consumable_small") != null else 1.0)
-	return maxf(unit.token_radius,20.0 / maxf(view_zoom,0.01)) * scale_factor
+	# 保留小尺寸下可点的中心区域，落脚和射程仍按真实格子处理。
+	return maxf(unit.token_radius, 20.0 / maxf(view_zoom, 0.01)) * _size_multiplier(unit)
 
 
-func _draw_screen_space_unit_labels(layout: BattleTokenLabels, font: Font, focus: Variant) -> void:
-	_badge_rects.clear()
+## 引线放在人物后面，前排出手时始终能看清脸和武器。
+func _draw_unit_label_links(layout: BattleTokenLabels) -> void:
 	for entry in layout.labels:
 		if not entry.shifted:
 			continue
@@ -1029,6 +1026,10 @@ func _draw_screen_space_unit_labels(layout: BattleTokenLabels, font: Font, focus
 		var start := origin + origin.direction_to(end) * float(entry.radius)
 		draw_line(start, end, BattleMapMarks.INK, 3.0, true)
 		draw_line(start, end, BattleMapMarks.GOLD, 1.0, true)
+
+
+func _draw_screen_space_unit_labels(layout: BattleTokenLabels, font: Font, focus: Variant) -> void:
+	_badge_rects.clear()
 	for entry in layout.labels:
 		if entry.intent == null:
 			_draw_unit_label(entry.unit, font, entry.rect)
@@ -1047,7 +1048,7 @@ func _unit_label_text(unit: BattleUnitState) -> String:
 
 
 func _unit_label_rect(unit: BattleUnitState, font: Font) -> Rect2:
-	var label_position := map_to_screen(unit.position) + Vector2(0, _display_token_radius(unit) * view_zoom + 8)
+	var label_position := Vector2(map_to_screen(unit.position).x, BattleFigureDraw.bounds(self, unit).end.y + 8)
 	var width := font.get_string_size(_unit_label_text(unit), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14
 	if unit.get_armor_stacks() > 0:
 		width += font.get_string_size(str(unit.get_armor_stacks()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 19
@@ -1123,6 +1124,7 @@ func _ensure_active_unit_visible() -> void:
 		return
 	_camera_actor_signature = signature
 	var margin := maxf(CAMERA_ACTOR_MARGIN,_display_token_radius(unit) * view_zoom + 36.0)
+	margin = maxf(margin, BattleFigureDraw.bounds(self, unit).size.y * 0.61 + 8.0)
 	var safe := _get_fit_safe_rect().grow(-margin)
 	var position := map_to_screen(unit.position)
 	var visible_position := Vector2(clampf(position.x,safe.position.x + 1.0,safe.end.x - 1.0),
@@ -1254,8 +1256,7 @@ func _pick_map_position(local_position: Vector2, inspecting := false) -> Vector2
 			and int(preview.pending_target_type) == CardEnums.TargetType.SINGLE)
 	if not pick_bodies or (controller.phase == BattleController.Phase.DEPLOYMENT and not inspecting):
 		return ground
-	# Match the 2D portrait silhouette before testing a raised object body. Area,
-	# landing and movement selections always use the ground plane instead.
+	# 先保留中心的选取热区，再检查伸到格外的头顶和武器。地面操作不经过这里。
 	var nearest: BattleUnitState
 	var nearest_distance := INF
 	for unit in controller.units:
@@ -1265,6 +1266,13 @@ func _pick_map_position(local_position: Vector2, inspecting := false) -> Vector2
 		if distance <= _display_token_radius(unit) * view_zoom + 3.0 and distance < nearest_distance:
 			nearest = unit
 			nearest_distance = distance
+	if nearest != null:
+		return controller.map_data.cell_to_map(nearest.cell)
+	for unit in controller.units:
+		if not unit.is_deployed or not unit.is_alive() or not BattleFigureDraw.contains(self, unit, local_position):
+			continue
+		if nearest == null or unit.position.y >= nearest.position.y:
+			nearest = unit
 	if nearest != null:
 		return controller.map_data.cell_to_map(nearest.cell)
 	terrain_renderer.set_view(size, view_offset, view_zoom)

@@ -72,7 +72,8 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	if bloom:
 		c.enqueue_effect(func():
 			if u.is_alive() and u.enemy_state.active_weapon_index == 0:
-				u.enemy_state.switch_weapon()
+				if u.enemy_state.switch_weapon():
+					ChapterTwoEnemyCatalog.apply_art_variant(u.enemy_state, &"bloom")
 				u.enemy_state.runtime_state.bloom_turn = u.turn_serial, [], 0, "血绽")
 
 

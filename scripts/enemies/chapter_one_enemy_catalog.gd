@@ -51,8 +51,11 @@ const INTENT_CONFIG := {
 	&"abyss_scale": [["aggressive", "finisher"], GENERIC_BEHAVIORS],
 }
 const ENEMY_ART := {
-	# 首版沿用现有占位图，战斗数值和招式独立。
-	&"phalanx": {"portrait": "res://assets/art/cards/sketches/anchor_slam.webp", "battle": "res://assets/art/battle_units/chapter_one/unclean_one_battle.png"},
+	&"phalanx": {"portrait": "res://assets/art/portraits/chapter_one/phalanx_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/phalanx_battle.png"},
+	&"sunken_anchor": {"portrait": "res://assets/art/portraits/chapter_one/sunken_anchor_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/sunken_anchor_battle.png"},
+	# 沉湖猎团先换用鱼人猎手的美术，现版招式仍使用持钩猎手的身份。
+	&"drowned_hunter": {"portrait": "res://assets/art/portraits/chapter_one/fish_hunter_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/fish_hunter_battle.png"},
+	&"fish_guard": {"portrait": "res://assets/art/portraits/chapter_one/fish_guard_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/fish_guard_battle.png"},
 	&"hungry_fish": {"portrait": "res://assets/art/portraits/chapter_one/hungry_fish_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/hungry_fish_battle.png"},
 	&"harpoon_fish": {"portrait": "res://assets/art/portraits/chapter_one/harpoon_fish_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/harpoon_fish_battle.png"},
 	&"bandit_blade": {"portrait": "res://assets/art/portraits/chapter_one/bandit_blade_portrait.png", "battle": "res://assets/art/battle_units/chapter_one/bandit_blade_battle.png"},
@@ -261,8 +264,7 @@ static func _make_weapon(spec: Dictionary) -> EquipmentData:
 
 
 static func _load_enemy_art(archetype: StringName, art_kind: String) -> Texture2D:
-	var art_id := &"bandit_bow" if archetype == &"drowned_hunter" else (&"fish_champion" if archetype in [&"sunken_anchor", &"fish_guard"] else archetype)
-	var entry := ENEMY_ART.get(art_id, {}) as Dictionary
+	var entry := ENEMY_ART.get(archetype, {}) as Dictionary
 	var path := str(entry.get(art_kind, ""))
 	return load(path) as Texture2D if not path.is_empty() else null
 

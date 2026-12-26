@@ -62,8 +62,12 @@ func _knight() -> void:
 	_expect(u.get_max_health() == 42 and u.get_attack() == 7, "knight stats")
 	var hp := t.get_current_health()
 	_declare(c, &"penitent_verdict")
+	var data := u.enemy_state.enemy_data
+	_expect(data.portrait == ChapterTwoEnemyCatalog.get_art_texture(&"punishment_knight", "portrait"), "sealed sword")
 	u.set_current_health(21)
 	u.set_current_health(40)
+	_expect(data.portrait == ChapterTwoEnemyCatalog.get_art_texture(&"punishment_knight", "portrait", &"broken"), "broken sword persists after healing")
+	_expect(data.battle_sprite == ChapterTwoEnemyCatalog.get_art_texture(&"punishment_knight", "battle", &"broken"), "broken sword sprite")
 	_expect(_step(c) and t.get_current_health() == hp - 10, "committed normal strike")
 	_expect(_weights(c).has(&"penitent_sentence") and not _weights(c).has(&"penitent_verdict"), "permanent phase")
 	c = _new([&"punishment_knight", &"gray_shield_guard"])
@@ -134,7 +138,11 @@ func _banner() -> void:
 	_expect(_weights(c).keys() == [&"banner_plant"], "finisher forces plant")
 	u.current_ap = 4
 	_declare(c, &"banner_plant")
+	var data := u.enemy_state.enemy_data
+	_expect(data.portrait == ChapterTwoEnemyCatalog.get_art_texture(&"standard_bearer", "portrait"), "standard still carried during declaration")
 	_expect(_step(c) and not t.is_alive() and u.get_attack_range() == 1, "plant then strike")
+	_expect(data.portrait == ChapterTwoEnemyCatalog.get_art_texture(&"standard_bearer", "portrait", &"sword"), "sword drawn after planting")
+	_expect(data.battle_sprite == ChapterTwoEnemyCatalog.get_art_texture(&"standard_bearer", "battle", &"sword"), "drawn sword sprite")
 
 
 func _defend() -> void:

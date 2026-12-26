@@ -115,6 +115,7 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 	# 飞越不能落脚的格子是一次原子跨越，不在空隙／被占格触发站立地表。
 	var previous := unit.cell
 	unit.set_hex_cell(path[end], c.map_data)
+	c.step_presented.emit(unit, previous, false)
 	reveal_adjacent(c, unit)
 	unit.voluntary_steps += end - index + 1
 	result.steps += end - index + 1

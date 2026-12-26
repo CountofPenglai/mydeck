@@ -1,5 +1,54 @@
 # Art Asset Manifest
 
+## 战场全身小人 · 2026-12-26
+
+[正式战斗动作与取景](../../docs/art/twilight-unit-motion.md) · [三位主角](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/party.png) · [礁岸与深湖](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/reef-actions.png) · [灰垒内外](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/bastion-actions.png)
+
+[动作图集](battle_units/unit_poses.webp)共 64 格，2048 × 1664，含透明通道。每格 256 × 208。原图和导出说明见[绘制记录](../../../art_source_archive/2026-12-26/unit-motion/绘制记录.md)。[动作与贴图对应表](../../scripts/battle/ui/battle_figure_art.gd)只登记已经完成的透明小人。四种遗兵使用原图和共用的移动、受力表现。
+
+三人站姿沿用角色数据的原路径。[阿兰](battle_units/warrior_alan_battle.png)持剑盾，[莉娜](battle_units/ranger_lina_battle.png)保留 88% 的原版轮廓，[米拉](battle_units/druid_mira_battle.png)采用风过披肩版。
+
+## 深湖与灰垒 · 2026-12-26
+
+[设定与取景](../../docs/art/twilight-bastion-enemies.md) · [九组肖像与战斗试排](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/index.html) · [原画和选稿记录](../../../art_source_archive/2026-12-26/bastion/绘制记录.md)
+
+| 敌人 | 半身像 · 512 × 768 | 全身 · 512 × 512 | 设定原画 |
+|---|---|---|---|
+| 大湖主祭 | [半身像](portraits/chapter_one/high_priest_portrait.png) | [透明小人](battle_units/chapter_one/high_priest_battle.png) | [设定](../../../art_source_archive/2026-12-26/bastion/high_priest/model.png) |
+| 渊鳞 | [半身像](portraits/chapter_one/abyss_scale_portrait.png) | [透明小人](battle_units/chapter_one/abyss_scale_battle.png) | [设定](../../../art_source_archive/2026-12-26/bastion/abyss_scale/model.png) |
+| 鬼灵骑士 | [半身像](portraits/chapter_two/spectral_knight_portrait.png) | [透明小人](battle_units/chapter_two/spectral_knight_battle.png) | [设定](../../../art_source_archive/2026-12-26/bastion/spectral_knight/model.png) |
+| 灰垒盾卫 | [半身像](portraits/chapter_two/mural/gray_shield_guard_portrait.png) | [透明小人](battle_units/chapter_two/mural/gray_shield_guard_battle.png) | [设定](../../../art_source_archive/2026-12-26/bastion/gray_shield_guard/model.png) |
+| 要塞弩手 | [半身像](portraits/chapter_two/fortress_crossbow_portrait.png) | [透明小人](battle_units/chapter_two/fortress_crossbow_battle.png) | [设定](../../../art_source_archive/2026-12-26/bastion/fortress_crossbow/model.png) |
+| 圣枪兵 | [半身像](portraits/chapter_two/holy_spearman_portrait.png) | [透明小人](battle_units/chapter_two/holy_spearman_battle.png) | [设定](../../../art_source_archive/2026-12-26/bastion/holy_spearman/model.png) |
+| 马丁弟兄 | [半身像](portraits/chapter_two/field_priest_portrait.png) | [透明小人](battle_units/chapter_two/field_priest_battle.png) | [设定](../../../art_source_archive/2026-12-26/bastion/field_priest/model.png) |
+| 刑罚骑士 | [半身像](portraits/chapter_two/mural/punishment_knight_portrait.png) | [透明小人](battle_units/chapter_two/mural/punishment_knight_battle.png) | [设定](../../../art_source_archive/2026-12-26/bastion/punishment_knight/model.png) |
+| 执旗官 | [半身像](portraits/chapter_two/standard_bearer_portrait.png) | [透明小人](battle_units/chapter_two/standard_bearer_battle.png) | [设定](../../../art_source_archive/2026-12-26/bastion/standard_bearer/model.png) |
+| 圣枪兵 · 血绽 | [半身像](portraits/chapter_two/holy_spearman_bloom_portrait.png) | [透明小人](battle_units/chapter_two/holy_spearman_bloom_battle.png) | [临阵变化](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/changes.png) |
+| 刑罚骑士 · 失控 | [半身像](portraits/chapter_two/mural/punishment_knight_broken_portrait.png) | [透明小人](battle_units/chapter_two/mural/punishment_knight_broken_battle.png) | [临阵变化](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/changes.png) |
+| 执旗官 · 拔剑 | [半身像](portraits/chapter_two/standard_bearer_sword_portrait.png) | [透明小人](battle_units/chapter_two/standard_bearer_sword_battle.png) | [临阵变化](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/changes.png) |
+
+[第一章](../../scripts/enemies/chapter_one_enemy_catalog.gd)两位首领沿用原路径。[第二章](../../scripts/enemies/chapter_two_enemy_catalog.gd)的鬼灵骑士有了独立图。新版灰垒盾卫与刑罚骑士的图放在 `chapter_two/mural/`。上层同名旧图仍由架盾兵和攻城手使用，军士长小队重做前保留。
+
+[鬼灵骑士唤醒的遗兵](../../scripts/enemies/spectral_relic_behavior.gd)各自使用一张 192 × 192 透明小图。战场、详情和行动条共用。[残剑](battle_units/chapter_two/spectral_relic_sword.png) · [断枪](battle_units/chapter_two/spectral_relic_lance.png) · [朽弩](battle_units/chapter_two/spectral_relic_bolt.png) · [法典](battle_units/chapter_two/spectral_relic_codex.png) · [缩图对照](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/relics.png)
+
+## 礁岸异闻 · 2026-12-26
+
+[敌人设定与绘制要点](../../docs/art/twilight-reef-enemies.md) · [手册与战场试排](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/index.html) · [绘制描述及旧图归档](../../../art_source_archive/2026-12-26/shore-watch/绘制记录.md)
+
+| 敌人 | 半身像 · 512 × 768 | 全身 · 512 × 512 | 设定原画 |
+| --- | --- | --- | --- |
+| 流寇刀手 | [半身像](portraits/chapter_one/bandit_blade_portrait.png) | [透明小人](battle_units/chapter_one/bandit_blade_battle.png) | [设定](../../../art_source_archive/2026-12-26/shore-watch/bandit_blade/model.png) |
+| 流寇弩手 | [半身像](portraits/chapter_one/bandit_bow_portrait.png) | [透明小人](battle_units/chapter_one/bandit_bow_battle.png) | [设定](../../../art_source_archive/2026-12-26/shore-watch/bandit_bow/model.png) |
+| 鱼叉鱼人 | [半身像](portraits/chapter_one/harpoon_fish_portrait.png) | [透明小人](battle_units/chapter_one/harpoon_fish_battle.png) | [设定](../../../art_source_archive/2026-12-26/shore-watch/harpoon_fish/model.png) |
+| 鱼人护卫 | [半身像](portraits/chapter_one/fish_guard_portrait.png) | [透明小人](battle_units/chapter_one/fish_guard_battle.png) | [设定](../../../art_source_archive/2026-12-26/shore-watch/fish_guard/model.png) |
+| 鱼人祭司 | [半身像](portraits/chapter_one/fish_priest_portrait.png) | [透明小人](battle_units/chapter_one/fish_priest_battle.png) | [设定](../../../art_source_archive/2026-12-26/shore-watch/fish_priest/model.png) |
+| 鱼人冠军 | [半身像](portraits/chapter_one/fish_champion_portrait.png) | [透明小人](battle_units/chapter_one/fish_champion_battle.png) | [设定](../../../art_source_archive/2026-12-26/shore-watch/fish_champion/model.png) |
+| 鱼人猎手（现版持钩猎手） | [半身像](portraits/chapter_one/fish_hunter_portrait.png) | [透明小人](battle_units/chapter_one/fish_hunter_battle.png) | [设定](../../../art_source_archive/2026-12-26/shore-watch/fish_hunter/model.png) |
+| 沉锚者 | [半身像](portraits/chapter_one/sunken_anchor_portrait.png) | [透明小人](battle_units/chapter_one/sunken_anchor_battle.png) | [设定](../../../art_source_archive/2026-12-26/shore-watch/sunken_anchor/model.png) |
+| 法拉克斯 | [半身像](portraits/chapter_one/phalanx_portrait.png) | [透明小人](battle_units/chapter_one/phalanx_battle.png) | [设定](../../../art_source_archive/2026-12-26/shore-watch/phalanx/engine-model.png) |
+
+[第一章目录](../../scripts/enemies/chapter_one_enemy_catalog.gd)分别绑定九套图。战场圆标、行动条与详情共用半身像。小人沿用战斗贴图字段，试排没有改变战场显示模式。
+
 ## Twilight Belt interface · 2026-12-17
 
 | Surface | Game assets | Use |

@@ -3,10 +3,14 @@ extends Control
 const ENTRIES := [
 	[&"gray_shield_guard", &"base"],
 	[&"holy_spearman", &"base"],
+	[&"holy_spearman", &"bloom"],
 	[&"fortress_crossbow", &"base"],
 	[&"field_priest", &"base"],
 	[&"punishment_knight", &"base"],
+	[&"punishment_knight", &"broken"],
 	[&"standard_bearer", &"base"],
+	[&"standard_bearer", &"sword"],
+	[&"spectral_knight", &"base"],
 	[&"holy_bastion_commander", &"base"],
 	[&"creation_shard", &"base"],
 	[&"blood_construct", &"base"],
@@ -18,7 +22,7 @@ const ENTRIES := [
 	[&"triumph_statue", &"base"],
 	[&"military_god_remains", &"base"],
 ]
-const MIN_CAPTURE_SIZE := Vector2i(1232, 896)
+const MIN_CAPTURE_SIZE := Vector2i(1232, 1116)
 
 var _exit_code := 0
 

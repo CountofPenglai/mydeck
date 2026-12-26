@@ -55,9 +55,9 @@
 
 [长剑版三人同排](../../../mydeck-artifacts/screenshots/2026-12-16-alan-longer/party.png) · [六种站位](../../../mydeck-artifacts/screenshots/2026-12-16-alan-longer/six-formations.png) · [莉娜四档比例](../../../mydeck-artifacts/screenshots/2026-12-15-party-units/lina-percentages.png) · [前期绘制记录](../../../art_source_archive/2026-12-15/party-units/绘制记录.md)
 
-阿兰采用流浪骑士长剑版，已替换角色数据引用的全身图。独立试排采用米拉的风过披肩版和莉娜 88% 的收发试稿。三人的透明画布均为 512 × 512，脚底在第 489 行（从零计数）。试排方图边长以格距的 0.98 倍为基准，阿兰再乘 1.04。莉娜在导出时已缩小，显示时无需再次缩放。
+三人都已进入[正式战场](twilight-unit-motion.md)。阿兰采用流浪骑士长剑版，米拉采用风过披肩版，莉娜采用 88% 的原版乱发。三人的透明画布均为 512 × 512，脚底在第 489 行（从零计数）。显示边长以格距的 0.98 倍为基准，阿兰再乘 1.04。莉娜在导出时已缩小，显示时无需再次缩放。
 
-在约 49.63 像素格距下，六种前后排站位的主体轮廓均能分开。独立预览只检查三名队友和地形，正式战场仍使用圆形头像。
+在约 49.63 像素格距下，六种前后排试排的主体轮廓均能分开。实机另查[礁岸密集交锋](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/enemy-turn.png)和[灰垒出招](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/battle-slow.gif)。
 
 ### 头身比例试稿
 

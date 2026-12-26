@@ -9,6 +9,7 @@ const BLUE := Color("91bdd1")
 class Visual:
 	var event: BattleEffectEvent
 	var age := 0.0
+	var start := 0.0
 	var duration := 0.25
 	var count := 1
 	var damage_scale := 1.0
@@ -19,6 +20,7 @@ var _controller: BattleController
 var _map: BattleMapView
 var _active: Array[Visual] = []
 var _pool: Array[Visual] = []
+var figures := BattleFigureMotion.new()
 var peak_active := 0
 var dropped_secondary := 0
 # 仅属于本场景的装饰随机源，用户要求的方向变化不消费／保存到六条玩法随机序列。
@@ -32,6 +34,7 @@ func bind(controller: BattleController, map_view: BattleMapView) -> void:
 	for index in MAX_ACTIVE:
 		_pool.append(Visual.new())
 	controller.effect_presented.connect(play)
+	controller.step_presented.connect(_on_step)
 	controller.resolution_runner.effect_settled.connect(_on_effect_settled)
 	map_view.effect_player = self
 	controller.resolution_runner.timing.enabled = true
@@ -47,7 +50,7 @@ func advance(delta: float) -> void:
 	var timing := _controller.resolution_runner.timing
 	if timing.paused or timing.speed <= 0.0:
 		return
-	var changed := not _active.is_empty()
+	var changed := figures.advance(maxf(0.0, delta) * timing.speed) or not _active.is_empty()
 	for index in range(_active.size() - 1, -1, -1):
 		var visual := _active[index]
 		visual.age += maxf(0.0, delta) * timing.speed
@@ -58,7 +61,18 @@ func advance(delta: float) -> void:
 		_map.queue_redraw()
 
 
+func _on_step(unit: BattleUnitState, previous: Vector2i, forced: bool) -> void:
+	if FolioMotion.speed != 2:
+		figures.step(unit, _controller.map_data.cell_to_map(previous), forced)
+		_map.queue_redraw()
+
+
 func play(event: BattleEffectEvent) -> void:
+	var contact := 0.0
+	if FolioMotion.speed != 2:
+		contact = figures.play(event)
+		if event.kind == BattleEffectEvent.Kind.HEAL:
+			_map.queue_redraw()
 	if event.kind in [BattleEffectEvent.Kind.HEAL, BattleEffectEvent.Kind.DRAW]:
 		return
 	# 只合并同来源、同动作、同单段伤害的短时反馈，不把多次小伤害累加成重击。
@@ -79,6 +93,8 @@ func play(event: BattleEffectEvent) -> void:
 	var visual: Visual = _pool.pop_back()
 	visual.event = event
 	visual.age = 0.0
+	# 刀痕从目标身侧起笔。命中闪光和后撤在武器实际接触时出现。
+	visual.start = maxf(0.0, contact - 0.029) if event.kind == BattleEffectEvent.Kind.STRIKE else contact
 	visual.count = 1
 	visual.direction = Vector2.RIGHT
 	if event.kind == BattleEffectEvent.Kind.STRIKE and event.motion in [BattleStrikeFeedback.Motion.SLASH, BattleStrikeFeedback.Motion.IMPACT]:
@@ -97,7 +113,9 @@ func play(event: BattleEffectEvent) -> void:
 func draw_effects(canvas: BattleMapView) -> void:
 	for visual in _active:
 		var event := visual.event
-		var progress := clampf(visual.age / visual.duration, 0.0, 1.0)
+		if visual.age < visual.start:
+			continue
+		var progress := clampf((visual.age - visual.start) / maxf(0.001, visual.duration - visual.start), 0.0, 1.0)
 		var center := canvas.map_to_screen(event.live_position())
 		var radius := maxf(20.0, event.radius * canvas.view_zoom)
 		var alpha := pow(1.0 - progress, 0.7) * (0.72 if event.is_trigger else 1.0)
@@ -169,6 +187,7 @@ func _release(index: int) -> void:
 
 
 func clear() -> void:
+	figures.clear()
 	while not _active.is_empty():
 		_release(_active.size() - 1)
 	if is_instance_valid(_map):
@@ -179,6 +198,7 @@ func _exit_tree() -> void:
 	clear()
 	if _controller != null:
 		_controller.effect_presented.disconnect(play)
+		_controller.step_presented.disconnect(_on_step)
 		_controller.resolution_runner.effect_settled.disconnect(_on_effect_settled)
 	if is_instance_valid(_map):
 		_map.effect_player = null

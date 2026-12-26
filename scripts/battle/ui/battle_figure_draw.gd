@@ -1,0 +1,216 @@
+extends RefCounted
+class_name BattleFigureDraw
+
+## 地面和选取始终锚定六角格。人物姿势、武器和受击偏移只影响这一层画面。
+const Art = preload("res://scripts/battle/ui/battle_figure_art.gd")
+const Motion = preload("res://scripts/battle/ui/battle_figure_motion.gd")
+const INK := Color("171619")
+const GOLD := Color("ffdc83")
+const FRIEND := Color("70dfdb")
+const FOE := Color("ff8059")
+const HEAL := Color("95f4c4")
+const FOOT := 0.312
+
+static func side(view: BattleMapView, unit: BattleUnitState, art: Art.Profile) -> float:
+	var pitch := view.controller.map_data.hex_size * BattleHexGrid.SQRT_THREE * view.view_zoom
+	return maxf(pitch, minf(42.0, pitch * 1.16)) * 0.98 * art.scale * view._size_multiplier(unit)
+
+
+## 稳定静姿范围用于血条、意图和点击。挥到邻格的武器不抢目标，受击也不挤动标签。
+static func bounds(view: BattleMapView, unit: BattleUnitState) -> Rect2:
+	var center := view.map_to_screen(unit.position)
+	var art := Art.for_unit(unit)
+	if art == null:
+		var radius := view._display_token_radius(unit) * view.view_zoom
+		return Rect2(center - Vector2.ONE * radius, Vector2.ONE * 2.0 * radius)
+	var extent := side(view, unit, art)
+	return Rect2(center - Vector2(0.46, 0.65) * extent, Vector2(0.92, 1.08) * extent)
+
+
+static func contains(view: BattleMapView, unit: BattleUnitState, point: Vector2) -> bool:
+	var art := Art.for_unit(unit)
+	if art == null:
+		return false
+	var local := (point - view.map_to_screen(unit.position)) / side(view, unit, art) - Vector2.DOWN * FOOT
+	if _flipped(view, unit, art):
+		local.x = -local.x
+	var uv := local + art.foot
+	if not Rect2(0, 0, 1, 1).has_point(uv):
+		return false
+	return art.opaque(unit.get_battle_texture(), uv)
+
+
+static func _flipped(view: BattleMapView, unit: BattleUnitState, art: Art.Profile) -> bool:
+	var right := view.effect_player.figures.facing_right(unit) if view.effect_player != null else unit.faction == BattleUnitState.Faction.PLAYER
+	return right != art.hero
+
+
+static func draw_all(view: BattleMapView) -> void:
+	var motion := view.effect_player.figures if view.effect_player != null else null
+	var ordered: Array[BattleUnitState] = []
+	for unit in view.controller.units:
+		if unit.is_deployed and unit.is_alive():
+			ordered.append(unit)
+	# 阵亡目标已经退出占格和选取，只保留最后这次受击的短暂残影。
+	if motion != null:
+		for unit in motion.tracks:
+			if motion.tracks[unit].dying and not unit.is_alive():
+				ordered.append(unit)
+	ordered.sort_custom(func(a: BattleUnitState, b: BattleUnitState): return a.position.y < b.position.y)
+	for unit in ordered:
+		var art := Art.for_unit(unit)
+		var team := FOE if unit.faction == BattleUnitState.Faction.ENEMY else FRIEND
+		var current := unit == view.controller.current_unit
+		var focused: bool = unit == view.inspected_enemy or unit == view._hover_target
+		if art == null:
+			UnitPortraitToken.draw_token(view, unit, view.map_to_screen(unit.position),
+				view._display_token_radius(unit) * view.view_zoom, team, current, focused)
+			continue
+		var track: Motion.Track = motion.tracks.get(unit) if motion != null else null
+		var extent := side(view, unit, art)
+		var position := unit.position
+		if track != null:
+			position = track.impact_position if not unit.is_alive() else track.location(position)
+		var foot := view.map_to_screen(position) + Vector2.DOWN * extent * FOOT
+		if unit.is_alive():
+			_base(view, foot, extent, team, current, focused)
+			if not position.is_equal_approx(unit.position):
+				var landing := view.map_to_screen(unit.position) + Vector2.DOWN * extent * FOOT
+				_arc(view, landing, extent * 0.31, Color(team, 0.82), 1.7)
+		_body(view, unit, art, track, foot, extent)
+
+
+static func _arc(view: BattleMapView, origin: Vector2, radius: float, color: Color, width: float) -> void:
+	var arc := PackedVector2Array()
+	for i in 19:
+		var direction := Vector2.from_angle(PI * (0.035 + 0.93 * i / 18.0))
+		arc.append(origin + direction * Vector2(radius, radius * 0.30))
+	view.draw_polyline(arc, color, width, true)
+
+
+static func _base(view: BattleMapView, foot: Vector2, extent: float, team: Color, current: bool, focused: bool) -> void:
+	var radius := extent * 0.344
+	var weight := clampf(extent * 0.038, 1.7, 3.4)
+	view.draw_set_transform(foot, 0, Vector2(1, 0.275))
+	view.draw_circle(Vector2.ZERO, radius * 1.06, Color("150f196c"), true, -1, true)
+	view.draw_circle(Vector2.ZERO, radius * 0.76, Color("100c124b"), true, -1, true)
+	view.draw_set_transform(Vector2.ZERO)
+	_arc(view, foot, radius, INK, weight + 2.6)
+	_arc(view, foot, radius, team, weight)
+	if current or focused:
+		var light := GOLD if current else Color("fff8db")
+		_arc(view, foot, radius * 1.22, INK, weight + 2.4)
+		_arc(view, foot, radius * 1.22, light, weight)
+		if current:
+			var p := foot + Vector2.DOWN * radius * 0.37
+			var diamond := PackedVector2Array([p + Vector2(-6,0),p + Vector2(0,-4),p + Vector2(6,0),p + Vector2(0,4)])
+			view.draw_colored_polygon(diamond, GOLD)
+			view.draw_polyline(diamond + PackedVector2Array([diamond[0]]), INK, 1.2, true)
+
+
+static func frame_for(art: Art.Profile, track: Motion.Track) -> int:
+	if track == null or art.first < 0:
+		return -1
+	match track.action:
+		Motion.Action.ATTACK:
+			var first := int(art.alternative) if track.alternate else art.first
+			return first + (0 if track.progress() < Motion.WINDUP else 1)
+		Motion.Action.GUARD, Motion.Action.BLESS:
+			if art.hero:
+				return art.first + 2
+			if art.style == Art.Style.SHIELD:
+				return art.first
+			if art.style in [Art.Style.STAFF, Art.Style.STANDARD]:
+				return art.first + (1 if track.action == Motion.Action.BLESS or art.style == Art.Style.STANDARD else 0)
+	if track.walking() and not track.forced and sin(track.stride() * PI) > -0.65:
+		if art.hero:
+			return art.first + 3
+		if art.style == Art.Style.RIDER:
+			return art.first + 1
+	return -1
+
+
+static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, track: Motion.Track, foot: Vector2, extent: float) -> void:
+	var flip := _flipped(view, unit, art)
+	var sign_x := -1.0 if flip else 1.0
+	var tint := Color(1.10, 1.08, 1.04)
+	var offset := Vector2.ZERO
+	var frame := frame_for(art, track)
+	if track != null:
+		if track.walking() and not track.forced and track.path[-1].is_equal_approx(unit.position):
+			offset.y -= absf(sin(PI * track.stride())) * 0.058
+		if track.action == Motion.Action.ATTACK:
+			var t := track.progress()
+			var axis := view.map_to_screen(unit.position).direction_to(view.map_to_screen(track.aim))
+			var reach := 0.17
+			if track.alternate:
+				reach = 0.18
+			elif art.style == Art.Style.BOW:
+				reach = -0.055
+			elif art.style in [Art.Style.STAFF, Art.Style.STANDARD]:
+				reach = 0.055
+			if t < Motion.WINDUP:
+				offset -= axis * sin(t / Motion.WINDUP * PI * 0.5) * 0.062
+			else:
+				var hit := (t - Motion.WINDUP) / (1.0 - Motion.WINDUP)
+				offset += axis * reach * (1.0 - smoothstep(0.15, 1.0, hit))
+				if track.missile:
+					_missile(view, foot - Vector2.DOWN * extent * 0.52, view.map_to_screen(track.aim), hit, extent, art.style)
+		elif track.action == Motion.Action.GUARD:
+			offset.y += sin(PI * track.progress()) * 0.028
+		if track.hit_age >= 0.0 and track.hit_age < Motion.IMPACT_TIME:
+			var t := track.hit_age / Motion.IMPACT_TIME
+			if track.healing:
+				_restore(view, foot, extent, t)
+				tint = Color.WHITE.lerp(HEAL, sin(t * PI) * 0.35)
+			else:
+				var recoil := sin(PI * pow(t, 0.69))
+				offset += track.force * recoil * 0.138
+				offset.y -= recoil * 0.04
+				tint = Color.WHITE.lerp(Color(1.56, 1.21, 0.95), recoil)
+				if not unit.is_alive():
+					tint.a = 1.0 - smoothstep(0.28, 1.0, t)
+					offset.y += t * 0.12
+		elif not unit.is_alive() and track.hit_age >= Motion.IMPACT_TIME:
+			return
+	var texture := unit.get_battle_texture()
+	var src := Rect2(Vector2.ZERO, texture.get_size())
+	var dst := Rect2(-art.foot * extent, Vector2.ONE * extent)
+	if frame >= 0:
+		var factor := extent / Art.UNIT
+		texture = Art.POSES
+		dst = Rect2(-Art.ANCHOR * factor, Art.SIZE * factor)
+		src = Art.region(frame)
+	view.draw_set_transform((foot + offset * extent).round(), 0, Vector2(sign_x, 1))
+	# 缩小时用同一张透明剪影的明暗边分开人物与地面。所有姿势共用画稿和材质。
+	var rim := clampf(1.35 - extent * 0.006, 0.32, 1.0)
+	view.draw_texture_rect_region(texture, Rect2(dst.position + Vector2(0.7, 0.9), dst.size), src, Color(0.08, 0.05, 0.04, tint.a * 0.86))
+	view.draw_texture_rect_region(texture, Rect2(dst.position - Vector2(0.8, 1.0), dst.size), src, Color(6, 5, 3.6, tint.a * rim))
+	view.draw_texture_rect_region(texture, dst, src, tint)
+	view.draw_set_transform(Vector2.ZERO)
+
+
+static func _missile(view: BattleMapView, start: Vector2, target: Vector2, t: float, extent: float, style: Art.Style) -> void:
+	if t > Motion.FLIGHT or start.distance_to(target) < extent * 0.60:
+		return
+	var axis := start.direction_to(target)
+	var pos := (start + axis * extent * 0.33).lerp(target, t / Motion.FLIGHT)
+	var tail := pos - axis * extent * 0.32
+	var magic := style == Art.Style.STAFF
+	var color := Color("aff1ca") if magic else Color("ffe7a2")
+	view.draw_line(tail, pos, Color(INK, 0.7), 3.8, true)
+	view.draw_line(tail, pos, color, 1.9, true)
+	if magic:
+		view.draw_circle(pos, 3.6, color, true, -1, true)
+	else:
+		var wing := axis.orthogonal() * 2.5
+		var back := pos - axis * 6.0
+		view.draw_colored_polygon(PackedVector2Array([pos,back + wing,back - wing]), color)
+
+
+static func _restore(view: BattleMapView, foot: Vector2, extent: float, t: float) -> void:
+	for i in 3:
+		var p := foot + Vector2((i - 1) * 0.32, -t * 0.78 - (i % 2) * 0.26) * extent
+		var glow := Color(HEAL, sin(t * PI))
+		view.draw_line(p - Vector2(0,5), p + Vector2(0,5), glow, 2.0, true)
+		view.draw_line(p - Vector2(3,0), p + Vector2(3,0), glow, 1.8, true)

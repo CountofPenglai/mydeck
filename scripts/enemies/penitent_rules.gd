@@ -8,8 +8,11 @@ const RIDES := [&"penitent_ride", &"penitent_stampede"]
 
 
 static func check_health(u: BattleUnitState) -> void:
-	if u.enemy_state != null and u.enemy_state.enemy_data.archetype_id == &"punishment_knight" and u.get_current_health() * 2 <= u.get_max_health():
+	if u.enemy_state == null or u.enemy_state.enemy_data.archetype_id != &"punishment_knight":
+		return
+	if not u.enemy_state.runtime_state.has("broken") and u.get_current_health() * 2 <= u.get_max_health():
 		u.enemy_state.runtime_state.broken = true
+		ChapterTwoEnemyCatalog.apply_art_variant(u.enemy_state, &"broken")
 
 
 static func permits(u: BattleUnitState, id: StringName) -> bool:

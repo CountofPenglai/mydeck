@@ -1,0 +1,195 @@
+extends Node
+
+## 真实地图和出手入口。表现用自己的时钟，动画不可改变落点、触发顺序或战斗随机数。
+const Art = preload("res://scripts/battle/ui/battle_figure_art.gd")
+const Draw = preload("res://scripts/battle/ui/battle_figure_draw.gd")
+var checks := 0
+var failures := 0
+var scene: BattleScene
+var c: BattleController
+var fx: BattleEffectPlayer
+var view: BattleMapView
+
+
+func _ready() -> void:
+	_check_art()
+	var scenario := load("res://resources/battle/sample_battle_scenario.tres").duplicate(true) as BattleScenario
+	scenario.scene_prototype = null
+	scenario.generate_battlefield_features = false
+	scenario.feature_chapter = 2
+	scenario.enemies.assign([ChapterTwoEnemyCatalog.create_enemy(&"gray_shield_guard", 21), ChapterTwoEnemyCatalog.create_enemy(&"holy_spearman", 24)])
+	scenario.map_data = BattleMapTemplateService.build(BattleMapTemplateService.get_template(&"bastion_gate"), 34, false)
+	scenario.authored_enemy_spawn_cells.assign(BattleMapTemplateService.plan_spawns(scenario.map_data, scenario.get_enemy_states(), 4).cells)
+	scene = load("res://scenes/battle_scene.tscn").instantiate() as BattleScene
+	scene.scenario = scenario
+	add_child(scene)
+	c = scene.controller
+	view = scene.map_view
+	fx = scene.effect_player
+	fx.set_process(false)
+	for u in c.player_units:
+		for cell in c.map_data.player_deployment_cells:
+			if c.deploy_player_unit_at_cell(u, cell):
+				break
+		expect(Art.for_unit(u) != null, "hero art " + u.get_display_name())
+		expect(not fx.figures.tracks.has(u), "deployment isn't a walk")
+	var alan := c.player_units[0]
+	var target := c.enemy_units[0]
+	alan.set_hex_cell(Vector2i(4, 4), c.map_data)
+	target.set_hex_cell(Vector2i(7, 4), c.map_data)
+	c.phase = BattleController.Phase.BATTLE
+	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	c.current_unit = alan
+	alan.current_ap = 6
+	for unit in c.units:
+		unit.statuses.clear()
+		unit.set_current_health(unit.get_max_health())
+	scene._refresh()
+	await get_tree().process_frame
+	_check_picking(alan)
+	_check_steps(alan)
+	_check_combat(alan, target)
+	await get_tree().process_frame
+	scene.queue_free()
+	await get_tree().process_frame
+	print("BATTLE_FIGURE_CHECK: %d checks, %d failures" % [checks, failures])
+	get_tree().quit(0 if failures == 0 else 1)
+
+
+func expect(ok: bool, label: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error("BATTLE_FIGURE_CHECK: " + label)
+
+
+func _check_art() -> void:
+	var img := Art.POSES.get_image()
+	expect(img.get_size() == Vector2i(2048, 1664), "atlas dimensions")
+	var frames := {}
+	for path in Art._profiles:
+		var art: Art.Profile = Art._profiles[path]
+		var idle := load(path) as Texture2D
+		expect(idle != null and idle.get_image().detect_alpha() != Image.ALPHA_NONE, path)
+		if art.first < 0:
+			continue
+		for i in (4 if art.hero else 2):
+			frames[art.first + i] = true
+		if art.alternative >= 0:
+			frames[art.alternative] = true
+			frames[art.alternative + 1] = true
+	expect(frames.size() == 64, "every pose used")
+	for i in frames:
+		var opaque := img.get_region(Rect2i(Art.region(i))).get_used_rect()
+		expect(opaque.has_area() and opaque.position.x >= 4 and opaque.position.y >= 4 and opaque.end.x <= 252 and opaque.end.y == 200, "feet and gutters %d" % i)
+	for old in [&"siege_shield", &"siege_hammer", &"holy_bastion_commander"]:
+		var state := ChapterTwoEnemyCatalog.create_enemy(old, 4)
+		expect(not Art._profiles.has(state.enemy_data.battle_sprite.resource_path), "unpainted square " + str(old))
+
+
+func _check_picking(alan: BattleUnitState) -> void:
+	var art := Art.for_unit(alan)
+	var extent := Draw.side(view, alan, art)
+	var center := view.map_to_screen(alan.position)
+	var head := center + Vector2(0.07, -0.54) * extent
+	expect(Draw.contains(view, alan, head), "head alpha")
+	expect(c.map_data.map_to_cell(view._pick_map_position(head)) == alan.cell, "unit inspection picks the head")
+	expect(not Draw.contains(view, alan, center + Vector2(0.42, -0.55) * extent), "transparent corner")
+	scene.input_mode = BattleScene.InputMode.MOVE
+	expect(view._pick_map_position(head).is_equal_approx(view.screen_to_map(head)), "walking still picks the ground")
+	scene.input_mode = BattleScene.InputMode.NONE
+
+
+func _check_steps(alan: BattleUnitState) -> void:
+	var dest := Vector2i(6, 4)
+	var path := c.get_movement_path(alan, dest)
+	expect(not path.is_empty() and fx.figures.tracks.is_empty(), "path query doesn't walk")
+	expect(c.move_current_unit_to_cell(dest), "accepted two actual steps")
+	expect(alan.cell == dest and not c.is_resolving_actions(), "movement completes without a presentation wait")
+	if not fx.figures.tracks.has(alan):
+		expect(false, "movement produced no steps")
+		return
+	var track := fx.figures.tracks[alan]
+	expect(track.path.size() == 3 and track.path[1] == c.map_data.cell_to_map(path[1]), "actual landing order")
+	var rng_before := c.rng.state
+	c.resolution_runner.timing.paused = true
+	fx.advance(0.20)
+	expect(track.travel_age == 0.0, "menu pause freezes steps")
+	c.resolution_runner.timing.paused = false
+	c.resolution_runner.timing.speed = 2.0
+	fx.advance(track.travel_time * 0.25)
+	expect(track.location(alan.position).is_equal_approx(c.map_data.cell_to_map(path[1])), "double speed exact midpoint")
+	fx.advance(0.2)
+	c.resolution_runner.timing.speed = 1.0
+	expect(alan.cell == dest and c.rng.state == rng_before and fx.figures.tracks.is_empty(), "view cannot move actor or consume RNG")
+	expect(not c.move_current_unit_to_cell(c.enemy_units[0].cell) and fx.figures.tracks.is_empty(), "blocked movement has no footsteps")
+
+
+func _frame(u: BattleUnitState) -> int:
+	return Draw.frame_for(Art.for_unit(u), fx.figures.tracks.get(u))
+
+
+func _check_combat(alan: BattleUnitState, target: BattleUnitState) -> void:
+	var lina := c.player_units[1]
+	var mira := c.player_units[2]
+	target.enemy_state.fixed_max_health_override = 200
+	target.set_current_health(200)
+	lina.set_hex_cell(Vector2i(6, 5), c.map_data)
+	mira.set_hex_cell(Vector2i(5, 4), c.map_data)
+	var slam := load("res://resources/cards/battle_slam.tres").duplicate(true) as CardData
+	alan.hand.append(slam)
+	expect(c.play_card(alan, slam, [target], {"equipment_slot":"weapon"}), "play slam")
+	expect(_frame(alan) == 60 and c.resolution_runner.timing.remaining == 0.25, "slam windup without extra wait")
+	fx.advance(0.084)
+	expect(_frame(alan) == 61 and fx.figures.tracks.has(target), "slam and impact")
+	fx.advance(0.17)
+	expect(_frame(alan) == -1 and not c.is_resolving_actions(), "return to idle")
+	c.perform_strike(alan, target, null, "挥剑")
+	expect(_frame(alan) == 0, "sword and shield bash differ")
+	fx.advance(0.3)
+	c.perform_strike(lina, target, null, "猎刀", "weapon")
+	expect(_frame(lina) == 56, "ranger knife")
+	fx.advance(0.3)
+	c.perform_strike(lina, target, null, "短弓", "paired")
+	expect(_frame(lina) == 4, "bow even at the same distance")
+	fx.advance(0.08)
+	expect(_frame(lina) == 5 and fx.figures.tracks[target].hit_age < 0, "arrow in flight")
+	fx.advance(0.055)
+	expect(fx.figures.tracks[target].hit_age > 0, "recoil after the arrow")
+	fx.advance(0.3)
+	c.perform_strike(mira, target, null, "杖击")
+	expect(_frame(mira) == 58, "physical staff")
+	fx.advance(0.3)
+	alan.set_current_health(alan.get_current_health() - 6)
+	expect(c.heal_unit(mira, alan, 4) == 4 and _frame(mira) == 10, "blessing")
+	fx.advance(0.3)
+	c.apply_damage(null, target, 2, "地面", {"environmental":true})
+	expect(_frame(alan) == -1 and fx.figures.tracks.has(target), "surface has no invented attacker")
+	fx.advance(0.3)
+	c.perform_strike(target, alan)
+	expect(_frame(target) == 16, "flail")
+	fx.advance(0.30)
+	var spear := c.enemy_units[1]
+	expect(Art.for_unit(spear).first == 24 and ChapterTwoEnemyCatalog.apply_art_variant(spear.enemy_state, &"bloom") and Art.for_unit(spear).first == 26, "spear swap in place")
+	c.perform_strike(spear, alan)
+	var first_aim := fx.figures.tracks[spear].aim
+	c.perform_strike(spear, lina)
+	expect(_frame(spear) == 26 and fx.figures.tracks[spear].aim == first_aim, "same beat keeps the first target")
+	expect(fx.figures.tracks.has(alan) and fx.figures.tracks.has(lina), "each victim reacts")
+	fx.advance(0.3)
+	var original_speed: int = FolioMotion.speed
+	FolioMotion.speed = 2
+	c.perform_strike(alan, target)
+	expect(fx.figures.tracks.is_empty() and not fx._active.is_empty(), "reduced motion keeps feedback without figure movement")
+	FolioMotion.speed = original_speed
+	fx.advance(0.3)
+	c.force_move_away(target, alan.cell, 1, alan)
+	expect(fx.figures.tracks.has(target) and fx.figures.tracks[target].forced, "forced movement has no run cycle")
+	fx.advance(0.3)
+	target.set_current_health(1)
+	c.apply_damage(alan, target, 9, "最后一击", {"strike":true})
+	expect(not target.is_alive() and fx.figures.tracks.has(target) and fx.figures.tracks[target].dying, "removed target still shows one impact")
+	fx.advance(0.4)
+	expect(fx.figures.tracks.is_empty(), "no surviving poses after death")
+	fx.clear()
+	expect(fx.figures.tracks.is_empty() and fx._active.is_empty(), "scene reset releases poses")

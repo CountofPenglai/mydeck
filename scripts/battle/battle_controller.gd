@@ -26,6 +26,8 @@ const BattleForcedMovement = preload("res://scripts/battle/battle_forced_movemen
 signal log_message(message: String)
 signal state_changed
 signal effect_presented(event: BattleEffectEvent)
+## 仅报告已走过的落脚点。部署、召唤、转移和规划都不经过这条路径。
+signal step_presented(unit: BattleUnitState, previous: Vector2i, forced: bool)
 signal basic_attack_triggered(context: Dictionary)
 signal equipment_switch_started(context: Dictionary)
 signal equipment_switched_out(context: Dictionary)

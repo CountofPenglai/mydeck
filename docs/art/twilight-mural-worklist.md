@@ -12,37 +12,45 @@
 | 按出现场合复算 | 9 张起始牌＋55 张奖励牌＋1 张图鉴内的《透支灵感》＋9 张业牌＋病症和辐照咒害，共 76 张 |
 | 按交付批次复算 | 一 3 张、二 6 张、三 11 张、四 56 张。移动牌和事件插画单列。第三批包括九幅圣像与两张衍生牌 |
 | 物品 | 29 项装备、6 项消耗品。9 项装备另有背面，先按物品归档，逐项核对背面实际展示 |
-| 人物与敌人 | 3 名主角，第一章 10 种出场身份，第二章 9 种含首领变身。下表按出现身份排工，不按图片文件数估算 |
+| 人物与敌人 | 3 名主角，第一章 12 种出场身份，第二章 12 种含首领变身。按 2026-12-26 的常规、混合、强怪、精英及首领编队去重，猎手只计一次。撑起马丁弟兄修士袍的鼠群共占一个位置 |
 
 ## 主角、敌人与场景
 
-[远征名册](../../../mydeck-artifacts/screenshots/2026-12-17-folio/register.png)与战斗头像已使用三人壁画，米拉的月光详情像保留。下表的全身棋子另行跟进。阿兰、莉娜、米拉均为车卡时可更改的默认姓名。按职业区分人物素材，姓名交给界面显示。参见 2026-12-16 的[三人立绘参考](../../../mydeck-artifacts/screenshots/2026-12-16-hero-release/trio.png)、[全身试排](../../../mydeck-artifacts/screenshots/2026-12-16-alan-longer/party.png)和[缩小对照](../../../art_source_archive/2026-12-15/party-models/party-small.png)。
+2026-12-26 已将三位主角、第一章十二名敌人和第二章七名敌人接入[全身动作](twilight-unit-motion.md)。半身像继续用于行动序和详情。下表保留此前取景对照，正式战场见[礁岸](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/reef.png)、[灰垒](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/formation.png)和[实机慢放](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/battle-slow.gif)。[成品路径](../../assets/art/asset_manifest.md)
+
+- [礁岸异闻](twilight-reef-enemies.md) · [上册](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/index.html) · [小尺寸检查](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/small.png)
+- [深湖与灰垒](twilight-bastion-enemies.md) · [下册](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/index.html) · [小尺寸检查](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/small.png)
+
+[远征名册](../../../mydeck-artifacts/screenshots/2026-12-17-folio/register.png)与战斗头像已使用三人壁画，米拉的月光详情像保留。三人全身棋子已接入。阿兰、莉娜、米拉均为车卡时可更改的默认姓名。按职业区分人物素材，姓名交给界面显示。参见 2026-12-16 的[三人立绘参考](../../../mydeck-artifacts/screenshots/2026-12-16-hero-release/trio.png)、[全身试排](../../../mydeck-artifacts/screenshots/2026-12-16-alan-longer/party.png)和[缩小对照](../../../art_source_archive/2026-12-15/party-models/party-small.png)。
 
 | 批次 | 对象 | 交付与检查 | 状态 |
 |---|---|---|---|
-| 一 | [礁岸战斗场景](twilight-mural-redraw-plan.md) | B 的地形、C 的天光、A 的纹样。常态与移动样图已备，实机仍需对照镜头与密集站位 | [礁岸部署](../../../mydeck-artifacts/screenshots/2026-12-17-folio/reef_pass-1280x720-deploy.png)已试排，保留头像棋子 |
-| 一 | 阿兰 | [流浪骑士设定](../../../art_source_archive/2026-12-16/alan-roadwear/alan-roadwear-model.png) · [护喉甲立绘](../../assets/art/portraits/warrior_alan_portrait.png) · [长剑棋子](../../assets/art/battle_units/warrior_alan_battle.png) | 12 月 16 日已沿用原路径导入。[行动序、底栏和详情](../../../mydeck-artifacts/screenshots/2026-12-16-hero-release/alan-portrait-1920x1080.png)通过两档视口检查。[全身试排](../../../mydeck-artifacts/screenshots/2026-12-16-alan-longer/party.png)独立于正式战场的圆形头像 |
-| 一 | 饥饿鱼人 | [三视图与表情](../../../art_source_archive/2026-12-15/reef-pair/fish-model.png) · [详情像](../../assets/art/portraits/chapter_one/hungry_fish_portrait.png) · [透明棋子](../../assets/art/battle_units/chapter_one/hungry_fish_battle.png)。保留高肩、长口、锈红鳍膜和斜挂的网衣 | [头像与详情](../../../mydeck-artifacts/screenshots/2026-12-15-reef-pair/fish-detail-1280x720.png)实机通过。棋子已绑定，[剪影对照](../../../mydeck-artifacts/screenshots/2026-12-15-reef-pair/silhouette-1000x580.png)完成，待战场切换全身显示 |
+| 一 | [礁岸战斗场景](twilight-mural-redraw-plan.md) | B 的地形、C 的天光、A 的纹样。常态与移动样图已备，实机已检查镜头与密集站位 | [礁岸部署](../../../mydeck-artifacts/screenshots/2026-12-17-folio/reef_pass-1280x720-deploy.png)为早期试排，现用全身小人 |
+| 一 | 阿兰 | [流浪骑士设定](../../../art_source_archive/2026-12-16/alan-roadwear/alan-roadwear-model.png) · [护喉甲立绘](../../assets/art/portraits/warrior_alan_portrait.png) · [长剑棋子](../../assets/art/battle_units/warrior_alan_battle.png) | 12 月 16 日已沿用原路径导入。[行动序、底栏和详情](../../../mydeck-artifacts/screenshots/2026-12-16-hero-release/alan-portrait-1920x1080.png)通过两档视口检查。[全身试排](../../../mydeck-artifacts/screenshots/2026-12-16-alan-longer/party.png)后采用长剑版 |
+| 一 | 饥饿鱼人 | [三视图与表情](../../../art_source_archive/2026-12-15/reef-pair/fish-model.png) · [详情像](../../assets/art/portraits/chapter_one/hungry_fish_portrait.png) · [透明棋子](../../assets/art/battle_units/chapter_one/hungry_fish_battle.png)。保留高肩、长口、锈红鳍膜和斜挂的网衣 | [头像与详情](../../../mydeck-artifacts/screenshots/2026-12-15-reef-pair/fish-detail-1280x720.png)实机通过。棋子已绑定，[剪影对照](../../../mydeck-artifacts/screenshots/2026-12-15-reef-pair/silhouette-1000x580.png)完成，已接入正式战场 |
 | 一 | [移动](../../scripts/battle/ui/movement_action_card.gd) | [涉水迈步 · 512×512](../../assets/art/cards/tactical/movement.png)供所有职业共用，位于手牌左端 | [实机选中](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/select-move-1280x720.png)通过。浅蓝字、无费用，选点前不扣 AP |
-| 二 | 米拉 | [旧战场立绘](../../../art_source_archive/2026-12-15/mira-earth-study/mira-earth-10.png)已选作人物参考。保留游戏内[月光立绘](../../assets/art/portraits/druid_mira_moonlight.png)及绑定 | [三视图与表情](../../../art_source_archive/2026-12-15/party-models/mira-model.png)初稿已画，白发与低侧马尾在本人右侧。[风过披肩棋子](../../../art_source_archive/2026-12-15/party-units/druid_mira_battle_breeze.png)已定稿，完成[独立试排](../../../mydeck-artifacts/screenshots/2026-12-15-party-units/lina88-line-1224x560.png)，未接入 |
-| 二 | 莉娜 | [湖岸工坊立绘](../../../art_source_archive/2026-12-15/hero-color-study/lina-verdigris.png)方向已选。已试排详情像和棋子 | [三视图与表情](../../../art_source_archive/2026-12-15/party-models/lina-model.png)初稿已画，左颊煤灰、左肩补丁和双辫需保留。[详情像试装](../../../mydeck-artifacts/screenshots/2026-12-16-hero-release/lina-portrait-1280x720.png)待选。[迈步棋子 · 88%](../../../art_source_archive/2026-12-15/party-units/ranger_lina_battle_88.png)已定稿，完成[六种站位检查](../../../mydeck-artifacts/screenshots/2026-12-15-party-units/lina88-formations.png)，未接入 |
+| 二 | 米拉 | [旧战场立绘](../../../art_source_archive/2026-12-15/mira-earth-study/mira-earth-10.png)已选作人物参考。保留游戏内[月光立绘](../../assets/art/portraits/druid_mira_moonlight.png)及绑定 | [三视图与表情](../../../art_source_archive/2026-12-15/party-models/mira-model.png)初稿已画，白发与低侧马尾在本人右侧。[风过披肩棋子](../../../art_source_archive/2026-12-15/party-units/druid_mira_battle_breeze.png)已定稿，完成[独立试排](../../../mydeck-artifacts/screenshots/2026-12-15-party-units/lina88-line-1224x560.png)，已接入 |
+| 二 | 莉娜 | [湖岸工坊立绘](../../../art_source_archive/2026-12-15/hero-color-study/lina-verdigris.png)方向已选。已试排详情像和棋子 | [三视图与表情](../../../art_source_archive/2026-12-15/party-models/lina-model.png)初稿已画，左颊煤灰、左肩补丁和双辫需保留。[详情像试装](../../../mydeck-artifacts/screenshots/2026-12-16-hero-release/lina-portrait-1280x720.png)待选。[迈步棋子 · 88%](../../../art_source_archive/2026-12-15/party-units/ranger_lina_battle_88.png)已定稿，完成[六种站位检查](../../../mydeck-artifacts/screenshots/2026-12-15-party-units/lina88-formations.png)，已接入 |
 | 二 | 战斗界面试样 | 卡面三层、头像框、血条与 AP、状态、装备、附魔和诅咒栏。检查满手牌与长文本 | [战士底栏](../../../mydeck-artifacts/screenshots/2026-12-17-folio/warrior-1280x720.png)与[整套图集](../../../mydeck-artifacts/screenshots/2026-12-17-folio/index.html)已试排 |
 | 二 | 手牌区排版 | 放大牌框，让相邻手牌紧密排布。将省下的间距优先留给卡图，试排时复查满手牌、费用角标和长牌名 | [满手牌](../../../mydeck-artifacts/screenshots/2026-12-17-play/full.png)与滚动边界已复查 |
-| 三 | 持钩猎手、沉锚者 | 各补独立详情像和棋子，当前分别借用流寇弩手、鱼人冠军。先拆分借图关系，保留原主的图 | 优先补画 |
-| 三 | 鱼叉鱼人、流寇刀手、流寇弩手 | 与饥饿鱼人组成普通敌人组，检查双怪与混合编队 | 待画 |
-| 三 | 鱼人祭司、鱼人冠军 | 与普通鱼人拉开轮廓，优先保留跨版本通用的外形 | 待画 |
-| 三 | 大湖主祭、渊鳞 | 首领个体与场地一同试排，变招或改组尚未接入时不锁死剧情构图 | 待画 |
+| 三 | 鱼人猎手、沉锚者 | 现版持钩猎手先使用新版设定。两人均已解除借图。另备三轮配合图 | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/reef-hunt-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/reef-hunt-units.png) |
+| 三 | 法拉克斯 | 采用蒸汽摇臂、锈蚀船艏和铜绿沉钟，另备故障与倾覆方案 | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/reef-bell-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/reef-bell-units.png) |
+| 三 | 流寇刀手、流寇弩手 | 同饥饿鱼人混编查看宽肩、帽檐和弩身 | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/reef-shore-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/reef-shore-units.png) |
+| 三 | 鱼叉鱼人、鱼人护卫、鱼人祭司、鱼人冠军 | 护卫改用独立图。与饥饿鱼人做五种轮廓同场测试 | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/reef-shoal-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/reef-shoal-units.png) |
+| 三 | 大湖主祭、渊鳞 | 主祭正面护珠，渊鳞近景破舟。两套取景均通过圆裁比较 | [主祭与随从](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-tide-live.png) · [深渊孤舟](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-ship-live.png) |
 | 三 | 礁岸地图、祭坛和遗迹 | 各取一处测试材质和圣像。普通地面不承载抢眼的叙事细节 | 待试排 |
 | 三 | 诅咒与相关事件 | 首组将《兼爱之业》母图与礁岸修补挂毯横幅一起画、并排检查。其他事件按剧情与相应圣像配对 | 挂毯为候选情节，待画 |
 | 四 | 奖励、背包、商店与图鉴 | 真实卡牌二级选择、装备与药剂图标、分页与职业＋稀有度筛选。检查全屏底边和长清单 | [实机对照](../../../mydeck-artifacts/screenshots/2026-12-17-inspection/index.html) · 药剂图标待画 |
-| 五 | 灰垒盾卫、圣枪兵、要塞弩手 | 第一组先做盾卫与圣垒局部，检查成排出现时的轮廓和脚点 | 待画 |
-| 五 | 战地司祭、刑罚骑士、执旗官、圣垒军团长 | 先核对改版，有替换计划的旧身份先做共用服饰和轮廓稿 | 待核对 |
+| 五 | 灰垒盾卫、圣枪兵、要塞弩手 | 制式钢甲共用冷灰色。青围巾、日食和苔绿兜帽分别标出盾、枪、弩。见[配色对照](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/palette.png) | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-guard-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-guard-units.png) |
+| 五 | 马丁弟兄、刑罚骑士、执旗官 | 编制外的马丁弟兄保留暖色修士袍。刑罚骑士保留深红披风，执旗官放下群青军旗后拔剑。见[三组变化](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/changes.png) | [刑罚骑士与弟兄](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-penance-live.png) · [执旗官与守军](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-gate-live.png) |
+| 五 | 鬼灵骑士 | 编制外，保留紫披风与青焰。翼盔悬空，正握举剑，黑马扬蹄，另画残剑、断枪、朽弩、法典 | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-mist-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-mist-units.png) |
+| 五 | 军士长、架盾兵、攻城手 | 保留现有三套原图，等小队重做方案明确后一起画 | 暂缓 |
 | 五 | 灰垒圣骑、军神圣骸 | 首领两阶段用同一处视觉特征串联，两种轮廓要清楚区分 | 待画 |
 | 五 | 全局收尾 | 标题、选人、大地图格正反面、事件、祭坛、卡牌详情与敌人详情、战斗提示及特效。逐页核对材质、文本边界与状态 | 待试排 |
 
 出场依据为[礁岸编队](../../scripts/enemies/chapter_one_enemy_catalog.gd)、[精英池](../../scripts/adventure/chapter_one_elite_selection.gd)、[灰垒编队](../../scripts/enemies/chapter_two_enemy_catalog.gd)和[首领转阶段](../../scripts/enemies/chapter_two_enemy_rules.gd)。此处只计正式冒险出场身份，未计召唤物、敌方意图牌、临时单位、剧情 NPC 和地表物件。它们随实际遭遇逐项检查，能复用现有符号或材质的先复用。
 
-**另排候选。** 法拉克斯、鱼人护卫、鬼灵骑士、马丁弟兄、军士长组等按新版编队的实际进度补入。法师、术士目前没有正式图鉴牌。已撤下的卡牌、敌人与移往其他地图的内容见[卡牌下架记录](../card_lists/CHANGELOG.md#retired)和[敌人下架记录](../enemies/CHANGELOG.md#retired)，本批不制作。
+**另排候选。** 法师、术士目前没有正式图鉴牌。已撤下的卡牌、敌人与移往其他地图的内容见[卡牌下架记录](../card_lists/CHANGELOG.md#retired)和[敌人下架记录](../enemies/CHANGELOG.md#retired)，本批不制作。
 
 ## 第三批 · 九幅圣像与相关事件
 

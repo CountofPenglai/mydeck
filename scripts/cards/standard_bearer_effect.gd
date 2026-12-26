@@ -38,7 +38,8 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			flag.owner = u
 			flag.owner_faction = u.faction
 			flag.combat_tags = PackedStringArray(["enemy", "minion"])
-			u.enemy_state.switch_weapon()
+			if u.enemy_state.switch_weapon():
+				ChapterTwoEnemyCatalog.apply_art_variant(u.enemy_state, &"sword")
 			u.enemy_state.runtime_state.plant_turn = u.turn_serial
 			var t := BattleStandard.victim(c, u)
 			if t != null:

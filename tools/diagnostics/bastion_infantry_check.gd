@@ -79,6 +79,9 @@ func _watch() -> void:
 	var u := c.current_unit
 	var t := c.player_units[0]
 	_expect(u.get_max_health() == 33 and u.hand.is_empty() and u.enemy_state.deck.is_empty(), "guard setup")
+	var flail := u.enemy_state.get_active_weapon()
+	_expect(flail.attack_range == 1 and flail.base_damage == 3, "guard melee profile")
+	_expect(BattleStrikeFeedback.resolve_motion(null, flail, flail.range_type) == BattleStrikeFeedback.Motion.IMPACT, "flail impact")
 	_expect(_weights(c).get(&"wall_watch") == 15, "wall cover")
 	_declare(c, &"wall_watch")
 	_expect(_step(c) and u.has_status("opportunity") and u.current_ap == 1 and c.enemy_units[1].get_armor_stacks() == 4, "wall support")
@@ -162,6 +165,7 @@ func _spell() -> void:
 	spear.set_current_health(4)
 	var hp := f.player_units[0].get_current_health()
 	_expect(_step(f) and f.player_units[0].get_current_health() == hp - 10 and not spear.is_alive(), "sacrifice completes before death")
+	_expect(spear.enemy_state.enemy_data.portrait == ChapterTwoEnemyCatalog.get_art_texture(&"holy_spearman", "portrait"), "fatal sacrifice leaves the spear closed")
 
 
 func _archer() -> void:
@@ -195,9 +199,13 @@ func _spear() -> void:
 	u.current_ap = 4
 	_expect(_weights(c).keys() == [&"holy_bloom"], "fixed third")
 	_declare(c, &"holy_bloom")
+	var data := u.enemy_state.enemy_data
+	_expect(data.portrait == ChapterTwoEnemyCatalog.get_art_texture(&"holy_spearman", "portrait"), "declaring a sacrifice does not open the spear")
 	u.turn_serial = 3
 	var life := u.get_current_health()
 	_expect(_step(c) and u.get_current_health() == life - 4 and u.get_attack_range() == 3, "bloom")
+	_expect(data.portrait == ChapterTwoEnemyCatalog.get_art_texture(&"holy_spearman", "portrait", &"bloom"), "bloom portrait after the strike")
+	_expect(data.battle_sprite == ChapterTwoEnemyCatalog.get_art_texture(&"holy_spearman", "battle", &"bloom"), "bloom sprite after the strike")
 	ChapterTwoEnemyRules.on_turn_ended(c,u)
 	_expect(u.get_current_health() == life - 4, "no immediate drain")
 	u.turn_serial += 1

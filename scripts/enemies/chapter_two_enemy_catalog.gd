@@ -30,13 +30,26 @@ const REUSED_MONSTER_CARDS := [
 	CardIds.MONSTER_HUNKER_HIDE,
 ]
 const ENEMY_ART := {
-	&"gray_shield_guard": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/gray_shield_guard_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/gray_shield_guard_battle.png"}},
-	&"holy_spearman": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/holy_spearman_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/holy_spearman_battle.png"}},
+	&"gray_shield_guard": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/mural/gray_shield_guard_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/mural/gray_shield_guard_battle.png"}},
+	&"holy_spearman": {
+		&"base": {"portrait": "res://assets/art/portraits/chapter_two/holy_spearman_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/holy_spearman_battle.png"},
+		&"bloom": {"portrait": "res://assets/art/portraits/chapter_two/holy_spearman_bloom_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/holy_spearman_bloom_battle.png"},
+	},
 	&"fortress_crossbow": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/fortress_crossbow_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/fortress_crossbow_battle.png"}},
 	&"field_priest": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/field_priest_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/field_priest_battle.png"}},
-	&"punishment_knight": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/punishment_knight_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/punishment_knight_battle.png"}},
-	&"standard_bearer": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/standard_bearer_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/standard_bearer_battle.png"}},
+	&"punishment_knight": {
+		&"base": {"portrait": "res://assets/art/portraits/chapter_two/mural/punishment_knight_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/mural/punishment_knight_battle.png"},
+		&"broken": {"portrait": "res://assets/art/portraits/chapter_two/mural/punishment_knight_broken_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/mural/punishment_knight_broken_battle.png"},
+	},
+	&"spectral_knight": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/spectral_knight_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/spectral_knight_battle.png"}},
+	&"standard_bearer": {
+		&"base": {"portrait": "res://assets/art/portraits/chapter_two/standard_bearer_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/standard_bearer_battle.png"},
+		&"sword": {"portrait": "res://assets/art/portraits/chapter_two/standard_bearer_sword_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/standard_bearer_sword_battle.png"},
+	},
 	&"holy_bastion_commander": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/holy_bastion_commander_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/holy_bastion_commander_battle.png"}},
+	# 军士长小队重做前，两名随从继续使用旧版盾卫和刑罚骑士的原图。
+	&"siege_shield": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/gray_shield_guard_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/gray_shield_guard_battle.png"}},
+	&"siege_hammer": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/punishment_knight_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/punishment_knight_battle.png"}},
 	&"creation_shard": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/creation_shard_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/creation_shard_battle.png"}},
 	&"blood_construct": {
 		&"base": {"portrait": "res://assets/art/portraits/chapter_two/blood_construct_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/blood_construct_battle.png"},
@@ -147,9 +160,7 @@ static func get_art_texture(
 ) -> Texture2D:
 	if art_kind != "portrait" and art_kind != "battle":
 		return null
-	# 专属立绘未制作前使用同章的占位图。
-	var art_id: StringName = {&"spectral_knight": &"punishment_knight", &"siege_shield": &"gray_shield_guard", &"siege_hammer": &"punishment_knight"}.get(archetype, archetype)
-	var variants := ENEMY_ART.get(art_id, {}) as Dictionary
+	var variants := ENEMY_ART.get(archetype, {}) as Dictionary
 	if variants.is_empty():
 		return null
 	var selected := variants.get(variant, variants.get(&"base", {})) as Dictionary
@@ -348,13 +359,13 @@ static func _get_spec(id: StringName) -> Dictionary:
 		},
 		&"gray_shield_guard": {
 			"name": "灰垒盾卫", "base_health": 21, "strength": 4, "agility": 3, "intelligence": 2,
-			"weapon": {"name": "灰垒重盾", "damage": 3, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"weapon": {"name": "灰垒大盾与连枷", "strike_motion": BattleStrikeFeedback.Motion.IMPACT, "damage": 3, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
 			"trait": "推进至前排，举盾保护身边友军。警戒时主动离开其射程会触发借机攻击，受伤则停步。",
 		},
 		&"holy_spearman": {
 			"name": "圣枪兵", "base_health": 16, "strength": 4, "agility": 5, "intelligence": 2,
-			"weapon": {"name": "圣垒长枪", "damage": 4, "range": 2, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
-			"trait": "与相邻近战友军共同打击。第3回合发动殉圣，血绽后持续失去生命。", "reserve": {"name": "猩红花冠", "damage": 6, "range": 3},
+			"weapon": {"name": "圣垒长枪", "strike_motion": BattleStrikeFeedback.Motion.THRUST, "damage": 4, "range": 2, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "与相邻近战友军共同打击。第3回合发动殉圣，血绽后持续失去生命。", "reserve": {"name": "猩红花冠", "strike_motion": BattleStrikeFeedback.Motion.THRUST, "damage": 6, "range": 3},
 		},
 		&"fortress_crossbow": {
 			"name": "要塞弩手", "base_health": 17, "strength": 2, "agility": 4, "intelligence": 3,

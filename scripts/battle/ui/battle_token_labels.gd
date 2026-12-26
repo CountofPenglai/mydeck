@@ -1,7 +1,7 @@
 extends RefCounted
 class_name BattleTokenLabels
 
-## 头像先占位，再放生命和意图。移动花费标注读取同一组矩形，避免挤掉战斗信息。
+## 全身像按站姿占位，再放生命和意图。出手和受击不使标签抖动。
 var occupied: Array[Rect2] = []
 var labels: Array[Dictionary] = []
 var threats: Array[BattleThreat] = []
@@ -19,15 +19,14 @@ func _init(view: BattleMapView, font: Font) -> void:
 		if active and EnemyIntentPresentation.has_turn(unit):
 			threats.append(BattleThreat.new(view.controller, unit))
 		var center := view.map_to_screen(unit.position)
-		var radius := view._display_token_radius(unit) * view.view_zoom + 6.0
-		var portrait := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+		var portrait := BattleFigureDraw.bounds(view, unit).grow(5.0)
 		if not viewport.intersects(portrait):
 			continue
 		occupied.append(portrait)
 		actors.append(unit)
 		# 手牌箭头从头像下方入射。选牌时一次性给全部合法目标留位，移过目标不再跳动。
 		if view._card_target_preview_units.has(unit):
-			occupied.append(Rect2(center + Vector2(-13, radius), Vector2(26, 26)))
+			occupied.append(Rect2(Vector2(center.x - 13, portrait.end.y), Vector2(26, 26)))
 		for cell in unit.get_occupied_cells():
 			if cell != unit.cell:
 				var position := view.map_to_screen(view.controller.map_data.cell_to_map(cell))
@@ -59,8 +58,8 @@ func _init(view: BattleMapView, font: Font) -> void:
 			continue
 		var panel := BattleThreatOverlay.extent(font, threat, view.observing)
 		var center := view.map_to_screen(threat.source.position)
-		var offset := view._display_token_radius(threat.source) * view.view_zoom + 9
-		var rect := Rect2(center - Vector2(panel.x * 0.5, panel.y + offset), panel)
+		var top := BattleFigureDraw.bounds(view, threat.source).position.y
+		var rect := Rect2(Vector2(center.x - panel.x * 0.5, top - panel.y - 8.0), panel)
 		_add(view, threat.source, rect, threat, safe)
 
 
@@ -82,17 +81,17 @@ func _add(view: BattleMapView, unit: BattleUnitState, preferred: Rect2, intent: 
 	var rect := preferred
 	# 只对处在可见区域的单位调整位置，避免把滚出画面的标记堆在屏幕边缘。
 	if safe.has_point(origin) and not _available(rect, safe):
-		rect = _nearest(origin, radius, preferred, safe)
+		rect = _nearest(origin, BattleFigureDraw.bounds(view, unit), preferred, safe)
 	occupied.append(rect.grow(3.0))
 	labels.append({"rect": rect, "unit": unit, "intent": intent, "origin": origin, "radius": radius, "shifted": rect != preferred})
 
 
-func _nearest(origin: Vector2, radius: float, preferred: Rect2, safe: Rect2) -> Rect2:
+func _nearest(origin: Vector2, body: Rect2, preferred: Rect2, safe: Rect2) -> Rect2:
 	var half := preferred.size * 0.5
-	var gap := Vector2.ONE * (radius + 8.0) + half
+	var gap := body.size * 0.5 + Vector2.ONE * 8.0 + half
 	for extra in [0.0, 28.0, 56.0, 84.0, 112.0]:
 		for direction in [Vector2.UP, Vector2.DOWN, Vector2.RIGHT, Vector2.LEFT, Vector2(1, -1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			var candidate := Rect2(origin + direction * (gap + Vector2.ONE * extra) - half, preferred.size)
+			var candidate := Rect2(body.get_center() + direction * (gap + Vector2.ONE * extra) - half, preferred.size)
 			candidate.position = candidate.position.clamp(safe.position, safe.end - preferred.size)
 			if _available(candidate, safe):
 				return candidate

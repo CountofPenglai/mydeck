@@ -1,6 +1,14 @@
 extends TacticalEnemyBehavior
 class_name SpectralRelicBehavior
 
+# 唤醒后的遗兵在圆头像、详情与战场共用一张小图。
+const ART_BY_ROLE := {
+	&"sword": preload("res://assets/art/battle_units/chapter_two/spectral_relic_sword.png"),
+	&"lance": preload("res://assets/art/battle_units/chapter_two/spectral_relic_lance.png"),
+	&"bolt": preload("res://assets/art/battle_units/chapter_two/spectral_relic_bolt.png"),
+	&"codex": preload("res://assets/art/battle_units/chapter_two/spectral_relic_codex.png"),
+}
+
 ## 遗兵有独立回合和真实面板。唯一的预告在唤醒时提交，不在自动回合钩子里重新抽选。
 static func spawn(c: BattleController, knight: BattleUnitState, index: int, cell: Vector2i, round_number: int) -> BattleUnitState:
 	var role: StringName = SpectralRelics.ROLES[index]
@@ -8,6 +16,8 @@ static func spawn(c: BattleController, knight: BattleUnitState, index: int, cell
 	data.archetype_id = &"spectral_relic"
 	data.chapter = 2
 	data.enemy_name = SpectralRelics.NAMES[role]
+	data.portrait = ART_BY_ROLE[role]
+	data.battle_sprite = data.portrait
 	data.base_max_health = 4
 	data.base_agility = SpectralRelics.SPEEDS[role]
 	data.base_strength = 0

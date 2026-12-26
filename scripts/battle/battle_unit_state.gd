@@ -1219,10 +1219,9 @@ func get_battle_texture() -> Texture2D:
 	if character_state != null and character_state.character_data != null:
 		return character_state.character_data.battle_sprite
 	if enemy_state != null and enemy_state.enemy_data != null:
-		var chapter_one_art := ChapterOneEnemyCatalog.get_art_texture(enemy_state.enemy_data.archetype_id, "battle")
-		if chapter_one_art != null:
-			return chapter_one_art
-		return enemy_state.enemy_data.battle_sprite
+		# 图鉴创建及换形时已绑定当前贴图。旧定义缺图时才查询目录，绘制时不重复加载。
+		var data := enemy_state.enemy_data
+		return data.battle_sprite if data.battle_sprite != null else ChapterOneEnemyCatalog.get_art_texture(data.archetype_id, "battle")
 
 	return null
 
