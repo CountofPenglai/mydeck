@@ -37,7 +37,7 @@ func _resolve_dash(c: BattleController, u: BattleUnitState, follow_path: Array[V
 	u.notify_dash_paid({"controller": c, "ap_cost": cost, "distance": u.dash_distance})
 	c._emit_log("%s 花费 %d AP 疾跑，移动距离 +%d。" % [u.get_display_name(), cost, u.dash_distance])
 	c.state_changed.emit()
-	# 敌人选中远格时先支付疾跑，下一帧重新验证路径。玩家只通过疾跑按钮主动付款。
+	# 敌人选中远格时先支付疾跑，下一帧重新验证路径。玩家只通过疾跑牌主动付款。
 	if not follow_path.is_empty():
 		c.push_action_frame(_walk_frame(c, u, follow_path).after_settlement())
 
@@ -81,6 +81,7 @@ func _finish_walk(c: BattleController, u: BattleUnitState, start: Vector2i, move
 		u.notify_movement_completed({"controller": c, "start_cell": start, "end_cell": u.cell,
 			"distance": movement.steps, "forced": false, "card_movement": false})
 		c._emit_log("%s 移动 %d 格，剩余移动距离 %d。" % [u.get_display_name(), movement.steps, u.remaining_movement(c.config)])
+		c.walk_finished.emit(u)
 	c.state_changed.emit()
 
 

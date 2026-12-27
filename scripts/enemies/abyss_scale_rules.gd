@@ -5,7 +5,11 @@ const SINK_RADIUS := 2
 
 ## 甲板沉没时只有当前战斗的地形变化，原始部署区保留在布局快照中。
 static func is_deck(c: BattleController, cell: Vector2i) -> bool:
-	return c.map_data.is_player_deployment_cell(cell) and c.surface_state.get_terrain(cell) != BattleSurfaceState.Terrain.ABYSS
+	return is_deck_tile(c.map_data, cell, c.surface_state.get_terrain(cell))
+
+
+static func is_deck_tile(map: BattleMapData, cell: Vector2i, terrain: int) -> bool:
+	return map.is_player_deployment_cell(cell) and terrain != BattleSurfaceState.Terrain.ABYSS
 
 
 static func can_pair(c: BattleController, u: BattleUnitState) -> bool:

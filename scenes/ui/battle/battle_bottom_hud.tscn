@@ -1,13 +1,21 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/battle/ui/battle_bottom_hud.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/battle/ui/battle_pile_button.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/battle/ui/movement_action_card.gd" id="3"]
 
-[ext_resource type="StyleBoxTexture" path="res://scenes/ui/battle/folio_mount.tres" id="paper"]
+[ext_resource type="Script" path="res://scripts/battle/ui/battle_enemy_turn.gd" id="enemy"]
+[ext_resource type="Script" path="res://scripts/battle/ui/battle_deployment_strip.gd" id="formation"]
 [ext_resource type="Script" path="res://scripts/battle/ui/folio_health_bar.gd" id="health"]
 [ext_resource type="Theme" path="res://scenes/ui/battle/folio_controls.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://assets/art/ui/battle_hud/field_marks.png" id="marks"]
+
+[sub_resource type="Shader" id="Gilt"]
+code = "shader_type canvas_item;
+void fragment() { COLOR = vec4(0.93, 0.748, 0.436, COLOR.a); }"
+
+[sub_resource type="ShaderMaterial" id="MarkInk"]
+shader = SubResource("Gilt")
 
 [sub_resource type="StyleBoxEmpty" id="Clear"]
 
@@ -59,30 +67,32 @@ offset_left = -3.0
 offset_top = -4.0
 offset_right = 3.0
 offset_bottom = 4.0
-theme_override_styles/panel = ExtResource("paper")
+theme_override_styles/panel = SubResource("Clear")
 mouse_filter = 2
 
 [node name="VitalsRegion" type="Control" parent="Columns/Dossier"]
 unique_name_in_owner = true
 anchor_right = 1.0
 offset_left = 10.0
-offset_top = 8.0
+offset_top = 7.0
 offset_right = -10.0
 offset_bottom = 78.0
 mouse_filter = 1
 
 [node name="PortraitMount" type="Panel" parent="Columns/Dossier/VitalsRegion"]
-offset_right = 66.0
-offset_bottom = 67.0
-theme_override_styles/panel = ExtResource("paper")
+offset_right = 71.0
+offset_bottom = 69.0
+theme_override_styles/panel = SubResource("Clear")
 mouse_filter = 2
+offset_left = -6.0
+offset_top = -15.0
 
 [node name="PortraitRect" type="TextureRect" parent="Columns/Dossier/VitalsRegion"]
 unique_name_in_owner = true
-offset_left = 5.0
-offset_top = 5.0
-offset_right = 61.0
-offset_bottom = 62.0
+offset_left = -3.0
+offset_top = -12.0
+offset_right = 68.0
+offset_bottom = 66.0
 expand_mode = 1
 stretch_mode = 6
 mouse_filter = 2
@@ -91,21 +101,21 @@ mouse_filter = 2
 theme_type_variation = &"FolioHeading"
 unique_name_in_owner = true
 anchor_right = 1.0
-offset_left = 74.0
+offset_left = 78.0
 offset_bottom = 24.0
 text_overrun_behavior = 3
 mouse_filter = 2
-theme_override_font_sizes/font_size = 18
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.933, 0.752, 0.452, 1)
 vertical_alignment = 1
 
 [node name="HealthBar" type="ProgressBar" parent="Columns/Dossier/VitalsRegion"]
 unique_name_in_owner = true
 anchor_right = 1.0
-offset_left = 74.0
-offset_top = 40.0
-offset_right = -2.0
-offset_bottom = 48.0
+offset_left = 78.0
+offset_top = 26.0
+offset_right = -1.0
+offset_bottom = 47.0
 theme_override_styles/background = SubResource("Clear")
 theme_override_styles/fill = SubResource("Clear")
 show_percentage = false
@@ -114,10 +124,10 @@ script = ExtResource("health")
 
 [node name="VitalsValues" type="HBoxContainer" parent="Columns/Dossier/VitalsRegion"]
 anchor_right = 1.0
-offset_left = 74.0
-offset_top = 21.0
-offset_right = -2.0
-offset_bottom = 39.0
+offset_left = 84.0
+offset_top = 25.0
+offset_right = -7.0
+offset_bottom = 47.0
 theme_override_constants/separation = 3
 mouse_filter = 1
 
@@ -125,13 +135,14 @@ mouse_filter = 1
 unique_name_in_owner = true
 size_flags_horizontal = 3
 mouse_filter = 2
-theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(0.16, 0.19, 0.13, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.965, 0.9, 0.757, 1)
 vertical_alignment = 1
 
 [node name="ArmorMark" type="TextureRect" parent="Columns/Dossier/VitalsRegion/VitalsValues"]
 custom_minimum_size = Vector2(14, 14)
 texture = SubResource("StatusMark")
+material = SubResource("MarkInk")
 expand_mode = 1
 stretch_mode = 5
 mouse_filter = 2
@@ -139,27 +150,27 @@ mouse_filter = 2
 [node name="ArmorLabel" type="Label" parent="Columns/Dossier/VitalsRegion/VitalsValues"]
 unique_name_in_owner = true
 theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(0.24, 0.19, 0.13, 1)
+theme_override_colors/font_color = Color(0.71,0.91,0.99,1)
 mouse_filter = 1
 vertical_alignment = 1
 
 [node name="APLabel" type="Label" parent="Columns/Dossier/VitalsRegion"]
 unique_name_in_owner = true
-offset_left = 74.0
-offset_top = 47.0
-offset_right = 96.0
-offset_bottom = 67.0
+offset_left = 78.0
+offset_top = 49.0
+offset_right = 101.0
+offset_bottom = 69.0
 text = "AP"
 mouse_filter = 1
 theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_colors/font_color = Color(0.933, 0.752, 0.452, 1)
 vertical_alignment = 1
 
 [node name="APOrbLayer" type="Control" parent="Columns/Dossier/VitalsRegion"]
 unique_name_in_owner = true
 anchor_right = 1.0
-offset_left = 99.0
-offset_top = 49.0
+offset_left = 102.0
+offset_top = 50.0
 offset_bottom = 65.0
 mouse_filter = 2
 
@@ -169,7 +180,7 @@ offset_left = 12.0
 offset_right = -12.0
 offset_top = 77.0
 offset_bottom = 78.0
-color = Color(0.31, 0.22, 0.13, 0.48)
+color = Color(0.875, 0.7, 0.422, 0.4)
 mouse_filter = 2
 
 [node name="AttributesLabel" type="Label" parent="Columns/Dossier"]
@@ -181,9 +192,10 @@ offset_right = -9.0
 offset_bottom = 102.0
 
 mouse_filter = 2
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.965, 0.9, 0.757, 1)
 vertical_alignment = 1
+horizontal_alignment = 1
 
 [node name="ResourceRule" type="ColorRect" parent="Columns/Dossier"]
 anchor_right = 1.0
@@ -191,7 +203,7 @@ offset_left = 12.0
 offset_right = -12.0
 offset_top = 102.0
 offset_bottom = 103.0
-color = Color(0.31, 0.22, 0.13, 0.48)
+color = Color(0.875, 0.7, 0.422, 0.4)
 mouse_filter = 2
 
 [node name="CharacterResourceRegion" type="VBoxContainer" parent="Columns/Dossier"]
@@ -199,10 +211,10 @@ unique_name_in_owner = true
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 10.0
-offset_top = 103.0
+offset_top = 104.0
 offset_right = -12.0
-offset_bottom = -11.0
-theme_override_constants/separation = 3
+offset_bottom = -1.0
+theme_override_constants/separation = 1
 
 [node name="CharacterResourceLabel" type="Label" parent="Columns/Dossier/CharacterResourceRegion"]
 unique_name_in_owner = true
@@ -210,7 +222,7 @@ autowrap_mode = 3
 mouse_filter = 2
 theme_override_constants/line_spacing = -4
 theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_colors/font_color = Color(0.965, 0.9, 0.757, 1)
 vertical_alignment = 1
 
 [node name="ResourceActionList" type="HBoxContainer" parent="Columns/Dossier/CharacterResourceRegion"]
@@ -228,7 +240,7 @@ offset_left = -2.0
 offset_top = -4.0
 offset_right = 2.0
 offset_bottom = 44.0
-theme_override_styles/panel = ExtResource("paper")
+theme_override_styles/panel = SubResource("Clear")
 self_modulate = Color(0.95, 0.94, 0.92, 1)
 mouse_filter = 2
 
@@ -258,6 +270,7 @@ offset_right = 25.0
 offset_top = -9.0
 offset_bottom = 9.0
 texture = SubResource("EquipmentMark")
+material = SubResource("MarkInk")
 expand_mode = 1
 stretch_mode = 5
 mouse_filter = 2
@@ -270,8 +283,8 @@ offset_left = 28.0
 offset_right = 60.0
 text = "装备"
 mouse_filter = 2
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.933, 0.752, 0.452, 1)
 vertical_alignment = 1
 
 [node name="EquipmentLabel" type="Label" parent="Columns/HandColumn/StatusRow/EquipmentRegion/EquipmentButton"]
@@ -285,8 +298,8 @@ text_overrun_behavior = 3
 max_lines_visible = 2
 mouse_filter = 2
 theme_override_constants/line_spacing = -4
-theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.965, 0.9, 0.757, 1)
 vertical_alignment = 1
 
 [node name="CurseRegion" type="Panel" parent="Columns/HandColumn/StatusRow"]
@@ -309,6 +322,7 @@ offset_right = 25.0
 offset_top = -9.0
 offset_bottom = 9.0
 texture = SubResource("CurseMark")
+material = SubResource("MarkInk")
 expand_mode = 1
 stretch_mode = 5
 mouse_filter = 2
@@ -329,8 +343,8 @@ offset_left = 28.0
 offset_right = 60.0
 text = "诅咒"
 mouse_filter = 2
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.933, 0.752, 0.452, 1)
 vertical_alignment = 1
 
 [node name="CurseLabel" type="Label" parent="Columns/HandColumn/StatusRow/CurseRegion/HudCurseButton"]
@@ -344,8 +358,8 @@ text_overrun_behavior = 3
 max_lines_visible = 2
 mouse_filter = 2
 theme_override_constants/line_spacing = -4
-theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.965, 0.9, 0.757, 1)
 vertical_alignment = 1
 
 [node name="EnchantRegion" type="Panel" parent="Columns/HandColumn/StatusRow"]
@@ -368,6 +382,7 @@ offset_right = 25.0
 offset_top = -9.0
 offset_bottom = 9.0
 texture = SubResource("EnchantMark")
+material = SubResource("MarkInk")
 expand_mode = 1
 stretch_mode = 5
 mouse_filter = 2
@@ -388,8 +403,8 @@ offset_left = 28.0
 offset_right = 60.0
 text = "附魔"
 mouse_filter = 2
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.933, 0.752, 0.452, 1)
 vertical_alignment = 1
 
 [node name="EnchantLabel" type="Label" parent="Columns/HandColumn/StatusRow/EnchantRegion/EnchantButton"]
@@ -403,8 +418,8 @@ text_overrun_behavior = 3
 max_lines_visible = 2
 mouse_filter = 2
 theme_override_constants/line_spacing = -4
-theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.965, 0.9, 0.757, 1)
 vertical_alignment = 1
 
 [node name="StatusRegion" type="Panel" parent="Columns/HandColumn/StatusRow"]
@@ -421,6 +436,7 @@ offset_right = 25.0
 offset_top = -9.0
 offset_bottom = 9.0
 texture = SubResource("StatusMark")
+material = SubResource("MarkInk")
 expand_mode = 1
 stretch_mode = 5
 mouse_filter = 2
@@ -441,8 +457,8 @@ offset_left = 28.0
 offset_right = 60.0
 text = "状态"
 mouse_filter = 2
-theme_override_font_sizes/font_size = 14
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.933, 0.752, 0.452, 1)
 vertical_alignment = 1
 
 [node name="StatusLabel" type="Label" parent="Columns/HandColumn/StatusRow/StatusRegion"]
@@ -456,9 +472,28 @@ text_overrun_behavior = 3
 max_lines_visible = 2
 mouse_filter = 2
 theme_override_constants/line_spacing = -4
-theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(0.157, 0.141, 0.122, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.965, 0.9, 0.757, 1)
 vertical_alignment = 1
+
+[node name="EnemyTurn" type="Control" parent="Columns/HandColumn"]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 54.0
+offset_bottom = -12.0
+script = ExtResource("enemy")
+
+[node name="DeploymentStrip" type="HBoxContainer" parent="Columns/HandColumn"]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 54.0
+offset_bottom = -12.0
+theme_override_constants/separation = 10
+script = ExtResource("formation")
 
 [node name="HandRow" type="HBoxContainer" parent="Columns/HandColumn"]
 unique_name_in_owner = true
@@ -489,16 +524,16 @@ theme_override_constants/separation = 8
 [node name="CommandRegion" type="Panel" parent="Columns"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 0)
-theme_override_styles/panel = ExtResource("paper")
+theme_override_styles/panel = SubResource("Clear")
 mouse_filter = 1
 
 [node name="PileDivider" type="ColorRect" parent="Columns/CommandRegion"]
 anchor_left = 0.5
 anchor_right = 0.5
-offset_top = 14.0
+offset_top = 19.0
 offset_right = 1.0
-offset_bottom = 66.0
-color = Color(0.34, 0.25, 0.15, 0.43)
+offset_bottom = 90.0
+color = Color(0.875, 0.7, 0.422, 0.4)
 mouse_filter = 2
 
 [node name="Piles" type="HBoxContainer" parent="Columns/CommandRegion"]
@@ -507,7 +542,7 @@ anchor_right = 1.0
 offset_left = 8.0
 offset_top = 4.0
 offset_right = -8.0
-offset_bottom = 74.0
+offset_bottom = 109.0
 theme_override_constants/separation = 6
 
 [node name="HudDeckButton" type="Button" parent="Columns/CommandRegion/Piles"]
@@ -517,7 +552,7 @@ theme_type_variation = &"FolioInk"
 script = ExtResource("2")
 
 [node name="PileLabel" type="Label" parent="Columns/CommandRegion/Piles/HudDeckButton"]
-offset_top = 34.0
+offset_top = 61.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 horizontal_alignment = 1
@@ -533,7 +568,7 @@ script = ExtResource("2")
 is_discard = true
 
 [node name="PileLabel" type="Label" parent="Columns/CommandRegion/Piles/HudDiscardButton"]
-offset_top = 34.0
+offset_top = 61.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 horizontal_alignment = 1
@@ -541,27 +576,42 @@ mouse_filter = 2
 theme_override_font_sizes/font_size = 14
 vertical_alignment = 1
 
-[node name="HudDashButton" type="Button" parent="Columns/CommandRegion"]
+[node name="EnemyFocus" type="Control" parent="Columns/CommandRegion"]
 unique_name_in_owner = true
+visible = false
 anchor_right = 1.0
-offset_left = 8.0
-offset_top = 80.0
-offset_right = -8.0
-offset_bottom = 116.0
-theme_type_variation = &"FolioAction"
-theme_override_font_sizes/font_size = 15
-text = "疾跑"
-disabled = true
+anchor_bottom = 1.0
+
+[node name="FormationProgress" type="Control" parent="Columns/CommandRegion"]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+offset_bottom = 112.0
+
+[node name="StartBattleButton" type="Button" parent="Columns/CommandRegion"]
+unique_name_in_owner = true
+visible = false
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 7.0
+offset_top = -63.0
+offset_right = -7.0
+offset_bottom = -8.0
+theme_type_variation = &"FolioStamp"
+theme_override_font_sizes/font_size = 20
+text = "开始战斗"
 
 [node name="HudEndTurnButton" type="Button" parent="Columns/CommandRegion"]
 unique_name_in_owner = true
 anchor_right = 1.0
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 8.0
-offset_top = -59.0
-offset_right = -8.0
-offset_bottom = -10.0
+offset_left = 7.0
+offset_top = -63.0
+offset_right = -7.0
+offset_bottom = -8.0
 theme_type_variation = &"FolioStamp"
 text = "结束回合"
 tooltip_text = "结束当前回合，清空剩余 AP 和移动距离。下回合抽牌阶段基础抽 2 张。"
+theme_override_font_sizes/font_size = 20

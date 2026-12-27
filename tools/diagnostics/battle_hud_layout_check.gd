@@ -15,6 +15,20 @@ func _check_size(target: Vector2i) -> void:
 	await _settle()
 	var hud := battle.get_node("%BattleHudRoot") as BattleHudRoot
 	var bottom := hud.get_node("%BattleBottomHud") as BattleBottomHud
+	var strip := bottom.get_node("%DeploymentStrip") as HBoxContainer
+	_expect(strip.visible and strip.get_child_count() == battle.controller.player_units.size(), "formation lacks party choices")
+	_expect(hud.start_battle_button.is_visible_in_tree() and hud.start_battle_button.disabled, "formation allows incomplete party")
+	_expect(not bottom.movement_card.is_visible_in_tree() and not bottom.end_turn_button.is_visible_in_tree(), "battle commands active in deployment")
+	var first := strip.get_child(0) as Button
+	first.pressed.emit()
+	_expect(battle.selected_deploy_unit == first.get_meta("unit"), "formation selects wrong hero")
+	_expect(strip.get_global_rect().encloses(first.get_global_rect()), "formation exceeds hand bounds")
+	var safe_before := hud.get_battle_safe_rect()
+	battle.controller.phase = BattleController.Phase.BATTLE
+	battle._refresh()
+	await _settle()
+	_expect(safe_before == hud.get_battle_safe_rect(), "deployment must not shift the camera at battle start")
+	_expect(not strip.visible and bottom.movement_card.is_visible_in_tree(), "deployment strip still visible in battle")
 	_expect(hud.mouse_filter == Control.MOUSE_FILTER_IGNORE,"HUD root blocks map input")
 	for legacy in ["HudMoveButton","BottomArtwork","TurnRailArtwork","DetailArtwork","CurrentUnitRing"]:
 		_expect(hud.find_child(legacy,true,false) == null,"legacy decoration remains: " + legacy)

@@ -7,6 +7,7 @@ var behavior := TacticalEnemyBehavior.new()
 func _ready() -> void:
 	_test_line()
 	_test_spray()
+	_test_spray_intervals()
 	_test_rotation()
 	_test_hungry()
 	print("FISH_MOVE_CYCLE: %d failures" % failures)
@@ -62,6 +63,23 @@ func _test_spray() -> void:
 	c._request_turn_end(u)
 	c.resolve_effect_queue()
 	_check(u.has_status("river_blessing") and u.enemy_state.last_move_id == &"harpoon_pursuit", "end check precedes next declaration")
+
+
+func _test_spray_intervals() -> void:
+	var c := _fixture(&"harpoon_fish")
+	var u := c.enemy_units[0]
+	var target := c.player_units[0]
+	var before := target.get_current_health()
+	u.enemy_state.runtime_state.harpoon_next = &"harpoon_hide"
+	c._lock_enemy_intent(u)
+	var runner := c.resolution_runner
+	runner.timing.enabled = true
+	_check(_next(c) and target.get_current_health() < before and not BattleCombatConditions.on_water(c, target.cell), "damage first")
+	runner.advance_presentation(.25)
+	for cell in BattleHexLines.cells(c.map_data, u.cell, 0, 3):
+		_check(BattleCombatConditions.on_water(c, cell), "one spray covers all cells in the same interval")
+	runner.advance_presentation(.25)
+	_check(not c.is_resolving_actions(), "empty tiles never add individual waits")
 
 
 func _test_rotation() -> void:

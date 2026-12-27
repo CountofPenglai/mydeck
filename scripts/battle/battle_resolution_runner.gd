@@ -484,13 +484,14 @@ func _continue_action_drain() -> void:
 		controller._notify_action_resolution_finished()
 
 
-func _enqueue(callback: Callable, args: Array, priority: int, label: String, context, duration: float = -1.0, trigger: bool = false) -> BattleResolutionEntry:
+func _enqueue(callback: Callable, args: Array, priority: int, label: String, context,
+		duration: float = -1.0, trigger: bool = false, nested_action: bool = false) -> BattleResolutionEntry:
 	if not callback.is_valid() or not _can_enqueue_resolution_item():
 		return null
 	var entry := timing.make_entry(callback, args, priority, queue_sequence, label, context, duration, trigger)
 	entry.execution_frame = current_action_frame
 	entry.sort_name = StringName(context.get("effect_name", label)) if context is Dictionary else StringName(label)
-	trigger_dispatcher.enqueue(entry, trigger, context)
+	trigger_dispatcher.enqueue(entry, trigger or nested_action, context)
 	queue_sequence += 1
 	return entry
 
@@ -720,14 +721,16 @@ func _enqueue_nested_frame(frame: BattleActionFrame) -> bool:
 	frame.root_action_id = root.action_id
 	frame.action_id = next_action_id
 	next_action_id += 1
-	frame.is_trigger = true
+	# 敌人主动提交的行动也挂在决策树下。保留原批次和死亡屏障，主效果按自己的时长播放。
+	var submitted_by_enemy := controller != null and controller.internal_action_submission_depth > 0
+	frame.is_trigger = frame.is_trigger or not submitted_by_enemy
 	root.frames.append(frame)
-	var entry := _enqueue(frame.callback, frame.args, frame.priority, frame.label, frame.context, 0.0, true)
+	var entry := _enqueue(frame.callback, frame.args, frame.priority, frame.label, frame.context, 0.0, frame.is_trigger, true)
 	if entry == null:
 		return false
 	entry.execution_frame = frame
 	if frame.after_callback.is_valid():
-		var after := timing.make_entry(frame.after_callback, frame.after_args, 0, queue_sequence, frame.label, frame.context, 0.0, true)
+		var after := timing.make_entry(frame.after_callback, frame.after_args, 0, queue_sequence, frame.label, frame.context, 0.0, frame.is_trigger)
 		after.execution_frame = frame
 		trigger_dispatcher.after_subtree(entry.batch_id, after)
 	return true

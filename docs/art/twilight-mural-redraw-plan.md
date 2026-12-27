@@ -68,6 +68,8 @@
 
 **首次实机比较。** 用同一张礁岸图、相同站位和手牌，将现有 60° 镜头与 50°～55° 试验角度并排。分别截取常态、移动、敌人意图和满手牌场景。先检查遮挡、选格、路径与 AP 分界，再判断是否降低俯角。静态样图中的四人对峙、七张可见卡面、拳甲版《猛击》均为排版试样，不改变第一批正式绘制数量。
 
+**2026-12-27 实机结果。** 对照同一站位的 [60°](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/angle60-reef.png) 和 [53°](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png)，采用 53°。砌体侧面更清楚，前后排的脚点、阴影和选格仍对齐。另看[移动](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/move.png)、[敌人意图](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/enemy-turn.png)与[满手牌](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/ranger-1280x720.png)。
+
 ## 2. 第一批怎样画
 
 本批共 **8 张正式素材**，包括两张详情像、两张战斗棋子、三张战士起始牌和一张移动牌。设定草图、对照稿和游戏截图单列。

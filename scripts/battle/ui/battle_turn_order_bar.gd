@@ -9,22 +9,28 @@ signal observe_held(pressed: bool)
 const ALLY_COLOR := BattleTheme.MOVE
 const ENEMY_COLOR := BattleTheme.DANGER
 const CURRENT_COLOR := BattleTheme.SELECTED
-const ACTED_MODULATE := Color(0.78, 0.78, 0.78, 1.0)
+const ACTED_MODULATE := Color(0.66, 0.67, 0.68, 1.0)
 
 @onready var order_scroll: ScrollContainer = %OrderScroll
 @onready var order_list: HBoxContainer = %OrderList
 @onready var round_label: Label = %RoundLabel
 var _observe := Button.new()
+var _active: BattleUnitState
 
 
 func _ready() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	round_label.add_theme_color_override("font_color", BattleMapMarks.GOLD)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	round_label.custom_minimum_size.x = 67.0
+	round_label.add_theme_font_override("font", MenuTheme.titles())
+	round_label.add_theme_font_size_override("font_size", 17)
+	round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_observe.name = "Observe"
 	_observe.custom_minimum_size = Vector2(60, 42)
 	_observe.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_observe.focus_mode = Control.FOCUS_NONE
-	_observe.text = "Shift\n按住观察"
+	_observe.text = "观察\nShift"
 	_observe.tooltip_text = "按住 Shift 或此按钮，显示仇恨连线、点名和招式名称"
 	_observe.add_theme_font_size_override("font_size", 12)
 	_observe.add_theme_color_override("font_color", BattleMapMarks.PAPER)
@@ -33,42 +39,83 @@ func _ready() -> void:
 	_observe.add_theme_stylebox_override("pressed", BattleTheme.panel(Color("325357"), BattleMapMarks.THREAT))
 	_observe.button_down.connect(func() -> void: observe_held.emit(true))
 	_observe.button_up.connect(func() -> void: observe_held.emit(false))
+	order_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	order_scroll.add_sibling(_observe)
 
 
 func _draw() -> void:
-	BattleMapMarks.plaque(self, Rect2(Vector2.ONE, size - Vector2(2, 2)))
-	for x in [5.0, size.x - 5.0]:
-		for y in [6.0, size.y - 6.0]:
-			draw_circle(Vector2(x, y), 1.7, BattleMapMarks.GOLD, true, -1, true)
+	var panel := Rect2(Vector2(1, 5), size - Vector2(2, 10))
+	BattleMapMarks.plaque(self, panel, Color("b99155"))
+	var edge := round_label.global_position.x - global_position.x + round_label.size.x + 3.0
+	draw_line(Vector2(edge, 15), Vector2(edge, size.y - 15), Color("bd9259"))
+	for y in [15.0, size.y - 15.0]:
+		var p := Vector2(edge, y)
+		draw_colored_polygon([p + Vector2.UP*4, p + Vector2.RIGHT*2, p + Vector2.DOWN*4, p + Vector2.LEFT*2], BattleMapMarks.GOLD)
 
 
-func _draw_sun(icon: TextureRect) -> void:
-	var p := Vector2(8, 8)
-	icon.draw_circle(p, 8, BattleMapMarks.INK, true, -1.0, true)
-	icon.draw_circle(p, 3.5, Color("ffcc6b"), true, -1.0, true)
-	for i in 8:
-		var direction := Vector2.from_angle(i * PI / 4)
-		icon.draw_line(p + direction * 4.5, p + direction * 7, BattleMapMarks.GOLD, 1.6, true)
+func _draw_entry(button: Button) -> void:
+	var unit := button.get_meta("unit") as BattleUnitState
+	var current := bool(button.get_meta("current"))
+	var acted := bool(button.get_meta("acted"))
+	var center := (button.size * .5).round()
+	var radius := minf(center.y - 6, 21) - (0 if current else 3)
+	var accent := ALLY_COLOR if unit.faction == BattleUnitState.Faction.PLAYER else ENEMY_COLOR
+	if current:
+		button.draw_circle(center, radius+4, Color("562d1d"), true, -1, true)
+		for ray in 12:
+			var axis := Vector2.from_angle(TAU * ray / 12)
+			var base := center + axis * (radius + 2)
+			var peak := center + axis * (radius + (9 if ray%3==0 else 6))
+			button.draw_colored_polygon([peak, base + axis.orthogonal()*3.5, base - axis.orthogonal()*3.5], CURRENT_COLOR)
+	var lit := button.is_hovered() or button.has_focus()
+	UnitPortraitToken.draw_token(button, unit, center, radius, CURRENT_COLOR if current else accent, current, false)
+	if lit:
+		button.draw_arc(center, radius+2, 0, TAU, 48, Color("fff7cf"), 2, true)
+	if current:
+		button.draw_arc(center, radius-2, PI, TAU, 40, Color("fff3b9"), 1.1, true)
+	if acted:
+		var p := center + Vector2(radius*.6, radius*.67)
+		button.draw_circle(p, 7.2, BattleMapMarks.INK, true, -1, true)
+		button.draw_polyline([p+Vector2(-4,-1),p+Vector2(-1,3),p+Vector2(5,-4)], BattleMapMarks.PAPER, 1.8, true)
 
 
-func bind_deployment(players: Array[BattleUnitState]) -> void:
+func bind_deployment(selected: BattleUnitState, ready_to_start: bool) -> void:
+	_active = null
 	_observe.hide()
 	_clear_children(order_list)
-	var deployed := 0
-	for unit in players:
-		if unit.is_deployed:
-			deployed += 1
-	round_label.text = "布阵  %d / %d" % [deployed, players.size()]
-	var hint := MenuTheme.label("全部就位，可以开始战斗" if deployed == players.size() else "选择左侧队员，放到蓝色格子", 16)
+	round_label.text = "布阵"
+	var text := "队伍已就位，点击下方队员可调整站位" if ready_to_start else "请先确认队员装备"
+	if selected != null:
+		text = "为 %s 选择蓝色格子" % selected.get_display_name()
+	var hint := MenuTheme.label(text, 17)
+	hint.custom_minimum_size.y = 60
+	hint.clip_text = true
+	hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	order_list.add_child(hint)
+	queue_redraw()
 
 
 func bind_round(order: Array[BattleUnitState], current_index: int, round_number: int) -> void:
 	_observe.visible = not order.is_empty()
-	_clear_children(order_list)
 	round_label.text = "第 %d 轮" % maxi(1, round_number)
+	var current: BattleUnitState = order[current_index] if current_index >= 0 and current_index < order.size() else null
+	# 同一行动者的手牌或状态刷新不重建整条队列，保留鼠标焦点和滚动位置。
+	var entries := order_list.get_children()
+	if _active == current and entries.size() == order.size():
+		var same := true
+		for i in entries.size():
+			if not entries[i] is Button or entries[i].get_meta("unit") != order[i]:
+				same = false
+				break
+		if same:
+			for i in entries.size():
+				_refresh_entry(entries[i], order[i])
+			return
+	_active = current
+	_clear_children(order_list)
 	for index in range(order.size()):
 		var unit := order[index]
 		if unit == null:
@@ -76,8 +123,16 @@ func bind_round(order: Array[BattleUnitState], current_index: int, round_number:
 		var button := _create_entry(unit, index, current_index)
 		# 观察键常驻时仍留出队列横向滚动条的位置。
 		if order.size() > 6:
-			button.custom_minimum_size = Vector2(50, 40 if order.size() > 7 else 52)
+			button.custom_minimum_size = Vector2(46, 44)
 		order_list.add_child(button)
+		if unit == current:
+			_show_current.call_deferred(button)
+	queue_redraw()
+
+
+func _show_current(button: Button) -> void:
+	if is_instance_valid(button) and button.get_parent() == order_list:
+		order_scroll.ensure_control_visible(button)
 
 
 func set_compact(_compact: bool) -> void:
@@ -86,52 +141,29 @@ func set_compact(_compact: bool) -> void:
 
 func _create_entry(unit: BattleUnitState, index: int, current_index: int) -> Button:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(56.0, 52.0)
-	button.text = ""
-	button.tooltip_text = "%s\n生命 %d/%d" % [unit.get_display_name(), unit.get_current_health(), unit.get_max_health()]
+	button.custom_minimum_size = Vector2(56 if index == current_index else 49, 59)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	button.set_meta("unit", unit)
 	button.set_meta("faction", unit.faction)
 	button.set_meta("acted", current_index >= 0 and index < current_index)
 	button.set_meta("current", index == current_index)
-	var faction_color := ALLY_COLOR if unit.faction == BattleUnitState.Faction.PLAYER else ENEMY_COLOR
 	if current_index >= 0 and index < current_index:
 		button.modulate = ACTED_MODULATE
-	var portrait := BattleTheme.portrait_crop(UnitPortraitToken.portrait_for(unit))
-	var portrait_rect := TextureRect.new()
-	portrait_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	portrait_rect.offset_left = 3.0
-	portrait_rect.offset_top = 3.0
-	portrait_rect.offset_right = -3.0
-	portrait_rect.offset_bottom = -17.0
-	portrait_rect.texture = portrait
-	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(portrait_rect)
-	if index == current_index:
-		portrait_rect.draw.connect(_draw_sun.bind(portrait_rect))
-
-	var edge := CURRENT_COLOR if index == current_index else faction_color
-	button.add_theme_stylebox_override("normal", BattleTheme.panel(BattleTheme.SLATE,edge,2 if index == current_index else 1))
-	button.add_theme_stylebox_override("hover", BattleTheme.panel(BattleTheme.SLATE_LIGHT,edge,2))
-	button.add_theme_stylebox_override("focus", BattleTheme.panel(Color.TRANSPARENT,BattleTheme.SELECTED,2))
-	button.set_meta("frame_texture_bound", false)
-
-	var name_label := Label.new()
-	name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	name_label.offset_top = -17.0
-	name_label.offset_bottom = 0.0
-	name_label.text = ("✓ " if index < current_index else "") + unit.get_display_name()
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.add_theme_font_size_override("font_size", 10)
-	name_label.add_theme_color_override("font_color", CURRENT_COLOR if index == current_index else faction_color)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(name_label)
+	button.draw.connect(_draw_entry.bind(button))
+	_refresh_entry(button, unit)
 	button.mouse_entered.connect(func() -> void: unit_hovered.emit(unit))
 	button.mouse_exited.connect(func() -> void: unit_unhovered.emit(unit))
 	button.pressed.connect(func() -> void: unit_pressed.emit(unit))
 	return button
+
+
+func _refresh_entry(button: Button, unit: BattleUnitState) -> void:
+	button.accessibility_name = unit.get_display_name()
+	button.tooltip_text = "%s　%d/%d" % [unit.get_display_name(), unit.get_current_health(), unit.get_max_health()]
+	button.queue_redraw()
 
 
 func _clear_children(parent: Node) -> void:

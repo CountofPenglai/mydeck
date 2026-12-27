@@ -3,13 +3,13 @@ extends Control
 ## Read-only. The host label keeps its plain-text alternative and target bounds.
 signal mana_requested
 
-const INK := Color("36291e")
+const INK := Color("f2e1bf")
 const PALE := Color("f6e5b9")
-const BRASS := Color("ac7334")
-const COPPER := Color("843420")
-const VERDIGRIS := Color("155149")
+const BRASS := Color("c69950")
+const COPPER := Color("ffc364")
+const VERDIGRIS := Color("8de1cb")
 const SLATE := Color("2b393e")
-const DIM := Color("85755b")
+const DIM := Color("577172")
 const AMBER := Color("f1aa44")
 
 var _unit: BattleUnitState
@@ -92,7 +92,7 @@ func _draw() -> void:
 	if _unit == null or _signature.is_empty():
 		return
 	var p := Vector2(25, size.y * 0.5)
-	draw_circle(p, 22, Color(INK, 0.84), true, -1, true)
+	draw_circle(p, 22, Color("101c20"), true, -1, true)
 	draw_arc(p, 20, 0, TAU, 64, BRASS, 1.5, true)
 	if _unit.is_druid():
 		_druid(p)
@@ -116,7 +116,7 @@ func _warrior(p: Vector2) -> void:
 		Vector2(10,6), Vector2(0,15), Vector2(-10,6)])
 	for i in shield.size():
 		shield[i] += p
-	draw_colored_polygon(shield, COPPER if ready else SLATE)
+	draw_colored_polygon(shield, Color("803222") if ready else SLATE)
 	shield.append(shield[0])
 	draw_polyline(shield, metal, 1.6, true)
 	draw_line(p + Vector2(0, -11), p + Vector2(0, 14), metal, 1.4, true)
@@ -140,15 +140,15 @@ func _ranger(p: Vector2) -> void:
 	var points := _unit.ranger_state.combo_points
 	for i in 10:
 		var a := PI * 0.5 + TAU * i / 10
-		var color := AMBER if i < points else DIM
+		var color := AMBER if i < points else Color("596467")
 		draw_arc(p, 17, a + 0.07, a + TAU / 10 - 0.07, 7, color, 4.6, true)
 	_text(p + Vector2(-6, 7), str(points), 19, PALE)
 	_text(Vector2(54, 18), "连击", 14)
 	var span := (size.x - 153) / 10.0
 	for i in 10:
 		var x := 87 + i * span
-		var c := COPPER if i < points else Color("a99473")
-		draw_rect(Rect2(x, 6, span - 1.5, 14), INK)
+		var c := COPPER if i < points else Color("263d40")
+		draw_rect(Rect2(x, 6, span - 1.5, 14), BRASS if i < points else DIM)
 		draw_rect(Rect2(x + 1, 7, span - 3.5, 12), c)
 		if i < points:
 			draw_line(Vector2(x + 1, 8), Vector2(x + span - 3, 8), AMBER)
@@ -165,7 +165,7 @@ func _druid(p: Vector2) -> void:
 		var side := leaf.orthogonal()
 		draw_colored_polygon([p+leaf*21, p+leaf*15+side*3.5, p+leaf*11, p+leaf*15-side*3.5],
 			Color("98ceab") if i % 2 == 0 else AMBER)
-	draw_circle(p, 12, VERDIGRIS, true, -1, true)
+	draw_circle(p, 12, Color("155149"), true, -1, true)
 	var number := str(_unit.get_available_mana())
 	_text(p + Vector2(-5 if number.length() == 1 else -10, 6), number, 16, PALE)
 	_text(Vector2(54, 18), "兽形" if _unit.druid_transformed else "人形", 15, COPPER if _unit.druid_transformed else VERDIGRIS)

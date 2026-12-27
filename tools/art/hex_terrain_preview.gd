@@ -10,13 +10,13 @@ const HEADINGS := ["礁岸与圣垒 · 六边格地形试制", "礁岸 · 潮蚀
 const SUBTITLES := ["MYDECK  /  ENVIRONMENT STUDY 01     低饱和石材 · 清晰体积 · 可复用边缘",
 	"不规则岩体通过共享边的岩脊相连；浅水以低光泽与湿润岸边区分。",
 	"断墙与低矮碎砌石形成废墟轮廓；独立残柱与碎石采用相同材质语言。",
-	"17 个独立 GLB · 顶点着色 · 共享程序材质 · 无贴图依赖",
+	"36 个独立 GLB · 顶点着色 · 共享笔触与水面",
 	"单格 / 三格 / 七格复用不规则主体与连接件；六边格规定占位，轮廓由岩体和残墙决定。"]
 
 var camera: Camera3D
 var layouts: Array[Node3D] = []
 var models: Dictionary = {}
-var stone_material: ShaderMaterial
+var stone_materials: Array[ShaderMaterial] = []
 var water_material: ShaderMaterial
 var title_label: Label
 var subtitle_label: Label
@@ -40,10 +40,15 @@ func _ready() -> void:
 	get_window().size = Vector2i(1600, 1000)
 	get_window().content_scale_size = Vector2i(1600, 1000)
 	get_viewport().msaa_3d = Viewport.MSAA_4X
-	stone_material = ShaderMaterial.new()
-	stone_material.shader = load(KIT + "materials/painted_stone.gdshader") as Shader
+	for kind in 6:
+		var material := ShaderMaterial.new()
+		material.shader = load(KIT + "materials/painted_stone.gdshader") as Shader
+		material.set_shader_parameter("surface_kind", kind)
+		material.set_shader_parameter("brush", BattleTerrainRenderer3D.BRUSH)
+		stone_materials.append(material)
 	water_material = ShaderMaterial.new()
 	water_material.shader = load(KIT + "materials/shallow_water.gdshader") as Shader
+	water_material.set_shader_parameter("brush", BattleTerrainRenderer3D.BRUSH)
 	_build_lighting()
 	_build_ui()
 	var composed := Node3D.new()
@@ -151,7 +156,8 @@ func _model(parent: Node3D, model_name: String, at := Vector3.ZERO,
 	parent.add_child(instance)
 	instance.position = at
 	instance.rotation.y = turn
-	_apply_material(instance, water_material if model_name == "hex_shallow_water" else stone_material)
+	var kind: int = BattleTerrainRenderer3D.SURFACES.get(model_name, 0)
+	_apply_material(instance, water_material if model_name == "hex_shallow_water" else stone_materials[kind])
 	return instance
 
 func _apply_material(node: Node, material: Material) -> void:
@@ -226,15 +232,29 @@ func _build_catalog() -> void:
 	layouts.append(catalog)
 	var names := ["hex_reef_ground", "hex_bastion_ground", "hex_shallow_water", "hex_magma_fissure", "ground_exposed_edge", "reef_shore_edge",
 		"reef_rock_cluster", "reef_rock_link", "bastion_ruined_wall", "bastion_ruin_link", "bastion_broken_pillar", "bastion_rubble",
-		"explosive_barrel", "reef_water_cistern", "wind_totem", "elemental_trap", "kraken_arm"]
+		"explosive_barrel", "reef_water_cistern", "wind_totem", "elemental_trap", "kraken_arm", "war_banner",
+		"quay_edge", "quay_landing", "quay_post", "tide_beacon", "quay_scree", "wire_snare",
+		"keep_edge", "keep_stairs", "keep_spur", "keep_brazier", "keep_banner", "coil_trap",
+		"hex_ship_deck", "ship_gunwale", "ship_bitt", "reliquary", "dormant_relic", "sun_pillar"]
 	var captions := ["礁岸地面", "圣垒铺地", "浅水", "熔岩裂隙", "地面断面", "湿润岸边",
 		"不规则礁石", "礁石连接", "断壁残垣", "碎墙连接", "不稳墙柱", "建筑残骸",
-		"炸药桶", "储水罐", "风蚀图腾", "元素陷阱", "腕足"]
+		"炸药桶", "储水罐", "风蚀图腾", "元素陷阱", "腕足", "圣垒战旗",
+		"护岸", "栈桥", "系缆桩", "引航灯", "碎礁", "绊索陷阱",
+		"石台", "阶梯", "垛口", "火盆", "垂旗", "震荡陷阱",
+		"甲板", "船舷", "缆柱", "沉睡神骸", "沉睡遗兵", "圣徽廊柱"]
 	for i in range(names.size()):
-		var at := Vector3((i % 6 - 2.5) * 3.3, 0, (floori(float(i) / 6.0) - 1) * 3.9)
-		var model_offset := Vector3(-0.7, 0.35, 0) if names[i] == "ground_exposed_edge" else Vector3.ZERO
-		_model(catalog, names[i], at + model_offset,
-			deg_to_rad(-60) if names[i].ends_with("edge") else 0.0)
+		var at := Vector3((i % 6 - 2.5) * 4.5, 0, (floori(float(i) / 6.0) - 2.5) * 3.5)
+		var offset_piece: bool = names[i].begins_with("keep_") or names[i].begins_with("quay_") \
+			or names[i].ends_with("edge") or names[i].begins_with("ship_") or names[i] == "tide_beacon"
+		var model_offset := Vector3.ZERO
+		var turn := 0.0
+		if offset_piece:
+			turn = deg_to_rad(-57)
+			model_offset = Vector3(-.56, .24, -.91)
+			if names[i] in ["quay_landing", "keep_stairs"]:
+				turn = 0.0
+				model_offset = Vector3(-2.1 if names[i] == "quay_landing" else -1.78, 0, 0)
+		_model(catalog, names[i], at + model_offset, turn)
 		_add_world_label("%02d  %s" % [i + 1, captions[i]], at + Vector3(0, 0, 1.5), [3])
 
 
@@ -280,7 +300,7 @@ func _set_view(index: int) -> void:
 	elif index == 3:
 		yaw = 0.0
 		elevation = 0.94
-		camera.size = 15.0
+		camera.size = 22.0
 	elif index == 4:
 		yaw = 0.0
 		elevation = 0.94

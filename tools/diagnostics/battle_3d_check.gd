@@ -91,16 +91,20 @@ func _check_battle(id: StringName, extent: Vector2i) -> void:
 	for cell in c.map_data.get_all_cells():
 		if c.get_unit_at_cell(cell) == null and c.get_battle_object_at_cell(cell) == null and c.surface_state.get_terrain(cell) == BattleSurfaceState.Terrain.NONE:
 			free_cells.append(cell)
-	for kind in range(7):
+	for kind in BattleObjectDefinition.Kind.values():
 		var object := BattleObjectState.create(9000 + kind, kind, free_cells[kind])
 		fixtures.append(object)
 		c.battle_objects.append(object)
 	view.invalidate_preview_cache()
 	await _settle()
+	var distinct := {}
 	for object in fixtures:
 		_expect(renderer.object_visuals.has(object.get_instance_id()), "object kind %d has a visual" % object.definition.kind)
 		var bounds := renderer.object_screen_bounds(object)
 		_expect(bounds.has_area(), "object kind %d has projected body bounds" % object.definition.kind)
+		var model := renderer.object_visuals[object.get_instance_id()] as MeshInstance3D
+		_expect(model.mesh != null and not distinct.has(model.mesh), "distinct silhouette for object kind %d" % object.definition.kind)
+		distinct[model.mesh] = true
 	var pillar := fixtures[BattleObjectDefinition.Kind.UNSTABLE_PILLAR]
 	# At 1280px a foreground portrait can legitimately cover the top of a rear
 	# prop. Isolate this body-picking fixture; portrait priority is tested above.

@@ -9,7 +9,6 @@ const GOLD := Color("ffdc83")
 const FRIEND := Color("70dfdb")
 const FOE := Color("ff8059")
 const HEAL := Color("95f4c4")
-const FOOT := 0.312
 
 static func side(view: BattleMapView, unit: BattleUnitState, art: Art.Profile) -> float:
 	var pitch := view.controller.map_data.hex_size * BattleHexGrid.SQRT_THREE * view.view_zoom
@@ -24,14 +23,20 @@ static func bounds(view: BattleMapView, unit: BattleUnitState) -> Rect2:
 		var radius := view._display_token_radius(unit) * view.view_zoom
 		return Rect2(center - Vector2.ONE * radius, Vector2.ONE * 2.0 * radius)
 	var extent := side(view, unit, art)
-	return Rect2(center - Vector2(0.46, 0.65) * extent, Vector2(0.92, 1.08) * extent)
+	return Rect2(center - Vector2(0.46, art.foot.y) * extent, Vector2(0.92, art.foot.y + 0.12) * extent)
+
+
+## 格心是脚点。准星、弹道和打击落在身体上，物件和圆形头像仍用其原中心。
+static func chest(view: BattleMapView, unit: BattleUnitState, ground: Vector2) -> Vector2:
+	var art := Art.for_unit(unit) if unit != null else null
+	return ground if art == null else ground - Vector2.DOWN * side(view, unit, art) * 0.39
 
 
 static func contains(view: BattleMapView, unit: BattleUnitState, point: Vector2) -> bool:
 	var art := Art.for_unit(unit)
 	if art == null:
 		return false
-	var local := (point - view.map_to_screen(unit.position)) / side(view, unit, art) - Vector2.DOWN * FOOT
+	var local := (point - view.map_to_screen(unit.position)) / side(view, unit, art)
 	if _flipped(view, unit, art):
 		local.x = -local.x
 	var uv := local + art.foot
@@ -71,13 +76,40 @@ static func draw_all(view: BattleMapView) -> void:
 		var position := unit.position
 		if track != null:
 			position = track.impact_position if not unit.is_alive() else track.location(position)
-		var foot := view.map_to_screen(position) + Vector2.DOWN * extent * FOOT
+		var foot := view.map_to_screen(position)
 		if unit.is_alive():
 			_base(view, foot, extent, team, current, focused)
 			if not position.is_equal_approx(unit.position):
-				var landing := view.map_to_screen(unit.position) + Vector2.DOWN * extent * FOOT
+				var landing := view.map_to_screen(unit.position)
+				_draw_stride(view, track, foot, extent, team)
+				if not view.observing:
+					var meter := Rect2((foot + Vector2(-14, extent * 0.19)).round(), Vector2(28, 3))
+					view.draw_rect(meter.grow(1), INK)
+					meter.size.x *= float(unit.get_current_health()) / maxi(1, unit.get_max_health())
+					view.draw_rect(meter, team)
 				_arc(view, landing, extent * 0.31, Color(team, 0.82), 1.7)
 		_body(view, unit, art, track, foot, extent)
+
+
+static func _draw_stride(view: BattleMapView, track: Motion.Track, foot: Vector2, extent: float, team: Color) -> void:
+	if track.forced:
+		return
+	# 短尾迹只经过已经迈出的脚步，拐角处沿实际路径收束。
+	var step := track.segment()
+	var index := floori(step)
+	var tail := maxf(0, step - 0.68)
+	var start := floori(tail)
+	var line := PackedVector2Array([view.map_to_screen(track.path[start].lerp(track.path[start + 1], tail - start))])
+	if start < index:
+		line.append(view.map_to_screen(track.path[index]))
+	line.append(foot)
+	var strength := sin(PI * track.travel_age / track.travel_time)
+	if strength < 0.05:
+		return
+	view.draw_polyline(line, Color(INK, strength * 0.54), 5, true)
+	view.draw_polyline(line, Color(team, strength * 0.94), 2, true)
+	var origin := line[0]
+	view.draw_arc(origin, extent * 0.11, 0.14, PI - 0.14, 10, Color(GOLD, strength * 0.84), 1.4, true)
 
 
 static func _arc(view: BattleMapView, origin: Vector2, radius: float, color: Color, width: float) -> void:
@@ -138,7 +170,7 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 	var frame := frame_for(art, track)
 	if track != null:
 		if track.walking() and not track.forced and track.path[-1].is_equal_approx(unit.position):
-			offset.y -= absf(sin(PI * track.stride())) * 0.058
+			offset.y -= absf(sin(PI * track.stride())) * 0.082
 		if track.action == Motion.Action.ATTACK:
 			var t := track.progress()
 			var axis := view.map_to_screen(unit.position).direction_to(view.map_to_screen(track.aim))
@@ -155,7 +187,8 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 				var hit := (t - Motion.WINDUP) / (1.0 - Motion.WINDUP)
 				offset += axis * reach * (1.0 - smoothstep(0.15, 1.0, hit))
 				if track.missile:
-					_missile(view, foot - Vector2.DOWN * extent * 0.52, view.map_to_screen(track.aim), hit, extent, art.style)
+					var end := chest(view, track.aim_unit, view.map_to_screen(track.aim))
+					_missile(view, foot - Vector2.DOWN * extent * 0.52, end, hit, extent, art.style)
 		elif track.action == Motion.Action.GUARD:
 			offset.y += sin(PI * track.progress()) * 0.028
 		if track.hit_age >= 0.0 and track.hit_age < Motion.IMPACT_TIME:

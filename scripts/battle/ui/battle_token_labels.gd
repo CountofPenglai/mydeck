@@ -51,6 +51,11 @@ func _init(view: BattleMapView, font: Font) -> void:
 				legend = candidate
 				occupied.append(legend.grow(3))
 				break
+	# 落点与折线沿途留白，尤其是角色向正上方出发时，血条不能盖住第一步。
+	if view.battle_scene != null and view.battle_scene.input_mode == BattleScene.InputMode.MOVE:
+		for cell in view._move_hover_path:
+			var point := view.map_to_screen(view.controller.map_data.cell_to_map(cell))
+			occupied.append(Rect2(point - Vector2(14, 10), Vector2(28, 20)))
 	for unit in actors:
 		_add(view, unit, view._unit_label_rect(unit, font), null, safe)
 	for threat in threats:

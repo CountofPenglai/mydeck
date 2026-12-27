@@ -30,7 +30,15 @@ func _ready() -> void:
 			if id == &"abyss_ship":
 				var deck := Vector2i(4, 4)
 				check(c.get_cell_detail_text(deck).contains("甲板"), "deck before sinking")
+				var terrain := view.terrain_renderer
+				var planks := _instances(terrain, "hex_ship_deck")
+				var waves := _instances(terrain, "hex_shallow_water")
+				check(planks == c.map_data.player_deployment_cells.size(), "all available deck tiles have planks")
+				check(waves > 0 and _instances(terrain, "ship_gunwale") > 0, "sea and rail geometry")
 				c.surface_state.set_terrain(deck, BattleSurfaceState.Terrain.ABYSS)
+				view.invalidate_preview_cache()
+				check(_instances(terrain, "hex_ship_deck") == planks - 1, "sinking removes exactly one deck tile")
+				check(_instances(terrain, "hex_shallow_water") == waves + 1, "water fills the hole")
 				check(c.get_cell_detail_text(deck).begins_with("深渊"), "sunken deck shows abyss")
 			else:
 				check(c.get_cell_detail_text(gap).contains("不能停留"), "gap explains traversal")
@@ -51,3 +59,8 @@ func _ready() -> void:
 			await get_tree().process_frame
 	print("BATTLE_TEMPLATE_VIEW_CHECK: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)
+
+
+func _instances(renderer: BattleTerrainRenderer3D, model: String) -> int:
+	var batch := renderer.static_root.get_node_or_null(model) as MultiMeshInstance3D
+	return batch.multimesh.instance_count if batch != null else 0

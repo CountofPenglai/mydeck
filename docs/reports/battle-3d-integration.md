@@ -1,5 +1,7 @@
 # 战斗 3D 地形接入报告
 
+> 本文记录最初接入情况。现行镜头、网格、材质与战斗验收见 [2026-12-27 场景规范](../art/hex-environment-3d-style.md)和[小人动作记录](../art/twilight-unit-motion.md)。
+
 日期：2026-10-31。工作分支：`codex/battle-3d-integration`。
 
 ## 已实现

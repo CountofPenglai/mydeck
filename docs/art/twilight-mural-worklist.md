@@ -1,6 +1,6 @@
 # 黄昏带重绘清单
 
-[返回制作计划](twilight-mural-redraw-plan.md) · [三位主角的设定与视觉锚点](twilight-hero-reference.md) · 2026-12-17 工作区快照。按[正式图鉴](../../resources/card_catalog.tres)、[冒险奖励](../../resources/adventure_reward_catalog.tres)、[诅咒目录](../../scripts/curses/curse_catalog.gd)及实际起始牌组核对。资源文件名和链接用于定位，旧图供查现状。
+[返回制作计划](twilight-mural-redraw-plan.md) · [三位主角的设定与视觉锚点](twilight-hero-reference.md) · 2026-12-17 工作区快照，2026-12-27 更新起始牌取景。按[正式图鉴](../../resources/card_catalog.tres)、[冒险奖励](../../resources/adventure_reward_catalog.tres)、[诅咒目录](../../scripts/curses/curse_catalog.gd)及实际起始牌组核对。资源文件名和链接用于定位，旧图供查现状。
 
 **读表方法**　状态从“待画”依次改为“草图通过、成图通过、小图通过、实机通过”。需要返工时直接写明原因。角色与敌人的进度按详情像和战斗棋子分别登记。正式替换时补成品路径与验收截图。扩充前先核对新增、下架和共用绑定。
 
@@ -8,9 +8,9 @@
 
 | 口径 | 数量与处理 |
 |---|---|
-| 独立图鉴 | 76 张，现有 5 张壁画重绘、67 张草图、3 张旧插图、1 张旧符号。按资源去重，含 20 张德鲁伊双面牌 |
+| 独立图鉴 | 76 张，现有 8 张壁画重绘、64 张草图、3 张旧插图、1 张旧符号。按资源去重，含 20 张德鲁伊双面牌 |
 | 按出现场合复算 | 9 张起始牌＋55 张奖励牌＋1 张图鉴内的《透支灵感》＋9 张业牌＋病症和辐照咒害，共 76 张 |
-| 按交付批次复算 | 一 3 张、二 6 张、三 11 张、四 56 张。移动牌和事件插画单列。第三批包括九幅圣像与两张衍生牌 |
+| 按交付批次复算 | 一 3 张、二 6 张、三 11 张、四 56 张。移动和[疾跑](../../assets/art/cards/tactical/sprint.webp)共用行动牌位，与事件插画单列。第三批包括九幅圣像与两张衍生牌 |
 | 物品 | 29 项装备、6 项消耗品。9 项装备另有背面，先按物品归档，逐项核对背面实际展示 |
 | 人物与敌人 | 3 名主角，第一章 12 种出场身份，第二章 12 种含首领变身。按 2026-12-26 的常规、混合、强怪、精英及首领编队去重，猎手只计一次。撑起马丁弟兄修士袍的鼠群共占一个位置 |
 
@@ -88,12 +88,12 @@
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| ranger_015 | [险步突袭](../../resources/cards/ranger_perilous_assault.tres) | 初始 ×5 | [现有草图](../../assets/art/cards/sketches/ranger_perilous_assault.webp) | [断栈桥试稿](../../../art_source_archive/2026-12-16/hero-release/lina-perilous-assault.png)已作[五张同屏与详情试排](../../../mydeck-artifacts/screenshots/2026-12-16-hero-release/lina-study.png)，待选，未接入 |
-| ranger_024 | [衔尾射击](../../resources/cards/ranger_followup_shot.tres) | 初始 ×2 | [现有草图](../../assets/art/cards/sketches/ranger_followup_shot.webp) | [断桥、暮色两种取景](../../../art_source_archive/2026-12-16/lina-followup/绘制记录.md)已与《险步突袭》做[手牌对照](../../../mydeck-artifacts/screenshots/2026-12-16-lina-followup/framing.png)，待选，未接入 |
+| ranger_015 | [险步突袭](../../resources/cards/ranger_perilous_assault.tres) | 初始 ×5 | [卡图](../../assets/art/cards/tactical/ranger_perilous_assault.webp) | 选用[断栈桥稿](../../../art_source_archive/2026-12-16/hero-release/ranger_perilous_assault.png)，已接入[礁岸实机](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png) |
+| ranger_024 | [衔尾射击](../../resources/cards/ranger_followup_shot.tres) | 初始 ×2 | [卡图](../../assets/art/cards/tactical/ranger_followup_shot.webp) | 选用[暮色稿](../../../art_source_archive/2026-12-16/lina-followup/ranger_followup_shot_sky.png)，已接入[满手牌](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/ranger-1280x720.png) |
 | ranger_018 | [猎影穿行](../../resources/cards/ranger_shadow_passage.tres) | 初始 ×1 | [壁画成图](../../assets/art/cards/tactical/ranger_shadow_passage.webp) | 已选[第二版冷云稿 · 512 × 512](../../../art_source_archive/2026-12-16/lina-shadow-passage/ranger_shadow_passage_indigo.png)。深蓝云层衬出莉娜的黄围巾。[两稿与手牌对照](../../../art_source_archive/2026-12-16/lina-shadow-passage/绘制记录.md)。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-17-folio/ranger-1280x720.png) |
 | druid_017 | [野性觉醒／兽形猛击](../../resources/cards/druid_verdant_strike.tres) | 初始 ×5 | [壁画成图](../../assets/art/cards/tactical/druid_verdant_strike.webp) | 已选[第二版迎风 · 512 × 512](../../../art_source_archive/2026-12-16/mira-wild-awakening/druid_verdant_strike_wind.png)。[正逆位手牌和详情](../../../mydeck-artifacts/screenshots/2026-12-16-mira-wild-awakening/wind-dual.png)均已试排。[取景对照](../../../art_source_archive/2026-12-16/mira-wild-awakening/绘制记录.md)。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-17-folio/druid-1280x720.png) |
 | druid_009 | [月光／暗月](../../resources/cards/druid_moonlit_mend.tres) | 初始 ×2 | [旧插图](../../assets/art/cards/tactical/druid_moonlit_mend_card.png) | 卡图独立 |
-| druid_013 | [根系洞察／倒生灵感](../../resources/cards/druid_rooted_insight.tres) | 初始 ×1 | [草图](../../assets/art/cards/sketches/druid_rooted_insight.webp) | 待画 |
+| druid_013 | [根系洞察／倒生灵感](../../resources/cards/druid_rooted_insight.tres) | 初始 ×1 | [卡图](../../assets/art/cards/tactical/druid_rooted_insight.webp) | [根系原画](../../../art_source_archive/2026-12-27/battle-relief/insight.png)已接入[米拉手牌](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/druid-1280x720.png) |
 
 ### 第三批 · 1　兼爱与礁岸挂毯（1）
 

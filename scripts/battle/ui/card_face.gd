@@ -38,7 +38,7 @@ func _init(hand_paper: bool = false) -> void:
 	artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if hand_paper else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	artwork.clip_contents = true
 	if hand_paper:
-		artwork.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		artwork.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(artwork)
 	frame.name = "Frame"
 	_border.bg_color = Color.TRANSPARENT
@@ -115,18 +115,19 @@ func bind_card(card: CardData, context: Dictionary = {}) -> void:
 	_layout()
 
 
-func bind_action(title: String, texture: Texture2D, selected: bool, available: bool) -> void:
+func bind_action(title: String, texture: Texture2D, selected: bool, available: bool, ap_cost := -1) -> void:
 	rarity = -1
 	name_label.text = title
 	name_band.visible = true
-	name_label.add_theme_color_override("font_color", BattleTheme.MOVE)
-	name_band.add_theme_stylebox_override("panel", BattleTheme.panel(Color("40382f") if _hand_paper else BattleTheme.SLATE_LIGHT, Color.TRANSPARENT, 0))
+	var accent := Color("ffda87") if ap_cost >= 0 else BattleTheme.MOVE
+	name_label.add_theme_color_override("font_color", accent)
+	name_band.add_theme_stylebox_override("panel", BattleTheme.panel((Color("672e1c") if ap_cost >= 0 else Color("133943")) if _hand_paper else BattleTheme.SLATE_LIGHT, Color.TRANSPARENT, 0))
 	artwork.texture = texture
-	cost_label.visible = false
-	cost_label.text = ""
+	cost_label.visible = ap_cost >= 0
+	cost_label.text = "%dAP" % ap_cost if ap_cost >= 0 else ""
 	state_label.text = "✓" if selected else ("×" if not available else "")
-	state_label.add_theme_color_override("font_color", BattleTheme.MOVE)
-	_border.border_color = BattleTheme.MOVE if selected else _resting_edge
+	state_label.add_theme_color_override("font_color", accent)
+	_border.border_color = accent if selected or ap_cost >= 0 else _resting_edge
 	artwork.modulate = Color.WHITE if available else Color(0.65,0.65,0.65)
 	_layout()
 
@@ -200,7 +201,8 @@ func _draw_hand_engraving() -> void:
 		_engraving.draw_colored_polygon(tab, Color("362b22"))
 		var trim := PackedVector2Array([Vector2(4, 24), Vector2(39, 24), Vector2(46, 4)])
 		_engraving.draw_polyline(trim, Color("c3a273"), 1.0, true)
-		RarityRim.draw(_engraving, Rect2(3, 3, size.x - 6, title_top - 2), rarity)
+		if rarity >= 0:
+			RarityRim.draw(_engraving, Rect2(3, 3, size.x - 6, title_top - 2), rarity)
 	if not state_label.text.is_empty():
 		var center := safe_area.position + state_label.get_rect().get_center()
 		var picked := state_label.text == "✓"

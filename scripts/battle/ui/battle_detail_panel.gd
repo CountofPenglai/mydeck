@@ -107,9 +107,14 @@ func preview_movement(unit: BattleUnitState, controller: BattleController) -> vo
 		var bonus := unit.get_next_move_distance_bonus({"controller":controller,"config":controller.config})
 		if bonus > 0:
 			body += "\n下次移动距离 +%d 格。" % bonus
+	var dash := MovementActionCard.offers_dash(unit, controller)
+	if dash:
+		facts = "%d AP　·　移动距离 +%d" % [unit.dash_cost(controller.config), unit.get_move_distance(controller.config)]
+		body = "点击立即付费，随后选择落点。取消选格会保留本回合增加的移动距离。"
 	if not reason.is_empty():
 		body += "\n" + reason
-	_show_preview({"kind":"movement", "identity":unit,"title":"移动", "subtitle":"基础行动", "art":MovementActionCard.ART,
+	_show_preview({"kind":"movement", "identity":unit,"title":"疾跑" if dash else "移动", "subtitle": "每回合一次" if dash else "消耗移动距离",
+		"art":MovementActionCard.DASH_ART if dash else MovementActionCard.ART,
 		"facts": facts, "body":body,"available":reason.is_empty()})
 
 

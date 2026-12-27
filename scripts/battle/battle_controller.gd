@@ -28,6 +28,8 @@ signal state_changed
 signal effect_presented(event: BattleEffectEvent)
 ## 仅报告已走过的落脚点。部署、召唤、转移和规划都不经过这条路径。
 signal step_presented(unit: BattleUnitState, previous: Vector2i, forced: bool)
+## 一次普通移动只在最后一个实际落点通知表现层。
+signal walk_finished(unit: BattleUnitState)
 signal basic_attack_triggered(context: Dictionary)
 signal equipment_switch_started(context: Dictionary)
 signal equipment_switched_out(context: Dictionary)
@@ -224,7 +226,7 @@ func setup(new_scenario: BattleScenario) -> void:
 	resolve_effect_queue()
 	if scene_prototype != null:
 		_emit_log("载入场景原型：%s。" % scene_prototype.get_display_title())
-	_emit_log("进入部署阶段。请选择玩家单位并点击部署区。")
+	_emit_log("点击蓝色格子布阵。")
 	state_changed.emit()
 
 
@@ -337,7 +339,7 @@ func deploy_player_unit_at_cell(unit: BattleUnitState, cell: Vector2i) -> bool:
 
 	unit.set_hex_cell(cell, map_data)
 	unit.is_deployed = true
-	_emit_log("%s 部署到格 (%d, %d)。" % [unit.get_display_name(), unit.cell.x, unit.cell.y])
+	_emit_log("%s 已就位。" % unit.get_display_name())
 	state_changed.emit()
 	return true
 

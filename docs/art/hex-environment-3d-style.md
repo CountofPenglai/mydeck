@@ -1,10 +1,10 @@
 # MyDeck 六边格 3D 场景美术规范
 
-状态：已接入实际战斗。地形与物件使用 3D；棋子、卡牌、HUD 与战术覆盖层保留 2D。材质仍处于轻量美术初稿阶段。
+2026-12-27 更新。[礁岸](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png) · [圣垒](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/keep.png) · [渊鳞甲板](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/ship.png) · [布阵](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/formation.png) · [动作与疾跑](twilight-unit-motion.md)
 
 ## 1. 风格定位
 
-沿用项目已经确认的暗黑手绘西幻：人物保留油画与墨线气质，环境采用**低饱和、粗粝石材、简化大体积和克制的表面细节**。场景负责交代地形与通道，角色棋子、行动范围和目标提示负责吸引视线。
+画面沿用黄昏带壁画的轮廓与笔触。天空交代不自然的暮色，近景用有重量的石材和木构件托住人物。落脚处压低明暗反差，把最亮的局部留给正在行动的人、可选目标和指示线。
 
 3D 建模的重点是有重量的轮廓、风化断面、略有不规则的砌筑和大块明暗。保留石材的硬面转折，同时给受光棱边很小的倒角；避免每个面使用强烈不同的颜色，避免圆润玩具比例、光滑塑料高光及铺满地面的裂纹。
 
@@ -23,7 +23,7 @@
 
 颜色起点采用 sRGB：礁石 `#667066`、苔痕 `#475738`、旧石 `#878573`。它们是材质底色参考，最终画面还受引擎灯光和色调映射影响。水面保持深青灰，不能与裂隙的深暗空缺混淆。
 
-本轮用顶点着色加低强度程序色斑表达手绘方向，尚未制作专门绘制的笔触贴图。后续如果需要更丰富的近景质感，优先增加一张共享的小尺寸石材/污渍图集，不为每个地块制作独立大贴图。
+网格用顶点色控制大块明暗，所有表面共享 512 × 512 的[笔触](../../assets/art/environment_3d/brush.webp)。用世界坐标采样，让纹理跨越格线。礁岸的日光从画面右侧照入，圣垒从左侧照入。引航灯和火盆只在附近的石块上留暖光。
 
 ## 3. 几何与拼接规范
 
@@ -38,30 +38,26 @@
 
 自然地面的碎屑可按格坐标确定旋转；人工铺石保持统一铺设方向，避免每格随机转向造成花纹噪声。岸边和连接件服从邻接方向。运行时的外观变化由坐标计算，不调用任何随机序列；离线生成使用固定美术种子。
 
-## 4. 战术表达边界
+## 4. 镜头、选格与小人
 
-永久掩体用不规则岩体或相连残墙表达，保留固定阻挡格的轮廓且不显示血条。可破坏障碍使用独立造型和血条，并沿用既有目标提示与详情。不能仅靠颜色说明可破坏性。
+[同一站位 60°](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/angle60-reef.png) · [53°](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png) · [超宽屏](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/wide.png) · [圣垒近景](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/bastion-close.png)
 
-浅水保留青灰表面，熔岩裂隙用暗岩和橙红裂纹表示；模板缺口与深渊省略地面，露出邻格下降断面和深暗背景。是否可跨越、可落脚、阻挡视线及可破坏仍由已有地图/对象数据决定。**GLB 不携带玩法判定或碰撞体。** 七种现有物件均已绑定模型；破坏后模型按真实状态移除，新增物件按真实状态生成，尚未制作专门的破碎动画。
+- 采用 53° 正交俯视，保留拖动和滚轮缩放。默认取景沿用 95% 覆盖比例。场地纵向投影共用 `sin(53°)`，格线、路径、脚底与鼠标选格随镜头同步。
+- 人物采用有透明轮廓的 2D 全身像。脚心、阴影和阵营弧落在格心。移动时小血条随人，停稳再展开其他标签。行动序保留肖像，日轮指向当前单位。详见[小人动作](twilight-unit-motion.md)。
+- [部署](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/formation.png)从底栏选人，在合法格预览落脚位置。战斗中按住 Shift [观察](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/observe.png)。敌人行动时底栏改为[已公开的招式和仇恨目标](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/enemy-turn.png)。未透露的意图不额外揭示。
+- 普通地面不显示详情。水面、岩浆、陷阱等特殊地形保留标记。固定礁岩与残墙连续拼接，可破坏物件单独显示血条。格子的通行、视线、移动消耗与实际目标均以地图和战斗状态为准。
 
-棋子保持正圆的 2D 肖像，置于 3D 场景前景以确保选取和信息可读。地面范围、路径和格子提示使用与 3D 正交镜头相同的投影；标签、卡牌和 HUD 保持屏幕空间。镜头固定为 60° 俯视，可拖动平移、滚轮缩放。
+## 5. 结构与开销
 
-## 5. 资源规模与性能方向
+[36 个模型](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/kit/catalog.png) · [连接方式](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/kit/connections.png) · [模型清单](../../assets/art/environment_3d/hex_kit_v1/manifest.json) · [渲染实现](../../scripts/battle/battle_terrain_renderer_3d.gd)
 
-当前 17 个 GLB 合计 5,395 个源模型三角形，原始文件共 666,048 字节，贴图数量为 0。这个数值是资源库的总量，**不是铺满战场后的三角形数量，也不是帧率结论**；导入缓存、场景实例、阴影和材质另计。
+- 实景由两幅暮色远景和实际的 3D 模块组成。礁岸外缘伸出栈桥、系缆桩和引航灯，圣垒用台阶、城垛、垂旗和火盆收边。缺口露出地块断面。战斗中 13 种物件按当前状态生成或移除。
+- [渊鳞甲板](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/ship.png)按可用的船板逐格拼接。[破损后](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/ship-breach.png)原处露水，船舷随新边界重排。平时收起整片水域的重复水滴，观察时仍能检查地形。
+- GLB 原文件共 1,496,052 字节、15,725 个源三角形。战斗使用私有视口和 4 倍多重采样抗锯齿。相同静态网格用 MultiMesh 合批，物件按实例同步。地形或边界改变时重建静态层，移动镜头不重建模型。
+- 水面有流动的笔触与贴岸浪花。有水且启用动态时随可见画面刷新。没有水面或开启减少动态效果时，视口只在内容、镜头或尺寸发生变化后重绘。人物、战术提示和战斗特效独立播放。
 
-实际战场已按模型使用 MultiMesh 合批，复用网格与两种共享材质；可破坏物和召唤物保留独立实例。只在地图或地形签名变化时重建静态批次，物件独立同步；移动、缩放及普通 UI 刷新不会重建地形。当前地图规模下先整体重建发生变化的静态层，区块级局部更新留到确有需求时再实现。独立美术预览仍使用普通实例，便于逐项检查。
+## 6. 复现与验收
 
-制作预算以实际战斗缩放下的观感决定：平地的几何优先给外轮廓，墙体的几何优先给主要砌块，碎石优先少量体积清楚的大块。只有轮廓或投影能辨认的细节才增加面数。纹理预算优先共享图集、顶点色和少量通用污渍，不增加每章节重复的大尺寸材质。
+[重建步骤与独立预览](../../assets/art/environment_3d/hex_kit_v1/README.md) · [原稿与造型脚本](../../../art_source_archive/2026-12-27/battle-relief/绘制记录.md)。先生成 17 件基础模块，再执行造型脚本。已在临时目录逐个比对 36 个 GLB 与清单，结果一致。
 
-## 6. 本轮交付与检查
-
-- 资源入口：[hex_kit_v1](../../assets/art/environment_3d/hex_kit_v1/README.md)。
-- 可重建的建模源：[build_hex_terrain_kit.py](../../tools/art/build_hex_terrain_kit.py)。
-- 实际引擎预览：[hex_terrain_preview.tscn](../../tools/art/hex_terrain_preview.tscn)。
-- 预览包含组合总览、礁岸、圣垒、17 件资源陈列、单格/三格/七格连接对照。
-- 美术近景位于项目外 `../mydeck-artifacts/screenshots/hex-3d-art/`；实际战斗截图及日志分别位于 `../mydeck-artifacts/screenshots/battle-3d-integration/`、`../mydeck-artifacts/logs/battle-3d-integration/`。
-
-已在 Godot 4.7.2 / Metal Forward+ 验证两章战场、三种分辨率、实际移动输入和手牌详情。验证范围与已知问题见 [战斗 3D 接入报告](../reports/battle-3d-integration.md)。没有运行全量玩法测试或性能基准评测。
-
-后续美术细化包括共享笔触材质、高差收边、破碎动画与更多轮廓变体。当前高处模型的投影不构成新的高度玩法；前景棋子优先可读。资源规模变化后以生成清单为准。
+用 Godot 4.8 的 Metal 渲染器检查了 [1280 × 720](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/ranger-1280x720.png)、[1600 × 900](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/druid-1600x900.png)、[1920 × 1080](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/warrior-1920x1080.png) 与 [2560 × 1080](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/ranger-2560x1080.png)。另用鼠标实际布阵、选格、[走完距离后疾跑](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/sprint-demo.gif)，等敌方完成行动。检查覆盖本轮战斗功能，没有做全量玩法回归或帧率基准测试。

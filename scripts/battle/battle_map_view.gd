@@ -3,7 +3,8 @@ class_name BattleMapView
 
 const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd")
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
-const ShipSurface = preload("res://scripts/battle/ui/abyss_ship_surface.gd")
+const SHORE_SKY := preload("res://assets/art/environment_3d/shore_dusk.webp")
+const KEEP_SKY := preload("res://assets/art/environment_3d/bastion_dusk.webp")
 const MovementContours = preload("res://scripts/battle/ui/movement_contours.gd")
 const TerrainRenderer = preload("res://scripts/battle/battle_terrain_renderer_3d.gd")
 const MOVE_BLUE := Color(0.48, 0.72, 0.9, 0.95)
@@ -61,6 +62,7 @@ func setup(scene: BattleScene, battle_controller: BattleController) -> void:
 	if terrain_renderer == null:
 		terrain_renderer = TerrainRenderer.new()
 		add_child(terrain_renderer)
+		get_viewport().size_changed.connect(queue_redraw)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	clip_contents = true
@@ -214,6 +216,8 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 
 
 func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
+	if controller != null and controller.phase == BattleController.Phase.DEPLOYMENT:
+		queue_redraw()
 	if not _pointer_down and _can_inspect():
 		var target: Variant = _inspect_at(event.position)
 		if target != _hover_target:
@@ -307,6 +311,7 @@ func _draw() -> void:
 			BattleThreatOverlay.draw_links(self, threat, focus, observing)
 	_draw_unit_label_links(labels)
 	_draw_screen_space_units()
+	_draw_deployment_preview()
 	_draw_battle_objects()
 	BattleThreatOverlay.draw_locks(self, labels.threats)
 	_draw_card_aim()
@@ -372,22 +377,48 @@ func _draw_firefly_projections() -> void:
 
 
 func _draw_full_bleed_background() -> void:
-	# Keep the playfield crisp. Only the unoccupied stage shows the chapter fresco.
-	var plate: Texture2D = MenuTheme.PLATES[2 if controller.map_data.theme_id == &"bastion" else 1]
-	var extent := plate.get_size()
-	var scale_factor := maxf(size.x / extent.x, size.y / (extent.y * 0.68))
-	var source := size / scale_factor
-	draw_texture_rect_region(plate, Rect2(Vector2.ZERO, size), Rect2(Vector2((extent.x - source.x) * 0.5, 0), source))
-	draw_rect(Rect2(Vector2.ZERO, size), Color("0a1a20b8"))
-	draw_texture_rect(terrain_renderer.get_texture(), Rect2(Vector2.ZERO, size), false)
+	# 顶端保留日轮和天际线。按原比例取景，宽屏裁去下沿，窄屏裁去左右。
+	var bastion := controller.map_data.theme_id == &"bastion"
+	var plate: Texture2D = KEEP_SKY if bastion else SHORE_SKY
+	var rect := Rect2(Vector2.ZERO, size)
+	var source := plate.get_size()
+	var crop := size / maxf(size.x / source.x, size.y / source.y)
+	draw_texture_rect_region(plate, rect, Rect2(Vector2((source.x - crop.x) * 0.5, 0), crop))
+	draw_rect(rect, Color("0d192c3a") if bastion else Color("11192722"))
+	var ground := terrain_renderer.get_texture()
+	if controller.map_data.theme_id != &"abyss_ship":
+		var cast := Vector2(5 if bastion else -6, 8) * view_zoom
+		draw_texture_rect(ground, Rect2(cast, size), false, Color("0a111944"))
+	draw_texture_rect(ground, rect, false)
 
 
 func _draw_background() -> void:
-	if controller.map_data.theme_id == &"abyss_ship":
-		ShipSurface.draw(self, controller)
 	for cell in controller.map_data.get_all_cells():
 		var polygon := controller.map_data.get_cell_polygon(cell)
-		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color(0.95, 0.88, 0.68, 0.32), 1.0 / view_zoom, true)
+		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color(0.99, 0.88, 0.63, 0.25), 1.0 / view_zoom, true)
+
+
+func _draw_deployment_preview() -> void:
+	if controller.phase != BattleController.Phase.DEPLOYMENT or battle_scene == null or _is_panning:
+		return
+	var unit := battle_scene.selected_deploy_unit
+	if unit == null or get_viewport().gui_get_hovered_control() != self:
+		return
+	var map := controller.map_data
+	var cell := map.map_to_cell(screen_to_map(get_local_mouse_position()))
+	if not map.is_valid_cell(cell) or not controller._is_cell_valid_for_unit(unit, cell, true, false):
+		return
+	var outline := PackedVector2Array()
+	for vertex in map.get_cell_polygon(cell):
+		outline.append(map_to_screen(vertex))
+	draw_colored_polygon(outline, Color("71edcc66"))
+	outline.append(outline[0])
+	draw_polyline(outline, BattleMapMarks.PAPER, 2.0, true)
+	var art := BattleFigureArt.for_unit(unit)
+	if art != null and (not unit.is_deployed or unit.cell != cell):
+		var extent := BattleFigureDraw.side(self, unit, art)
+		var origin := map_to_screen(map.cell_to_map(cell)) - art.foot * extent
+		draw_texture_rect(unit.get_battle_texture(), Rect2(origin, Vector2.ONE * extent), false, Color(1.2, 1.45, 1.6, .69))
 
 
 func _draw_static_zones() -> void:
@@ -395,9 +426,9 @@ func _draw_static_zones() -> void:
 		return
 	for cell in controller.map_data.get_all_cells():
 		if controller.map_data.is_player_deployment_cell(cell):
-			_draw_hex_cell(cell, Color(0.15, 0.45, 0.8, 0.18), Color(0.25, 0.6, 0.95, 0.55))
+			_draw_hex_cell(cell, Color("409ece50"), Color("98e3ffc4"))
 		elif controller.map_data.is_enemy_spawn_cell(cell):
-			_draw_hex_cell(cell, Color(0.85, 0.25, 0.18, 0.14), Color(0.9, 0.38, 0.25, 0.48))
+			_draw_hex_cell(cell, Color("cd492f2d"), Color("ff93657a"))
 
 
 func _draw_ground_effects() -> void:
@@ -436,6 +467,12 @@ func _draw_element_markers() -> void:
 	for cell in controller.map_data.get_all_cells():
 		var elements: Array[int] = controller.surface_state.get_readable_elements(cell)
 		if elements.is_empty():
+			continue
+		# 孤舟外的连片深水共用海面。观察时显示完整元素，遇到额外元素始终显示。
+		if not observing and controller.map_data.theme_id == &"abyss_ship" \
+				and controller.surface_state.get_terrain(cell) == BattleSurfaceState.Terrain.ABYSS \
+				and elements.size() == 1 and elements[0] == BattleSurfaceState.Element.WATER \
+				and controller.surface_state.get_ground_effect(cell) == BattleSurfaceState.Element.NONE:
 			continue
 		var center := controller.map_data.cell_to_map(cell)
 		# Keep the four possible components inside the upper half of the hex.
@@ -528,10 +565,11 @@ func _draw_move_preview() -> void:
 	if not _move_contour_layers.is_empty():
 		# Fill the cumulative region once, so nested budgets do not stack opacity.
 		for cell in _move_contour_layers.back().cells:
-			draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color(MOVE_BLUE, 0.055))
+			draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color("54d4d137"))
 	var drawn_edges := {}
 	for index in range(_move_contour_layers.size()):
-		var color := MOVE_BLUE.lightened(float(index) * 0.08)
+		var outer := index == _move_contour_layers.size() - 1
+		var color := Color("c3fff7") if outer else Color("8cdddeb6")
 		for segment in _move_contour_layers[index].segments:
 			for edge_index in range(segment.size() - 1):
 				var a: Vector2 = segment[edge_index]
@@ -540,16 +578,30 @@ func _draw_move_preview() -> void:
 				if drawn_edges.has(edge) or drawn_edges.has([edge[1], edge[0]]):
 					continue
 				drawn_edges[edge] = true
-				draw_line(a, b, color, 1.6 / view_zoom, true)
+				if outer:
+					draw_line(a, b, Color("07252f85"), 4.4 / view_zoom, true)
+				draw_line(a, b, color, (2.2 if outer else 1.35) / view_zoom, true)
 	if _move_preview_costs.has(_move_hover_cell):
 		_draw_opportunities(_move_hover_path)
 		for index in range(1, _move_hover_path.size()):
-			draw_dashed_line(
-				controller.map_data.cell_to_map(_move_hover_path[index - 1]),
-				controller.map_data.cell_to_map(_move_hover_path[index]),
-				Color(0.88, 0.94, 0.98), 2.0 / view_zoom, 7.0 / view_zoom, true
-			)
-		_draw_hex_cell(_move_hover_cell, Color(MOVE_BLUE, 0.12), Color(0.9, 0.96, 1.0))
+			var a := controller.map_data.cell_to_map(_move_hover_path[index - 1])
+			var b := controller.map_data.cell_to_map(_move_hover_path[index])
+			var forward := a.direction_to(b)
+			var step := a.lerp(b, 0.57)
+			var wing := forward.orthogonal() * 4.0 / view_zoom
+			var tip := step + forward * 5.0 / view_zoom
+			draw_line(a, b, Color("122a32d0"), 4.8 / view_zoom, true)
+			draw_line(a, b, Color("ffedc1"), 2.0 / view_zoom, true)
+			var arrow := PackedVector2Array([step - wing, tip, step + wing])
+			draw_polyline(arrow, Color("11242a"), 5.0 / view_zoom, true)
+			draw_polyline(arrow, Color("fff4ce"), 2.4 / view_zoom, true)
+		_draw_hex_cell(_move_hover_cell, Color("baefda44"), Color("fcffdd"))
+		var foot := controller.map_data.cell_to_map(_move_hover_cell)
+		var d := 7.0 / view_zoom
+		var mark := PackedVector2Array([foot+Vector2.UP*d, foot+Vector2.RIGHT*d, foot+Vector2.DOWN*d, foot+Vector2.LEFT*d])
+		draw_colored_polygon(mark, Color("ffdfa1"))
+		mark.append(mark[0])
+		draw_polyline(mark, Color("183137"), 2.1/view_zoom, true)
 	elif controller.map_data.is_valid_cell(_move_hover_cell):
 		var center := controller.map_data.cell_to_map(_move_hover_cell)
 		var extent := 7.0 / view_zoom
@@ -682,7 +734,7 @@ func _clip_movement_label_edge(a: Vector2, b: Vector2, rect: Rect2) -> PackedVec
 func _draw_movement_label(font: Font, center: Vector2, text: String, color: Color) -> void:
 	var extent := _movement_label_size(font, text)
 	var rect := Rect2(center - extent * 0.5, extent)
-	draw_rect(rect, Color(0.08, 0.12, 0.15, 0.93))
+	BattleMapMarks.plaque(self, rect, Color("668e8a"))
 	draw_string(font, rect.position + Vector2(6, rect.size.y - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
 
 
@@ -882,7 +934,7 @@ func _draw_card_aim() -> void:
 			and not preview.pending_extra_context.get("preplay_cell_pending", false):
 		var target := controller.get_unit_at_cell(cell)
 		if target != null:
-			center = map_to_screen(target.position)
+			center = BattleFigureDraw.chest(self, target, map_to_screen(target.position))
 			radius = _display_token_radius(target) * view_zoom + 9
 		else:
 			var bounds := terrain_renderer.object_screen_bounds(controller.get_battle_object_at_cell(cell))
@@ -919,6 +971,8 @@ func _draw_battle_objects() -> void:
 		if battle_object.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
 			draw_line(center, map_to_screen(controller.map_data.cell_to_map(battle_object.trap_endpoint)), Color(0.95, 0.72, 0.3), 3.0)
 		if battle_object.definition.kind in [BattleObjectDefinition.Kind.TRIPWIRE_TRAP, BattleObjectDefinition.Kind.SHOCK_TRAP]:
+			continue
+		if not battle_object.definition.destructible:
 			continue
 		var width := clampf(40.0 * view_zoom, 28.0, 60.0)
 		var bar_rect := Rect2(center + Vector2(-width * 0.5, 15.0), Vector2(width, 4.0))
@@ -1015,10 +1069,17 @@ func _display_token_radius(unit: BattleUnitState) -> float:
 	return maxf(unit.token_radius, 20.0 / maxf(view_zoom, 0.01)) * _size_multiplier(unit)
 
 
+func _in_transit(unit: BattleUnitState) -> bool:
+	if observing or effect_player == null:
+		return false
+	var track := effect_player.figures.tracks.get(unit) as BattleFigureMotion.Track
+	return track != null and track.walking() and track.path[-1].is_equal_approx(unit.position)
+
+
 ## 引线放在人物后面，前排出手时始终能看清脸和武器。
 func _draw_unit_label_links(layout: BattleTokenLabels) -> void:
 	for entry in layout.labels:
-		if not entry.shifted:
+		if not entry.shifted or _in_transit(entry.unit):
 			continue
 		var origin: Vector2 = entry.origin
 		var rect: Rect2 = entry.rect
@@ -1031,6 +1092,9 @@ func _draw_unit_label_links(layout: BattleTokenLabels) -> void:
 func _draw_screen_space_unit_labels(layout: BattleTokenLabels, font: Font, focus: Variant) -> void:
 	_badge_rects.clear()
 	for entry in layout.labels:
+		# 行进时只携带小血条。落地后再展开完整名牌，避免数字先跳到空格或沿途挡住旁人。
+		if _in_transit(entry.unit):
+			continue
 		if entry.intent == null:
 			_draw_unit_label(entry.unit, font, entry.rect)
 		else:
@@ -1124,8 +1188,8 @@ func _ensure_active_unit_visible() -> void:
 		return
 	_camera_actor_signature = signature
 	var margin := maxf(CAMERA_ACTOR_MARGIN,_display_token_radius(unit) * view_zoom + 36.0)
-	margin = maxf(margin, BattleFigureDraw.bounds(self, unit).size.y * 0.61 + 8.0)
-	var safe := _get_fit_safe_rect().grow(-margin)
+	var headroom := maxf(margin, map_to_screen(unit.position).y - BattleFigureDraw.bounds(self, unit).position.y + 5.0)
+	var safe := _get_fit_safe_rect().grow_individual(-margin, -headroom, -margin, -margin)
 	var position := map_to_screen(unit.position)
 	var visible_position := Vector2(clampf(position.x,safe.position.x + 1.0,safe.end.x - 1.0),
 		clampf(position.y,safe.position.y + 1.0,safe.end.y - 1.0))

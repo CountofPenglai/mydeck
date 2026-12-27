@@ -186,12 +186,18 @@ func _spray(c: BattleController, u: BattleUnitState, target: BattleUnitState, ca
 	var steps: Array[Callable] = []
 	for other in BattleHexLines.opponents(c, u, area):
 		steps.append(_deal_typed_damage.bind(c, u, other, card, 3, CardEnums.DamageType.INTELLIGENCE, "污水喷吐"))
-	# 先结算所有伤害，再逐格施水。空格也能成为下一步静水潜伏的合法落点。
+	# 命中与施水各用一个表现间隔。各格照原顺序结算，空格也能成为静水潜伏的落点。
+	var timing := c.resolution_runner.timing
+	timing.begin_group()
+	c.resolution_runner.enqueue_inline_steps(steps, "污水喷吐", context)
+	timing.end_group()
+	steps.clear()
 	for cell in area:
 		if c.map_data.is_valid_cell(cell):
 			steps.append(c.apply_base_surface_element.bind(cell, BattleSurfaceState.Element.WATER))
-	if not steps.is_empty():
-		c.resolution_runner.enqueue_inline_steps(steps, "污水喷吐", context)
+	timing.begin_group()
+	c.resolution_runner.enqueue_inline_steps(steps, "污水喷吐", context)
+	timing.end_group()
 
 
 func _queue_damage_then_surface(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, base: int, element: int, label: String, context: Dictionary) -> void:
@@ -360,8 +366,10 @@ func _get_confirmed_stamping_targets(context: Dictionary, controller: BattleCont
 
 
 func _strike_all_in_range(controller: BattleController, user: BattleUnitState, card: CardData, label: String, targets: Array[BattleUnitState]) -> void:
+	controller.resolution_runner.timing.begin_group()
 	for target in targets:
 		controller.enqueue_effect(Callable(self, "_strike_if_still_in_range"), [controller, user, target, card, label], 0, label)
+	controller.resolution_runner.timing.end_group()
 
 func _strike_if_still_in_range(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, label: String) -> void:
 	if user.is_alive() and target != null and target.is_alive() and target.is_deployed and target.faction != user.faction and user.cell_distance_to(target) <= controller.get_effective_attack_range_against(user, target):

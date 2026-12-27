@@ -35,6 +35,7 @@ func bind(controller: BattleController, map_view: BattleMapView) -> void:
 		_pool.append(Visual.new())
 	controller.effect_presented.connect(play)
 	controller.step_presented.connect(_on_step)
+	controller.walk_finished.connect(_on_walk_finished)
 	controller.resolution_runner.effect_settled.connect(_on_effect_settled)
 	map_view.effect_player = self
 	controller.resolution_runner.timing.enabled = true
@@ -65,6 +66,16 @@ func _on_step(unit: BattleUnitState, previous: Vector2i, forced: bool) -> void:
 	if FolioMotion.speed != 2:
 		figures.step(unit, _controller.map_data.cell_to_map(previous), forced)
 		_map.queue_redraw()
+
+
+func _on_walk_finished(unit: BattleUnitState) -> void:
+	# AI 的下一次选择能在同帧覆盖步幅。只补足已有步行动画的余量，不给每个格子追加等待。
+	if unit != _controller.current_unit or unit.faction != BattleUnitState.Faction.ENEMY:
+		return
+	var timing := _controller.resolution_runner.timing
+	var track := figures.tracks.get(unit) as BattleFigureMotion.Track
+	if track != null and track.walking() and not track.forced and not timing.is_trigger():
+		timing.wait_after_effect(track.travel_time - track.travel_age)
 
 
 func play(event: BattleEffectEvent) -> void:
@@ -116,7 +127,8 @@ func draw_effects(canvas: BattleMapView) -> void:
 		if visual.age < visual.start:
 			continue
 		var progress := clampf((visual.age - visual.start) / maxf(0.001, visual.duration - visual.start), 0.0, 1.0)
-		var center := canvas.map_to_screen(event.live_position())
+		var target := event.target_ref.get_ref() as BattleUnitState if event.target_ref != null else null
+		var center := BattleFigureDraw.chest(canvas, target, canvas.map_to_screen(event.live_position()))
 		var radius := maxf(20.0, event.radius * canvas.view_zoom)
 		var alpha := pow(1.0 - progress, 0.7) * (0.72 if event.is_trigger else 1.0)
 		match event.kind:

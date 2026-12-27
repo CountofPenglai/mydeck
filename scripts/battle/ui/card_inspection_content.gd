@@ -198,7 +198,7 @@ func configure_action(model: Dictionary) -> void:
 	_heading = model.get("title", "移动")
 	face.bind_action(_heading, model.get("art"), false, model.get("available", false))
 	face.name_label.text = "基础行动"
-	meta.text = "按路径消耗 AP"
+	meta.text = model.get("subtitle", "基础行动")
 	facts.text = model.get("facts", "移动范围")
 	main_rules.text = model.get("body", "")
 	runtime.visible = false

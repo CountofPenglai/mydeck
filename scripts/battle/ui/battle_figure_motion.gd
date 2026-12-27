@@ -20,6 +20,7 @@ class Track:
 	var action_age := 0.0
 	var action_time := STRIKE_TIME
 	var aim := Vector2.ZERO
+	var aim_unit: BattleUnitState
 	var hit_age := IMPACT_TIME
 	var force := Vector2.ZERO
 	var healing := false
@@ -32,7 +33,7 @@ class Track:
 	func progress() -> float:
 		return minf(action_age / action_time, 1.0)
 
-	func _segment() -> float:
+	func segment() -> float:
 		return (travel_age / travel_time) * (path.size() - 1) if walking() else 0.0
 
 	func stride() -> float:
@@ -42,7 +43,7 @@ class Track:
 	func location(last: Vector2) -> Vector2:
 		if not walking() or not path[-1].is_equal_approx(last):
 			return last
-		var step := _segment()
+		var step := segment()
 		var from := mini(floori(step), path.size() - 2)
 		return path[from].lerp(path[from + 1], step - from)
 
@@ -98,14 +99,16 @@ func step(unit: BattleUnitState, previous: Vector2, forced: bool) -> void:
 		track.path = PackedVector2Array([previous])
 	elif track.travel_age > 0.0:
 		var current := track.location(previous)
-		track.path = track.path.slice(floori(track._segment()))
+		track.path = track.path.slice(floori(track.segment()))
 		track.path[0] = current
 	track.path.append(unit.position)
 	track.travel_age = 0.0
 	track.forced = forced
-	track.travel_time = minf(0.21, 0.09 + 0.042 * (track.path.size() - 2))
+	# 普通步行至少保留一次清楚的起落。玩家可以立即继续操作。
+	var extra := track.path.size() - 2
+	track.travel_time = minf(0.46, 0.19 + 0.078 * extra)
 	if forced:
-		track.travel_time *= 0.63
+		track.travel_time = minf(0.15, 0.07 + 0.028 * extra)
 	else:
 		_face(unit, unit.position - track.path[0])
 
@@ -159,9 +162,16 @@ func _act(unit: BattleUnitState, action: Action, aim: Vector2, duration: float, 
 	track.action_time = duration
 	track.action_age = 0.0
 	track.aim = aim
+	track.aim_unit = attack.target_ref.get_ref() as BattleUnitState if attack != null and attack.target_ref != null else null
 	if action == Action.GUARD:
 		_face(unit, aim - unit.position)
 	elif action == Action.ATTACK:
 		_face(unit, aim - unit.position)
-		if track.walking() and track.travel_age == 0.0:
-			track.travel_time = minf(track.travel_time, duration * WINDUP)
+		if track.walking():
+			# 冲锋或快速接牌时仍从此刻的画面位置跑到出手点。
+			if track.travel_time - track.travel_age > duration * WINDUP:
+				var current := track.location(unit.position)
+				track.path = track.path.slice(floori(track.segment()))
+				track.path[0] = current
+				track.travel_time = duration * WINDUP
+				track.travel_age = 0.0

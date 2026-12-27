@@ -10,6 +10,7 @@ var _hovered: BattleCardButton
 var _source: BattleCardButton
 var _unit: BattleUnitState
 var _origin: Vector2
+var _pressed_dash := false
 var _grip: Vector2
 var _grip_zoom: float
 var _pointer: Vector2
@@ -222,6 +223,7 @@ func _press(event: InputEvent, button: BattleCardButton) -> void:
 	if battle.battle_menu.visible or button.playing:
 		return
 	_source = button
+	_pressed_dash = button is MovementActionCard and button.is_dash
 	_unit = battle.controller.current_unit
 	_origin = _pointer
 
@@ -320,7 +322,10 @@ func _drop() -> void:
 		return
 	var source := _source
 	if not _dragging:
+		var changed: bool = source is MovementActionCard and (_pressed_dash != source.is_dash or battle.controller.current_unit != _unit)
 		_reset()
+		if changed:
+			return
 		if source._has_point(_pointer - source.global_position) or (source == _hovered and _has_point(_pointer)):
 			source.pressed.emit()
 		return
@@ -365,7 +370,8 @@ func _reset() -> void:
 
 func _update_arrow() -> void:
 	var was_visible := _show_arrow
-	_show_arrow = battle.input_mode in TARGET_MODES and _over_board()
+	# 步行直接在地图上描出实际路线，避免另一条指向落点的曲线盖住地形和消耗。
+	_show_arrow = battle.input_mode in [BattleScene.InputMode.CARD_TARGET, BattleScene.InputMode.CARD_LANDING] and _over_board()
 	if _show_arrow:
 		_legal = battle.map_view.is_legal_target_at(_pointer - battle.map_view.global_position)
 	if was_visible or _show_arrow:
@@ -376,13 +382,10 @@ func _draw() -> void:
 	if not _show_arrow or battle.input_mode not in TARGET_MODES:
 		return
 	var start := Vector2.INF
-	if battle.input_mode == BattleScene.InputMode.MOVE:
-		start = hud.movement_card.get_global_rect().get_center()
-	else:
-		for slot in hud.hand_list.get_children():
-			if slot is BattleHandCard and slot.card == battle.pending_card:
-				start = slot.get_global_rect().get_center()
-				break
+	for slot in hud.hand_list.get_children():
+		if slot is BattleHandCard and slot.card == battle.pending_card:
+			start = slot.get_global_rect().get_center()
+			break
 	if start == Vector2.INF:
 		return
 	start.y -= 55
@@ -390,23 +393,19 @@ func _draw() -> void:
 	var bend := start + Vector2.UP * rise
 	var approach := _pointer + Vector2.DOWN * rise
 	var direction := approach.direction_to(_pointer)
-	# 移动距离消耗已标在落点中央，箭头停在标注的下方。
-	var show_cost := battle.input_mode == BattleScene.InputMode.MOVE
-	var tip := _pointer - direction * (24 if show_cost else 14)
+	var tip := _pointer - direction * 14
 	var end := tip - direction * 11
 	var path := PackedVector2Array()
 	for i in range(25):
 		path.append(start.bezier_interpolate(bend, approach, end, i / 24.0))
 	var ink := Color("142022c0")
-	var color := BattleTheme.MOVE if battle.input_mode == BattleScene.InputMode.MOVE else Color("ffe1a0")
+	var color := Color("ffe1a0")
 	if not _legal:
 		color = BattleTheme.DANGER
 	draw_polyline(path, ink, 5.0, true)
 	draw_polyline(path, color, 2.0, true)
 	var fin := direction.orthogonal() * 6.5
 	draw_colored_polygon(PackedVector2Array([tip, end + fin, end - fin]), color)
-	if show_cost:
-		return
 	draw_arc(_pointer, 13, 0, TAU, 28, color, 1.5, true)
 	if not _legal:
 		draw_line(_pointer + Vector2(-6, 6), _pointer + Vector2(6, -6), color, 2, true)

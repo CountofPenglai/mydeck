@@ -48,6 +48,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_check_picking(alan)
 	_check_steps(alan)
+	_check_enemy_walk(alan, target)
 	_check_combat(alan, target)
 	await get_tree().process_frame
 	scene.queue_free()
@@ -91,10 +92,11 @@ func _check_picking(alan: BattleUnitState) -> void:
 	var art := Art.for_unit(alan)
 	var extent := Draw.side(view, alan, art)
 	var center := view.map_to_screen(alan.position)
-	var head := center + Vector2(0.07, -0.54) * extent
+	var head := center + Vector2(0.07, -0.852) * extent
+	expect(is_equal_approx(Draw.bounds(view, alan).position.y + art.foot.y * extent, center.y), "standing pivot is at the true cell center")
 	expect(Draw.contains(view, alan, head), "head alpha")
 	expect(c.map_data.map_to_cell(view._pick_map_position(head)) == alan.cell, "unit inspection picks the head")
-	expect(not Draw.contains(view, alan, center + Vector2(0.42, -0.55) * extent), "transparent corner")
+	expect(not Draw.contains(view, alan, center + Vector2(0.42, -0.862) * extent), "transparent corner")
 	scene.input_mode = BattleScene.InputMode.MOVE
 	expect(view._pick_map_position(head).is_equal_approx(view.screen_to_map(head)), "walking still picks the ground")
 	scene.input_mode = BattleScene.InputMode.NONE
@@ -111,6 +113,7 @@ func _check_steps(alan: BattleUnitState) -> void:
 		return
 	var track := fx.figures.tracks[alan]
 	expect(track.path.size() == 3 and track.path[1] == c.map_data.cell_to_map(path[1]), "actual landing order")
+	expect(track.travel_time >= 0.24 and _frame(alan) == 3, "two steps include a readable stride")
 	var rng_before := c.rng.state
 	c.resolution_runner.timing.paused = true
 	fx.advance(0.20)
@@ -123,6 +126,30 @@ func _check_steps(alan: BattleUnitState) -> void:
 	c.resolution_runner.timing.speed = 1.0
 	expect(alan.cell == dest and c.rng.state == rng_before and fx.figures.tracks.is_empty(), "view cannot move actor or consume RNG")
 	expect(not c.move_current_unit_to_cell(c.enemy_units[0].cell) and fx.figures.tracks.is_empty(), "blocked movement has no footsteps")
+
+
+func _check_enemy_walk(alan: BattleUnitState, enemy: BattleUnitState) -> void:
+	var origin := enemy.cell
+	c.current_unit = enemy
+	enemy.current_ap = 4
+	for cell in c.get_movement_costs(enemy):
+		if cell == origin or c.map_data.get_distance(cell, origin) != 1:
+			continue
+		expect(c.move_current_unit_to_cell(cell), "enemy step accepted")
+		var track := fx.figures.tracks.get(enemy) as BattleFigureMotion.Track
+		expect(track != null and track.walking() and c.is_resolving_actions(), "enemy cannot move and attack in the same frame")
+		if track != null:
+			var stride := track.travel_time
+			fx.advance(stride * .5)
+			expect(track.walking() and c.is_resolving_actions(), "enemy command keeps the floor during stride")
+			fx.advance(stride * .5)
+			expect(not c.is_resolving_actions(), "no idle wait after enemy landing")
+		break
+	expect(enemy.cell != origin, "fixture walked one hex")
+	enemy.set_hex_cell(origin, c.map_data)
+	enemy.movement_spent = 0
+	c.current_unit = alan
+	fx.clear()
 
 
 func _frame(u: BattleUnitState) -> int:

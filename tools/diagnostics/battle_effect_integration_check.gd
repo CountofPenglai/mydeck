@@ -20,6 +20,9 @@ func _ready() -> void:
 	var fast := _run_sequence(true, 4.0)
 	_expect(instant == normal and normal == fast, "identical actions preserve results, event order and battle RNG at all speeds")
 	_expect(_tri_phase(false) == _tri_phase(true), "paced three-strike loop preserves strike completion boundaries and results")
+	var baseline := _enemy_rounds(false)
+	var observed := _enemy_rounds(true)
+	_expect(baseline == observed, "presentation preserves enemy paths, effect order, health, AP and random state")
 	_test_removed_targets()
 	await _test_scene()
 	if OS.get_cmdline_user_args().has("--fullscreen-battle-effects") and DisplayServer.get_name() != "headless":
@@ -28,6 +31,61 @@ func _ready() -> void:
 		push_error("BATTLE_EFFECT_INTEGRATION: " + failure)
 	print("BATTLE_EFFECT_INTEGRATION: %d checks, %d failures" % [checks, failures.size()])
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+## 真实回合涵盖普通移动、疾跑、群体喷吐和潜伏。对照同一场景无表现时钟的逐项结果。
+func _enemy_rounds(animated: bool) -> Array:
+	var scenario := load("res://resources/battle/sample_battle_scenario.tres").duplicate(true) as BattleScenario
+	scenario.scene_prototype = null
+	scenario.generate_battlefield_features = false
+	scenario.feature_chapter = 1
+	scenario.enemies.clear()
+	for id in [&"hungry_fish", &"fish_champion", &"harpoon_fish"]:
+		scenario.enemies.append(ChapterOneEnemyCatalog.create_enemy(id, 34 + scenario.enemies.size()))
+	scenario.map_data = BattleMapTemplateService.build(BattleMapTemplateService.get_template(&"reef_pass"), 34, false)
+	scenario.authored_enemy_spawn_cells.assign(BattleMapTemplateService.plan_spawns(scenario.map_data, scenario.get_enemy_states(), 4).cells)
+	var scene := load("res://scenes/battle_scene.tscn").instantiate() as BattleScene
+	scene.scenario = scenario
+	scene.animate_effects = animated
+	add_child(scene)
+	var c := scene.controller
+	var trace := []
+	var visible := {}
+	for unit in c.player_units:
+		for cell in c.map_data.player_deployment_cells:
+			if c.deploy_player_unit_at_cell(unit, cell):
+				break
+	# 两个场景的引擎对象编号不同。用本场战斗的单位编号对齐攻击者与目标。
+	var ids := {}
+	for unit in c.units:
+		ids[unit.get_instance_id()] = unit.unit_id
+	c.step_presented.connect(func(u: BattleUnitState, previous: Vector2i, forced: bool):
+		trace.append([u.unit_id, previous, u.cell, forced]))
+	c.effect_presented.connect(func(event: BattleEffectEvent):
+		trace.append([event.kind, ids.get(event.source_id), ids.get(event.target_id), event.target_position, event.amount, event.is_trigger]))
+	_expect(c.start_battle(), "start enemy comparison")
+	for i in 640:
+		if c.is_resolving_actions():
+			if not animated:
+				break
+			if c.current_unit != null and c.current_unit.faction == BattleUnitState.Faction.ENEMY and not visible.has(c.current_unit):
+				scene._refresh()
+				var hud := scene.battle_hud_root.bottom_hud as BattleBottomHud
+				var panel := hud.get_node("%EnemyTurn")
+				_expect(panel.visible and panel.threat.source == c.current_unit and not hud.movement_card.is_visible_in_tree(), "enemy turn has matching public intent and no player commands")
+				visible[c.current_unit] = true
+			scene.effect_player.advance(0.05)
+		elif c.battle_round >= 3 or c.phase != BattleController.Phase.BATTLE:
+			break
+		else:
+			c.end_current_turn()
+	_expect(c.battle_round == 3 and not c.is_resolving_actions(), "enemy turns return to player")
+	_expect(not animated or visible.size() == 3, "three enemy turns visible with presentation enabled")
+	for unit in c.units:
+		trace.append([unit.unit_id, unit.cell, unit.get_current_health(), unit.get_armor_stacks(), unit.current_ap])
+	trace.append(c.rng.state)
+	scene.free()
+	return trace
 
 
 func _scenario() -> BattleScenario:

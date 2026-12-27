@@ -1,6 +1,6 @@
 # 六边格 3D 地形资源 v1
 
-暗黑手绘西幻方向的轻量 3D 模块：冷灰绿礁岸、灰白旧石圣垒。使用真实 GLB 网格、顶点着色和两种共享程序材质。已接入实际战斗，并保留独立美术预览。固定掩体使用不规则岩体和断壁残垣，六边格只规定占位与连接接口。
+黄昏带壁画风格的 3D 模块。礁岸使用冷灰湿石与木栈桥，圣垒使用灰白铺地与旗帜。船板随战况破损。所有模型共用[笔触](../brush.webp)，以顶点色确定石材、木材和金属的底色。
 
 正式规范见 [3D 场景美术规范](../../../../docs/art/hex-environment-3d-style.md)。
 
@@ -25,8 +25,27 @@
 | `elemental_trap` | 元素陷阱 |
 | `kraken_arm` | 克拉肯腕足 |
 | `hex_magma_fissure` | 熔岩裂隙地面 |
+| `quay_edge` | 露在海面的护岸石 |
+| `quay_landing` | 木栈桥和缆绳 |
+| `quay_post` | 岸边系缆桩 |
+| `tide_beacon` | 引航灯 |
+| `quay_scree` | 外缘碎礁 |
+| `keep_edge` | 圣垒地台断面 |
+| `keep_stairs` | 外阶和两侧柱头 |
+| `keep_spur` | 砌石垛口 |
+| `keep_brazier` | 墙上火盆 |
+| `keep_banner` | 城墙垂旗 |
+| `wire_snare` | 绊索陷阱 |
+| `coil_trap` | 震荡陷阱 |
+| `hex_ship_deck` | 可失去的甲板格 |
+| `ship_gunwale` | 暴露的船舷 |
+| `ship_bitt` | 船上缆柱 |
+| `sun_pillar` | 圣徽廊柱 |
+| `reliquary` | 沉睡神骸 |
+| `dormant_relic` | 沉睡遗兵 |
+| `war_banner` | 独立的圣垒战旗 |
 
-文件均位于 `models/`。完整边界、三角形数和字节数由生成器写入 [manifest.json](manifest.json)。17 个模型共 5,395 个源三角形、666,048 字节原始 GLB；不包含 Godot 导入缓存或场景复制后的开销。
+文件均位于 `models/`。[清单](manifest.json)列出每个模型的边界、三角形和字节数。36 个 GLB 共 15,725 个源三角形、1,496,052 字节，未计入导入缓存与战场上的重复实例。
 
 ## 打开预览
 
@@ -41,14 +60,21 @@
 
 ## 重建与拼接
 
-在项目根目录运行 `python3 tools/art/build_hex_terrain_kit.py`。脚本只依赖 Python 标准库，使用固定离线种子，重新生成以上 GLB 及统计清单。
+请在临时副本内执行两步。基础脚本只会生成原来的 17 个模型和基础清单。第二步需要项目外的[造型脚本](../../../../../art_source_archive/2026-12-27/battle-relief/masonry.cjs)，它更新其中 5 件，增加 19 件并重算清单。以下路径假设项目与归档目录相邻。
+
+```sh
+python3 tools/art/build_hex_terrain_kit.py
+cd assets/art/environment_3d/hex_kit_v1
+node ../../../../../art_source_archive/2026-12-27/battle-relief/masonry.cjs
+```
+
 
 六边格半径为 1，Y 向上；逻辑二维坐标映射到 XZ。标准边法线朝 +X，绕 Y 轴旋转 `60° × direction`。轴向方向顺序为 `(1,0)`、`(1,-1)`、`(0,-1)`、`(-1,0)`、`(-1,1)`、`(0,1)`。相邻同类掩体之间只放一个连接件；地面只在暴露边放断面。礁体/残墙主体使用自由轮廓，不按六棱柱制作。实际集成见 `scripts/battle/battle_terrain_renderer_3d.gd`。
 
-当前支持同高度地面、浅水、熔岩裂隙、缺口/深渊边缘、固定掩体和全部七种战斗物件。模型不包含碰撞或规则数据；物件生成和销毁跟随既有结算。高差过渡、专门破碎动画与更丰富的材质仍待后续细化，尚未做性能基准评测。
+当前有 13 种战斗物件。模型只承担显示，物件、缺口、浅水、甲板与岩浆的状态取自战斗数据。
 
 ## 实际战斗
 
 正常运行游戏进入战斗即可使用这套渲染。单独试玩两章模板可运行 `tools/diagnostics/battle_template_visual_check.tscn` 并追加 `-- --main-menu-diagnostics --template-playtest`，按 `1` 切换章节模板；部署和战斗操作使用真实 UI。
 
-渲染器使用私有 SubViewport、固定正交相机和静态 MultiMesh；肖像棋子与 HUD 保留 2D。实际战斗不使用此美术预览的自由旋转相机。
+实际战斗使用独立的 SubViewport、53° 正交相机和静态 MultiMesh。全身小人、选格提示和底栏保留 2D。预览中的自由旋转只用于查看模型。

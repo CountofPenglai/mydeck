@@ -109,15 +109,31 @@ func _ready() -> void:
 			expect(u.cell == destination and u.current_ap == 0, "free destination fails real scene submission")
 			expect(u.hand.size() == 20, "movement action enters card zones")
 			expect(battle.input_mode == BattleScene.InputMode.NONE,"successful move does not clear selected mode")
-		var dash := battle.find_child("HudDashButton", true, false) as Button
-		expect(dash != null and dash.disabled and status.stacks == 1, "ordinary walk preserves dash discount")
+		expect(battle.find_child("HudDashButton", true, false) == null, "duplicate dash control")
+		expect(status.stacks == 1 and not action.is_dash, "ordinary walk preserves dash discount")
+		u.movement_spent = speed
+		battle._refresh()
+		expect(action.is_dash and action.face.cost_label.text == "1AP", "exhausted walk shows discounted sprint")
+		action.pressed.emit()
+		expect(u.dash_distance == 0 and status.stacks == 1, "insufficient AP preserves sprint")
 		u.current_ap = 4
 		battle._refresh()
-		if dash != null:
-			expect(not dash.disabled, "dash enabled after gaining AP")
-			dash.pressed.emit()
-			await settle()
-			expect(u.current_ap == 3 and u.dash_distance == speed and dash.disabled, "button pays discounted cost and locks")
+		hud.call("inspect_movement")
+		expect(hud.get_node("%BattleDetailPanel").call("get_display_title") == "疾跑", "sprint inspection")
+		expect(not battle.begin_hand_drag(null) and u.current_ap == 4, "dragging never buys a sprint")
+		action.pressed.emit()
+		await settle()
+		expect(u.current_ap == 3 and u.dash_distance == speed and not action.is_dash, "single click pays discounted cost and restores walk")
+		expect(battle.input_mode == BattleScene.InputMode.MOVE and not action.face.cost_label.visible, "sprint immediately offers landing cells")
+		action.pressed.emit()
+		expect(u.current_ap == 3 and u.hand.size() == 20, "walk never repeats payment or changes the deck")
+		u.movement_spent += speed
+		battle._clear_input()
+		battle._refresh()
+		action.pressed.emit()
+		expect(not action.is_dash and battle.input_mode == BattleScene.InputMode.NONE, "cannot sprint twice")
+		u.start_turn(c.config)
+		battle._refresh()
 		action.pressed.emit()
 		c.current_unit = c.player_units[1]
 		battle._refresh()

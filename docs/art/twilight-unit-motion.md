@@ -2,6 +2,14 @@
 
 2026-12-26　[战斗原速](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/battle.webp) · [慢放](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/battle-slow.gif) · [敌人自动回合](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/enemy-turn.png) · [绘制记录](../../../art_source_archive/2026-12-26/unit-motion/绘制记录.md)
 
+## 试玩修订 · 2026-12-27
+
+- [x] **脚底对齐格心。** 双脚接地点、脚下阴影和阵营弧共用一个格心。头部、武器和衣摆可以探出本格。[布阵](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/formation.png) · [礁岸站位](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png)
+- [x] **移动能看见迈步。** 从手牌实际选格，分别走了四格和一格。小人沿路径转向，血条跟着走，到站再展开标签。推拉仍按受力方向滑动。[选格](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/move.png) · [迈步](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/stride.png)
+- [x] **合并移动与疾跑。** 普通移动距离用尽，最左侧的牌原位换成「疾跑」。单击按牌面费用支付，随后直接选格。基础费用 2 AP，每回合一次，沿用[费用修正](../card_lists/README.md#action-kinds)。取消选格仍保留增加的距离。独立按钮已移除。[疾跑牌](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/sprint-card.png) · [继续选格](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/resume.png)
+
+[移动与疾跑原速](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/sprint.webp) · [慢放](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/sprint-demo.gif) · [敌方回合](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/enemy-turn.png)。动图记录鼠标操作，圆点标出指针位置。下方 12 月 26 日的演示保留作动作对照。
+
 ## 战场与肖像
 
 战场显示全身像，行动序和详情保留肖像。脚下的青弧和红弧标明敌我，金色菱形标出本回合行动者。头和躯干可以直接点中，贴图的透明边角留给地图选格。武器挥出的距离不改变攻击范围。移动跟随已经走过的格子和折点，推拉时沿受力方向滑动。
@@ -17,7 +25,7 @@
 
 ## 动作与结算
 
-普通效果默认等待 0.25 秒，触发效果仍为 0 秒。一次常规出手的画面约 0.24 秒，触发时按 65% 播放。动作不向结算栈追加等待。近战在武器出手时显示受击，弓弩和法术给弹道留出时间。一次范围攻击只起手一次，每个目标分别反馈。减少动态效果时略去小人动作。
+普通效果默认等待 0.25 秒，触发效果仍为 0 秒。一次常规出手的画面约 0.24 秒，触发时按 65% 播放。玩家可以立即继续操作。敌人移动时只等尚未播完的步幅，原地不等待。敌人主动出招按普通时长播放，反击等派生效果仍不等待。近战在武器出手时显示受击，弓弩和法术给弹道留出时间。一次范围攻击只起手一次，每个目标分别反馈。减少动态效果时略去小人动作。
 
 - [灰垒开局](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/formation.png)与[礁岸站位](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/reef.png)检查脚底、血量和意图，分辨率分别为 1920 × 1080 和 1280 × 720。[形态变化](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/states.png)检查圣枪兵、执旗官和刑罚骑士。
 - 原速和慢放取自实机战斗界面，按演示顺序安排动作，段落间留有停顿。[敌方回合](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/enemy-turn.png)由鱼人冠军自行选择横扫，莉娜和米拉同时受击。

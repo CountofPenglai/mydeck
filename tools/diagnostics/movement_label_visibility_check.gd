@@ -4,15 +4,6 @@ const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1080)]
 var failures: Array[String] = []
 var checks := 0
 
-# Records the existing draw placement before the layout fix exists, so RED
-# reproduces actual clipping rather than just a missing helper method.
-class LabelProbe extends BattleMapView:
-	var labels: Array[Dictionary] = []
-	func _draw_movement_label(font: Font, center: Vector2, text: String, _color: Color) -> void:
-		var extent := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, 13) + Vector2(12, 6)
-		labels.append({"rect": Rect2(center - extent * 0.5, extent), "text": text})
-
-
 func _ready() -> void:
 	for target in SIZES:
 		await check_size(target)
@@ -94,47 +85,20 @@ func check_size(target: Vector2i) -> void:
 
 
 func check_labels(map: BattleMapView, state: String) -> void:
-	var labels: Array = []
-	if map.has_method("_movement_label_layout"):
-		labels = map.call("_movement_label_layout", map.get_theme_default_font())
-	else:
-		var probe := LabelProbe.new()
-		probe.controller = map.controller
-		probe.battle_scene = map.battle_scene
-		probe.size = map.size
-		probe.view_zoom = map.view_zoom
-		probe.view_offset = map.view_offset
-		probe._move_contour_layers = map._move_contour_layers
-		probe._move_preview_costs = map._move_preview_costs
-		probe._move_hover_cell = map._move_hover_cell
-		probe._draw_movement_labels()
-		labels = probe.labels.duplicate()
-		probe.free()
+	var labels := map._movement_label_layout(map.get_theme_default_font())
 	var safe := map._get_fit_safe_rect()
 	var occupied: Array[Rect2] = []
+	var tokens := BattleTokenLabels.new(map, map.get_theme_default_font())
 	for label in labels:
 		var rect: Rect2 = label.rect
 		expect(safe.encloses(rect), "%s clipped/obscured label %s at %s, safe %s" % [state, label.text, rect, safe])
-		# Independently measure what the draw code displays, including zoomed
-		# portraits and real compact enemy intent text rather than fixed boxes.
-		var font := map.get_theme_default_font()
+		# 检查当前实际排出的生命、手牌、意图和立绘位置。密集站位下生命牌会移到人物两侧或上方。
 		for unit in map.controller.units:
-			if not unit.is_deployed or not unit.is_alive():
-				continue
-			var center := map.map_to_screen(unit.position)
-			var radius := maxf(unit.token_radius * map.view_zoom, 20.0) + 9.0
-			expect(not rect.intersects(Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2)), "%s label covers actual unit" % state)
-			var hp_text := "%d/%d · %d牌" % [unit.get_current_health(), unit.get_max_health(), unit.hand.size()]
-			var hp_size := font.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 12) + Vector2(14, 8)
-			var hp_rect := Rect2(center + Vector2(-hp_size.x * 0.5, radius - 1.0), hp_size)
-			expect(not rect.intersects(hp_rect), "%s label covers HP/hand count" % state)
-			if unit.faction == BattleUnitState.Faction.ENEMY and unit.enemy_state.intent_plan != null:
-				var intent_text := unit.enemy_state.intent_plan.get_compact_execution_display()
-				while font.get_string_size(intent_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > 118 and intent_text.length() > 2:
-					intent_text = intent_text.left(intent_text.length() - 2) + "…"
-				var intent_size := font.get_string_size(intent_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 12) + Vector2(14, 7)
-				var intent_rect := Rect2(center + Vector2(radius - 1.0, -intent_size.y * 0.5), intent_size)
-				expect(not rect.intersects(intent_rect), "%s label covers actual enemy intent" % state)
+			if unit.is_deployed and unit.is_alive():
+				expect(not rect.intersects(BattleFigureDraw.bounds(map, unit)), "%s label covers figure" % state)
+		for token in tokens.labels:
+			var kind := "HP/hand count" if token.intent == null else "enemy intent"
+			expect(not rect.intersects(token.rect), "%s label covers %s" % [state, kind])
 		for prior in occupied:
 			expect(not rect.intersects(prior), "%s labels overlap" % state)
 		occupied.append(rect)

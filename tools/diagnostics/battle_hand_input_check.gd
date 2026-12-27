@@ -17,6 +17,7 @@ func _ready() -> void:
 	viewport.gui_embed_subwindows = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
+	viewport.notify_mouse_entered()
 	battle = (load("res://scenes/battle_scene.tscn") as PackedScene).instantiate()
 	battle.animate_effects = false
 	viewport.add_child(battle)
@@ -187,6 +188,12 @@ func _check_movement() -> void:
 		var at := battle.map_view.map_to_screen(battle.controller.map_data.cell_to_map(cell))
 		if at.y < 105 or at.y > 485 or at.x < 100:
 			continue
+		_click(origin)
+		_move(at)
+		_expect(battle.map_view._move_hover_path == battle.controller.get_movement_path(unit, cell) and not battle.hand_input._show_arrow, "route must follow the ground instead of a card arrow")
+		_button(true, MOUSE_BUTTON_RIGHT)
+		_button(false, MOUSE_BUTTON_RIGHT)
+		_expect(battle.input_mode == BattleScene.InputMode.NONE and unit.cell == start, "right-click cancels movement preview")
 		_drag(origin, at)
 		_expect(battle.input_mode == BattleScene.InputMode.MOVE and unit.cell == start, "move did not preview before release")
 		await _capture("move")

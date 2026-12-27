@@ -561,18 +561,19 @@ func _on_start_pressed() -> void:
 
 
 func _on_dash_pressed() -> void:
-	if _actions_locked() or controller.current_unit == null or controller.current_unit.faction != BattleUnitState.Faction.PLAYER:
-		return
-	if not controller.can_dash(controller.current_unit):
+	var unit := controller.current_unit
+	if _actions_locked() or not MovementActionCard.offers_dash(unit, controller) or not controller.can_dash(unit):
 		return
 	_clear_input()
-	controller.dash(controller.current_unit)
-	map_view.invalidate_preview_cache()
+	if controller.dash(unit) and controller.current_unit == unit and unit.dash_distance > 0:
+		_on_move_pressed()
 	_refresh()
 
 
 func _on_move_pressed() -> void:
-	if _actions_locked() or MovementActionCard.unavailable_reason(controller.current_unit, controller, not _actions_locked()) != "":
+	var unit := controller.current_unit
+	if _actions_locked() or MovementActionCard.offers_dash(unit, controller) \
+			or MovementActionCard.unavailable_reason(unit, controller, true) != "":
 		return
 	_clear_input()
 	input_mode = InputMode.MOVE
@@ -627,7 +628,6 @@ func _select_deploy_unit(unit: BattleUnitState) -> void:
 	if _actions_locked():
 		return
 	selected_deploy_unit = unit
-	_append_log("选择部署：%s。" % unit.get_display_name())
 	_refresh()
 
 
@@ -723,7 +723,8 @@ func begin_hand_drag(card: CardData) -> bool:
 	if _actions_locked():
 		return false
 	if card == null:
-		if MovementActionCard.unavailable_reason(controller.current_unit, controller, true) != "":
+		if MovementActionCard.offers_dash(controller.current_unit, controller) \
+				or MovementActionCard.unavailable_reason(controller.current_unit, controller, true) != "":
 			return false
 		_clear_input()
 		input_mode = InputMode.MOVE

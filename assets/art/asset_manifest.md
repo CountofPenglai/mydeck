@@ -1,5 +1,13 @@
 # Art Asset Manifest
 
+## 战斗场景与起始牌 · 2026-12-27
+
+[场景规范](../../docs/art/hex-environment-3d-style.md) · [小人动作与疾跑](../../docs/art/twilight-unit-motion.md) · [绘制记录](../../../art_source_archive/2026-12-27/battle-relief/绘制记录.md) · [实机](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png)
+
+- [地形与物件](environment_3d/hex_kit_v1/manifest.json)共 36 个 GLB，15,725 个源三角形，合计 1,496,052 字节。顶点色配合一张 512 × 512 的[笔触纹理](environment_3d/brush.webp)。[模型陈列](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/kit/catalog.png)
+- [礁岸暮色](environment_3d/shore_dusk.webp)和[圣垒日蚀](environment_3d/bastion_dusk.webp)均为 1672 × 941。近处护岸、栈桥、城垛和船板由模型拼接。
+- 512 × 512 的[险步突袭](cards/tactical/ranger_perilous_assault.webp)、[衔尾射击](cards/tactical/ranger_followup_shot.webp)和[根系洞察](cards/tactical/druid_rooted_insight.webp)接入手牌与详情。384 × 384 的[疾跑](cards/tactical/sprint.webp)供移动牌切换使用。以上新增 7 张 WebP 文件合计 820,956 字节。
+
 ## 战场全身小人 · 2026-12-26
 
 [正式战斗动作与取景](../../docs/art/twilight-unit-motion.md) · [三位主角](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/party.png) · [礁岸与深湖](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/reef-actions.png) · [灰垒内外](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/bastion-actions.png)

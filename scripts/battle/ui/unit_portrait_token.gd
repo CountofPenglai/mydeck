@@ -15,14 +15,13 @@ static func draw_token(canvas: Control, unit: BattleUnitState, center: Vector2, 
 	var portrait := portrait_for(unit)
 	if portrait != null:
 		var texture_size := portrait.get_size()
-		var crop_size := minf(texture_size.x, texture_size.y) * 0.85
-		var crop_origin := Vector2((texture_size.x - crop_size) * 0.5, minf(texture_size.y - crop_size, texture_size.y * 0.025))
+		var frame := BattleTheme.portrait_frame(portrait)
 		var points := PackedVector2Array()
 		var uvs := PackedVector2Array()
 		for index in range(64):
 			var direction := Vector2.from_angle(TAU * float(index) / 64.0)
 			points.append(center + direction * radius)
-			uvs.append((crop_origin + (direction + Vector2.ONE) * 0.5 * crop_size) / texture_size)
+			uvs.append((frame.position + (direction + Vector2.ONE) * 0.5 * frame.size) / texture_size)
 		canvas.draw_polygon(points, PackedColorArray([Color.WHITE]), uvs, portrait)
 	else:
 		canvas.draw_circle(center, radius, Color(0.16, 0.2, 0.23))

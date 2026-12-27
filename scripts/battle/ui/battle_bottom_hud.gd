@@ -6,7 +6,6 @@ signal card_inspected(card: CardData)
 signal card_hovered(card: CardData)
 signal card_unhovered(card: CardData)
 signal move_pressed
-signal dash_pressed
 signal end_turn_pressed
 signal mana_pressed
 signal deck_pressed
@@ -47,7 +46,6 @@ var _compact_mode := false
 @onready var curse_label: Label = %CurseLabel
 @onready var hand_scroll: ScrollContainer = %HandFrame
 @onready var hand_list: HBoxContainer = %HandList
-@onready var dash_button: Button = %HudDashButton
 @onready var end_turn_button: Button = %HudEndTurnButton
 @onready var equipment_button: Button = %EquipmentButton
 @onready var enchant_button: Button = %EnchantButton
@@ -56,12 +54,40 @@ var _compact_mode := false
 @onready var discard_button: Button = %HudDiscardButton
 
 
+func _draw() -> void:
+	if not is_node_ready(): return
+	# 地图、纸牌和角色资料共用深青底，线条跟随实际列宽。
+	var gold := BattleMapMarks.GOLD
+	var center: Vector2 = %StatusRow.get_global_rect().position - global_position
+	var right: float = center.x + %StatusRow.size.x
+	for x in [center.x - 4, right + 4]:
+		draw_line(Vector2(x, 10), Vector2(x, size.y - 10), Color(gold, 0.66))
+		for y in [14.0, size.y - 14]:
+			var p := Vector2(x, y)
+			draw_colored_polygon([p+Vector2.UP*6,p+Vector2.RIGHT*3,p+Vector2.DOWN*6,p+Vector2.LEFT*3], gold)
+	var y: float = center.y + %StatusRow.size.y + 1
+	draw_line(Vector2(center.x, y), Vector2(right, y), Color(gold, 0.56))
+	var mount := $Columns/Dossier/VitalsRegion/PortraitMount as Panel
+	var portrait := Rect2(mount.global_position - global_position, mount.size)
+	BattleMapMarks.plaque(self, portrait)
+	var corner := Vector2(11, 11)
+	for point in [portrait.position, portrait.end]:
+		draw_line(point, point + Vector2(corner.x, 0), gold, 2)
+		draw_line(point, point + Vector2(0, corner.y), gold, 2)
+		corner = -corner
+
+
 func _ready() -> void:
+	portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	%StatusRow.item_rect_changed.connect(queue_redraw)
+	$Columns/Dossier/VitalsRegion/PortraitMount.item_rect_changed.connect(queue_redraw)
+	health_label.add_theme_color_override("font_outline_color", Color("3a1a17"))
+	health_label.add_theme_constant_override("outline_size", 3)
+	end_turn_button.add_theme_font_override("font", MenuTheme.titles())
 	character_resource_label.add_child(class_seal)
 	class_seal.mana_requested.connect(func() -> void: mana_pressed.emit())
 	movement_card.move_requested.connect(func() -> void: move_pressed.emit())
 	_build_ap_slots()
-	dash_button.pressed.connect(func() -> void: dash_pressed.emit())
 	end_turn_button.pressed.connect(func() -> void: end_turn_pressed.emit())
 	deck_button.pressed.connect(func() -> void: deck_pressed.emit())
 	discard_button.pressed.connect(func() -> void: discard_pressed.emit())
@@ -75,6 +101,11 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 		hand_scroll.scroll_horizontal = 0
 	bound_unit = unit
 	bound_controller = controller
+	%EnemyTurn.display(controller, unit)
+	var show_hand: bool = not %DeploymentStrip.visible and not %EnemyTurn.visible
+	%HandRow.visible = show_hand
+	%Piles.visible = show_hand
+	end_turn_button.visible = show_hand
 	if unit == null:
 		name_label.text = "等待行动单位"
 		health_label.text = "生命 —"
@@ -109,14 +140,14 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 	armor_label.tooltip_text = "护甲 %d" % unit.get_armor_stacks()
 	var max_ap := unit.get_max_ap(controller.config) if controller != null else 0
 	ap_label.text = "AP"
-	_refresh_ap_orbs(unit.current_ap, max_ap)
-	portrait_rect.texture = BattleTheme.portrait_crop(_get_portrait(unit))
-	character_resource_label.text = _build_resource_summary(unit)
+	_refresh_ap_orbs(max_ap if controller != null and controller.phase == BattleController.Phase.DEPLOYMENT else unit.current_ap, max_ap)
+	portrait_rect.texture = BattleTheme.portrait_crop(UnitPortraitToken.portrait_for(unit))
+	character_resource_label.text = %EnemyTurn.threat.headline if %EnemyTurn.visible else _build_resource_summary(unit)
 	character_resource_label.tooltip_text = character_resource_label.text
 	if unit.is_druid():
 		character_resource_label.tooltip_text += "\n" + DruidTurnRules.summary(unit)
 	class_seal.display(unit, character_resource_label)
-	attributes_label.text = "力量 %d     敏捷 %d     智力 %d" % [unit.get_strength(), unit.get_agility(), unit.get_intelligence()]
+	attributes_label.text = "力量  %d      敏捷  %d      智力  %d" % [unit.get_strength(), unit.get_agility(), unit.get_intelligence()]
 	var effects := PackedStringArray()
 	for effect in unit.statuses:
 		if effect != null and effect.stacks > 0 and not effect.display_name.is_empty():
@@ -171,10 +202,10 @@ func bind_hand(cards: Array[CardData], costs: Array[int], interactive: bool, sel
 			removed.departing.emit()
 		hand_list.remove_child(removed)
 		removed.queue_free()
-	if displayed == 0:
+	if displayed == 0 and %HandRow.visible:
 		var empty_label := Label.new()
 		empty_label.custom_minimum_size = Vector2(220.0, 86.0)
-		empty_label.text = "部署完成后进入战斗" if bound_controller != null and bound_controller.phase == BattleController.Phase.DEPLOYMENT else "当前没有可显示的手牌"
+		empty_label.text = "手牌已用完" if bound_unit != null and bound_unit.faction == BattleUnitState.Faction.PLAYER else "等待行动"
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		hand_list.add_child(empty_label)
@@ -257,18 +288,6 @@ func _refresh_ap_orbs(current_ap: int, max_ap: int) -> void:
 		slot.texture = _ap_textures[state]
 		slot.self_modulate.a = 0.5 if state == 2 else 1.0
 		slot.set_meta("ap_state", ["filled", "empty", "locked"][state])
-
-
-func bind_dash(unit: BattleUnitState, controller: BattleController, interactive: bool) -> void:
-	dash_button.disabled = not interactive or unit == null or controller == null or not controller.can_dash(unit)
-	if unit == null or controller == null:
-		dash_button.text = "疾跑"
-		dash_button.tooltip_text = ""
-		return
-	var config := controller.config
-	var used := unit.dash_distance > 0
-	dash_button.text = "本回合已疾跑" if used else "疾跑 +%d  ·  %d AP" % [unit.get_move_distance(config), unit.dash_cost(config)]
-	dash_button.tooltip_text = "本回合剩余移动距离 %d。每回合可疾跑一次，增加等同于当前移动上限的距离。" % unit.walk_range(config)
 
 
 func _set_interactive(interactive: bool) -> void:
@@ -380,14 +399,6 @@ func _entry_summary(names: PackedStringArray) -> String:
 	if names.size() == 1:
 		return names[0]
 	return "%s  +%d" % [names[0], names.size() - 1]
-
-
-func _get_portrait(unit: BattleUnitState) -> Texture2D:
-	if unit.character_state != null and unit.character_state.character_data != null:
-		return MenuTheme.bust_for(unit.character_state)
-	if unit.enemy_state != null and unit.enemy_state.enemy_data != null:
-		return unit.enemy_state.enemy_data.portrait
-	return null
 
 
 func _clear_children(parent: Node) -> void:

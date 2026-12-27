@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Offline, deterministic art source for the MyDeck hex kit v1.
 
+Builds the 17 original modules. To reproduce the 36-model release, follow the
+additional masonry pass in docs/art/hex-environment-3d-style.md.
+
 Writes standard glTF 2.0 binary meshes with normals, vertex paint and one shared
 PBR material per file. No game RNG, external packages, textures or Blender needed.
 Y is up; hex circumradius is 1; walkable surface is Y=0. Edges face +X.

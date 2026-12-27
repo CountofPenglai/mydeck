@@ -12,6 +12,7 @@ func _ready() -> void:
 	_test_completion_and_reset()
 	_test_resource_and_zero_time()
 	_test_after_queue_order_and_trigger_frame()
+	_test_enemy_decision_timing()
 	_test_successive_choice_custom_duration()
 	_test_inline_steps_preserve_effect_cap()
 	print("BATTLE_EFFECT_TIMING: completed")
@@ -146,6 +147,21 @@ func _test_resource_and_zero_time() -> void:
 	controller.enqueue_effect(_record, ["zero normal"], 0, "", null, 0.0)
 	controller.resolve_effect_queue()
 	_expect(_events.back() == "zero normal" and not runner.timing.is_waiting(), "explicit zero normal effect is immediate")
+
+
+func _test_enemy_decision_timing() -> void:
+	var controller := _controller()
+	var runner := controller.resolution_runner
+	# 选择行动在决策帧内提交。它的主效果仍有表现时间，命中后派生的触发保持即时。
+	controller.push_action_frame(BattleActionFrame.create(func():
+		controller.internal_action_submission_depth += 1
+		controller.push_action_frame(BattleActionFrame.create(func():
+			controller.enqueue_effect(_primary, [controller])
+			controller.enqueue_effect(_record, ["second"], 0, "", null, 0.0)))
+		controller.internal_action_submission_depth -= 1))
+	_expect(_events == ["first"] and is_equal_approx(runner.timing.remaining, 0.25), "enemy decision must not collapse into a zero-time trigger")
+	runner.advance_presentation(0.25)
+	_expect(_events == ["first", "trigger", "trigger child", "second"] and not controller.is_resolving_actions(), "enemy trigger and explicit zero duration must be immediate")
 
 
 func _test_after_queue_order_and_trigger_frame() -> void:
