@@ -70,6 +70,44 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], write_log:
 	return false
 
 
+func preview_affected_cells(context: Dictionary, cell: Vector2i) -> Array[Vector2i]:
+	return context.controller.map_data.get_cells_in_range(cell, 1)
+
+
+func base_damage(center: bool, count: int) -> int:
+	return (center_base_damage if center else adjacent_base_damage) + count * 2
+
+
+func hit_metadata(card: CardData) -> Dictionary:
+	return AttackComponentRules.thrown_attack_metadata({
+		"source_card": card, "area": true, "intelligence_damage": true, "explosion": true,
+	})
+
+
+func _bonus(c: BattleController, u: BattleUnitState, card: CardData) -> int:
+	return u.get_damage_bonus({"controller": c, "source": card, "card": card, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
+
+
+func _amount(base: int, bonus: int, multiplier: float) -> int:
+	return maxi(0, ceili(float(base + bonus) * multiplier))
+
+
+func preview_area_hits(context: Dictionary, center: Vector2i) -> Array[DamageContext]:
+	var c: BattleController = context.controller
+	var u: BattleUnitState = context.user
+	var card: CardData = context.card
+	var count := _payload_from_context(context).size()
+	var bonus := _bonus(c, u, card) + BattleDamagePreview.pending(u, card)
+	var multiplier := u.modify_ranger_ambush_multiplier(1.5, {}) if u.is_stealthed() else 1.0
+	var hits: Array[DamageContext] = []
+	for t in BattleHexLines.opponents(c, u, preview_affected_cells(context, center)):
+		var amount := _amount(base_damage(t.cell == center, count), bonus, multiplier)
+		var hit := DamageContext.create(c, u, t, amount)
+		hit.metadata = hit_metadata(card)
+		hits.append(hit)
+	return hits
+
+
 func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var controller := context.get("controller") as BattleController
 	var user := context.get("user") as BattleUnitState
@@ -81,19 +119,19 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		return
 	user.sync_ranger_element_inventory()
 	var target_cell := targets[0] as Vector2i
-	var bonus := user.get_damage_bonus({"controller": controller, "source": card, "card": card, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
+	var bonus := _bonus(controller, user, card)
 	var multiplier := controller.consume_ranger_stealth_for_attack(user)
 	controller.resolution_runner.begin_attack_scope()
 	controller.resolution_runner.begin_descendant_scope()
-	_apply_damage(controller, user, target_cell, center_base_damage + payload.size() * 2, bonus, multiplier, "异域爆瓶中心", card)
+	_apply_damage(controller, user, target_cell, base_damage(true, payload.size()), bonus, multiplier, "异域爆瓶中心", card)
 	for cell in BattleHexGrid.neighbors(target_cell):
 		if controller.map_data.is_valid_cell(cell):
-			_apply_damage(controller, user, cell, adjacent_base_damage + payload.size() * 2, bonus, multiplier, "异域爆瓶波及", card)
+			_apply_damage(controller, user, cell, base_damage(false, payload.size()), bonus, multiplier, "异域爆瓶波及", card)
 	controller.resolution_runner.end_descendant_scope()
 	controller.resolution_runner.end_attack_scope()
-	controller.resolution_runner.enqueue_after_current_effect_queue(Callable(self, "_place_payload"), [controller, user, card, target_cell, payload], "异域爆瓶：投放地表")
+	controller.resolution_runner.enqueue_after_current_effect_queue(Callable(self, "_place_payload"), [controller, user, card, target_cell, payload, context.get("surface_direction", -1)], "异域爆瓶：投放地表")
 
-func _place_payload(controller: BattleController, user: BattleUnitState, card: CardData, target_cell: Vector2i, payload: Array) -> void:
+func _place_payload(controller: BattleController, user: BattleUnitState, card: CardData, target_cell: Vector2i, payload: Array, direction: int) -> void:
 	if payload.is_empty():
 		return
 	for element in payload:
@@ -102,6 +140,8 @@ func _place_payload(controller: BattleController, user: BattleUnitState, card: C
 			"source_cell": user.cell,
 			"source_card": card,
 			"bottle_payload": true,
+			"volley": true,
+			"surface_direction": direction,
 		})
 	var final_surface := controller.surface_state.get_element(target_cell)
 	if final_surface != BattleSurfaceState.Element.NONE:
@@ -112,18 +152,15 @@ func _place_payload(controller: BattleController, user: BattleUnitState, card: C
 					"source_cell": target_cell,
 					"source_card": card,
 					"bottle_spread": true,
+					"volley": true,
 				})
 	user.remove_expired_statuses()
 
 func _apply_damage(controller: BattleController, user: BattleUnitState, cell: Vector2i, base: int, bonus: int, multiplier: float, label: String, card: CardData) -> void:
-	var amount := maxi(0, ceili(float(base + bonus) * multiplier))
+	var amount := _amount(base, bonus, multiplier)
 	var unit := controller.get_unit_at_cell(cell)
 	if unit != null and unit.faction != user.faction and unit.is_alive():
-		controller.apply_damage(user, unit, amount, label, AttackComponentRules.thrown_attack_metadata({
-			"source_card": card,
-			"area": true,
-			"intelligence_damage": true,
-		}))
+		controller.apply_damage(user, unit, amount, label, hit_metadata(card))
 	var object := controller.get_battle_object_at_cell(cell)
 	if object != null:
 		controller.apply_object_damage(user, object, amount, label, AttackComponentRules.thrown_attack_metadata({

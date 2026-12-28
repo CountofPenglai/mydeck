@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"champion_recall"
 label = "收枪回斩"
-description = "近战。进行1次获得+1伤害加值的武器打击，然后切换大剑。"
+description = "【近战】对武器范围内的目标敌人造成【1】＋武器伤害，然后切换大剑。"
 action_ids = PackedStringArray("enemy_074")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

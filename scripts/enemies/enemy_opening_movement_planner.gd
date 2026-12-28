@@ -166,12 +166,7 @@ static func _score(c: BattleController, u: BattleUnitState, p: EnemyIntentPlan, 
 	return score
 
 static func landing_damage(c: BattleController, u: BattleUnitState, cell: Vector2i) -> int:
-	if u.is_flying():
-		return 0
-	var damage := 3 if c.surface_state.is_terrain_effective(cell, BattleSurfaceState.Terrain.MAGMA_FISSURE) else 0
-	if c.surface_state.get_ground_effect(cell) == BattleSurfaceState.Element.LAVA and not c.druid_element_rules.is_surface_protected(u):
-		damage += 3
-	return damage
+	return c.surface_state.entry_damage(cell, u)
 
 static func _choose_simple_fallback(c: BattleController, u: BattleUnitState, _p: EnemyIntentPlan, search: EnemyPositionSearch, best_checked: Dictionary) -> Dictionary:
 	var current := {"found": false, "cell": u.cell, "move_ap": 0, "path": [u.cell], "strategy": &"stay"}

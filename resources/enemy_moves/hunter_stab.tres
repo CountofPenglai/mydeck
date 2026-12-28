@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"hunter_stab"
+label = "鱼叉突刺"
+description = "【近战】对范围 2 内的目标敌人造成武器伤害。"
+action_ids = PackedStringArray("enemy_212")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+weapon_index = -1
+allow_opening = true
+stand_after = false
+warning_kind = 0

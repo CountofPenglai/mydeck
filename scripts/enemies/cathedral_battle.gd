@@ -1,13 +1,16 @@
 extends RefCounted
 class_name CathedralBattle
 
-## 每场共用一套圣徽，换阶段保留场上真实物件。格位锚点在占位战场上向最近空格收拢。
+## 正式遭遇由布局快照保存祭台、圣徽和长椅。旧版通用战场仍就近摆放圣徽。
 const PALADIN := &"gray_bastion_paladin"
 const REMAINS := &"military_god_remains"
 const BADGES := ["sword", "wing", "shield", "cup"]
 const NAMES := ["圣剑", "圣翼", "圣盾", "圣杯"]
+const CUP_DAMAGE := 10
+const ALTAR := Vector2i(5, 2)
+const PEWS := [Vector2i(3, 6), Vector2i(7, 6), Vector2i(3, 8)]
 const ANCHORS := [Vector2i(2, 4), Vector2i(8, 4), Vector2i(2, 10), Vector2i(8, 10)]
-const DESCRIPTIONS := ["每回合首次武器打击伤害+3。", "最大AP和移动距离各+1。", "伤害减免+2。", "回合结束恢复4点生命。"]
+const DESCRIPTIONS := ["每回合首次武器打击伤害+3。", "获得飞行，基础移动距离 +2。", "伤害减免+2。", "回合结束恢复4点生命。"]
 var altar: BattleObjectState
 var pillars: Array[BattleObjectState] = []
 var holder_id := -1
@@ -15,6 +18,20 @@ var first_broken := -1
 var half_health := false
 var oracle_locked := false
 var awakening := false
+var cups: Array[BattleObjectState] = []
+
+
+static func place_furniture(map: BattleMapData) -> void:
+	for cell in [ALTAR] + ANCHORS + PEWS:
+		var entry := BattleObjectPlacement.new()
+		entry.cell = cell
+		if cell == ALTAR:
+			entry.object_kind = BattleObjectDefinition.Kind.SLEEPING_REMAINS
+		elif ANCHORS.has(cell):
+			entry.object_kind = BattleObjectDefinition.Kind.SACRED_PILLAR
+		else:
+			entry.object_kind = BattleObjectDefinition.Kind.CHAPEL_PEW
+		map.object_placements.append(entry)
 
 
 static func prepare(c: BattleController, u: BattleUnitState) -> void:
@@ -24,9 +41,10 @@ static func prepare(c: BattleController, u: BattleUnitState) -> void:
 	c.cathedral = battle
 	battle.holder_id = u.unit_id
 	u.add_status(OracleStatus.new())
-	battle.altar = place(c, Vector2i(5, 2), BattleObjectDefinition.Kind.SLEEPING_REMAINS)
+	var authored := c.map_data.theme_id == &"gray_cathedral"
+	battle.altar = c.get_battle_object_at_cell(ALTAR) if authored else place(c, ALTAR, BattleObjectDefinition.Kind.SLEEPING_REMAINS)
 	for i in BADGES.size():
-		var p := place(c, ANCHORS[i], BattleObjectDefinition.Kind.SACRED_PILLAR)
+		var p := c.get_battle_object_at_cell(ANCHORS[i]) if authored else place(c, ANCHORS[i], BattleObjectDefinition.Kind.SACRED_PILLAR)
 		if p == null:
 			push_error("找不到圣徽柱格位 " + NAMES[i])
 			return
@@ -57,11 +75,17 @@ static func has_badge(u: BattleUnitState, badge: String) -> bool:
 
 
 ## 从实际打击入口认领，预览、非打击伤害、同回合第二击都不消耗。
-static func claim_sword(u: BattleUnitState) -> int:
+static func sword_bonus(u: BattleUnitState) -> int:
 	if not has_badge(u, "sword") or int(u.enemy_state.runtime_state.get("sword_turn", -1)) == u.turn_serial:
 		return 0
-	u.enemy_state.runtime_state.sword_turn = u.turn_serial
 	return 3
+
+
+static func claim_sword(u: BattleUnitState) -> int:
+	var value := sword_bonus(u)
+	if value > 0:
+		u.enemy_state.runtime_state.sword_turn = u.turn_serial
+	return value
 
 
 func damaged(c: BattleController, u: BattleUnitState) -> void:
@@ -75,10 +99,6 @@ func broken(c: BattleController, pillar: BattleObjectState) -> void:
 	var i := pillars.find(pillar)
 	if i < 0:
 		return
-	if i == 1:
-		for u in c.enemy_units:
-			if u.unit_id == holder_id:
-				u.current_ap = mini(u.current_ap, u.get_max_ap(c.config))
 	if first_broken < 0 and not oracle_locked:
 		first_broken = i
 		schedule(c)
@@ -113,12 +133,18 @@ func revive(c: BattleController, fallen: BattleUnitState) -> void:
 	oracle_locked = true
 	awakening = true
 	altar.destroyed = true
+	clear_cups()
+	fallen.remove_status("oracle")
+	fallen.enemy_state.regular_plan = null
+	if fallen.enemy_state.intent_plan != null:
+		fallen.enemy_state.intent_plan.finish()
 	var state := ChapterTwoEnemyCatalog.create_enemy(REMAINS, c.rng.randi())
 	state.max_health_percent = fallen.enemy_state.max_health_percent
 	var u := c.spawn_enemy_unit(state, altar.cell)
 	if u == null:
 		push_error("军神圣骸复起失败 " + str(altar.cell))
 		return
+	state.runtime_state.revived_remains = true
 	holder_id = u.unit_id
 	for other in c.units.duplicate():
 		if other != u and other.is_alive() and other.is_deployed and u.cell_distance_to(other) == 1:
@@ -136,3 +162,66 @@ func first_wing(c: BattleController, u: BattleUnitState) -> void:
 			u.enemy_state.intent_plan = EnemyMovePlanner.commit(c, u, move, c.battle_round + 1)
 			c.state_changed.emit()
 			return
+
+## 小圣杯是可通过的物件，踩碎后即使抵挡了伤害也不会恢复。
+func place_cups(c: BattleController, u: BattleUnitState) -> void:
+	clear_cups()
+	var best: Array[Vector2i] = []
+	var score := -1
+	for rotation in 2:
+		var centers: Array[Vector2i] = []
+		var clear := 0
+		for i in 3:
+			var offset := BattleHexGrid.AXIAL_DIRECTIONS[rotation + i * 2] * 3
+			var point := BattleHexGrid.axial_to_offset(BattleHexGrid.offset_to_axial(u.cell) + offset)
+			centers.append(point)
+			if BattlePathfinder.can_land(c, u, point) and c.get_battle_object_at_cell(point) == null:
+				clear += 1
+		if clear > score:
+			best = centers
+			score = clear
+	for center in best:
+		var cup := place(c, center, BattleObjectDefinition.Kind.LITTLE_CHALICE)
+		if cup != null:
+			cup.owner = u
+			cup.owner_faction = u.faction
+			cups.append(cup)
+
+
+func hostile_chalice(unit: BattleUnitState, cell: Vector2i) -> BattleObjectState:
+	for cup in cups:
+		if cup.is_active() and cup.cell == cell and cup.owner_faction != unit.faction:
+			return cup
+	return null
+
+
+func enter_chalice(c: BattleController, unit: BattleUnitState, cell: Vector2i) -> void:
+	var cup := hostile_chalice(unit, cell)
+	if cup != null:
+		cup.destroyed = true
+		c.apply_damage(cup.owner, unit, CUP_DAMAGE, "踩碎小圣杯", {"attack": true})
+		c.state_changed.emit()
+
+
+func clear_cups() -> int:
+	var count := 0
+	for cup in cups:
+		if cup.is_active():
+			count += 1
+			cup.destroyed = true
+		cup.owner = null
+	cups.clear()
+	return count
+
+
+func end_turn(u: BattleUnitState) -> void:
+	if u.unit_id != holder_id:
+		return
+	var oracle := u.get_status("oracle") as OracleStatus
+	if oracle != null and oracle.attempted:
+		if u.enemy_state.regular_plan != null:
+			EnemyAdditionalIntent.resume(u)
+		else:
+			u.remove_status("oracle")
+	if oracle == null or oracle.attempted or oracle.miracle != CardIds.ENEMY_GOD_CUP:
+		clear_cups()

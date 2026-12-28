@@ -18,6 +18,8 @@ func _ready() -> void:
 	_hidden_sink()
 	_hide()
 	_feast()
+	_phase_two()
+	_frenzy_timing()
 	print("ABYSS_SCALE: %d failures" % failures)
 	get_tree().quit(failures)
 
@@ -48,7 +50,7 @@ func _ship() -> void:
 	c.setup(scenario)
 	var map := c.map_data
 	var boss := c.enemy_units[0]
-	_expect(preview.enemies[0].max_health == 180 and boss.get_current_health() == preview.enemies[0].max_health, "danger 12 preview and deployed health")
+	_expect(preview.enemies[0].max_health == 252 and boss.get_current_health() == preview.enemies[0].max_health, "danger 12 preview and deployed health")
 	_expect(preview.enemies[0].damage_bonus_percent == 45 and boss.enemy_state.danger_damage_bonus_percent == 45, "danger 12 preview and deployed damage")
 	_expect(map.get_layout_cells().size() == 72 and map.get_all_cells().size() == 66, "ship outline")
 	_expect(map.player_deployment_cells.size() == 10 and map.enemy_spawn_cells == [Vector2i(8, 2)], "deployment zones")
@@ -124,8 +126,8 @@ func _charge() -> void:
 	_expect(area.get("tracking", false) and area.cells.back() == Vector2i(7, 4), "charge tracks up to reef")
 	var hp := t.get_current_health()
 	_expect(_step(c) and u.cell == Vector2i(7, 4), "cross target and stop before reef")
-	_expect(u.get_current_health() == 94 and hp - t.get_current_health() == 10, "reef damage and hit")
-	_expect(not _step(c) and u.current_ap == 1, "reef damages charger, no further attack")
+	_expect(u.get_current_health() == 134 and hp - t.get_current_health() == 10, "reef damage and hit")
+	_expect(not _step(c) and u.current_ap == 2, "reef damages charger, no further attack")
 	_expect(_weights(c).get(&"abyss_charge") == 5, "repeat penalty")
 
 
@@ -139,10 +141,10 @@ func _coast() -> void:
 	u.enter_stealth()
 	_declare(c, &"abyss_charge")
 	_expect(_weights(c).get(&"abyss_charge") == 10, "hidden branch ignores repeat penalty")
-	_expect(EnemyMovePosition.reserve(c, u, u.enemy_state.intent_plan.move, 4) == 3, "solo reserve only first and abyss surcharge")
+	_expect(EnemyMovePosition.reserve(c, u, u.enemy_state.intent_plan.move, 4) == 3, "solo reserve includes both charges")
 	_expect(_step(c) and u.cell == Vector2i(11, 4), "coast is not a reef")
 	_expect(before - t.get_current_health() == 15 and not u.is_stealthed(), "ambush charge")
-	_expect(not _step(c) and before - t.get_current_health() == 15 and u.current_ap == 1 and u.enemy_state.intent_plan.declarations.size() == 1, "no return target, no bite, no second payment")
+	_expect(_step(c) and u.current_ap == 1 and u.enemy_state.intent_plan.declarations.size() == 2, "return even with one opponent")
 
 
 func _pair() -> BattleController:
@@ -187,7 +189,7 @@ func _double_charge() -> void:
 			u.set_hex_cell(Vector2i(5, 4), c.map_data)
 		_declare(c, &"abyss_charge")
 		var plan := u.enemy_state.intent_plan
-		_expect(plan.declarations.size() == 2 and plan.declarations[0].target_ids.has(a.unit_id) and plan.declarations[1].target_ids.has(b.unit_id), "two different locks " + mode)
+		_expect(plan.declarations.size() == 2 and plan.declarations[0].target_ids.has(a.unit_id) and plan.declarations[1].target_ids.is_empty(), "single lock " + mode)
 		var rng := c.rng.state
 		var warnings := EnemyIntentPresentation.area_warnings(c)
 		_expect(warnings.size() == 2 and warnings[0].landing == warnings[1].origin and warnings[1].charge_index == 2 and c.rng.state == rng, "return projection " + mode)
@@ -204,9 +206,9 @@ func _double_charge() -> void:
 		if mode == "lost":
 			b.is_deployed = false
 		var again := _step(c)
-		if mode in ["clear", "coast"]:
+		if mode in ["clear", "coast", "lost"]:
 			_expect(again and u.current_ap == 1 and u.cell == warnings[1].landing, "return from actual landing " + mode)
-			_expect(before - a.get_current_health() == 20, "both lines may strike same player " + mode)
+			_expect(before - a.get_current_health() >= 10, "first line strikes designated player " + mode)
 		else:
 			_expect(not again and u.current_ap == start - 2, "no retarget or unpaid return " + mode)
 
@@ -237,14 +239,14 @@ func _center() -> void:
 	_expect(step.warning_origin == a.cell and step.warning_cells.has(b.cell) and plan.declarations.size() == 1 and plan.get_slot_cap(0) == 2, "one 2 AP sink with radius two")
 	_expect(_step(c) and u.current_ap == 2 and hp - a.get_current_health() == 6 and b.get_current_health() == other, "only center hit")
 	for t in [a, b]:
-		_expect(t.has_status("stun") and t.get_status("stun").stacks == 2, "two stun including center and edge")
+		_expect(t.has_status("slow") and t.get_status("slow").stacks == 2, "two slow including center and edge")
 	_step(c)
 	_expect(not u.enemy_state.action_uses.has(CardIds.ENEMY_ABYSS_BITE) and a.get_current_health() == hp - 6, "no follow-up on adjacent center")
-	_expect(not AbyssScaleRules.is_deck(c, a.cell) and AbyssScaleRules.is_deck(c, b.cell), "only center sinks")
+	_expect(not AbyssScaleRules.is_deck(c, a.cell) and AbyssScaleRules.is_deck(c, b.cell) and not AbyssScaleRules.is_deck(c, Vector2i(1, 4)), "center and ring sink")
 
 
 func _hunt() -> void:
-	for ap in [3, 4]:
+	for ap in [2, 3]:
 		var c := _new()
 		var u := c.current_unit
 		var t := c.player_units[0]
@@ -252,10 +254,10 @@ func _hunt() -> void:
 		var before := t.get_current_health()
 		u.current_ap = ap
 		_declare(c, &"abyss_hunt")
-		_expect(EnemyMovePosition.reserve(c, u, u.enemy_state.intent_plan.move, 4) == 4, "one abyss surcharge")
+		_expect(EnemyMovePosition.reserve(c, u, u.enemy_state.intent_plan.move, 4) == 3, "gaze does not charge boss")
 		_expect(_step(c) and u.cell_distance_to(t) == 1 and before - t.get_current_health() == 6, "hunt approaches three steps")
 		_step(c)
-		_expect(before - t.get_current_health() == (14 if ap == 4 else 6), "bite gated by AP " + str(ap))
+		_expect(before - t.get_current_health() == (14 if ap == 3 else 6), "bite gated by AP " + str(ap))
 
 
 func _sink() -> void:
@@ -271,7 +273,7 @@ func _sink() -> void:
 	var count := 0
 	for cell in c.map_data.get_all_cells():
 		count += int(AbyssScaleRules.is_deck(c, cell))
-	_expect(count == 26 and u.cell_distance_to(t) > 1, "only one tile sinks")
+	_expect(count == 20 and u.cell_distance_to(t) > 1, "seven tiles sink")
 	for cell in c.map_data.get_all_cells():
 		c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
 	_expect(not _weights(c).has(&"abyss_sink"), "exhausted deck disabled")
@@ -287,7 +289,7 @@ func _hidden_sink() -> void:
 	var d := u.enemy_state.intent_plan.declarations[0]
 	_expect(d.warning_cells.is_empty() and AbyssScaleRules.is_deck(c, t.cell), "hidden sink not locked early")
 	_expect(_step(c) and d.warning_origin == t.cell, "hidden sink aims at occupied deck on reveal")
-	_expect(not AbyssScaleRules.is_deck(c, t.cell) and t.has_status("stun"), "revealed center matches actual destruction")
+	_expect(not AbyssScaleRules.is_deck(c, t.cell) and t.has_status("slow"), "revealed center matches actual destruction")
 
 
 func _hide() -> void:
@@ -312,11 +314,10 @@ func _feast() -> void:
 		var u := c.current_unit
 		var t := c.player_units[0]
 		var threshold := floori(t.get_max_health() * 0.25)
-		t.set_current_health(threshold + 3)
-		_expect(_weights(c).get(&"abyss_gluttony") == 100, "soft execute")
-		t.set_current_health(threshold + 2)
-		_expect(_weights(c).get(&"abyss_gluttony") == 500, "hard execute")
-		_declare(c, &"abyss_gluttony")
+		t.set_current_health(threshold + 1)
+		_expect(not _weights(c).has(&"abyss_gluttony"), "no random feast")
+		c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(t, t, 1, "trigger")))
+		_expect(AbyssScaleRules.frenzy(u) and u.enemy_state.intent_plan.move.move_id == &"abyss_gluttony", "settled threshold triggers feast")
 		match mode:
 			"ap": u.current_ap = 2
 			"range": t.set_hex_cell(Vector2i(10, 4), c.map_data)
@@ -328,7 +329,7 @@ func _feast() -> void:
 		_step(c)
 		var failed: bool = mode in ["ap", "range"]
 		_expect(EnemyMoveAuthority.available(u, CardIds.ENEMY_ABYSS_GLUTTONY) == failed, "feast limit " + mode)
-		_expect(u.get_current_health() == (100 if failed or mode == "execute" else 85), "backlash " + mode)
+		_expect(u.get_current_health() == (140 if failed or mode == "execute" else 125), "backlash " + mode)
 		_expect(t.is_death_confirmed() == (mode == "execute"), "death check " + mode)
 		if not failed:
 			_expect(u.current_ap == 1, "curse ignores abyss surcharge")
@@ -338,3 +339,49 @@ func _expect(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("ABYSS_SCALE: FAIL " + label)
+
+
+func _phase_two() -> void:
+	var c := _new()
+	var u := c.current_unit
+	var t := c.player_units[0]
+	var attack := CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)
+	_expect(c._is_abyss_card_surcharge_pending(t, attack) and not c._is_abyss_card_surcharge_pending(u, attack), "gaze only taxes opponents")
+	u.enemy_state.runtime_state.frenzy = true
+	_declare(c, &"abyss_charge")
+	var rows := EnemyIntentPresentation.area_warnings(c)
+	_expect(rows.size() == 3 and rows[2].origin == rows[1].landing, "three legs preview")
+	_expect(_step(c) and _step(c) and _step(c) and u.current_ap == 0, "three independent payments")
+	c = _new()
+	u = c.current_unit
+	t = c.player_units[0]
+	u.enemy_state.runtime_state.frenzy = true
+	_declare(c, &"abyss_maw")
+	var d := u.enemy_state.intent_plan.declarations[0]
+	_expect(d.warning_cells.size() == 37 and AbyssScaleRules.maw_target(c, u, d) == t, "maw live marking")
+	t.set_hex_cell(Vector2i(11, 0), c.map_data)
+	var hp := t.get_current_health()
+	_expect(AbyssScaleRules.maw_target(c, u, d) == null and _step(c) and u.current_ap == 2 and t.get_current_health() == hp, "red area evaded but AP spent")
+
+
+func _frenzy_timing() -> void:
+	var c := _new()
+	var u := c.current_unit
+	var t := c.player_units[0]
+	u.enter_stealth()
+	t.set_current_health(3)
+	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(t, t, 1)))
+	var feast := u.enemy_state.intent_plan
+	c._lock_all_enemy_intents()
+	var panel := EnemyInspectionModel.build(u, c)
+	_expect(feast == u.enemy_state.intent_plan and not panel.hidden and "饕餮" in panel.compact_text, "opening and stealth preserve announced feast")
+	c = _new()
+	u = c.current_unit
+	t = c.player_units[0]
+	t.set_current_health(floori(t.get_max_health() * 0.25) + 2)
+	_declare(c, &"abyss_charge")
+	var ongoing := u.enemy_state.intent_plan
+	_expect(_step(c) and AbyssScaleRules.frenzy(u) and ongoing == u.enemy_state.intent_plan, "no interruption on blood threshold")
+	_expect(ongoing.declarations.size() == 2 and _step(c) and u.current_ap == 1, "original charge length retained")
+	c._lock_enemy_intent(u)
+	_expect(u.enemy_state.intent_plan.move.move_id == &"abyss_gluttony" and not u.enemy_state.runtime_state.has("next_feast"), "next declaration replaced once")

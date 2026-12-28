@@ -171,6 +171,12 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 	if track != null:
 		if track.walking() and not track.forced and track.path[-1].is_equal_approx(unit.position):
 			offset.y -= absf(sin(PI * track.stride())) * 0.082
+			if track.pressing:
+				# 重剑伏低，拖光沿每一个实际经过的折点推进。
+				offset.y += 0.05
+				var tail := foot + Vector2(-sign_x * 0.48, -0.08) * extent
+				view.draw_line(foot - Vector2(0, extent * 0.28), tail, GOLD, 3.0, true)
+				view.draw_circle(tail, extent * 0.038, GOLD)
 		if track.action == Motion.Action.ATTACK:
 			var t := track.progress()
 			var axis := view.map_to_screen(unit.position).direction_to(view.map_to_screen(track.aim))
@@ -186,6 +192,13 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 			else:
 				var hit := (t - Motion.WINDUP) / (1.0 - Motion.WINDUP)
 				offset += axis * reach * (1.0 - smoothstep(0.15, 1.0, hit))
+				if track.pressing:
+					var sweep := smoothstep(0.0, 0.75, hit)
+					var edge := axis.angle() + lerpf(-1.5, 1.5, sweep)
+					var center := foot - Vector2(0, extent * 0.28)
+					var alpha := 1.0 - smoothstep(0.65, 1.0, hit)
+					view.draw_arc(center, extent * 0.81, edge - sweep * 1.8, edge, 28, Color(GOLD, alpha), 5.0, true)
+					view.draw_line(center, center + Vector2.from_angle(edge) * extent * 0.82, Color(Color.WHITE, alpha), 3.0, true)
 				if track.missile:
 					var end := chest(view, track.aim_unit, view.map_to_screen(track.aim))
 					_missile(view, foot - Vector2.DOWN * extent * 0.52, end, hit, extent, art.style)

@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"hunter_cover"
 label = "掩护射击"
-description = "远程。进行1次武器打击。"
+description = "【远程】对武器范围内的目标敌人造成武器伤害。"
 action_ids = PackedStringArray("enemy_044")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

@@ -39,7 +39,7 @@ static func slot_text(row: Dictionary) -> String:
 
 static func compact(p: EnemyIntentPlan) -> String:
 	if p != null and p.move != null:
-		return "意图已结束" if p.is_finished() else p.move.label
+		return "意图已结束" if p.is_finished() else p.get_headline()
 	if p == null or p.primary_intents.is_empty():
 		return "无主动意图"
 	if p.is_finished():
@@ -58,7 +58,15 @@ static func has_turn(u: BattleUnitState) -> bool:
 ## 头像、悬停和详情共用公开边界。潜行期间连追加行动和暂存的常规招式也不能展示。
 static func public_rows(u: BattleUnitState, pending_only := false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if u.is_stealthed() or not has_turn(u):
+	if not has_turn(u):
+		return result
+	var feast := u.enemy_state.runtime_state.get("next_feast") as EnemyIntentPlan
+	if feast != null:
+		result.append_array(rows(feast))
+	if u.is_stealthed():
+		var hidden := u.enemy_state.intent_plan
+		if hidden != null and not hidden.is_finished() and hidden.move != null and hidden.move.move_id == &"abyss_gluttony":
+			result.append_array(rows(hidden))
 		return result
 	var oracle := u.get_status("oracle") as OracleStatus
 	if oracle != null and oracle.warning != null and not oracle.attempted:
@@ -83,8 +91,11 @@ static func public_rows(u: BattleUnitState, pending_only := false) -> Array[Dict
 static func area_warnings(c: BattleController) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for unit in c.enemy_units:
-		if not unit.is_deployed or not unit.is_alive() or unit.is_stealthed() or not has_turn(unit):
+		if not unit.is_deployed or not unit.is_alive() or not has_turn(unit):
 			continue
+		if unit.enemy_state.runtime_state.has("hammer_cell"):
+			var hammer: Vector2i = unit.enemy_state.runtime_state.hammer_cell
+			result.append({"owner": unit, "center": hammer, "cells": PhalanxAttackEffect.return_lane(c.map_data, unit.cell, hammer), "label": "槌头回收", "tracking": true, "hammer": hammer})
 		for plan: EnemyIntentPlan in [unit.enemy_state.intent_plan, unit.enemy_state.regular_plan]:
 			if plan != null and not plan.is_finished() and plan.order != null:
 				result.append_array(SiegeOrders.warnings(c, unit, plan))
@@ -92,6 +103,17 @@ static func area_warnings(c: BattleController) -> Array[Dictionary]:
 			var d := row.declaration as EnemyIntentDeclaration
 			if d == null or d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 				continue
+			if d.card_id == CardIds.ENEMY_LAKE_BLESS:
+				for ally in HighPriestRules.wet_allies(c, unit):
+					result.append({"owner": unit, "center": ally.cell, "cells": c.map_data.get_cells_in_range(ally.cell, 2), "label": d.card_label, "tracking": true})
+				continue
+			if d.card_id == CardIds.ENEMY_PHALANX_SHATTER and not d.warning_path.is_empty():
+				result.append({"owner": unit, "center": d.warning_origin, "cells": d.warning_path, "label": "齿轮", "tracking": false})
+			if d.card_id == CardIds.ENEMY_CHAMPION_CHARGE and WarriorStanceService.has_stance(unit):
+				var named := EnemyMoveWarning.locked_units(c, d)
+				if not named.is_empty():
+					var end: Vector2i = FishChampionRules.route(c, unit, named[0]).path.back()
+					result.append({"owner": unit, "center": end, "cells": c.map_data.get_cells_in_range(end, 2), "label": "回旋斩", "tracking": true, "conditional": true})
 			var warning := EnemyMoveWarning.cells(c, unit, d)
 			if not warning.is_empty():
 				result.append(warning)

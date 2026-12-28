@@ -1,9 +1,46 @@
 extends RefCounted
 class_name AbyssScaleRules
 
+## 转阶段只读取已完成死亡检查的场面，正在执行的招式保持原段数和目标。
 const SINK_RADIUS := 2
 
-## 甲板沉没时只有当前战斗的地形变化，原始部署区保留在布局快照中。
+
+static func active(c: BattleController) -> BattleUnitState:
+	for t in c.enemy_units:
+		if t.is_deployed and t.is_alive() and t.enemy_state != null and t.enemy_state.enemy_data.archetype_id == &"abyss_scale":
+			return t
+	return null
+
+
+static func frenzy(u: BattleUnitState) -> bool:
+	return u.enemy_state.runtime_state.get("frenzy", false)
+
+
+static func after_settlement(c: BattleController) -> void:
+	var u := active(c)
+	if u == null or frenzy(u):
+		return
+	var victims := c.get_opposing_units(u).filter(func(t): return t.is_deployed and t.is_alive() and t.get_current_health() * 4 <= t.get_max_health() and c.surface_state.is_water(t.cell))
+	if victims.is_empty():
+		return
+	var near := victims.filter(func(t): return u.cell_distance_to(t) <= 4)
+	var selected := EnemyTargetSelectionService.select(c, u, near if not near.is_empty() else victims) as BattleUnitState
+	var state := u.enemy_state
+	state.runtime_state.frenzy = true
+	var marker := StatusEffect.new()
+	marker.status_id = "frenzy"
+	marker.display_name = "血腥狂潮"
+	u.add_status(marker)
+	var previous := state.intent_plan
+	var move := ChapterOneEnemyRules.move_for(u, &"abyss_gluttony")
+	var upcoming := EnemyMovePlanner.commit(c, u, move, c.battle_round + 1, [selected])
+	if c.current_unit == u and previous != null and previous.turn_started:
+		state.runtime_state["next_feast"] = upcoming
+	else:
+		state.intent_plan = upcoming
+	c._emit_log("渊鳞进入血腥狂潮，饕餮之业点名%s。" % selected.get_display_name())
+
+
 static func is_deck(c: BattleController, cell: Vector2i) -> bool:
 	return is_deck_tile(c.map_data, cell, c.surface_state.get_terrain(cell))
 
@@ -12,126 +49,148 @@ static func is_deck_tile(map: BattleMapData, cell: Vector2i, terrain: int) -> bo
 	return map.is_player_deployment_cell(cell) and terrain != BattleSurfaceState.Terrain.ABYSS
 
 
-static func can_pair(c: BattleController, u: BattleUnitState) -> bool:
-	var found := false
-	for target in c.get_opposing_units(u):
-		if target.is_deployed and target.is_alive():
-			if found:
-				return true
-			found = true
-	return false
+static func sink(c: BattleController, u: BattleUnitState, cells: Array[Vector2i]) -> void:
+	for cell in cells:
+		if is_deck(c, cell):
+			c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
+			if not c.surface_state.is_water(cell):
+				c.apply_base_surface_element(cell, BattleSurfaceState.Element.WATER, {"source": u})
 
 
-## 折返目标只在公开时按预计落点评分。经过甲板的加分每条线只计一次。
-static func return_target(c: BattleController, u: BattleUnitState, first: BattleUnitState, targets: Array) -> BattleUnitState:
-	var origin: Vector2i = BattleHexCharge.towards(c, u, first, 6).path.back()
-	var best: BattleUnitState
-	var highest := -INF
-	for t in targets:
-		if t == first or not t is BattleUnitState:
-			continue
-		var line := BattleHexCharge.towards(c, u, t, 6, origin)
-		var score := EnemyTargetSelectionService.score(c, u, t, origin)
-		for cell in line.cells:
-			if is_deck(c, cell):
-				score += 12.0
+## 同等命中次数时取顺时针。权重按不同目标数计算，选边按总命中次数计算。
+static func route(c: BattleController, u: BattleUnitState, t: BattleUnitState, count: int) -> Dictionary:
+	var best := {"turn": -2, "hits": -1, "distinct": 0}
+	for side in [-2, 2]:
+		var origin := u.cell
+		var direction := BattleHexGrid.direction_index(origin, t.cell)
+		var seen := {}
+		var hits := 0
+		for i in count:
+			var line := BattleHexCharge.trace(c, u, direction, 6, origin, {"bonus": 4})
+			for victim in BattleHexLines.opponents(c, u, line.cells):
+				seen[victim] = true
+				hits += 1
+			if line.reef:
 				break
-		score += 6.0 * maxi(0, BattleHexLines.opponents(c, u, line.cells).size() - 1)
-		if score > highest or (is_equal_approx(score, highest) and best != null and EnemyTargetSelectionService.precedes(c, u, t, best, origin, origin)):
-			best = t
-			highest = score
+			origin = line.path.back()
+			direction = posmod(direction + side, 6)
+		if hits > best.hits:
+			best = {"turn": side, "hits": hits, "distinct": seen.size()}
 	return best
+
+
+static func lock_turn(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan, t: BattleUnitState) -> void:
+	plan.abyss_turn = route(c, u, t, plan.declarations.size()).turn
+	for i in range(1, plan.declarations.size()):
+		var step := plan.declarations[i]
+		step.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
+		step.target_kind = EnemyIntentDeclaration.TargetKind.AREA
+		step.card_label = "狂澜折返·" + ("右转" if plan.abyss_turn < 0 else "左转")
+
+
+static func charge_warning(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration) -> Dictionary:
+	var p := u.enemy_state.intent_plan
+	var last := p.declarations.find(d)
+	if last < p.move_step or p.followup_cancelled or p.abyss_turn == 0:
+		return {}
+	var origin := u.cell
+	var direction := -1
+	if p.move_step == 0:
+		var named := EnemyMoveWarning.locked_units(c, p.declarations[0])
+		if named.is_empty():
+			return {}
+		direction = BattleHexGrid.direction_index(origin, named[0].cell)
+	else:
+		var previous := p.declarations[p.move_step - 1]
+		if previous.status != &"completed":
+			return {}
+		direction = posmod(previous.warning_direction + p.abyss_turn, 6)
+	for i in range(p.move_step, last + 1):
+		var step := p.declarations[i]
+		if step.status == &"executing" and step.warning_origin != BattleHexGrid.INVALID_CELL:
+			origin = step.warning_origin
+			direction = step.warning_direction
+		var line := BattleHexCharge.trace(c, u, direction, 6, origin, {"bonus": 4})
+		if i == last:
+			return {"owner": u, "center": origin, "cells": line.cells, "tracking": true,
+				"label": d.card_label, "charge_index": i + 1, "origin": origin, "landing": line.path.back(),
+				"reef": line.reef, "cancels_return": line.reef and i + 1 < p.declarations.size()}
+		if line.reef:
+			return {}
+		origin = line.path.back()
+		direction = posmod(direction + p.abyss_turn, 6)
+	return {}
+
+
+static func maw_center(c: BattleController, u: BattleUnitState) -> Vector2i:
+	var top := EnemyTargetSelectionService.select(c, u, c.get_opposing_units(u).filter(func(t): return t.is_deployed)) as BattleUnitState
+	var best := u.cell
+	var score := -INF
+	for cell in c.map_data.get_all_cells():
+		var count := BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, 3)).size()
+		var value := count * 100 - (c.map_data.get_distance(cell, top.cell) if top != null else 0)
+		if value > score:
+			best = cell
+			score = value
+	return best
+
+
+static func maw_target(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration) -> BattleUnitState:
+	var legal: Array[BattleUnitState] = []
+	for t in BattleHexLines.opponents(c, u, d.warning_cells):
+		if not c.is_unit_concealed(t) and not BattleApproachPath.adjacent(c, u, u.cell, t.cell, c.map_data.grid_columns * c.map_data.grid_rows).is_empty():
+			legal.append(t)
+	return EnemyTargetSelectionService.select(c, u, legal) as BattleUnitState
 
 
 static func sink_center(c: BattleController, u: BattleUnitState, centers: Array) -> Vector2i:
 	var best := BattleHexGrid.INVALID_CELL
-	var count := -1
-	var threat := -INF
-	var direct := false
-	var adjacent := -1
+	var score := -1
 	for cell in centers:
 		var victims := BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, SINK_RADIUS))
-		var occupant := c.get_unit_at_cell(cell)
-		var hit := occupant != null and victims.has(occupant)
-		var target: Variant = occupant if hit else EnemyTargetSelectionService.select(c, u, victims)
-		var score := EnemyTargetSelectionService.score(c, u, target) if target != null else -INF
-		var neighbors := 0
-		for other in BattleHexGrid.neighbors(cell):
-			neighbors += int(is_deck(c, other))
-		# 同样能震到多人时优先咬有敌人的甲板，仍允许预告空格。
-		var better := hit if hit != direct else (score > threat or (score == threat and neighbors > adjacent))
-		if victims.size() > count or (victims.size() == count and better):
-			direct = hit
-			count = victims.size()
-			threat = score
-			adjacent = neighbors
+		var target := c.get_unit_at_cell(cell)
+		var occupied := victims.has(target)
+		var value := 2 * victims.size() + int(occupied)
+		if value > score or (value == score and occupied and EnemyTargetSelectionService.precedes(c, u, target, c.get_unit_at_cell(best))):
+			score = value
 			best = cell
 	return best
 
 
 static func hide_score(c: BattleController, u: BattleUnitState, cell: Vector2i) -> float:
-	var score := 0.0
-	for neighbor in BattleHexGrid.neighbors(cell):
-		if c.surface_state.get_terrain(neighbor) == BattleSurfaceState.Terrain.ABYSS:
-			score += 2.0
-	var distance := 999
-	for t in c.get_opposing_units(u):
-		if not t.is_deployed:
-			continue
-		distance = mini(distance, c.map_data.get_distance(t.cell, cell))
-		if BattleHexLines.through(c.map_data, cell, t.cell, 6).has(t.cell):
-			score += 1.0
-	return score + (5.0 if distance in [4, 5] else 0.0)
+	return float(EnemyTendencyRules.nearest_distance(c, u, cell))
 
 
-## 是否发动只由付款决定。预测斩杀的收益仅用于选招、选人，后续治疗不会取消施咒。
-static func gluttony_weight(c: BattleController, u: BattleUnitState, t: BattleUnitState) -> int:
-	if t.has_status("tenacity") or GuardStatus.receiver(c, u, t, true) != t or t.is_stealthed():
-		return 0
-	var threshold := floori(t.get_max_health() * 0.25)
-	var health := t.get_current_health()
-	if health <= threshold:
-		return 500
-	var damage := AdventureBattleDangerService.scale_damage(u.get_attack(), u, {"target": t})
-	var defense := t.get_damage_reduction({"controller": c, "source": u, "strike": true}) + t.get_armor_stacks()
-	var expected := health - (0 if t.has_status("block") else maxi(0, damage - defense))
-	if expected > threshold:
-		return 0
-	return 500 if threshold + 1 - expected >= 5 else 100
-
-
-static func gluttony_target(c: BattleController, u: BattleUnitState, targets: Array) -> BattleUnitState:
-	var best: BattleUnitState
-	var highest := 0
-	for t in targets:
-		var value := gluttony_weight(c, u, t)
-		if value > highest or (value == highest and best != null and EnemyTargetSelectionService.precedes(c, u, t, best)):
-			highest = value
-			best = t
-	return best
-
-
-static func weight(c: BattleController, u: BattleUnitState, id: StringName, targets: Array, base: float) -> float:
+static func weight(c: BattleController, u: BattleUnitState, id: StringName, targets: Array, _base: float) -> float:
+	var second := frenzy(u)
 	if u.is_stealthed():
-		return 10.0 if id in [&"abyss_charge", &"abyss_sink"] else 0.0
-	var enhanced := false
+		return 10.0 if id == &"abyss_charge" or id == (&"abyss_hunt" if second else &"abyss_sink") else 0.0
+	var same := u.enemy_state.last_move_id == id
+	var value := 10.0
 	match id:
 		&"abyss_charge":
 			var t := EnemyTargetSelectionService.select(c, u, targets) as BattleUnitState
 			if t == null:
 				return 0.0
-			enhanced = BattleHexLines.opponents(c, u, BattleHexCharge.towards(c, u, t, 6).cells).size() >= 2
+			value += 5 * int(second) + 5 * int(route(c, u, t, 3 if second else 2).distinct >= 2)
 		&"abyss_sink":
+			if second:
+				return 0.0
 			var cell := sink_center(c, u, targets)
-			enhanced = BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, SINK_RADIUS)).size() >= 2
+			value += 5 * int(BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, SINK_RADIUS)).size() >= 2)
+		&"abyss_maw":
+			if not second or same:
+				return 0.0
+			return 20.0 if BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(maw_center(c, u), 3)).size() >= 3 else 10.0
 		&"abyss_hunt":
 			for t in targets:
-				if EnemyTendencyRules.health_ratio(t) <= 0.5:
-					enhanced = true
-					break
+				var ratio := EnemyTendencyRules.health_ratio(t)
+				value = maxf(value, 20.0 if ratio <= 0.25 and second else (15.0 if ratio <= 0.5 else 10.0))
 		&"abyss_hide":
-			return 20.0 if BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(u.cell, 2)).size() >= 2 else 10.0
-		&"abyss_gluttony":
-			var chosen := gluttony_target(c, u, targets)
-			return gluttony_weight(c, u, chosen) if chosen != null else 0.0
-	return (base + (5.0 if enhanced else 0.0)) * (0.5 if u.enemy_state.last_move_id == id else 1.0)
+			if second and same:
+				return 0.0
+			var close := BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(u.cell, 2)).size() >= 2
+			return (5.0 if second else 10.0) * (2.0 if close else 1.0)
+		_:
+			return 0
+	return value * (0.5 if same else 1.0)

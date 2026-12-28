@@ -50,8 +50,11 @@ func _test_1_stealth_damage_and_descendant_boundary() -> void:
 		_fail("1 stealth: actual controller play rejected")
 		return
 	var multiplier := 1.5
-	var expected_center := ceili(float(12 + agility_bonus) * multiplier)
-	var expected_adjacent := ceili(float(8 + agility_bonus) * multiplier)
+	var expected_center := ceili(float(12 + agility_bonus) * multiplier) + 2
+	# 相邻的水格先减半爆炸伤害，再把铺下的火转为蒸汽。
+	var expected_adjacent := floori(ceili(float(8 + agility_bonus) * multiplier) * 0.5)
+	if f.c.surface_state.get_air_effect(adjacent.cell) != BattleSurfaceState.Element.STEAM:
+		_fail("1 stealth: adjacent water must react with fire")
 	if center_before - f.e.get_current_health() != expected_center or adjacent_before - adjacent.get_current_health() != expected_adjacent:
 		_fail("1 stealth: center=%d/%d adjacent=%d/%d" % [center_before - f.e.get_current_health(), expected_center, adjacent_before - adjacent.get_current_health(), expected_adjacent])
 	if descendant.runs <= 0 or not descendant.all_saw_pre_payload:

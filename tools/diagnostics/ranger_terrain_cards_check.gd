@@ -97,8 +97,9 @@ func _test_3_tether_kill_and_blocked_pull() -> void:
 	kill.e.set_current_health(1); kill.c.surface_state.add_residue(kill.e.cell, BattleSurfaceState.Element.FIRE, kill.c.battle_round)
 	if not kill.c.play_card(kill.r, _hand_card(kill.r, TETHER_PATH), [kill.e]) or kill.e.is_alive() or kill.e.cell != Vector2i(4, 3) or kill.r.ranger_state.get_element_total() != 1: _fail("3 tether kill: dead target moved or collected (cell=%s, elements=%d)" % [str(kill.e.cell), kill.r.ranger_state.get_element_total()])
 	var blocked := _fixture(Vector2i(1, 3), Vector2i(4, 3)); _set_weapon(blocked.r, "ranger_dagger_crossbow")
+	blocked.c.map_data.high_ground.append(blocked.r.cell)
 	blocked.c.spawn_battle_object(BattleObjectDefinition.Kind.WATER_CISTERN, Vector2i(3, 3)); blocked.c.surface_state.add_residue(Vector2i(4, 3), BattleSurfaceState.Element.FIRE, blocked.c.battle_round)
-	if not blocked.c.play_card(blocked.r, _hand_card(blocked.r, TETHER_PATH), [blocked.e]) or blocked.e.cell != Vector2i(3, 3) or blocked.r.ranger_state.get_element_total() != 0: _fail("3 tether blocked: final=%s elements=%d" % [str(blocked.e.cell), blocked.r.ranger_state.get_element_total()])
+	if not blocked.c.play_card(blocked.r, _hand_card(blocked.r, TETHER_PATH), [blocked.e]) or blocked.e.cell != Vector2i(2, 3) or blocked.r.ranger_state.get_element_total() != 0: _fail("3 tether blocked: final=%s elements=%d" % [str(blocked.e.cell), blocked.r.ranger_state.get_element_total()])
 
 func _test_4_tether_after_strike_descendant_order() -> void:
 	var f := _fixture(Vector2i(1, 3), Vector2i(4, 3)); _set_weapon(f.r, "ranger_dagger_crossbow")

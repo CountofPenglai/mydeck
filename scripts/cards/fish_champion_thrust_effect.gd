@@ -1,26 +1,33 @@
-extends CardEffect
+extends EnemyBasicStrikeEffect
 class_name FishChampionThrustEffect
 
-## 声明时预计大剑回合开始进入架势。正式付款时只读取当前架势和实际可走路径。
-func validates_target_geometry(_context: Dictionary = {}) -> bool:
+## 两张牌独立付费，只有第二张牌启动终势作用域。
+func has_finisher(context: Dictionary = {}) -> bool:
+	return context.get("card") != null and context.card.card_id == CardIds.ENEMY_CHAMPION_THRUST
+
+
+func resolves_hostility_per_target() -> bool:
 	return true
 
 
+func is_object_target_allowed(_context: Dictionary = {}, _target: BattleObjectState = null) -> bool:
+	return false
+
+
 func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log: bool = true) -> bool:
-	var c := context.controller as BattleController
 	var u := context.user as BattleUnitState
-	if targets.size() != 1 or not targets[0] is BattleUnitState or u.enemy_state.active_weapon_index != 0:
-		return false
-	var preview := FishChampionRules.preview_switch(c, u, targets[0], context.get("planning_move", false), context.get("targeting_origin", u.cell))
-	return c.map_data.get_distance(preview.destination, targets[0].cell) <= u.get_attack_range("reserve")
+	if has_finisher(context):
+		return WarriorStanceService.has_stance(u)
+	return targets.size() == 1 and targets[0] is BattleUnitState and targets[0].faction != u.faction
 
 
 func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var c := context.controller as BattleController
 	var u := context.user as BattleUnitState
-	var target := targets[0] as BattleUnitState
-	if not FishChampionRules.switch_weapon(c, u, target):
+	if has_finisher(context):
+		var victims := BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(u.cell, 2))
+		BattleHexCharge.area_strike(context, victims, 6, "回旋斩")
 		return
-	c.enqueue_effect(func():
-		if u.is_alive() and target.is_alive() and u.cell_distance_to(target) <= u.get_attack_range():
-			c.perform_strike(u, target, context.card, "破浪突刺", "weapon"), [], 0, "长枪打击", context)
+	if u.enemy_state.active_weapon_index == 0 and not u.enemy_state.switch_weapon():
+		return
+	BattleHexCharge.resolve(context, FishChampionRules.route(c, u, targets[0]))

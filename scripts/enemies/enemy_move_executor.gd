@@ -9,13 +9,27 @@ static func choose(c: BattleController, u: BattleUnitState, behavior: TacticalEn
 	if plan.is_finished():
 		return {"action_started": false}
 	EnemyIntentExecutor.begin_turn(u)
+	# 公布疾跑后先付移动费用。下一次决策只按剩余 AP 和当前位置检查攻击，不能补交或赊欠。
+	if plan.sprint_followup and not plan.sprint_attempted:
+		plan.sprint_attempted = true
+		if c.dash(u):
+			return {"action_started": true}
 	if not plan.opening_movement_started:
 		plan.opening_movement_started = true
+		if plan.move.move_id == &"paladin_press":
+			var target := CathedralMoves.press(c, u, false).target as BattleUnitState
+			plan.press_target = target.unit_id if target != null else -1
 		var opening := BattlePlanningQueries.evaluate(c, func() -> EnemyIntentAction:
 			return EnemyMovePosition.opening(c, u, plan.move)) as EnemyIntentAction
 		if opening != null and behavior._execute_action(c, u, opening):
 			return {"action_started": true}
 	while plan.move_step < plan.declarations.size():
+		if plan.move.move_id == &"siege_execution" and plan.move_step == 1 and not plan.order.passed_to_guard:
+			plan.order.passed_to_guard = true
+			if c.current_turn_index >= 0 and c.current_turn_index + 1 < c.turn_order.size():
+				var next := c.turn_order[c.current_turn_index + 1]
+				if SiegeOrders.member(next) and next.enemy_state.enemy_data.archetype_id == SiegeOrders.S and next.is_alive():
+					return {"action_started": false, "handoff": true}
 		var step := plan.declarations[plan.move_step]
 		var action := BattlePlanningQueries.evaluate(c, func(): return _select_action(c, u, step)) as EnemyIntentAction
 		if action == null:
@@ -31,7 +45,8 @@ static func choose(c: BattleController, u: BattleUnitState, behavior: TacticalEn
 		if behavior._execute_action(c, u, action):
 			return {"action_started": true}
 		_fail_step(plan, step, &"submission_failed")
-	if not plan.closing_started and not plan.move.stand_after:
+	plan.paladin_marks.clear()
+	if not plan.closing_started and (not plan.move.stand_after or plan.anchor_sweep):
 		plan.closing_started = true
 		var closing := EnemyMovePosition.reposition(c, u)
 		if closing != null and behavior._execute_action(c, u, closing):
@@ -41,17 +56,15 @@ static func choose(c: BattleController, u: BattleUnitState, behavior: TacticalEn
 
 
 static func _select_action(c: BattleController, u: BattleUnitState, step: EnemyIntentDeclaration) -> EnemyIntentAction:
-	if u.enemy_state.intent_plan.move == u.enemy_state.curse_move and u.enemy_state.intent_plan.move_step > 0:
-		# 沉锚者的锚定只跟随已经发动的诅咒，施咒失败时不能单独获得护甲。
-		if u.enemy_state.intent_plan.declarations[0].completed_action_count == 0:
-			return null
 	# 锁路线的冲锋不能在被推走后重新选方向，未发动仍保留施咒次数。
-	if step.card_id in [CardIds.ENEMY_GOD_FALL, CardIds.CURSE_INDUSTRY_ASCENSION, CardIds.ENEMY_PENITENT_RIDE, CardIds.ENEMY_PENITENT_STAMPEDE] and step.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT and step.warning_origin != u.cell:
+	if step.card_id in [CardIds.ENEMY_RELIC_LANCE, CardIds.ENEMY_GOD_FALL, CardIds.CURSE_INDUSTRY_ASCENSION, CardIds.ENEMY_PENITENT_RIDE, CardIds.ENEMY_PENITENT_STAMPEDE] and step.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT and step.warning_origin != u.cell:
 		return null
-	if step.card_id in [CardIds.ENEMY_ABYSS_BITE, CardIds.ENEMY_ABYSS_RETURN]:
+	if step.card_id in [CardIds.ENEMY_ABYSS_BITE, CardIds.ENEMY_ABYSS_RETURN, CardIds.ENEMY_CHAMPION_THRUST]:
 		var current := u.enemy_state.intent_plan
-		if current.followup_cancelled or current.declarations[0].completed_action_count == 0:
+		if current.followup_cancelled or current.declarations[current.move_step - 1].completed_action_count == 0:
 			return null
+	if u.enemy_state.intent_plan.move.move_id in [&"phalanx_echo", &"phalanx_crack"] and u.enemy_state.intent_plan.move_step > 0 and u.enemy_state.intent_plan.declarations[0].completed_action_count == 0:
+		return null
 	if not EnemyMoveAuthority.available(u, step.card_id):
 		return null
 	if step.card_id == CardIds.ENEMY_SPECTRAL_ORDER and SpectralRelics.recipient(c, u) == null:

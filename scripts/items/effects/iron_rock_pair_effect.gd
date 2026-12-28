@@ -27,7 +27,7 @@ func reserve_strike(_owner: BattleUnitState, _root: EquipmentData, _component: E
 func get_damage_bonus(owner: BattleUnitState, root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> int:
 	if context.get("equipment") == null or (context.get("equipment") != root and context.get("equipment") != root.paired_component and not WarriorTalentRules.dual_passives(owner)):
 		return 0
-	var bonus := int(context.get("iron_bursts", {}).get(runtime.get_instance_id(), 3 if runtime.get_counter(REMAINING) > 0 else 0))
+	var bonus := int(context.get("iron_bursts", {}).get(runtime.get_instance_id(), 3 if runtime.get_counter(REMAINING) > int(context.get("preview_strike_index", 0)) else 0))
 	return bonus + (1 if WarriorStanceService.has_stance(owner) else 0)
 
 func modify_attribute(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, attribute: String, current_value: int, _context: Dictionary = {}) -> int:

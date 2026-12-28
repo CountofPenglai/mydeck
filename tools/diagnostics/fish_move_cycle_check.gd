@@ -88,7 +88,7 @@ func _test_rotation() -> void:
 	u.enemy_state.runtime_state.harpoon_next = &"harpoon_pursuit"
 	c.player_units[0].set_hex_cell(Vector2i(9, 4), c.map_data)
 	c._lock_enemy_intent(u)
-	_check(u.enemy_state.last_move_id == &"wander" and u.enemy_state.runtime_state.harpoon_next == &"harpoon_pursuit", "wandering keeps rotation")
+	_check(u.enemy_state.last_move_id == &"sprint_close" and u.enemy_state.runtime_state.harpoon_next == &"harpoon_pursuit", "sprint keeps rotation")
 	c.player_units[0].set_hex_cell(Vector2i(5, 4), c.map_data)
 	c._lock_enemy_intent(u)
 	_check(u.enemy_state.last_move_id == &"harpoon_pursuit" and u.enemy_state.runtime_state.harpoon_next == &"harpoon_hide", "rotation at declaration")
@@ -107,7 +107,7 @@ func _test_hungry() -> void:
 	_check(choices.children.size() == 2 and choices.children[1].base_weight == 30, "pounce stacks two conditions")
 	u.enemy_state.enemy_data.move_weights[&"fish_spray"] = 0
 	c._lock_enemy_intent(u)
-	_check(_next(c) and _next(c) and target.has_status("stun"), "bite and stun")
+	_check(_next(c) and _next(c) and target.has_status("slow") and not target.has_status("stun"), "bite and slow")
 	_check(EnemyMovePlanner.candidates(c, u).children.is_empty(), "pounce cannot repeat")
 
 

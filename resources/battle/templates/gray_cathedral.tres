@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BattleMapTemplate" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/battle_map_template.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/battle/battle_map_data.gd" id="2"]
+
+[sub_resource type="Resource" id="Map"]
+script = ExtResource("2")
+layout_rows = PackedStringArray(" ......... ", ".......... ", " ......... ", ".......... ", "...........", ".......... ", "...........", "..#....#.. ", "...........", ".......... ", " ......... ", ".......... ", " ......... ")
+player_deployment_cells = Array[Vector2i]([Vector2i(4, 8), Vector2i(5, 8), Vector2i(6, 8), Vector2i(3, 9), Vector2i(4, 9), Vector2i(5, 9), Vector2i(6, 9), Vector2i(4, 10), Vector2i(5, 10), Vector2i(6, 10)])
+enemy_spawn_cells = Array[Vector2i]([Vector2i(5, 4)])
+theme_id = &"gray_cathedral"
+
+[resource]
+script = ExtResource("1")
+template_id = &"gray_cathedral"
+display_name = "灰垒大教堂"
+chapter = 2
+allowed_tiers = PackedInt32Array(4)
+authored_map = SubResource("Map")
+terrain_budget = Vector2i(0, 0)
+object_budget = Vector2i(0, 0)

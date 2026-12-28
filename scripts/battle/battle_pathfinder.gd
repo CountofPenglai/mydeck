@@ -8,6 +8,9 @@ class Search extends RefCounted:
 	var _neighbors: Callable
 	var _step_cost: Callable
 	var _may_expand: Callable
+	var walker: BattleUnitState
+	var _slides: Dictionary = {}
+	var _segments: Dictionary = {}
 	var _frontier: Array[Vector2i] = []
 	var _costs: Dictionary = {}
 	var _settled: Dictionary = {}
@@ -41,14 +44,23 @@ class Search extends RefCounted:
 			# Expand before stopping at the goal so a subsequent resume is complete.
 			if current == _start or not _may_expand.is_valid() or bool(_may_expand.call(current)):
 				for neighbor: Vector2i in _neighbors.call(current):
-					if _settled.has(neighbor):
+					var landing := neighbor
+					var slides := int(_slides.get(current, 0))
+					var segment: Array[Vector2i] = [neighbor]
+					if walker != null and slides < BattleSurfaceState.SLIDES_PER_MOVE and BattleForcedMovement.enters_ice(walker.battle_controller, walker, neighbor):
+						slides += 1
+						segment.append_array(BattleForcedMovement.slide_cells(walker.battle_controller, walker, current, neighbor))
+						landing = segment.back()
+					if _settled.has(landing):
 						continue
-					var cost := int(_costs[current]) + maxi(1, int(_step_cost.call(neighbor)))
-					if not _costs.has(neighbor) or cost < int(_costs[neighbor]):
-						_costs[neighbor] = cost
-						_previous[neighbor] = current
-						if not _frontier.has(neighbor):
-							_frontier.append(neighbor)
+					var cost := int(_costs[current]) + maxi(1, int(_step_cost.call(current, neighbor)))
+					if not _costs.has(landing) or cost < int(_costs[landing]):
+						_costs[landing] = cost
+						_previous[landing] = current
+						_slides[landing] = slides
+						_segments[landing] = segment
+						if not _frontier.has(landing):
+							_frontier.append(landing)
 			if current == goal:
 				break
 		return expanded
@@ -63,10 +75,12 @@ class Search extends RefCounted:
 		var result: Array[Vector2i] = []
 		if not has_settled(cell):
 			return result
-		result.append(cell)
 		while cell != _start:
+			var segment: Array[Vector2i] = _segments[cell]
+			for i in range(segment.size() - 1, -1, -1):
+				result.push_front(segment[i])
 			cell = _previous[cell]
-			result.push_front(cell)
+		result.push_front(_start)
 		return result
 
 	func settled_cells() -> Array[Vector2i]:
@@ -95,10 +109,12 @@ static func can_land(controller: BattleController, unit: BattleUnitState, cell: 
 		and controller.map_data.is_valid_cell(cell) and controller.targeting.is_unit_cell_clear(unit, cell)
 
 
-static func create_search(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, count_steps_only: bool = false, flying: bool = false) -> Search:
+static func create_search(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, count_steps_only: bool = false, flying: bool = false, aquatic := false, walker: BattleUnitState = null) -> Search:
 	var search := Search.new()
 	if map_data == null or not map_data.is_valid_cell(start):
 		return search
+	if walker != null and walker.battle_controller != null and not flying and not ignore_elemental_surface_penalties:
+		search.walker = walker
 	search.setup(start,
 		func(cell: Vector2i) -> Array[Vector2i]:
 			var result: Array[Vector2i] = []
@@ -110,48 +126,66 @@ static func create_search(map_data: BattleMapData, surfaces: BattleSurfaceState,
 					continue
 				result.append(neighbor)
 			return result,
-		func(cell: Vector2i) -> int:
-			return 1 if flying or count_steps_only else _movement_cost(surfaces, cell, ignore_elemental_surface_penalties),
-		func(cell: Vector2i) -> bool:
-			return flying or ignore_elemental_surface_penalties or surfaces == null or not surfaces.stops_movement_on_entry(cell))
+		func(previous: Vector2i, cell: Vector2i) -> int:
+			return 1 if flying or count_steps_only or surfaces == null else surfaces.get_movement_cost(cell, previous, aquatic, ignore_elemental_surface_penalties),
+		Callable())
 	return search
 
 
-static func find_path(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, goal: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, count_steps_only: bool = false, flying: bool = false) -> Array[Vector2i]:
+static func find_path(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, goal: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, count_steps_only: bool = false, flying: bool = false, aquatic := false, walker: BattleUnitState = null) -> Array[Vector2i]:
 	if map_data == null or not map_data.is_valid_cell(goal):
 		return []
-	var search := create_search(map_data, surfaces, start, is_clear, ignore_elemental_surface_penalties, count_steps_only, flying)
+	var search := create_search(map_data, surfaces, start, is_clear, ignore_elemental_surface_penalties, count_steps_only, flying, aquatic, walker)
 	search.advance(map_data.grid_columns * map_data.grid_rows, -1, goal)
 	return search.path_to(goal)
 
 
-static func get_path_cost(path: Array[Vector2i], surfaces: BattleSurfaceState, ignore_elemental_surface_penalties: bool = false, flying: bool = false) -> int:
+static func get_path_cost(path: Array[Vector2i], surfaces: BattleSurfaceState, ignore_elemental_surface_penalties: bool = false, flying: bool = false, aquatic := false, walker: BattleUnitState = null) -> int:
 	var cost := 0
+	var free := free_steps(walker, path)
 	for index in range(1, path.size()):
-		cost += 1 if flying else _movement_cost(surfaces, path[index], ignore_elemental_surface_penalties)
+		if free.has(index):
+			continue
+		cost += 1 if flying or surfaces == null else surfaces.get_movement_cost(path[index], path[index - 1], aquatic, ignore_elemental_surface_penalties)
 	return cost
 
 
-static func find_reachable_costs(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, flying: bool = false, step_limit: int = -1) -> Dictionary:
+static func find_reachable_costs(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, flying: bool = false, step_limit: int = -1, aquatic := false, walker: BattleUnitState = null) -> Dictionary:
 	var costs: Dictionary = {}
 	if map_data == null:
 		return costs
-	var search := create_search(map_data, surfaces, start, is_clear, ignore_elemental_surface_penalties, false, flying)
+	var search := create_search(map_data, surfaces, start, is_clear, ignore_elemental_surface_penalties, false, flying, aquatic, walker)
 	search.advance(map_data.grid_columns * map_data.grid_rows)
 	# Preserve the controller's deterministic map order for equal-score choices.
 	for cell in map_data.get_all_cells():
 		if not search.has_settled(cell):
 			continue
 		# 有步数上限时读取同一棵最短路树，保留绕障、地表代价和等价路径的选择顺序。
-		if step_limit >= 0 and (map_data.get_distance(start, cell) > step_limit or search.path_to(cell).size() - 1 > step_limit):
+		if step_limit >= 0 and paid_steps(walker, search.path_to(cell)) > step_limit:
 			continue
 		costs[cell] = search.cost_to(cell)
 	return costs
 
+## 路径保留滑行时的真实经过格。主动步数、移动预算和实际执行跳过同一段。
+static func free_steps(walker: BattleUnitState, path: Array[Vector2i]) -> Dictionary:
+	var result := {}
+	if walker == null or walker.battle_controller == null or walker.is_flying():
+		return result
+	var c := walker.battle_controller
+	var slides := 0
+	for i in range(1, path.size()):
+		if result.has(i) or not BattleForcedMovement.enters_ice(c, walker, path[i]):
+			continue
+		var segment := BattleForcedMovement.slide_cells(c, walker, path[i - 1], path[i])
+		for j in segment.size():
+			if i + j + 1 >= path.size() or segment[j] != path[i + j + 1]:
+				break
+			result[i + j + 1] = true
+		slides += 1
+		if slides >= BattleSurfaceState.SLIDES_PER_MOVE:
+			break
+	return result
 
-static func _movement_cost(surfaces: BattleSurfaceState, cell: Vector2i, ignore_elemental_surface_penalties: bool) -> int:
-	if surfaces == null:
-		return 1
-	if ignore_elemental_surface_penalties and surfaces.get_ground_effect(cell) == BattleSurfaceState.Element.POISON_BOG:
-		return 1
-	return surfaces.get_movement_cost(cell)
+
+static func paid_steps(unit: BattleUnitState, path: Array[Vector2i]) -> int:
+	return maxi(0, path.size() - 1 - free_steps(unit, path).size())

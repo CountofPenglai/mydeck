@@ -53,7 +53,10 @@ func _ready() -> void:
 	_spell()
 	_archer()
 	_spear()
+	_spear_dash()
 	_martin()
+	_prayer_targets()
+	_martin_timing()
 	print("BASTION_INFANTRY: %d failures" % failures)
 	get_tree().quit(failures)
 
@@ -79,25 +82,21 @@ func _watch() -> void:
 	var u := c.current_unit
 	var t := c.player_units[0]
 	_expect(u.get_max_health() == 33 and u.hand.is_empty() and u.enemy_state.deck.is_empty(), "guard setup")
-	var flail := u.enemy_state.get_active_weapon()
-	_expect(flail.attack_range == 1 and flail.base_damage == 3, "guard melee profile")
-	_expect(BattleStrikeFeedback.resolve_motion(null, flail, flail.range_type) == BattleStrikeFeedback.Motion.IMPACT, "flail impact")
-	_expect(_weights(c).get(&"wall_watch") == 15, "wall cover")
+	ChapterTwoEnemyRules.on_battle_started(c)
+	_expect(u.get_armor_stacks() == 4 and _weights(c).keys() == [&"wall_advance"], "starts entrenched")
+	_declare(c, &"wall_advance")
+	_expect(_step(c) and u.get_armor_stacks() == 8 and u.current_ap == 2, "advance hit and armor")
+	u.current_ap = 4
 	_declare(c, &"wall_watch")
-	_expect(_step(c) and u.has_status("opportunity") and u.current_ap == 1 and c.enemy_units[1].get_armor_stacks() == 4, "wall support")
-	_expect(not _weights(c).has(&"wall_watch"), "no repeat")
-	var path: Array[Vector2i] = [t.cell, Vector2i(5,4), Vector2i(6,4)]
-	var hp := t.get_current_health()
-	_expect(OpportunityStatus.sources(c, t, path[0], path[1]).size() == 1, "preview")
-	BattleCardPathMovement.execute(c, t, path, "test")
-	_expect(t.cell == path[0] and t.get_current_health() == hp - 5, "interrupt")
-	BattleCardPathMovement.execute(c, t, path, "test")
-	_expect(t.cell == path[2], "one per active turn")
-	t.set_hex_cell(path[0], c.map_data)
+	_expect(_step(c) and u.current_ap == 0 and c.enemy_units[1].get_armor_stacks() == 4, "wall support")
+	var end := Vector2i(6, 4)
+	_expect(OpportunityStatus.sources(c, t, t.cell, end).has(u), "armor grants reaction")
+	BattleReaction.claim(c, u, BattleReaction.OPPORTUNITY)
+	u.remove_status("armor")
+	u.gain_armor(2)
+	_expect(not OpportunityStatus.sources(c, t, t.cell, end).has(u), "rearm does not refresh")
 	c.active_turn_serial += 1
-	t.gain_armor(8, {"controller": c})
-	BattleCardPathMovement.execute(c, t, path, "test")
-	_expect(t.cell == path[2] and t.get_armor_stacks() == 3, "armor allows movement")
+	_expect(OpportunityStatus.sources(c, t, t.cell, end).has(u), "next action refreshes")
 	var advance := _new([&"gray_shield_guard"], 3)
 	_declare(advance, &"wall_advance")
 	_expect(_step(advance) and advance.current_unit.cell_distance_to(advance.player_units[0]) == 1, "advance before strike")
@@ -115,7 +114,7 @@ func _shared_watch() -> void:
 	var end := Vector2i(7, 4)
 	for i in 2:
 		_expect(OpportunityStatus.sources(c, mover, mover.cell, end) == [first, second], "preview preserves both sources")
-	(first.get_status("opportunity") as OpportunityStatus).spent_turn = c.active_turn_serial
+	BattleReaction.claim(c, first, BattleReaction.OPPORTUNITY)
 	_expect(OpportunityStatus.sources(c, mover, mover.cell, end) == [second], "independent uses")
 	c.active_turn_serial += 1
 	first.get_status("opportunity").on_turn_start(first)
@@ -145,16 +144,10 @@ func _intercept() -> void:
 
 
 func _spell() -> void:
-	for loaded in [true, false]:
-		var c := _new([&"fortress_crossbow"], 3)
-		var u := c.current_unit
-		if not loaded:
-			u.enemy_state.runtime_state.unloaded = true
-		u.enemy_state.battle_curse_id = "blood"
-		EnemyCurseRules.install(u.enemy_state)
-		_declare(c, &"curse_blood")
-		_expect(_step(c) and u.enemy_state.runtime_state.has("unloaded") == (not loaded), "curse keeps ammunition")
-		_expect(not _weights(c).has(&"curse_blood"), "curse paid once")
+	var c := _new([&"fortress_crossbow"], 3)
+	c.current_unit.enemy_state.battle_curse_id = "blood"
+	EnemyCurseRules.install(c.current_unit.enemy_state)
+	_expect(c.current_unit.enemy_state.curse_move == null, "passive empowerment")
 	var f := _new([&"holy_spearman"])
 	var spear := f.current_unit
 	spear.turn_serial = 2
@@ -164,7 +157,7 @@ func _spell() -> void:
 	_declare(f, &"holy_bloom")
 	spear.set_current_health(4)
 	var hp := f.player_units[0].get_current_health()
-	_expect(_step(f) and f.player_units[0].get_current_health() == hp - 10 and not spear.is_alive(), "sacrifice completes before death")
+	_expect(_step(f) and f.player_units[0].get_current_health() == hp - 6 and not spear.is_alive(), "sacrifice completes before death")
 	_expect(spear.enemy_state.enemy_data.portrait == ChapterTwoEnemyCatalog.get_art_texture(&"holy_spearman", "portrait"), "fatal sacrifice leaves the spear closed")
 
 
@@ -173,17 +166,18 @@ func _archer() -> void:
 	var u := c.current_unit
 	var t := c.player_units[0]
 	var hp := t.get_current_health()
-	_expect(_weights(c).keys() == [&"fortress_snipe"], "starts loaded")
+	_expect(_weights(c).keys() == [&"fortress_snipe"], "fire first")
 	_declare(c, &"fortress_snipe")
-	_expect(_step(c) and hp - t.get_current_health() == 12 and u.current_ap == 1, "snipe damage")
-	_expect(_weights(c).keys() == [&"fortress_load"], "declaration spent ammo")
+	_expect(_step(c) and hp - t.get_current_health() == 10 and u.current_ap == 2, "arrow and ignition")
+	_expect(_weights(c).keys() == [&"fortress_load"], "wind follows fire")
 	u.current_ap = 4
 	_declare(c, &"fortress_load")
-	_expect(_step(c) and u.get_armor_stacks() == 3, "reload")
-	u.current_ap = 4
-	_declare(c, &"fortress_snipe")
-	t.set_hex_cell(Vector2i(4,4), c.map_data)
-	_expect(not _step(c) and _weights(c).keys() == [&"fortress_load"], "point blank miss still empty")
+	_expect(_step(c) and u.current_ap == 2 and u.get_armor_stacks() == 0, "shoot wind")
+	var other := _new([&"fortress_crossbow"], 4)
+	other.scenario.feature_chapter = 2
+	var barrel := other.spawn_battle_object(BattleObjectDefinition.Kind.EXPLOSIVE_BARREL, Vector2i(6, 4))
+	_declare(other, &"fortress_snipe")
+	_expect(_step(other) and not barrel.is_active() and barrel.explosion_bonus == 4, "direct ignition")
 
 
 func _spear() -> void:
@@ -192,7 +186,7 @@ func _spear() -> void:
 	var t := c.player_units[0]
 	c.enemy_units[1].set_hex_cell(Vector2i(3,5), c.map_data)
 	var hp := t.get_current_health()
-	_expect(_weights(c).get(&"holy_stab") == 25, "assist eligible")
+	_expect(_weights(c).get(&"holy_stab") == 130, "assist eligible")
 	_declare(c, &"holy_stab")
 	_expect(_step(c) and hp - t.get_current_health() == 13 and c.enemy_units[1].current_ap == 4, "free assist")
 	u.turn_serial = 2
@@ -219,14 +213,89 @@ func _martin() -> void:
 	var t := c.player_units[0]
 	for i in [1,2]:
 		c.enemy_units[i].set_current_health(20)
-	_expect(_weights(c).get(&"martin_bandage") == 25, "two wounded")
+	_expect(_weights(c).get(&"martin_bandage") == 120, "two wounded")
 	_declare(c, &"martin_bandage")
 	c.enemy_units[2].set_hex_cell(Vector2i(9,5), c.map_data)
 	_expect(_step(c) and c.enemy_units[1].get_current_health() == 24 and c.enemy_units[2].get_current_health() == 20, "one valid bandage")
 	u.current_ap = 4
 	_declare(c, &"martin_pray")
 	var hp := t.get_current_health()
-	_expect(_step(c) and t.get_current_health() == hp - 6 and u.get_armor_stacks() == 2, "prayer")
+	_expect(_step(c) and t.get_current_health() == hp - 8 and u.get_armor_stacks() == 0, "prayer")
 	u.gain_armor(50, {"controller": c})
 	c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(t, u), [], 0, "近战"))
 	_expect(u.cell_distance_to(t) == 3, "scatter on blocked melee " + str([u.cell, t.cell, u.enemy_state.runtime_state, t.get_attack_range()]))
+
+
+func _martin_timing() -> void:
+	var c := _new([&"field_priest", &"gray_shield_guard", &"holy_spearman"])
+	var owner := c.current_unit
+	var shield := c.enemy_units[1]
+	var spear := c.enemy_units[2]
+	var target := c.player_units[0]
+	MartinCompanion.attach(c, owner, shield)
+	MartinCompanion.attach(c, owner, spear)
+	_expect(MartinCompanion.at_home(c, owner) == 1, "two companions deployed")
+	_declare(c, &"martin_pray")
+	var prayer := owner.enemy_state.intent_plan
+	c.current_unit = shield
+	_declare(c, &"wall_advance")
+	var before := target.get_current_health()
+	for i in 2:
+		if shield.enemy_state.action_uses.has(CardIds.ENEMY_WALL_ADVANCE):
+			break
+		_step(c)
+	_expect(before - target.get_current_health() == 11, "Martin hits first then crossfire adds 2 to guard")
+	_expect(MartinCompanion.at_home(c, owner) == 2 and not shield.has_status("martin_companion"), "companion returned after assisting")
+	c.current_unit = owner
+	before = target.get_current_health()
+	_expect(owner.enemy_state.intent_plan == prayer and _step(c), "prayer retained")
+	_expect(before - target.get_current_health() == 12, "two hits with crossfire at execution")
+	spear.turn_serial += 1
+	spear.get_status("martin_companion").on_turn_end(spear)
+	_expect(MartinCompanion.at_home(c, owner) == 3, "unused companion returns")
+
+
+func _spear_dash() -> void:
+	var c := EnemyReworkFixture.create([&"holy_spearman", &"gray_shield_guard"], 2)
+	var u := c.current_unit
+	u.set_hex_cell(Vector2i(1, 4), c.map_data)
+	var support := c.enemy_units[1]
+	support.set_hex_cell(Vector2i(7, 3), c.map_data)
+	var cells := [Vector2i(3, 3), Vector2i(4, 3), Vector2i(8, 4)]
+	for i in cells.size():
+		c.player_units[i].is_deployed = true
+		c.player_units[i].set_hex_cell(cells[i], c.map_data)
+	c._rebuild_turn_order()
+	var costs := EnemyMovementCosts.new(c, u, true, true)
+	_expect(costs.get_ap_cost(Vector2i(7, 4)) == 2, "far assist requires dash")
+	var weights := _weights(c)
+	_expect(weights.get(&"holy_stab") == 90 and weights.get(&"holy_sweep") == 40, "dash applies only to stab support " + str(weights))
+	support.set_hex_cell(Vector2i(9, 6), c.map_data)
+	weights = _weights(c)
+	_expect(weights.get(&"holy_stab") == 60 and weights.get(&"holy_sweep") == 40, "no support outside weapon range " + str(weights))
+
+
+func _prayer_targets() -> void:
+	var c := EnemyReworkFixture.create([&"field_priest"], 2)
+	var u := c.current_unit
+	var hidden := c.player_units[1]
+	hidden.is_deployed = true
+	hidden.set_hex_cell(Vector2i(4, 4), c.map_data)
+	hidden.threat_level_modifier = 3
+	hidden.enter_stealth()
+	var other := c.player_units[0]
+	c._rebuild_turn_order()
+	_declare(c, &"martin_pray")
+	var card := CardRegistry.get_card(CardIds.ENEMY_MARTIN_PRAY)
+	var ctx := {"controller": c, "user": u, "card": card}
+	var declared := card.get_target_declaration(ctx, [hidden])
+	_expect(declared == [hidden, other, hidden] and hidden.is_stealthed(), "prayer declares every segment without consuming stealth")
+	var hp := other.get_current_health()
+	var hidden_hp := hidden.get_current_health()
+	_expect(_step(c) and hp - other.get_current_health() == 4 and u.current_ap == 2, "stealth does not cancel other prayer targets")
+	_expect(not hidden.is_stealthed() and hidden_hp == hidden.get_current_health(), "both prayer segments dodged by one stealth")
+	ctx.confirmed_target_declaration = declared
+	hidden.is_deployed = false
+	_expect(c._targets_are_valid(u, card, [hidden], false, "", CardEnums.CardPlayMode.NORMAL, ctx), "lost aiming target does not invalidate other confirmed targets")
+	c.push_action_frame(BattleActionFrame.create(func(): card.play(ctx, [hidden]), [], 0, "祷告目标失效"))
+	_expect(hp - other.get_current_health() == 8 and hidden_hp == hidden.get_current_health(), "skip missing prayer segments without replacing them")

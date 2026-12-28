@@ -1,33 +1,22 @@
 extends RefCounted
 class_name ChargeMovementRules
 
-# 共享冲锋几何：目标半径与路径步数分别受限；预览只读，不搬动真实单位。
-static func get_legal_landings(context: Dictionary, target: BattleUnitState, target_radius: int) -> Array[Vector2i]:
-	var controller := context.get("controller") as BattleController
-	if controller != null and controller.planning_queries != null:
-		return controller.planning_queries.landing_cells(&"charge", context, [target], target_radius,
-			func() -> Array[Vector2i]: return _collect_legal_landings(context, target, target_radius))
-	return _collect_legal_landings(context, target, target_radius)
+## 方向只决定直线朝向，贴身格与超出冲锋距离的远格都可选择。
+static func directions(context: Dictionary) -> Array[Vector2i]:
+	var c := context.controller as BattleController
+	var u := context.user as BattleUnitState
+	if not u.is_alive() or not u.is_deployed or not u.can_start_voluntary_movement():
+		return []
+	var cells := c.map_data.get_all_cells()
+	cells.erase(context.get("targeting_origin", u.cell))
+	return cells
 
 
-static func _collect_legal_landings(context: Dictionary, target: BattleUnitState, target_radius: int) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	var c := context.get("controller") as BattleController
-	var u := context.get("user") as BattleUnitState
-	var origin: Vector2i = context.get("targeting_origin", u.cell if u != null else BattleHexGrid.INVALID_CELL)
-	if not _target_allowed(context, target) or c.map_data.get_distance(origin, target.cell) > target_radius:
-		return result
-	for occupied in target.get_occupied_cells():
-		for cell in BattleHexGrid.neighbors(occupied):
-			if result.has(cell) or not can_strike_from(context, target, cell):
-				continue
-			var path := BattleCardPathMovement.query_path(c, u, origin, cell, target_radius + 1)
-			if path.is_empty() or path.size() - 1 > target_radius + 1:
-				continue
-			if cell != u.cell and not u.can_start_voluntary_movement():
-				continue
-			result.append(cell)
-	return result
+static func valid_direction(context: Dictionary, cell: Variant) -> bool:
+	var c := context.controller as BattleController
+	var u := context.user as BattleUnitState
+	return cell is Vector2i and c.map_data.is_valid_cell(cell) and cell != context.get("targeting_origin", u.cell) \
+		and u.is_alive() and u.is_deployed and u.can_start_voluntary_movement()
 
 
 static func can_strike_from(context: Dictionary, target: BattleUnitState, origin: Vector2i) -> bool:
@@ -54,11 +43,3 @@ static func _target_allowed(context: Dictionary, target: BattleUnitState) -> boo
 	return c != null and c.phase == BattleController.Phase.BATTLE and u != null and u.is_alive() and u.is_deployed \
 		and target != null and target.is_alive() and target.is_deployed and target.faction != u.faction \
 		and not c.is_unit_concealed(target) and target.can_be_targeted_by_other_card(u, card, context)
-
-
-static func move_to_landing(context: Dictionary, landing: Vector2i, max_steps: int, label: String) -> Dictionary:
-	var c := context.get("controller") as BattleController
-	var u := context.get("user") as BattleUnitState
-	if c == null or u == null:
-		return {"reached": false, "steps": 0}
-	return BattleCardPathMovement.move_to_committed_cell(c, u, landing, max_steps, label)

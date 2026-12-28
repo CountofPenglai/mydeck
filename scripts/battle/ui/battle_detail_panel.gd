@@ -96,10 +96,12 @@ func preview_movement(unit: BattleUnitState, controller: BattleController) -> vo
 		and controller.turn_flow_state == BattleController.TurnFlowState.ACTIVE and not controller.is_resolving_actions()
 	var reason := MovementActionCard.unavailable_reason(unit, controller, interactive)
 	var facts := "选择落点"
-	var body := "可分段移动，按实际走过的地形消耗距离。普通地面每格消耗 1，毒沼和没有地表覆盖的浅水、深渊每格消耗 2。"
+	var body := "可分段移动，每格消耗 1，毒沼每格消耗 2。入水、登高各多消耗 1，连续走水格只在入水时加收。水生免入水附加费，飞行不加收。"
 	if unit != null and controller != null:
 		var speed := unit.get_move_distance(controller.config)
 		facts = "剩余移动 %d　·　每回合 %d" % [unit.remaining_movement(controller.config), speed]
+		if unit.wind_movement > 0:
+			body += "\n本回合已获得顺风移动 +2，疾跑不重复增加。"
 		if unit.dash_distance > 0:
 			body += "\n本回合已疾跑，额外获得 %d 点移动距离。" % unit.dash_distance
 		else:

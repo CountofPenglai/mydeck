@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"anchor_call"
+label = "深湖呼唤"
+description = "以巨锚为中心，单人时以自身为中心。对预告半径 3 内所有敌人造成【7】点智力伤害，水格额外 +3。随后施水。【起始·驻足】"
+action_ids = PackedStringArray("enemy_214")
+base_caps = PackedInt32Array(3)
+inherit_from = PackedInt32Array(-1)
+weapon_index = -1
+allow_opening = false
+stand_after = true
+warning_kind = 2

@@ -49,6 +49,7 @@ enum DamageType {
 	AGILITY,
 	INTELLIGENCE,
 	WEAPON,
+	FIXED,
 }
 
 enum TargetType {
@@ -178,6 +179,8 @@ static func damage_type_label(value: int) -> String:
 			return "敏捷"
 		DamageType.INTELLIGENCE:
 			return "智力"
+		DamageType.FIXED:
+			return "固定"
 		DamageType.WEAPON:
 			return "武器"
 		_:

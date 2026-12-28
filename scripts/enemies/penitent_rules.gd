@@ -39,12 +39,18 @@ static func weight(c: BattleController, u: BattleUnitState, id: StringName, targ
 	return (15 if wide else 10) + (15 if choice.hits >= 2 else 0) if choice.hits > 0 else 0
 
 
-## 中心线截断后才展开两侧。红区保存方向和原点，结算不会改道。
+static func charge_options(wide: bool) -> Dictionary:
+	if wide:
+		return {"width": 3, "base": 8, "center_base": 13, "friendly_fire": true, "push": 2, "push_center_only": true}
+	return {"base": 10}
+
+
+## 红区保存方向和原点，侧翼与中线共同参与阻挡。
 static func lane(c: BattleController, u: BattleUnitState, wide: bool) -> Dictionary:
 	var best := {"hits": -1, "direction": -1, "area": []}
 	for dir in 6:
-		var line := BattleHexCharge.trace(c, u, dir, 4)
-		var area := BattleHexLines.cells(c.map_data, u.cell, dir, line.cells.size(), 3 if wide else 1)
+		var line := BattleHexCharge.trace(c, u, dir, 4, u.cell, charge_options(wide))
+		var area: Array[Vector2i] = line.cells
 		var hits := BattleHexLines.opponents(c, u, area).size()
 		if hits > best.hits:
 			best = {"hits": hits, "direction": dir, "area": area}

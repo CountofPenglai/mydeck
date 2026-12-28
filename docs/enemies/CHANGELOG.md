@@ -2,6 +2,13 @@
 
 [敌人现状](README.md) · [更新计划](PLAN.md) · [卡牌日志](../card_lists/CHANGELOG.md)
 
+## 工作区 · 两章遭遇和单位行为
+
+- [第一章](PLAN.md#abyss-rework)统一水格、水生和深渊凝视。渊鳞进入血腥狂潮后改变冲锋与巨口。沉湖猎团改为船锚和猎手协作，法拉克斯按固定循环出招并积累故障。冠军、祭司、护卫和大湖主祭共用新的护卫和位移规则。
+- [灰垒](PLAN.md#bastion-battlefield)加入焦土与可移动炸药桶。盾卫、弩手改用交替招式，圣枪兵按阵形选招，马丁弟兄分派小马丁。鬼灵骑士按招式唤醒遗兵，军士长与三名不同随员配合。灰垒圣骑和军神圣骸使用[专属大教堂](PLAN.md#gray-cathedral)。
+- [受咒者](PLAN.md#enemy-curse-enhancement)默认只显示本次诅咒来源并获得章节固定强化，法拉克斯保留送葬钟声，首领仍按各自机制施咒。各诅咒专属的额外被动待逐张定稿。
+- 相同的招式共用[冲锋几何](../../scripts/battle/battle_hex_charge.gd)、[当前意图预警](../../scripts/enemies/enemy_intent_presentation.gd)和行动费用检查。两章的冒险入口分别由[第一章](../../tools/diagnostics/chapter_one_enemy_check.gd)和[第二章](../../tools/diagnostics/chapter_two_encounters_check.gd)诊断覆盖。
+
 ## 2026-12-23 · 回合移动与疾跑
 
 敌人开场和收尾共用一份移动距离。开场先为招式预留 AP，距离不足时可疾跑一次。原地起手、收尾驻足和单位专属步数上限继续生效。

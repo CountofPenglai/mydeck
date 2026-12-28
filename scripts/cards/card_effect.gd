@@ -49,7 +49,16 @@ func get_valid_targets(_context: Dictionary = {}) -> Array:
 
 
 ## 区分可以点击的格与选择该格实际影响的范围。预览不得改变战斗状态。
+func preview_charge(_context: Dictionary, _cell: Vector2i) -> Dictionary:
+	return {}
+
+
 func preview_affected_cells(_context: Dictionary, _cell: Vector2i) -> Array[Vector2i]:
+	return []
+
+
+## 返回每个受影响者在减伤前的伤害信息。只读，不投放元素，不消耗卡牌、潜行或增益。
+func preview_area_hits(_context: Dictionary, _center: Vector2i) -> Array[DamageContext]:
 	return []
 
 

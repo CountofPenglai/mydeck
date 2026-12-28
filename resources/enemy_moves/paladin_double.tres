@@ -5,8 +5,10 @@
 [resource]
 script = ExtResource("1")
 move_id = &"paladin_double"
-label = "回身二斩"
-description = "对相邻的1名敌人进行2次武器打击，第二次伤害+3。"
-action_ids = PackedStringArray("enemy_126")
-base_caps = PackedInt32Array(3)
-inherit_from = PackedInt32Array(-1)
+action_ids = PackedStringArray("enemy_126", "enemy_340")
+base_caps = PackedInt32Array(2, 2)
+inherit_from = PackedInt32Array(-1, -1)
+allow_opening = false
+warning_kind = 1
+label = "回身擒杀"
+description = "【起始·驻足】朝点名目标【贯穿】【冲锋】5格，对沿途敌人造成【−2】＋武器伤害。随后过肩摔相邻且实际损失生命的1名命中者。"

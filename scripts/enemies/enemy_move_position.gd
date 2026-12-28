@@ -7,9 +7,6 @@ static func reserve(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 	var abyss_reserved := false
 	var first := true
 	for id in move.action_ids:
-		# 单目标战斗没有可点名的第二人，折返不会占用走位预算。
-		if StringName(id) == CardIds.ENEMY_ABYSS_RETURN and not AbyssScaleRules.can_pair(c, u):
-			break
 		var card := CardRegistry.get_card(StringName(id))
 		var next := c.card_cost_before_terrain(u, card)
 		if not abyss_reserved and c._is_abyss_card_surcharge_pending(u, card, origin, next_turn):
@@ -27,7 +24,7 @@ static func reserve(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 static func walk_budget(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, total: int, cell: Vector2i, next_turn: bool, reserves: Dictionary) -> int:
 	if move == null:
 		return total
-	var abyss := c.surface_state.is_terrain_effective(cell, BattleSurfaceState.Terrain.ABYSS)
+	var abyss := c.surface_state.is_water(cell)
 	if not reserves.has(abyss):
 		reserves[abyss] = reserve(c, u, move, total, cell, next_turn)
 	return total - int(reserves[abyss])
@@ -38,7 +35,7 @@ static func origins(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 	var reserves := {}
 	if walk_budget(c, u, move, total, u.cell, next_turn, reserves) >= 0:
 		cells.append(u.cell)
-	if move.allow_opening and u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
+	if (move.allow_opening or (move.move_id == &"anchor_recall" and SunkenHuntCoordination.anchor(c, u) == null)) and u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
 		for cell in costs.reachable_cells(total):
 			if cell == u.cell or not BattlePathfinder.can_land(c, u, cell):
 				continue
@@ -55,15 +52,15 @@ static func options(c: BattleController, u: BattleUnitState, card: CardData, ori
 
 
 static func opening_options(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, card: CardData, cell: Vector2i, d: EnemyIntentDeclaration = null) -> Array[Dictionary]:
-	if move.move_id in [&"god_blades", &"paladin_press"] and CathedralMoves.coverage(c, u, move.move_id, cell) == 0:
+	if move.move_id == &"paladin_press" and CathedralMoves.press_target(c, u, cell, d != null) == null:
 		return []
+	if card.effect is FortressSnipeEffect:
+		var barrel := FortressSnipeEffect.barrel(c, u, cell, card)
+		if barrel != null:
+			var shot: Array[Dictionary] = [{"targets": [barrel], "context": {}}]
+			return shot
 	var result := options(c, u, card, cell, d)
-	if move.move_id in [&"hunter_cut", &"hunter_net"]:
-		var projected := result.filter(func(choice): return SunkenHuntCoordination.permits(c, u, move.move_id, cell, choice.targets[0]))
-		# 切割只在制定时要求连招可行。执行时仍能出钩，第二步重验原目标。
-		if move.move_id == &"hunter_net" or d == null or not projected.is_empty():
-			return projected
-	elif move.move_id == &"harpoon_hide":
+	if move.move_id == &"harpoon_hide":
 		result = result.filter(func(choice): return FishMoveRules.can_hide(c, u, cell, choice.targets[0]))
 	elif move.move_id == &"fish_pounce":
 		result = result.filter(func(choice): return FishMoveRules.can_bite(c, u, cell, choice.targets[0]))
@@ -71,9 +68,10 @@ static func opening_options(c: BattleController, u: BattleUnitState, move: Enemy
 
 
 static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition) -> EnemyIntentAction:
-	if move.move_id in [&"siege_brace", &"siege_cover"] and u.enemy_state.intent_plan.order != null:
-		return SiegeOrders.opening(c, u, u.enemy_state.intent_plan)
-	if not move.allow_opening or move.action_ids.is_empty():
+	if move.move_id == &"paladin_press":
+		var forecast := CathedralMoves.press(c, u, false)
+		return _walk(c, u, forecast.landing, forecast.costs)
+	if (not move.allow_opening and not u.enemy_state.intent_plan.anchor_sweep) or move.action_ids.is_empty():
 		return null
 	var card := CardRegistry.get_card(StringName(move.action_ids[0]))
 	var costs := EnemyMovementCosts.new(c, u)
@@ -84,19 +82,21 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 		for option in opening_options(c, u, move, card, cell, d):
 			# 起点能打到同一目标时优先省下步数，位移牌自行决定其落点。
 			var score := -0.1 * c.map_data.get_distance(u.cell, cell) - 3.0 * EnemyOpeningMovementPlanner.landing_damage(c, u, cell)
-			if option.targets.size() == 1 and EnemyTargetSelectionService.is_hostile(u, option.targets[0]):
+			if card.effect is FortressSnipeEffect and option.targets[0] is BattleObjectState:
+				score += 1000.0
+			elif option.targets.size() == 1 and EnemyTargetSelectionService.is_hostile(u, option.targets[0]):
 				score += EnemyTargetSelectionService.score(c, u, option.targets[0])
-				if move.move_id == &"hunter_cut" and SunkenHuntCoordination.permits(c, u, move.move_id, cell, option.targets[0]):
-					score += 1000.0
 				if card.card_id == CardIds.MONSTER_SEWAGE_SPIT:
 					# 只以主目标定朝向，能够命中时不为多喷人或规避落点代价而额外走位。
 					score = EnemyTargetSelectionService.score(c, u, option.targets[0]) - 0.01 * c.map_data.get_distance(u.cell, cell)
-			if card.card_id in [CardIds.ENEMY_LAKE_SPRING, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_CHAMPION_CLEAVE]:
+			score += SunkenHuntCoordination.position(c, u, cell, move.move_id, option.targets)
+			score += FishFormationRules.positioning(c, u, move.move_id, cell, option.targets)
+			if card.card_id in [CardIds.ENEMY_LAKE_SPRING, CardIds.ENEMY_PRIEST_HEAL]:
 				score += EnemyCardPositionRules.score(c, u, card, option.targets, option.context, cell)
-			if move.move_id in [&"god_blades", &"paladin_press", &"paladin_guard"]:
+			if move.move_id == &"paladin_guard":
 				score += CathedralMoves.positioning(c, u, move.move_id, cell)
-			if move.move_id == &"siege_watch":
-				score += 10.0 * BastionInfantry.adjacent_count(c, u, cell)
+			if u.enemy_state.intent_plan.order != null:
+				score += SiegeGeometry.position_score(c, u, cell, move.move_id, u.enemy_state.intent_plan.order)
 			if u.enemy_state.enemy_data.chapter == 2:
 				score += BastionInfantry.opening_score(c, u, move.move_id, cell, option.targets)
 			if score > best_score:
@@ -109,7 +109,8 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAction:
 	if not u.can_start_voluntary_movement() or not u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
 		return null
-	var target: Variant = EnemyTargetSelectionService.select(c, u, c.get_hostile_target_candidates(u))
+	var targets := c.get_hostile_target_candidates(u).filter(func(t): return not t is BattleUnitState or t.is_deployed)
+	var target: Variant = EnemyTargetSelectionService.select(c, u, targets)
 	if target == null:
 		return null
 	if u.enemy_state.intent_plan.move.move_id == &"guard_cover" and BattleCombatConditions.has_adjacent_ally(c, u, u):
@@ -117,7 +118,10 @@ static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAc
 	if u.enemy_state.intent_plan.move.move_id == &"harpoon_hide" and BattleCombatConditions.on_water(c, u.cell):
 		return null
 	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
-	var ideal := u.get_attack_range() if ranged else 1
+	var ideal := u.get_attack_range() if ranged or GuardStatus.is_fish_guard(u) else 1
+	if u.enemy_state.intent_plan.move.move_id == &"sprint_close":
+		ideal = 1
+		ranged = false
 	if u.enemy_state.intent_plan.move.move_id == &"spectral_rank":
 		ideal = 3
 	var costs := EnemyMovementCosts.new(c, u)
@@ -134,6 +138,8 @@ static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAc
 			var shot := CardRegistry.get_card(CardIds.ENEMY_STRIKE_RANGED)
 			if not c._targets_are_valid(u, shot, [target], false, "", CardEnums.CardPlayMode.NORMAL, {"targeting_origin": cell}):
 				score -= 5.0
+		if GuardStatus.is_fish_guard(u) and u.enemy_state.intent_plan.move.move_id != &"sprint_close":
+			score += FishFormationRules.positioning(c, u, &"guard_brace", cell, [])
 		if u.enemy_state.enemy_data.chapter == 2:
 			score += BastionInfantry.spacing(c, u, cell, distance)
 		score -= c.map_data.get_distance(cell, u.cell) * 0.01

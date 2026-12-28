@@ -21,7 +21,7 @@ func _ready() -> void:
 	_test_landing_surcharge()
 	_test_denial()
 	_test_bow()
-	_test_wander()
+	_test_sprint()
 	print("ENEMY_MOVE_CYCLE: %d failures" % failures)
 	get_tree().quit(failures)
 
@@ -154,23 +154,37 @@ func _test_landing_surcharge() -> void:
 	var c := _fixture(&"bandit_blade")
 	var u := c.current_unit
 	var t := c.player_units[0]
+	c.config = c.config.duplicate() as BattleConfig
+	c.config.base_movement = 3
+	c.config.agility_per_move_cell = 0
 	t.set_hex_cell(Vector2i(9, 4), c.map_data)
 	var plan := _declare(c, &"blade_pursuit")
-	# 制定后，能打到目标的格子全变为深渊。疾跑后只剩 2 AP，无法支付 3 AP 的追斩。
+	# 水格只增加入水移动费。恰能到达岸边的目标退后一格后，需要额外一步。
 	for cell in BattleHexGrid.neighbors(t.cell):
 		c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
 	var costs := EnemyMovementCosts.new(c, u, true, true)
-	_check(EnemyMovePlanner.reachable(c, u, plan.move, costs).is_empty(), "dash plus landing surcharge exceeds AP")
-	_check(EnemyMovePosition.opening(c, u, plan.move) == null, "do not dash into an unaffordable strike")
-	u.battle_action_flags["abyss_card_surcharge_turn"] = u.turn_serial
-	_check(EnemyMovePosition.opening(c, u, plan.move) != null and EnemyMovePlanner.reachable(c, u, plan.move, costs).is_empty(), "paid surcharge expires next turn")
-	u.battle_action_flags.erase("abyss_card_surcharge_turn")
+	_check(EnemyMovePlanner.reachable(c, u, plan.move, costs).has(t), "dash and step into water")
+	_check(EnemyMovePosition.opening(c, u, plan.move) != null, "water alone does not tax a card")
+	t.set_hex_cell(Vector2i(10, 4), c.map_data)
 	for cell in BattleHexGrid.neighbors(t.cell):
-		c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.NONE)
-	c.surface_state.set_terrain(u.cell, BattleSurfaceState.Terrain.ABYSS)
-	_check(EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true)).has(t), "can dash out of abyss")
+		c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
+	_check(EnemyMovePosition.opening(c, u, plan.move) == null, "one extra water step exceeds dash reach")
+	t.set_hex_cell(Vector2i(9, 4), c.map_data)
 	var hp := t.get_current_health()
-	_check(_next(c) and u.current_ap == 2 and _next(c) and t.get_current_health() < hp, "ordinary landing leaves two AP to strike")
+	_check(plan.sprint_followup and _next(c) and u.current_ap == 2 and u.dash_distance == 3, "dash paid before movement")
+	_check(_next(c) and u.current_ap == 2 and c.surface_state.is_water(u.cell) and _next(c) and t.get_current_health() < hp, "wet landing leaves two AP to strike")
+	# 仅渊鳞存活时向敌方角色收取每回合首次非诅咒牌附加费。
+	var attack := CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)
+	_check(not c._is_abyss_card_surcharge_pending(t, attack), "water without gaze")
+	c = EnemyReworkFixture.create([&"abyss_scale"])
+	u = c.current_unit
+	t = c.player_units[0]
+	c.apply_base_surface_element(t.cell, BattleSurfaceState.Element.WATER)
+	_check(c._is_abyss_card_surcharge_pending(t, attack) and not c._is_abyss_card_surcharge_pending(u, attack, t.cell), "gaze only taxes player on water")
+	t.battle_action_flags["abyss_card_surcharge_turn"] = t.turn_serial
+	_check(not c._is_abyss_card_surcharge_pending(t, attack) and c._is_abyss_card_surcharge_pending(t, attack, t.cell, true), "paid surcharge expires next turn")
+	c.apply_base_surface_element(t.cell, BattleSurfaceState.Element.AIR)
+	_check(not c._is_abyss_card_surcharge_pending(t, attack, t.cell, true), "frozen water blocks gaze")
 
 
 func _test_denial() -> void:
@@ -184,7 +198,7 @@ func _test_denial() -> void:
 	var after := EnemyMovePlanner.candidates(c, u)
 	_check(after.children.size() == 1 and after.children[0].node_id == &"blade_pursuit", "interrupted still on cooldown")
 	u.current_ap = 4
-	u.enemy_state.last_move_id = &"wander"
+	u.enemy_state.last_move_id = &"sprint_close"
 	_declare(c, &"blade_charge")
 	_check(_next(c) and not EnemyMoveAuthority.available(u, CardIds.ENEMY_CH1_CHARGE), "limited action spent")
 	c.player_units[0].set_hex_cell(Vector2i(9, 4), c.map_data)
@@ -199,13 +213,13 @@ func _test_bow() -> void:
 	_check(plan.declarations.size() == 2 and plan.declarations[1].inherit_slot == -1 and u.current_ap == 0, "bow independently aims")
 
 
-func _test_wander() -> void:
+func _test_sprint() -> void:
 	var c := _fixture(&"bandit_blade")
 	var u := c.enemy_units[0]
 	u.enemy_state.enemy_data.move_weights.clear()
 	var before := u.cell
 	behavior.lock_intent({"controller": c}, u)
-	_check(u.enemy_state.intent_plan.get_headline() == "游荡", "zero candidates")
+	_check(u.enemy_state.intent_plan.get_headline() == "疾跑贴近", "zero candidates")
 	_check(_next(c) and u.cell != before and not _next(c) and u.enemy_state.action_uses.is_empty(), "walking only even if now adjacent")
 
 

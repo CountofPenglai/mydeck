@@ -1,7 +1,7 @@
 extends CardEffect
 class_name AbyssHideEffect
 
-## 只在远离玩家的深渊落脚，转移不经过沿途地表与绊索。
+## 在当前有效的水格落脚，转移不经过沿途地表与绊索。
 func provides_area_target_cells() -> bool:
 	return true
 
@@ -9,9 +9,7 @@ func provides_area_target_cells() -> bool:
 func _legal(c: BattleController, u: BattleUnitState, cell: Vector2i, radius: int) -> bool:
 	if cell == u.cell or c.map_data.get_distance(u.cell, cell) > radius or not BattlePathfinder.can_land(c, u, cell):
 		return false
-	if c.surface_state.get_terrain(cell) != BattleSurfaceState.Terrain.ABYSS:
-		return false
-	return BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, 1)).is_empty()
+	return c.surface_state.is_water(cell)
 
 
 func get_area_target_cells(context: Dictionary = {}) -> Array[Vector2i]:

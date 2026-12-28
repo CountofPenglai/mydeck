@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1")
 move_id = &"paladin_press"
-label = "迫阵"
-description = "对正面范围2的扇形内所有敌人造成6点伤害，并击退1格。"
 action_ids = PackedStringArray("enemy_125")
-base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)
+base_caps = PackedInt32Array(4)
+warning_kind = 2
+label = "迫阵"
+description = "逼近威胁区内第一仇恨目标。目标及其相邻友军均摊【30】点伤害，并分别被击退4减分摊人数格，至少1格。"

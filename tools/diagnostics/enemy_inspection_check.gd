@@ -39,7 +39,7 @@ func _test_model(model) -> void:
 	check(not m.style_text.is_empty() and m.stats.size() >= 6, "readable stats and style")
 	u.enemy_state.runtime_state["base_damage_override"] = 77
 	m = model.build(u, c)
-	check(m.stats[4].value.begins_with("77 /"), "phase damage override displayed")
+	check(m.stats.any(func(row): return row.label == "武器基础 / 通用加值" and row.value.begins_with("77 /")), "phase damage override displayed")
 	check(not m.traits_text.contains("显化") and not m.traits_text.contains("手牌 "), "no retired deck and distortion text")
 
 

@@ -33,10 +33,4 @@ static func has_sight(controller: BattleController, user: BattleUnitState, targe
 static func attack_range(controller: BattleController, user: BattleUnitState, target_cell: Vector2i, slot: String, origin: Vector2i, target: BattleUnitState = null) -> int:
 	if origin == user.cell:
 		return controller.get_effective_attack_range_at_cell(user, target_cell, slot, target)
-	var result := user.get_attack_range(slot, {"controller": controller, "target": target, "target_cell": target_cell})
-	var profile := user.build_strike_profile_object(slot)
-	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED \
-		and not controller.druid_element_rules.is_surface_protected(user) \
-		and (controller.surface_state.is_ranged_range_capped(origin) or controller.surface_state.is_ranged_range_capped(target_cell)):
-		result = mini(result, 2)
-	return result
+	return user.get_attack_range(slot, {"controller": controller, "target": target, "target_cell": target_cell, "targeting_origin": origin})

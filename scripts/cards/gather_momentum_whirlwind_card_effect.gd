@@ -74,33 +74,10 @@ func _play_whirlwind(context: Dictionary, controller: BattleController, user: Ba
 		equipment_slot
 	)
 
-	controller.resolution_runner.timing.begin_group()
-	for target in targets:
-		controller.enqueue_effect(
-			Callable(controller, "perform_strike_with_options"),
-			[user, target, card, damage_modifier, 1.0, "回旋斩", equipment_slot, {"area_strike": true}],
-			effect_priority,
-			"回旋斩：范围打击",
-			{
-				"controller": controller,
-				"user": user,
-				"target": target,
-				"card": card,
-				"damage_modifier": damage_modifier,
-			}
-		)
-	for battle_object in controller.get_battle_objects_in_range(
-		user.cell,
-		user.get_attack_range(equipment_slot) + attack_range_bonus
-	):
-		controller.enqueue_effect(
-			Callable(controller, "perform_object_strike_with_modifier"),
-			[user, battle_object, card, damage_modifier, "\u56de\u65cb\u65a9", equipment_slot],
-			effect_priority,
-			"\u56de\u65cb\u65a9\uff1a\u5bf9\u8c61\u6253\u51fb",
-			context
-		)
-	controller.resolution_runner.timing.end_group()
+	var victims: Array = []
+	victims.append_array(targets)
+	victims.append_array(controller.get_battle_objects_in_range(user.cell, user.get_attack_range(equipment_slot) + attack_range_bonus))
+	controller.strike_resolver.perform_area_strike(context, victims, damage_modifier, "回旋斩")
 
 
 func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:

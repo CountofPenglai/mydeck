@@ -13,8 +13,8 @@ func _ready() -> void:
 	c.units.assign([a, b, t])
 	c.player_units.assign([t])
 	b.set_hex_cell(Vector2i(7, 6), c.map_data)
-	a.enemy_state.enemy_data.move_weights = {&"phalanx_hammer": 10}
-	b.enemy_state.enemy_data.move_weights = {&"phalanx_echo": 10}
+	a.enemy_state.runtime_state.phalanx_next = 1
+	b.enemy_state.runtime_state.phalanx_next = 3
 	c._lock_all_enemy_intents()
 	var before := c.rng.state
 	var viewport := SubViewport.new()
@@ -30,20 +30,26 @@ func _ready() -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
-	var path := DiagnosticArtifacts.path("screenshots/enemy-moves-rework-1217/enemy-warnings.png")
-	var ok := image.save_png(path) == OK and EnemyIntentPresentation.area_warnings(c).size() == 2 and c.rng.state == before
+	var path := DiagnosticArtifacts.path("screenshots/chapterone/enemy-warnings.png")
+	var warnings := EnemyIntentPresentation.area_warnings(c)
+	var ok := image.save_png(path) == OK and warnings.size() == 2 and c.rng.state == before
+	ok = ok and a.enemy_state.last_move_id == &"phalanx_hammer" and b.enemy_state.last_move_id == &"phalanx_echo"
+	ok = ok and warnings[0].tracking and not warnings[1].tracking and warnings[0].cells.has(t.cell) and warnings[1].cells.has(t.cell)
 	ok = ok and not view._unit_label_text(a).contains("牌") and view._unit_label_text(t).contains("牌")
 	ok = await _ship_warnings(view, viewport) and ok
+	ok = await _cathedral_warnings(view, viewport) and ok
 	print("ENEMY_WARNING_VISUAL: %s" % ("PASS" if ok else "FAIL"))
 	get_tree().quit(0 if ok else 1)
 
 
-## 同一路线来回时仍要能区分两段次序。另留一张锁区与中心伤害的对照图。
+## 狂澜显示各段落点、转向与次序。另留一张固定锁区和中心伤害的对照图。
 func _ship_warnings(view: BattleMapView, viewport: SubViewport) -> bool:
 	var ok := true
-	for move in [&"abyss_charge", &"abyss_sink"]:
+	for key in [&"abyss_charge", &"abyss_charge_frenzy", &"abyss_sink"]:
+		var move: StringName = &"abyss_charge" if key == &"abyss_charge_frenzy" else key
 		var c := EnemyReworkFixture.create([&"abyss_scale"])
 		var u := c.current_unit
+		u.enemy_state.runtime_state.frenzy = key == &"abyss_charge_frenzy"
 		var a := c.player_units[0]
 		var b := c.player_units[1]
 		b.is_deployed = true
@@ -63,8 +69,65 @@ func _ship_warnings(view: BattleMapView, viewport: SubViewport) -> bool:
 		for i in 4:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		var path := DiagnosticArtifacts.path("screenshots/enemy-moves-rework-1217/%s.png" % move)
+		var path := DiagnosticArtifacts.path("screenshots/chapterone/%s.png" % key)
 		var warnings := EnemyIntentPresentation.area_warnings(c)
 		ok = viewport.get_texture().get_image().save_png(path) == OK and ok
-		ok = ok and c.rng.state == before and warnings.size() == (2 if move == &"abyss_charge" else 1)
+		ok = ok and c.rng.state == before
+		if move == &"abyss_charge":
+			ok = ok and warnings.size() == (3 if u.enemy_state.runtime_state.frenzy else 2)
+			for i in warnings.size():
+				ok = ok and warnings[i].charge_index == i + 1 and warnings[i].tracking
+				if i > 0:
+					ok = ok and warnings[i].origin == warnings[i - 1].landing
+		else:
+			ok = ok and warnings.size() == 1 and warnings[0].direct_hit and warnings[0].center == a.cell
+	return ok
+
+
+## 同一座教堂内实际触发复起，再对比完好和破坏廊柱后的万军之剑。
+func _cathedral_warnings(view: BattleMapView, viewport: SubViewport) -> bool:
+	var run := AdventureRunLifecycle.build_run(1196, AdventureDefinition.new())
+	var entry := EnemyReworkFixture.cathedral_entry(run)
+	if not entry.ok:
+		return false
+	var c := BattleController.new()
+	c.setup(AdventureBattleScenarioBuilder.build(run, entry.payload))
+	c.phase = BattleController.Phase.BATTLE
+	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	for i in c.player_units.size():
+		var player := c.player_units[i]
+		player.is_deployed = true
+		player.set_hex_cell(Vector2i(4 + i, 9), c.map_data)
+	var boss := c.enemy_units[0]
+	c.current_unit = boss
+	ChapterTwoEnemyRules.on_battle_started(c)
+	var ok := true
+	var full := 0
+	for key in ["verdict", "blades", "broken"]:
+		if key == "blades":
+			c.push_action_frame(BattleActionFrame.create(Callable(BattleDeathService, "request_execution"), [c, c.player_units[0], boss]))
+			boss = c.enemy_units.back()
+			c.current_unit = boss
+		if key == "broken":
+			c.apply_object_damage(c.player_units[0], c.cathedral.pillars[0], 8)
+		else:
+			var id := &"paladin_verdict" if key == "verdict" else &"god_blades"
+			for move in boss.enemy_state.enemy_data.moves:
+				if move.move_id == id:
+					boss.enemy_state.intent_plan = EnemyMovePlanner.commit(c, boss, move, 1)
+		var before := c.rng.state
+		view.setup(null, c)
+		view.queue_redraw()
+		for i in 4:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var path := DiagnosticArtifacts.path("screenshots/chaptertwo/cathedral-%s.png" % key)
+		ok = viewport.get_texture().get_image().save_png(path) == OK and ok
+		var warnings := EnemyIntentPresentation.area_warnings(c)
+		if c.rng.state != before or warnings.is_empty():
+			return false
+		if key == "blades":
+			full = warnings[0].cells.size()
+		if key == "broken":
+			ok = ok and warnings[0].cells.size() < full
 	return ok

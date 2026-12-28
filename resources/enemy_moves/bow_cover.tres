@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"bow_cover"
 label = "协同压制"
-description = "远程打击。目标与弩手的另一名友军相邻时伤害 +2。"
+description = "【远程】对武器范围内的目标敌人造成武器伤害。目标与弩手的另一名友军相邻时伤害 +2。"
 action_ids = PackedStringArray("enemy_048")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

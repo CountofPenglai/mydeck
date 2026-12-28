@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"penitent_stampede"
 label = "无赦奔踏"
-description = "六向冲锋4格，对中心线和两侧的其他角色分别造成13点和8点基础力量伤害，将中心线上的其他角色向侧面击退至多2格。抵达后对1名相邻敌人进行1次武器打击。【收尾·驻足】"
+description = "【六向】【贯穿】【冲锋】4 格，宽 3。对中线和两侧的所有其他角色分别造成【13】和【8】点力量伤害，向两侧撞开中线上的角色 2 格。抵达后，对 1 名相邻敌人造成武器伤害。【收尾·驻足】"
 action_ids = PackedStringArray("enemy_099")
 base_caps = PackedInt32Array(4)
 inherit_from = PackedInt32Array(-1)

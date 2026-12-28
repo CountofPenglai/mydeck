@@ -6,6 +6,32 @@ func is_object_target_allowed(_context: Dictionary = {}, _target: BattleObjectSt
 	return false
 
 
+## 奔踏以当前的预告方向重算命中，血路以预计落脚点取范围。响应和协攻后实际路径仍须重新检查。
+func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Array[BattleUnitState]:
+	var c: BattleController = context.controller
+	var u: BattleUnitState = context.user
+	match context.card.card_id:
+		CardIds.ENEMY_PENITENT_BLOOD:
+			var path := BattleApproachPath.approach(c, u, 3, true)
+			return BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(path.back(), 1))
+		CardIds.ENEMY_PENITENT_RIDE, CardIds.ENEMY_PENITENT_STAMPEDE:
+			var line := _charge_line(context)
+			var victims := BattleHexLines.opponents(c, u, line.cells)
+			# 冲锋路线落空仍可在落点追斩。这里只预告当前可见目标，追斩时重新按仇恨选取。
+			var slash := _slash_target(c, u, line.path.back())
+			if slash != null and not victims.has(slash):
+				victims.append(slash)
+			return victims
+	return super.get_target_declaration(context, targets)
+
+
+static func _charge_line(context: Dictionary) -> Dictionary:
+	var u: BattleUnitState = context.user
+	var step := u.enemy_state.intent_plan.pending_declaration
+	var wide: bool = context.card.card_id == CardIds.ENEMY_PENITENT_STAMPEDE
+	return BattleHexCharge.trace(context.controller, u, step.warning_direction, 4, u.cell, PenitentRules.charge_options(wide))
+
+
 func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var c := context.controller as BattleController
 	var u := context.user as BattleUnitState
@@ -30,20 +56,13 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 					area.erase(center)
 					_damage(context, area, 4, [], t), [], 0, "连坐", context)
 		_:
-			var step := u.enemy_state.intent_plan.pending_declaration
-			var wide := card.card_id == CardIds.ENEMY_PENITENT_STAMPEDE
-			var line := BattleHexCharge.trace(c, u, step.warning_direction, 4)
-			BattleHexCharge.execute(c, u, line, card.card_name, func(cells, _reef):
-				var area := BattleHexLines.cells(c.map_data, step.warning_origin, step.warning_direction, cells.size(), 3 if wide else 1)
-				area = area.filter(func(cell): return step.warning_cells.has(cell))
-				_damage(context, area, 8 if wide else 10, cells if wide else [])
-				if wide:
-					for cell in cells:
-						var blocker := c.get_unit_at_cell(cell)
-						if blocker != null and blocker != u:
-							c.enqueue_effect(Callable(BattleShoulderAside, "push_sideways"), [c, u, blocker, cell, step.warning_direction, 2], 0, "奔踏撞开", context)
-				# 落脚、撞开和派生伤害全部结算后，再从当前相邻敌人中选一次追斩目标。
-				c.enqueue_effect(_slash, [context], 0, "奔踏追斩", context))
+			BattleHexCharge.resolve(context, _charge_line(context), func(_cells, _reef): _slash(context))
+
+
+static func _slash_target(c: BattleController, u: BattleUnitState, origin: Vector2i) -> BattleUnitState:
+	var adjacent := BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(origin, 1))
+	adjacent.sort_custom(func(a, b): return EnemyTargetSelectionService.precedes(c, u, a, b, origin, origin))
+	return adjacent.front() if not adjacent.is_empty() else null
 
 
 func _slash(context: Dictionary) -> void:
@@ -51,8 +70,7 @@ func _slash(context: Dictionary) -> void:
 	var u := context.user as BattleUnitState
 	if not u.is_alive() or not u.is_deployed:
 		return
-	var adjacent := BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(u.cell, 1))
-	var target := EnemyTargetSelectionService.select(c, u, adjacent) as BattleUnitState
+	var target := _slash_target(c, u, u.cell)
 	if target != null:
 		c.perform_strike(u, target, context.card, "奔踏追斩")
 

@@ -161,7 +161,7 @@ func _test_rooted_card_tags() -> void:
 	enemy.add_status(RangerRootedStatus.new())
 	_expect(EnemyIntentPlanner.get_target_configurations(c, enemy, hide).is_empty(), "root excludes stationary movement cards from enemy plans")
 	unit.hand.assign([charge])
-	_expect(not c.play_card(unit, charge, [f.e], {"landing_cell": unit.cell}), "even stationary charge is blocked")
+	_expect(not c.play_card(unit, charge, [enemy.cell]), "even stationary charge is blocked")
 	unit.discard_pile.append(charge)
 	_expect(not charge.can_play({"user": unit, "play_mode": CardEnums.CardPlayMode.MOMENTUM}), "root blocks charge momentum")
 	var druid: BattleUnitState

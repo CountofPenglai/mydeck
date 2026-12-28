@@ -15,6 +15,12 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _log := tr
 	return targets.size() == 1 and targets[0] is BattleUnitState and is_unit_target_allowed(context, targets[0])
 
 
+func amount_for(inverted: bool, resonating: bool) -> int:
+	if inverted:
+		return inverted_base_amount + (4 if resonating else 0)
+	return base_amount + (resonance_extra if resonating else 0)
+
+
 func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var controller: BattleController = context.get("controller") as BattleController
 	var user: BattleUnitState = context.get("user") as BattleUnitState
@@ -23,9 +29,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		return
 
 	var inverted := int(context.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.INVERTED
-	var amount := inverted_base_amount if inverted else base_amount
-	if context.get("druid_resonance_paid", false):
-		amount += 4 if inverted else resonance_extra
+	var amount := amount_for(inverted, context.get("druid_resonance_paid", false))
 
 	for target in targets:
 		if target == null or not (target is BattleUnitState):
@@ -35,5 +39,5 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			if not inverted:
 				controller.heal_unit(user, target_unit, amount, "月光")
 		else:
-			var damage_context := context.merged({"source_card": card, "damage_type": CardEnums.DamageType.INTELLIGENCE})
+			var damage_context := context.merged({"source_card": card, "damage_type": CardEnums.DamageType.INTELLIGENCE, "attack": true, "range_type": EquipmentData.WeaponRangeType.RANGED})
 			controller.apply_damage(user, target_unit, maxi(0, amount + user.get_damage_bonus(damage_context)), "月火", damage_context)

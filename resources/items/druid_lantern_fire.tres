@@ -14,7 +14,7 @@ weapon_kind = 3
 [sub_resource type="Resource" id="Fire"]
 script = ExtResource("1")
 item_name = "不熄火灵"
-description = "飞行。每张柴使打击伤害与伤害减免各+1。被射程内的敌人攻击时，若有柴，反击1次并在目标格施加火元素，再将最早的柴移至弃牌堆。每次攻击行动限一次。"
+description = "飞行。每张柴使打击伤害与伤害减免各+1。被射程内的敌人攻击时，若有柴，【反击】并在目标格施加火元素，再将最早的柴移至弃牌堆。每名角色的行动回合限1次。"
 icon = SubResource("Icon")
 base_damage = 5
 attack_range = 2

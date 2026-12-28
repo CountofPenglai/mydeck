@@ -17,6 +17,7 @@ enum TargetSource { EXECUTION, DECLARATION, PREVIOUS_ACTUAL }
 var warning_cells: Array[Vector2i] = []
 var warning_path: Array[Vector2i] = []
 var warning_direction := -1
+var warning_axis := Vector2.ZERO
 var warning_origin := BattleHexGrid.INVALID_CELL
 var actual_target_ids: PackedInt64Array = []
 var actual_target_cells: Array[Vector2i] = []

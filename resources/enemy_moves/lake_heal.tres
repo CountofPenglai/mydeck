@@ -5,10 +5,12 @@
 [resource]
 script = ExtResource("1")
 move_id = &"lake_heal"
-label = "舍身祈愈"
-description = "失去8点生命，为范围3内点名的其他友军恢复8点生命。"
+label = "舍身祈愿"
+description = "【远程】生命高于 12 时失去 12 点生命，为范围 4 内的点名同伴恢复 12 点生命，赋予 +3 伤害加值和 1 点伤害减免，可叠加至主祭死亡。"
 action_ids = PackedStringArray("enemy_076")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)
+weapon_index = -1
 allow_opening = false
+stand_after = false
 warning_kind = 1

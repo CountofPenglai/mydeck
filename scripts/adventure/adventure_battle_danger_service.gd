@@ -35,7 +35,7 @@ static func lock_entry(floor: AdventureFloorState, chapter: int, tier: int, enco
 		snapshot.source = "elite"
 		snapshot.empowered_slot = int(encounter.empowered_slot)
 	if snapshot.empowered_slot >= 0:
-		snapshot.curse_id = AdventureCursePool.draw(chapter, rng)
+		snapshot.curse_id = AdventureCursePool.draw(chapter, rng, tier == AdventureEnums.EncounterTier.ELITE)
 	return snapshot
 
 

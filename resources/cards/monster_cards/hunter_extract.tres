@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/sunken_hunter_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+uses_strike = false
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_211"
+card_name = "拔矛"
+description = "对自己【扎穿】的目标造成【8】点敏捷伤害，向自己【牵引】2 格，随后移除【扎穿】。"
+card_text = "对自己【扎穿】的目标造成【8】点敏捷伤害，向自己【牵引】2 格，随后移除【扎穿】。"
+resolution_rules = "对自己【扎穿】的目标造成【8】点敏捷伤害，向自己【牵引】2 格，随后移除【扎穿】。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 0
+damage_type = 1
+target_type = 1
+ap_cost = 2
+override_range = true
+card_range = 99
+effect = SubResource("Effect")

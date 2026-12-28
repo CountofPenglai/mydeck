@@ -131,7 +131,7 @@ func _step(ctx: Dictionary, cells: Array, index: int, target: BattleUnitState) -
 		if _inverse(ctx):
 			_awaken(c, u, ctx.card, cells[index])
 		else:
-			c.apply_base_surface_element(cells[index], ctx.selected_element, {"source":u, "source_cell":u.cell})
+			c.apply_base_surface_element(cells[index], ctx.selected_element, {"source":u, "source_cell":u.cell, "surface_direction":ctx.get("surface_direction", -1)})
 		c.resolution_runner.enqueue_after_current_effect_queue(_step, [ctx, cells, index + 1, target], "引灵与唤灵后续")
 		c.resolution_runner.end_descendant_scope()
 	elif target != null and target.is_alive() and not c.druid_battle_rules.get_automatic_strike(u, target).is_empty():

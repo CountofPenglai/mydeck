@@ -37,6 +37,7 @@ static func describe(run: PartyRunState, room: AdventureRoomState) -> Dictionary
 			"damage_bonus_percent": enemy.danger_damage_bonus_percent,
 			"empowered": index == empowered,
 			"curse_damage_bonus": enemy.curse_damage_bonus,
+			"curse_label": EnemyCurseRules.label(enemy),
 		})
 	var label := "本场锁定危险 %d" % predicted_danger if locked else ("预计进入时危险 %d（首次探索 +1）" % predicted_danger if not room.visited else "预计进入时危险 %d" % predicted_danger)
 	if empowered >= 0:

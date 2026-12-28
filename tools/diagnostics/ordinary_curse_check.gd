@@ -45,23 +45,14 @@ func _new(key: String, id := &"phalanx") -> BattleController:
 	return c
 
 
-func _weights(c: BattleController) -> Dictionary:
-	var before := c.rng.state
-	var weights := {}
-	for node in EnemyMovePlanner.candidates(c, c.current_unit).children:
-		weights[node.node_id] = node.base_weight
-	_expect(c.rng.state == before, "read-only decision")
-	return weights
-
-
+## 直接指定一份施咒声明，隔离鸣钟本身的伤害。组合时序另外走真实制定流程。
 func _declare(c: BattleController, key: StringName) -> void:
 	var u := c.current_unit
-	var data := u.enemy_state.enemy_data
-	var weights := data.move_weights
-	data.move_weights = {key: 10}
-	c._lock_enemy_intent(u)
-	data.move_weights = weights
-	_expect(u.enemy_state.last_move_id == key, "declaration " + key)
+	var move := u.enemy_state.curse_move
+	_expect(move.move_id == key, "configured " + key)
+	u.enemy_state.intent_plan = EnemyMovePlanner.commit(c, u, move, 1)
+	if move.warning_kind == EnemyIntentDeclaration.TargetKind.AREA:
+		EnemyCurseRules.publish(c, u, u.enemy_state.intent_plan.declarations[0], move)
 
 
 func _step(c: BattleController) -> bool:
@@ -79,14 +70,15 @@ func _cast(key: String) -> void:
 	var armor := u.get_armor_stacks()
 	u.set_current_health(u.get_max_health() - 10)
 	var before := u.get_current_health()
-	_expect(_weights(c).get(id) == 10, "weight " + key)
+	_expect(not EnemyMovePlanner.candidates(c, u).children.any(func(node): return node.node_id == id), "no independent casting " + key)
 	_declare(c, id)
 	var d := state.intent_plan.declarations[0]
 	if move.warning_kind == EnemyIntentDeclaration.TargetKind.AREA:
 		_expect(d.warning_cells.has(t.cell), "red preview " + key)
 	_expect(_step(c), "cast " + key)
 	_expect(u.hand.is_empty() and not EnemyMoveAuthority.available(u, d.card_id), "single payment " + key)
-	_expect(not _weights(c).has(id), "no second use " + key)
+	var next := _echo(c, u)
+	_expect(next.declarations.size() == 1, "no second use " + key)
 	var damage := hp - t.get_current_health()
 	match key:
 		"blood":
@@ -96,7 +88,7 @@ func _cast(key: String) -> void:
 		"possession":
 			_expect(damage == t.get_attack() + 6, "possession self")
 		"unrest":
-			_expect(u.get_current_health() == 1 and u.has_status("tenacity") and damage > 0, "unrest")
+			_expect(u.get_current_health() == floori(before * 0.5) and u.get_status("tenacity").stacks == 2 and damage == 0, "unrest")
 		"drowning":
 			_expect(t.has_status("stun") and t.get_status("stun").stacks == 2, "stun")
 		"isolation":
@@ -108,7 +100,7 @@ func _cast(key: String) -> void:
 		"alms":
 			_expect(damage == 4 and u.get_current_health() == before + 1, "chalice")
 		"ascension":
-			_expect(damage == 8 and u.get_current_health() == before - 3 and u.voluntary_steps <= 3, "wing " + str([damage, u.cell, before - u.get_current_health()]))
+			_expect(damage == 8 and u.get_current_health() == before - 3 and u.voluntary_steps == 6, "wing " + str([damage, u.cell, before - u.get_current_health()]))
 		"judgment":
 			_expect(damage == 6 and u.get_current_health() == before - 3, "sword")
 
@@ -130,7 +122,11 @@ func _player_miracle(key: String) -> void:
 	if key == "judgment":
 		targets.append(a.cell)
 	elif key == "ascension":
-		targets.append(Vector2i(5, 4))
+		# 给三格宽的侧翼也留足六步，原起点第六步左侧已经越界。
+		var edge := BattleHexCharge.trace(c, u, 3, 6, u.cell, BattleMiracleRules._wing_options())
+		_expect(edge.route.size() == 6 and edge.cells.has(a.cell) and edge.cells.has(b.cell), "wide charge stops before flank crosses boundary")
+		u.set_hex_cell(Vector2i(8, 4), c.map_data)
+		targets.append(Vector2i(7, 4))
 	u.character_state.acquire_curse(CurseCatalog.find(key))
 	var card := u.character_state.create_industry_cards().back() as CardData
 	u.hand.append(card)
@@ -146,36 +142,48 @@ func _player_miracle(key: String) -> void:
 		"alms":
 			_expect(hit == [4, 4] and u.get_current_health() == 9 and ally.get_current_health() == hp[2] + 6, "life steal and heal another")
 		"ascension":
-			_expect(hit == [8, 8] and u.voluntary_steps == 6, "six steps and both lanes hit")
+			_expect(hit == [8, 8] and u.voluntary_steps == 6, "six steps and both lanes hit %s" % str([hit, u.voluntary_steps, u.cell]))
 		"judgment":
 			_expect(hit == [6, 10], "each target checks half health separately")
+
+
+func _echo(c: BattleController, u: BattleUnitState) -> EnemyIntentPlan:
+	for move in u.enemy_state.enemy_data.moves:
+		if move.move_id == &"phalanx_echo":
+			return EnemyMovePlanner.commit(c, u, move, 1)
+	return null
 
 
 func _interrupt() -> void:
 	var c := _new("blood")
 	var u := c.current_unit
 	var state := u.enemy_state
-	EnemyCurseRules.record(u, EnemyMoveDefinition.new())
-	_expect(_weights(c).get(&"curse_blood") == 20, "accumulate")
+	state.intent_plan = _echo(c, u)
+	_expect(state.intent_plan.declarations.size() == 2 and state.intent_plan.declarations[1].card_id == CardIds.CURSE_INDUSTRY_BLOOD, "bell then curse")
+	u.current_ap = 0
+	_step(c)
+	_expect(EnemyMoveAuthority.available(u, CardIds.CURSE_INDUSTRY_BLOOD), "interrupted bell cannot cast")
 	_declare(c, &"curse_blood")
-	_expect(state.curse_weight == 10, "reset on declare")
 	u.set_current_health(5)
+	u.current_ap = 4
 	_step(c)
 	_expect(EnemyMoveAuthority.available(u, CardIds.CURSE_INDUSTRY_BLOOD), "no charge on failed cost")
-	_expect(not _weights(c).has(&"curse_blood"), "cannot plan lethal cost")
 
 
 func _anchor() -> void:
-	var c := _new("scale", &"sunken_anchor")
-	var u := c.current_unit
-	var armor := u.get_armor_stacks()
-	_declare(c, &"curse_scale")
-	for i in 3:
-		if not _step(c):
-			break
-		if u.get_armor_stacks() >= armor + 20:
-			break
-	_expect(u.get_armor_stacks() == armor + 20 and u.current_ap == 3, "anchor follow up")
+	var c := EnemyReworkFixture.create([&"sunken_anchor"])
+	var state := c.current_unit.enemy_state
+	AdventureBattleDangerService.apply_enemy(state, {"chapter": 1, "empowered_slot": 0, "curse_id": "scale"}, 0)
+	EnemyCurseRules.install(state)
+	_expect(state.curse_move == null and state.battle_curse_id == "scale" and state.curse_health_bonus == 6 and state.curse_damage_bonus == 1, "passive curse keeps stats and reward")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var found := false
+	for i in 128:
+		_expect(AdventureCursePool.draw(1 + i % 2, rng, true) != "unrest", "elite pool excludes unrest")
+		if AdventureCursePool.draw(1, rng) == "unrest":
+			found = true
+	_expect(found, "ordinary pool retains unrest")
 
 
 func _expect(ok: bool, label: String) -> void:

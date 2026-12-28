@@ -1,72 +1,76 @@
 extends CardEffect
 class_name SiegeOrderEffect
 
-## 盾兵的步行在本行动之前按正常费用结算。站位被阻挡时不支付架盾费用。
-func validates_target_geometry(context: Dictionary = {}) -> bool:
-	return context.card.card_id == CardIds.ENEMY_SIEGE_CHARGE
-
-
-func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log: bool = true) -> bool:
+## 点名随目标移动。贯喉只复核原目标，不允许换人或隔空追斩。
+func are_targets_valid(context: Dictionary = {}, _targets: Array = [], _write_log: bool = true) -> bool:
+	if context.card.card_id != CardIds.ENEMY_SIEGE_THROAT:
+		return true
 	var u := context.user as BattleUnitState
-	var order := u.enemy_state.intent_plan.order
-	if order == null:
-		return false
-	match context.card.card_id:
-		CardIds.ENEMY_SIEGE_BRACE:
-			return u.cell == order.shield
-		CardIds.ENEMY_SIEGE_CHARGE:
-			return targets.size() == 1 and targets[0] is BattleUnitState and ChargeMovementRules.get_legal_landings(context, targets[0], 4).has(order.landing)
-	return true
+	var t := SiegeGeometry.target(context.controller, u.enemy_state.intent_plan.order.target)
+	return t != null and u.cell_distance_to(t) <= 2
 
 
-func play(context: Dictionary = {}, targets: Array = []) -> void:
-	var u := context.user as BattleUnitState
+func get_target_declaration(context: Dictionary = {}, _targets: Array = []) -> Array[BattleUnitState]:
 	var c := context.controller as BattleController
+	var u := context.user as BattleUnitState
+	var o := u.enemy_state.intent_plan.order
+	var id: StringName = context.card.card_id
+	if id == CardIds.ENEMY_SIEGE_DEFENSE:
+		return []
+	if id == CardIds.ENEMY_SIEGE_THROAT:
+		var t := SiegeGeometry.target(c, o.target)
+		return [t] if t != null else []
+	return BattleHexLines.opponents(c, u, SiegeGeometry.sector(c, u, o, id))
+
+
+func play(context: Dictionary = {}, _targets: Array = []) -> void:
+	var c := context.controller as BattleController
+	var u := context.user as BattleUnitState
 	var card := context.card as CardData
-	var order := u.enemy_state.intent_plan.order
+	var o := u.enemy_state.intent_plan.order
 	match card.card_id:
-		CardIds.ENEMY_SIEGE_BRACE:
-			u.enemy_state.runtime_state.braced = c.battle_round
-		CardIds.ENEMY_SIEGE_COVER:
-			u.gain_armor(6, context)
-			u.add_status(GuardStatus.new())
-		CardIds.ENEMY_SIEGE_WATCH:
+		CardIds.ENEMY_SIEGE_BREACH:
+			var group := get_target_declaration(context)
+			BattleHexCharge.area_strike(context, group, 0, card.card_name)
+			for t in group:
+				c.enqueue_effect(_push, [c, u, t, o.push_direction], 0, "破阵击退", context)
+		CardIds.ENEMY_SIEGE_HAND:
+			var group := get_target_declaration(context)
+			group.sort_custom(func(a: BattleUnitState, b: BattleUnitState):
+				if a.unit_id == o.target or b.unit_id == o.target:
+					return a.unit_id == o.target and b.unit_id != o.target
+				return u.cell_distance_to(a) < u.cell_distance_to(b))
+			for t in group:
+				c.enqueue_effect(c.force_move_toward, [t, u.cell, 2, u], 0, card.card_name, context)
+		CardIds.ENEMY_SIEGE_THROAT:
+			c.perform_strike_with_modifier(u, SiegeGeometry.target(c, o.target), card, 5, card.card_name)
+		CardIds.ENEMY_SIEGE_EARTH:
+			var cells := SiegeGeometry.sector(c, u, o, card.card_id)
+			for t in BattleHexLines.opponents(c, u, cells):
+				var bonus := u.get_damage_bonus({"controller": c, "target": t, "card": card, "resolved_damage_type": CardEnums.DamageType.STRENGTH})
+				c.apply_damage(u, t, 5 + bonus, card.card_name, {"source_card": card, "attack": true, "area": true})
+			for cell in cells:
+				c.apply_base_surface_element(cell, BattleSurfaceState.Element.EARTH, {"source": u, "source_cell": u.cell})
+		CardIds.ENEMY_SIEGE_DEFENSE:
+			u.gain_armor(8, context)
 			u.add_status(OpportunityStatus.new())
-		CardIds.ENEMY_SIEGE_BASH:
-			c.perform_strike(u, targets[0], card, card.card_name)
-			u.add_status(OpportunityStatus.new())
-		CardIds.ENEMY_SIEGE_FLAIL:
-			c.force_move_toward(targets[0], u.cell, 1, u)
-		CardIds.ENEMY_SIEGE_CHARGE:
-			var t := targets[0] as BattleUnitState
-			var move := ChargeMovementRules.move_to_landing(context, order.landing, 5, card.card_name)
-			c.enqueue_effect(func():
-				if move.reached and u.cell == order.landing and ChargeMovementRules.can_strike_from(context, t, u.cell):
-					c.perform_strike(u, t, card, card.card_name), [], 0, "跟进冲锋·打击")
-		CardIds.ENEMY_SIEGE_FEINT:
-			_feint(c, u, card, order)
-		CardIds.ENEMY_SIEGE_SWEEP:
-			for t in BattleHexLines.opponents(c, u, HolySpearEffect.aim(c, u, u.cell, false)):
-				c.perform_strike_with_options(u, t, card, 0, 1.0, card.card_name, "weapon", {"area_strike": true})
+			u.add_status(SiegeCounterStatus.new())
+		_:
+			# 第一刀定朝向，第二刀严格偏转 60°。普攻连舞共用扇形但不带强化。
+			if o.sweep_direction < 0:
+				o.sweep_direction = SiegeGeometry.direction(c, u, u.cell, o)
+			var group := get_target_declaration(context)
+			BattleHexCharge.area_strike(context, group, 2 if card.card_id == CardIds.ENEMY_SIEGE_RIGHT else 0, card.card_name)
+			if card.card_id == CardIds.ENEMY_SIEGE_LEFT:
+				for t in group:
+					c.enqueue_effect(_slow, [c, u, t], 0, "盾扫缓慢", context)
 
 
-func _feint(c: BattleController, u: BattleUnitState, card: CardData, order: SiegeOrder) -> void:
-	var h := SiegeOrders.team(c).get(SiegeOrders.H) as BattleUnitState
-	var best := -1
-	var t: BattleUnitState
-	for other in SiegeGeometry.players(c, u):
-		if u.cell_distance_to(other) > 2:
-			continue
-		var score := 2 if h != null and h.cell_distance_to(other) == 1 else int(order.route.has(other.cell))
-		if score > best:
-			t = other
-			best = score
-	if t != null:
-		var bonus := u.get_damage_bonus({"controller": c, "target": t, "card": card, "resolved_damage_type": CardEnums.DamageType.STRENGTH})
-		c.apply_damage(u, t, 4 + bonus, card.card_name, {"source_card": card, "attack": true})
-		c.enqueue_effect(func():
-			if t.is_alive() and not c.is_hostile_action_cancelled(u,t):
-				c.force_move_away(t, u.cell, 1, u), [], 0, "掩护击退")
-	c.enqueue_effect(func():
-		if u.is_alive():
-			BattleCardPathMovement.execute(c, u, SiegeGeometry.closest(c, u, order.gather, 2), "掩护撤退"), [], 0, "向盾兵回撤")
+func _slow(c: BattleController, u: BattleUnitState, t: BattleUnitState) -> void:
+	if t.is_alive() and not c.is_hostile_action_cancelled(u, t):
+		t.add_status(SlowStatus.new())
+
+
+func _push(c: BattleController, u: BattleUnitState, t: BattleUnitState, direction: int) -> void:
+	if t.is_alive() and not c.is_hostile_action_cancelled(u, t):
+		BattleMovableObject.push_direction(c, t, direction, 2, u)

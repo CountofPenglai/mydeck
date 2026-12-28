@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/phalanx_attack_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_204"
+card_name = "彻底散架"
+description = "偏心圆内造成【11】点力量伤害，眩晕 2。三枚齿轮各造成【5】点力量伤害。随后暴露 360°【破绽】，受到攻击伤害翻倍至下个自身回合开始。"
+card_text = "偏心圆内造成【11】点力量伤害，眩晕 2。三枚齿轮各造成【5】点力量伤害。随后暴露 360°【破绽】，受到攻击伤害翻倍至下个自身回合开始。"
+resolution_rules = "偏心圆内造成【11】点力量伤害，眩晕 2。三枚齿轮各造成【5】点力量伤害。随后暴露 360°【破绽】，受到攻击伤害翻倍至下个自身回合开始。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 0
+damage_type = 0
+target_type = 4
+ap_cost = 3
+effect = SubResource("Effect")

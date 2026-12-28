@@ -243,7 +243,7 @@ func _has_adjacent_ally(controller: BattleController, user: BattleUnitState, tar
 func _is_valid_water_cell(controller: BattleController, user: BattleUnitState, cell: Vector2i, origin: Vector2i) -> bool:
 	return controller.map_data.is_valid_cell(cell) \
 		and controller.map_data.get_distance(origin, cell) <= 4 \
-		and controller.surface_state.get_readable_elements(cell).has(BattleSurfaceState.Element.WATER) \
+		and controller.surface_state.is_water(cell) \
 		and controller.targeting.is_unit_cell_clear(user, cell, false)
 
 
@@ -366,14 +366,9 @@ func _get_confirmed_stamping_targets(context: Dictionary, controller: BattleCont
 
 
 func _strike_all_in_range(controller: BattleController, user: BattleUnitState, card: CardData, label: String, targets: Array[BattleUnitState]) -> void:
-	controller.resolution_runner.timing.begin_group()
-	for target in targets:
-		controller.enqueue_effect(Callable(self, "_strike_if_still_in_range"), [controller, user, target, card, label], 0, label)
-	controller.resolution_runner.timing.end_group()
+	var context := {"controller": controller, "user": user, "card": card}
+	controller.strike_resolver.perform_area_strike(context, targets, 0, label, {"recheck_range": true})
 
-func _strike_if_still_in_range(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, label: String) -> void:
-	if user.is_alive() and target != null and target.is_alive() and target.is_deployed and target.faction != user.faction and user.cell_distance_to(target) <= controller.get_effective_attack_range_against(user, target):
-		controller.perform_strike(user, target, card, label)
 
 func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
 	return kind in [Kind.APPROACH_BITE, Kind.DRAG_TEAR, Kind.LASHING_TENTACLE, Kind.STAMPEDING_FEET, Kind.SEWAGE_SPIT, Kind.SCORCH_SAC]

@@ -14,6 +14,7 @@ class Track:
 	var travel_time := 0.0
 	var travel_age := 0.0
 	var forced := false
+	var pressing := false
 	var action := Action.NONE
 	var alternate := false
 	var missile := false
@@ -75,6 +76,11 @@ func advance(delta: float) -> bool:
 	return true
 
 
+func _pressing(unit: BattleUnitState) -> bool:
+	var plan := unit.enemy_state.intent_plan if unit.enemy_state != null else null
+	return plan != null and plan.move != null and plan.move.move_id == &"paladin_press"
+
+
 func _track(unit: BattleUnitState) -> Track:
 	if not tracks.has(unit):
 		tracks[unit] = Track.new()
@@ -104,10 +110,13 @@ func step(unit: BattleUnitState, previous: Vector2, forced: bool) -> void:
 	track.path.append(unit.position)
 	track.travel_age = 0.0
 	track.forced = forced
+	track.pressing = not forced and _pressing(unit)
 	# 普通步行至少保留一次清楚的起落。玩家可以立即继续操作。
 	var extra := track.path.size() - 2
 	track.travel_time = minf(0.46, 0.19 + 0.078 * extra)
-	if forced:
+	if track.pressing:
+		track.travel_time = 0.22 + 0.12 * extra
+	elif forced:
 		track.travel_time = minf(0.15, 0.07 + 0.028 * extra)
 	else:
 		_face(unit, unit.position - track.path[0])
@@ -157,6 +166,9 @@ func _act(unit: BattleUnitState, action: Action, aim: Vector2, duration: float, 
 	if track.action == Action.ATTACK and (action != Action.ATTACK or track.action_age < 0.035):
 		return
 	track.action = action
+	track.pressing = action == Action.ATTACK and _pressing(unit)
+	if track.pressing:
+		duration = 0.42
 	track.alternate = attack != null and art.use_alternate(attack)
 	track.missile = attack != null and not track.alternate and art.style in [BattleFigureArt.Style.BOW, BattleFigureArt.Style.STAFF]
 	track.action_time = duration

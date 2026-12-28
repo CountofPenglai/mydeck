@@ -10,14 +10,25 @@ static func start(c: BattleController, unit: BattleUnitState, reference: Vector2
 	var direction := direction_to(unit.cell, reference, away)
 	if direction == Vector2i.ZERO:
 		return 0
-	steps += BattleReportRules.count(unit, "ascension")
-	var state := {"unit": unit, "source": source, "direction": direction, "remaining": steps, "moved": 0, "start": unit.cell, "bonus": collision_bonus}
+	steps = distance(c, unit, steps)
+	if steps <= 0:
+		return 0
+	var state := {"unit": unit, "source": source, "direction": direction, "remaining": steps, "moved": 0, "start": unit.cell, "bonus": collision_bonus, "slides": 0, "sliding": 0}
 	var run := func(): _step(c, state)
 	if c.resolution_runner.action_active:
 		run.call()
 	else:
 		c.push_action_frame(BattleActionFrame.create(run, [], 0, "强制移动"))
 	return int(state.moved)
+
+
+## 过肩摔越过施术者本格，身后两格仍逐格处理阻挡、碰撞和地表。
+static func throw_over(c: BattleController, caster: BattleUnitState, unit: BattleUnitState) -> void:
+	if caster.cell_distance_to(unit) != 1 or not unit.is_alive() or c.should_cancel_hostile_effect(caster, unit, "过肩摔"):
+		return
+	var direction := direction_to(unit.cell, caster.cell, false)
+	_step(c, {"unit": unit, "source": caster, "direction": direction, "remaining": distance(c, unit, 2),
+		"moved": 0, "start": unit.cell, "bonus": 0, "slides": 0, "sliding": 0, "over": caster.cell})
 
 
 ## 牵引和击退只在起点选一次方向。斜线不会中途转弯追逐施力者。
@@ -32,13 +43,61 @@ static func next_cell(cell: Vector2i, direction: Vector2i) -> Vector2i:
 	return BattleHexGrid.axial_to_offset(BattleHexGrid.offset_to_axial(cell) + direction)
 
 
+## 土只在原始强制位移开始时取一次，滑行是免费附加段。
+static func distance(c: BattleController, unit: BattleUnitState, steps: int) -> int:
+	return maxi(0, steps + BattleReportRules.count(unit, "ascension") - int(c.surface_state.has_base(unit.cell, BattleSurfaceState.Element.EARTH)))
+
+
+static func enters_ice(c: BattleController, unit: BattleUnitState, cell: Vector2i) -> bool:
+	return not unit.is_flying() and not c.druid_element_rules.is_surface_protected(unit) and c.surface_state.get_ground_effect(cell) == BattleSurfaceState.Element.ICE
+
+
+static func slide_cells(c: BattleController, unit: BattleUnitState, previous: Vector2i, cell: Vector2i) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	var direction := direction_to(previous, cell, false)
+	for i in BattleSurfaceState.SLIDE_STEPS:
+		var next := next_cell(cell, direction)
+		if not c.map_data.is_valid_cell(next) or BattleElevation.blocks_push(c, cell, next):
+			break
+		var obstacle := c.get_battle_object_at_cell(next)
+		var occupant := c.get_unit_at_cell(next)
+		if (occupant != null and occupant != unit) or (obstacle != null and obstacle.blocks_movement() and not obstacle.can_be_damaged()):
+			break
+		path.append(next)
+		if c.trap_controller.crosses_hostile_tripwire(unit, cell, next):
+			break
+		cell = next
+	return path
+
+
+## 主动移动途中插入滑行，移动完成通知仍由原行动统一发送。
+static func slide(c: BattleController, unit: BattleUnitState, previous: Vector2i, movement: Dictionary, result: Dictionary) -> void:
+	var state := {"unit": unit, "source": null, "direction": direction_to(previous, unit.cell, false),
+		"remaining": BattleSurfaceState.SLIDE_STEPS, "moved": 0, "start": unit.cell,
+		"bonus": 0, "slides": BattleSurfaceState.SLIDES_PER_MOVE, "sliding": BattleSurfaceState.SLIDE_STEPS,
+		"movement": movement, "result": result}
+	c.enqueue_effect(_step, [c, state], 0, "冰面滑行", null, 0.0)
+
+
 ## 只投影路径，不提交伤害或触发器。可击碎的障碍会先被撞毁，正式执行时仍逐步重验。
 static func projected_pull(c: BattleController, target: BattleUnitState, origin: Vector2i, steps: int, source: BattleUnitState = null) -> Vector2i:
+	return _project(c, target, origin, steps, source, false)
+
+
+static func projected_push(c: BattleController, target: BattleUnitState, origin: Vector2i, steps: int, source: BattleUnitState = null) -> Vector2i:
+	return _project(c, target, origin, steps, source, true)
+
+
+static func _project(c: BattleController, target: BattleUnitState, origin: Vector2i, steps: int, source: BattleUnitState, away: bool) -> Vector2i:
 	var cell := target.cell
-	var direction := direction_to(cell, origin, false)
-	for i in steps + BattleReportRules.count(target, "ascension"):
+	var direction := direction_to(cell, origin, away)
+	var remaining := distance(c, target, steps)
+	var slides := 0
+	var sliding := 0
+	while remaining > 0:
+		remaining -= 1
 		var next := next_cell(cell, direction)
-		if next == origin or not c.map_data.is_valid_cell(next):
+		if next == origin or not c.map_data.is_valid_cell(next) or BattleElevation.blocks_push(c, cell, next):
 			break
 		var object := c.get_battle_object_at_cell(next)
 		if object != null and object.blocks_movement() and not object.can_be_damaged():
@@ -53,8 +112,12 @@ static func projected_pull(c: BattleController, target: BattleUnitState, origin:
 		if c.trap_controller.crosses_hostile_tripwire(target, cell, next):
 			return next
 		cell = next
-		if c.surface_state.stops_movement_on_entry(cell) and not target.is_flying() and not c.druid_element_rules.is_surface_protected(target):
-			break
+		if sliding > 0:
+			sliding -= 1
+		elif slides < BattleSurfaceState.SLIDES_PER_MOVE and enters_ice(c, target, cell):
+			sliding = BattleSurfaceState.SLIDE_STEPS
+			remaining += sliding
+			slides += 1
 	return cell
 
 
@@ -64,15 +127,22 @@ static func _step(c: BattleController, state: Dictionary) -> void:
 		_finish(c, state)
 		return
 	var next := next_cell(unit.cell, state.direction)
+	if state.get("over") == next:
+		next = next_cell(next, state.direction)
 	var object := c.get_battle_object_at_cell(next)
+	var bonus := 0 if int(state.sliding) > 0 else int(state.bonus)
+	if BattleElevation.blocks_push(c, unit.cell, next):
+		c.apply_damage(state.source, unit, 6 + bonus, "碰撞", {"fixed_damage": true, "collision_damage": true})
+		_continue(c, state, true)
+		return
 	if object != null and object.blocks_movement() and object.can_be_damaged():
-		c.apply_damage(state.source, unit, 4 + int(state.bonus), "碰撞", {"fixed_damage": true, "collision_damage": true})
+		c.apply_damage(state.source, unit, 4 + bonus, "碰撞", {"fixed_damage": true, "collision_damage": true})
 		c.apply_object_damage(state.source, object, object.current_health, "碰撞", {"environmental": true, "source_cell": unit.cell})
-		c.resolution_runner.enqueue_after_current_effect_queue(Callable(BattleForcedMovement, "_step"), [c, state], "碰撞后继续位移")
+		_continue(c, state, false)
 		return
 	if not c.map_data.is_valid_cell(next) or (object != null and object.blocks_movement()):
-		c.apply_damage(state.source, unit, 6 + int(state.bonus), "碰撞", {"fixed_damage": true, "collision_damage": true})
-		c.resolution_runner.enqueue_after_current_effect_queue(Callable(BattleForcedMovement, "_finish"), [c, state], "碰撞完成")
+		c.apply_damage(state.source, unit, 6 + bonus, "碰撞", {"fixed_damage": true, "collision_damage": true})
+		_continue(c, state, true)
 		return
 	if not c.targeting.is_unit_cell_clear(unit, next, false):
 		_finish(c, state)
@@ -83,17 +153,34 @@ static func _step(c: BattleController, state: Dictionary) -> void:
 	BattleCardPathMovement.reveal_adjacent(c, unit)
 	state.moved = int(state.moved) + 1
 	state.remaining = int(state.remaining) - 1
-	var stopped := c.process_surface_entry(unit, next)
-	if c.trap_controller.on_unit_moved(unit, previous, next):
-		stopped = true
-	if stopped:
-		c.resolution_runner.enqueue_after_current_effect_queue(Callable(BattleForcedMovement, "_finish"), [c, state], "强制移动完成")
+	BattleElevation.fall(c, unit, previous, next)
+	c.process_surface_entry(unit, next)
+	var stopped := c.trap_controller.on_unit_moved(unit, previous, next)
+	if int(state.sliding) > 0:
+		state.sliding -= 1
+	elif int(state.slides) < BattleSurfaceState.SLIDES_PER_MOVE and enters_ice(c, unit, next):
+		state.slides += 1
+		state.sliding = BattleSurfaceState.SLIDE_STEPS
+		state.remaining += state.sliding
+	_continue(c, state, stopped)
+
+
+static func _continue(c: BattleController, state: Dictionary, stopped: bool) -> void:
+	var callback := _finish if stopped else _step
+	if state.has("movement"):
+		if stopped:
+			state.movement.stopped = true
+		c.enqueue_effect(callback, [c, state], 0, "滑行落脚", null, 0.0)
 	else:
-		c.resolution_runner.enqueue_after_current_effect_queue(Callable(BattleForcedMovement, "_step"), [c, state], "继续强制位移")
+		c.resolution_runner.enqueue_after_current_effect_queue(callback, [c, state], "继续强制位移")
 
 
 static func _finish(c: BattleController, state: Dictionary) -> void:
 	var unit: BattleUnitState = state.unit
+	if state.has("movement"):
+		state.result.steps += int(state.moved)
+		state.result.stopped = state.movement.stopped
+		return
 	if unit == null or int(state.moved) <= 0:
 		return
 	c._notify_opponents_movement_completed(unit)

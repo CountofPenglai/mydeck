@@ -11,7 +11,7 @@ static func can_use(c: BattleController, unit: BattleUnitState, slot: int) -> bo
 		and unit.character_state.consumable_slots[slot] != null and RECIPES.has(unit.character_state.consumable_slots[slot].recipe_id)
 
 static func valid_target(c: BattleController, unit: BattleUnitState, cell: Vector2i) -> bool:
-	return c != null and unit != null and AttackComponentRules.cell_in_range(c, unit.cell, cell, 3, CardEnums.AttackMode.THROWN)
+	return c != null and unit != null and AttackComponentRules.can_aim(c, unit, unit.cell, cell, 3, CardEnums.AttackMode.THROWN)
 
 static func use(c: BattleController, unit: BattleUnitState, slot: int, cell: Vector2i = BattleHexGrid.INVALID_CELL) -> bool:
 	if not can_use(c, unit, slot):

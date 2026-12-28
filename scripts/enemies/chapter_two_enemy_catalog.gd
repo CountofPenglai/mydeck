@@ -36,6 +36,7 @@ const ENEMY_ART := {
 		&"bloom": {"portrait": "res://assets/art/portraits/chapter_two/holy_spearman_bloom_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/holy_spearman_bloom_battle.png"},
 	},
 	&"fortress_crossbow": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/fortress_crossbow_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/fortress_crossbow_battle.png"}},
+	&"siege_bomber": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/fortress_crossbow_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/fortress_crossbow_battle.png"}},
 	&"field_priest": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/field_priest_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/field_priest_battle.png"}},
 	&"punishment_knight": {
 		&"base": {"portrait": "res://assets/art/portraits/chapter_two/mural/punishment_knight_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/mural/punishment_knight_battle.png"},
@@ -47,7 +48,7 @@ const ENEMY_ART := {
 		&"sword": {"portrait": "res://assets/art/portraits/chapter_two/standard_bearer_sword_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/standard_bearer_sword_battle.png"},
 	},
 	&"holy_bastion_commander": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/holy_bastion_commander_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/holy_bastion_commander_battle.png"}},
-	# 军士长小队重做前，两名随从继续使用旧版盾卫和刑罚骑士的原图。
+	# 随员暂用同类士兵立绘。
 	&"siege_shield": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/gray_shield_guard_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/gray_shield_guard_battle.png"}},
 	&"siege_hammer": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/punishment_knight_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/punishment_knight_battle.png"}},
 	&"creation_shard": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/creation_shard_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/creation_shard_battle.png"}},
@@ -84,7 +85,7 @@ const STRONG_ENCOUNTERS := [
 	{"id": "punishment_banner", "empowered_slot": 0, "enemies": [&"punishment_knight", &"standard_bearer", &"fortress_crossbow"]},
 ]
 const ELITE_ENCOUNTERS := [
-	{"id": "holy_bastion_commander_elite", "empowered_slot": 1, "enemies": [&"siege_shield", &"holy_bastion_commander", &"siege_hammer"]},
+	{"id": "holy_bastion_commander_elite", "empowered_slot": 0, "enemies": [&"holy_bastion_commander", &"siege_hammer", &"siege_shield", &"siege_bomber"]},
 	{"id": "spectral_knight_elite", "empowered_slot": 0, "enemies": [&"spectral_knight"]},
 ]
 
@@ -97,6 +98,7 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 	data.enemy_name = str(spec.name)
 	data.enemy_rank = int(spec.get("rank", EnemyEnums.EnemyRank.NORMAL))
 	data.base_max_health = int(spec.base_health)
+	data.stun_resistance = int(spec.get("stun_resistance", 0))
 	data.base_strength = int(spec.strength)
 	data.base_agility = int(spec.agility)
 	data.base_intelligence = int(spec.intelligence)
@@ -109,6 +111,11 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 	data.weapon_equipment = _make_weapon(spec.weapon as Dictionary)
 	if spec.has("reserve"):
 		data.reserve_weapon_equipment = _make_weapon(spec.reserve as Dictionary)
+	if archetype == &"spectral_knight":
+		data.weapon_equipment.paired_attack_mode = EquipmentData.PairedAttackMode.SELECT_ONE
+		data.weapon_equipment.default_attack_mode = CardEnums.AttackMode.MELEE
+		data.weapon_equipment.paired_component = _make_weapon({"name": "投掷骑枪", "damage": 4, "range": 6,
+			"damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.RANGED})
 	data.innate_base_damage = data.weapon_equipment.base_damage
 	data.innate_damage_type = data.weapon_equipment.damage_type
 	data.base_attack_range = data.weapon_equipment.attack_range
@@ -120,7 +127,7 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 	data.intent_tags = PackedStringArray(intent_config[0])
 	data.behavior_pool = PackedStringArray(intent_config[1])
 	data.intent_scheme_ids = PackedStringArray(EnemyIntentSchemeRules.IDS) if archetype != &"triumph_statue" else PackedStringArray()
-	data.distance_style = "ranged" if archetype in RANGED_INTENTS else "melee"
+	data.distance_style = "ranged" if archetype == &"siege_bomber" or archetype in RANGED_INTENTS else "melee"
 	data.intent_category_modifiers = CATEGORY_BIASES.get(archetype, {}).duplicate()
 	if archetype == &"blood_construct":
 		data.distance_style_by_weapon = PackedStringArray(["ranged", "melee"])
@@ -342,40 +349,45 @@ static func _make_weapon(spec: Dictionary) -> EquipmentData:
 static func _get_spec(id: StringName) -> Dictionary:
 	var military := ["military"]
 	var specs := {
+		&"siege_bomber": {
+			"name": "爆破手", "base_health": 14, "strength": 2, "agility": 5, "intelligence": 4, "stun_resistance": 2,
+			"weapon": {"name": "投弹器", "damage": 3, "range": 5, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED},
+			"trait": "投掷破片弹，贴身时会爆破脱身。受令时向焦土齐投。", "rank": EnemyEnums.EnemyRank.ELITE,
+		},
 		&"siege_shield": {
-			"name": "架盾兵", "base_health": 14, "strength": 4, "agility": 7, "intelligence": 2,
-			"weapon": {"name": "铁链连枷＋塔盾", "damage": 3, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
-			"trait": "先行架盾，清路、借机攻击或护卫相邻友军。", "rank": EnemyEnums.EnemyRank.ELITE,
+			"name": "精英卫士", "base_health": 22, "strength": 4, "agility": 6, "intelligence": 3,
+			"weapon": {"name": "骑士剑与盾", "damage": 3, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "【格挡】每轮首次受到武器打击时，该次伤害减免4点。", "rank": EnemyEnums.EnemyRank.ELITE,
 		},
 		&"siege_hammer": {
-			"name": "攻城手", "base_health": 10, "strength": 6, "agility": 2, "intelligence": 2,
+			"name": "重锤兵", "base_health": 14, "strength": 6, "agility": 2, "intelligence": 2,
 			"weapon": {"name": "破城重锤", "damage": 6, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
-			"trait": "重甲。开场获得10护甲，借已架好的盾起跳砸击。", "rank": EnemyEnums.EnemyRank.ELITE,
+			"trait": "交替使用肩撞和震地重砸。受令时沿预告路线碾压。", "rank": EnemyEnums.EnemyRank.ELITE,
 		},
 		&"spectral_knight": {
-			"name": "鬼灵骑士", "base_health": 52, "strength": 4, "agility": 8, "intelligence": 4,
+			"name": "鬼灵骑士", "base_health": 128, "strength": 4, "agility": 9, "intelligence": 4,
 			"weapon": {"name": "幽魂长剑", "damage": 4, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
-			"trait": "声明时唤醒遗兵。每件4生命，命令每件需1 AP，被击破后沉睡。断枪于本轮最后齐刺。", "rank": EnemyEnums.EnemyRank.ELITE,
+			"trait": "声明时免费唤醒遗兵，执行时每道命令花费 1 AP。遗兵拥有 4 生命，攻击一次或被击破后在落点沉睡。", "rank": EnemyEnums.EnemyRank.ELITE,
 		},
 		&"gray_shield_guard": {
 			"name": "灰垒盾卫", "base_health": 21, "strength": 4, "agility": 3, "intelligence": 2,
 			"weapon": {"name": "灰垒大盾与连枷", "strike_motion": BattleStrikeFeedback.Motion.IMPACT, "damage": 3, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
-			"trait": "推进至前排，举盾保护身边友军。警戒时主动离开其射程会触发借机攻击，受伤则停步。",
+			"trait": "【据守】开战获得4点护甲。有护甲时具有借机攻击。",
 		},
 		&"holy_spearman": {
-			"name": "圣枪兵", "base_health": 16, "strength": 4, "agility": 5, "intelligence": 2,
+			"name": "圣枪兵", "base_health": 36, "strength": 4, "agility": 5, "intelligence": 2,
 			"weapon": {"name": "圣垒长枪", "strike_motion": BattleStrikeFeedback.Motion.THRUST, "damage": 4, "range": 2, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
 			"trait": "与相邻近战友军共同打击。第3回合发动殉圣，血绽后持续失去生命。", "reserve": {"name": "猩红花冠", "strike_motion": BattleStrikeFeedback.Motion.THRUST, "damage": 6, "range": 3},
 		},
 		&"fortress_crossbow": {
 			"name": "要塞弩手", "base_health": 17, "strength": 2, "agility": 4, "intelligence": 3,
 			"weapon": {"name": "要塞重弩", "damage": 6, "range": 5, "damage_type": CardEnums.DamageType.AGILITY, "range_type": EquipmentData.WeaponRangeType.RANGED},
-			"trait": "开场已装填。狙击点名后原地发射，靠近至相邻或利用遮挡可使狙击落空。",
+			"trait": "【引火者】交替发射燃烧矢和鼓风矢。优先瞄准能炸到对手的桶，直接引爆时伤害+4。",
 		},
 		&"field_priest": {
 			"name": "马丁弟兄", "base_health": 19, "strength": 2, "agility": 4, "intelligence": 5,
 			"weapon": {"name": "圣杖", "damage": 3, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED},
-			"trait": "一哄而散。每轮首次受到近战打击后远离攻击者至多2格，护甲完全吸收也触发。",
+			"trait": "三个马丁可分头包扎并协攻。【一哄而散】每轮首次受到近战打击后远离攻击者至多2格，护甲完全吸收也触发。",
 		},
 		&"punishment_knight": {
 			"name": "刑罚骑士", "rank": EnemyEnums.EnemyRank.STRONG, "base_health": 27, "strength": 5, "agility": 5, "intelligence": 2,
@@ -388,9 +400,9 @@ static func _get_spec(id: StringName) -> Dictionary:
 			"trait": "战旗范围3内友军伤害与减伤各+1。友军阵亡或出现斩杀机会时插旗，拔剑参战。", "reserve": {"name": "军官佩剑", "damage": 5, "range": 1, "damage_type": CardEnums.DamageType.AGILITY},
 		},
 		&"holy_bastion_commander": {
-			"name": "军士长", "base_health": 29, "strength": 5, "agility": 5, "intelligence": 4,
-			"weapon": {"name": "军士长战戟", "damage": 5, "range": 2, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
-			"trait": "统一发布军令。跟进冲锋或掩护同伴撤回。", "rank": EnemyEnums.EnemyRank.ELITE,
+			"name": "军士长", "base_health": 34, "strength": 6, "agility": 7, "stun_resistance": 4, "intelligence": 4,
+			"weapon": {"name": "军士长战戟", "damage": 4, "range": 2, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "每轮亲自出招，号令一名随员紧随其后合击。随员阵亡后仍会独自出招。", "rank": EnemyEnums.EnemyRank.ELITE,
 		},
 		&"creation_shard": {"name": "造物裂片", "base_health": 13, "strength": 4, "agility": 4, "intelligence": 6, "weapon": {"name": "造物射线", "damage": 3, "range": 3, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.RANGED}, "variant_pools": ["mage", "warlock", "ranger", "monster"], "variant_counts": {"monster": 2}, "tags": ["aberration"], "art_index": 7, "trait": "每次行动开始时，造物裂片随机放逐 1 张手牌，然后随机生成 1 张怪物化职业牌并加入手牌；没有手牌时不执行换牌。锁定意图时若当前生命不高于生命上限的一半，先进入过载：本回合获得 +3 伤害加值，并在回合结束时失去等同于当前生命的生命。"},
 		&"blood_construct": {"name": "魔血构造体", "rank": EnemyEnums.EnemyRank.ELITE, "base_health": 16, "strength": 3, "agility": 4, "intelligence": 4, "weapon": {"strike_motion": 1, "name": "魔血脉冲", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE}, "reserve": {"name": "血肉巨爪", "damage": 5, "range": 1}, "military": 4, "variant_pools": ["warlock"], "variant_extra": ["warlock"], "curse_cards": [CardIds.CURSE_INDUSTRY_BLOOD], "tags": ["aberration"], "art_index": 8, "trait": "魔血构造体每打出一张诅咒牌，获得 2 点咒波。正位且拥有咒波时，优先消耗全部咒波并倒转：切换为血肉巨爪，将力量改为 4、敏捷改为 1、智力改为 4，并按消耗前咒波显化至多 4 张临时畸变牌。正位、生命高于 5 且战场上没有存活血肉衍生物时，尝试在相邻空格召唤血肉衍生物；成功时失去 5 生命，没有空格时不失去生命且不召唤。逆位时，若有相邻存活非首领友军，优先吞噬单位列表中的第一名：目标死亡，构造体的生命上限和当前生命各提高目标原当前生命，并永久获得等同于目标当前武器基础伤害的伤害加值。逆位、咒波为 0、没有吞噬目标且本场尚未发动往生时，回复 10 生命，将 1 张血之业洗入牌库；往生每场战斗限一次。"},

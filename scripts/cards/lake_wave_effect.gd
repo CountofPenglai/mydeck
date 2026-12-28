@@ -1,7 +1,7 @@
 extends CardEffect
 class_name LakeWaveEffect
 
-## 读取声明时保存的五条线和方向。施法者被推离原位也不改变实际命中区域。
+## 读取声明时保存的七条线和方向。施法者被推离原位也不改变实际命中区域。
 func get_target_declaration(context: Dictionary = {}, _targets: Array = []) -> Array[BattleUnitState]:
 	var u := context.user as BattleUnitState
 	var d := u.enemy_state.intent_plan.pending_declaration
@@ -23,23 +23,12 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	victims.sort_custom(func(a, b): return step.warning_cells.find(a.cell) > step.warning_cells.find(b.cell))
 	for t in victims:
 		c.enqueue_effect(_push, [c, u, t, forward], 0, "潮水推动", context)
-	for cell in step.warning_cells:
-		c.enqueue_effect(c.apply_base_surface_element, [cell, BattleSurfaceState.Element.WATER], 0, "大潮铺水", context, 0.0)
-	c.enqueue_effect(_rally, [context], 0, "大潮警戒", context)
+	FishPriestTideEffect.flood(context, step.warning_cells)
 
 
 func _push(c: BattleController, u: BattleUnitState, t: BattleUnitState, forward: Vector2i) -> void:
-	if t.is_alive() and t.is_deployed:
+	if t.is_alive() and t.is_deployed and not c.is_hostile_action_cancelled(u, t):
 		c.force_move_away(t, BattleForcedMovement.next_cell(t.cell, -forward), 2, u)
-
-
-func _rally(context: Dictionary) -> void:
-	var u := context.user as BattleUnitState
-	if not u.is_alive():
-		return
-	for ally in HighPriestRules.wet_allies(context.controller, u):
-		ally.gain_armor(4, context)
-		OpportunityStatus.grant_until_turn(ally, u)
 
 
 static func damage(context: Dictionary, victims: Array[BattleUnitState], base: int) -> void:
@@ -49,5 +38,8 @@ static func damage(context: Dictionary, victims: Array[BattleUnitState], base: i
 	c.resolution_runner.begin_attack_scope()
 	for t in victims:
 		var bonus := u.get_damage_bonus({"controller": c, "card": card, "target": t, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
-		c.apply_damage(u, t, base + bonus, card.card_name, {"source_card": card, "attack": true})
+		var metadata := {"source_card": card, "attack": true}
+		if AttackComponentRules.is_ranged(card.attack_mode):
+			metadata.range_type = EquipmentData.WeaponRangeType.RANGED
+		c.apply_damage(u, t, base + bonus, card.card_name, metadata)
 	c.resolution_runner.end_attack_scope()

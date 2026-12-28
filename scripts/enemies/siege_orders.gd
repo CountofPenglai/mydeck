@@ -1,150 +1,97 @@
 extends RefCounted
 class_name SiegeOrders
 
-## 开局整队一次声明。此后等本轮每一名幸存者都结束行动，再统一制定下一轮。
+## 所有存活成员完成上一轮行动后统一声明。阵亡只影响下一轮的配合，不撤回现有招式。
 const S := SiegeStrategy.S
 const K := SiegeStrategy.K
 const H := SiegeStrategy.H
-const LOCKED := [&"siege_press", &"siege_flail", &"siege_charge", &"siege_crush", &"siege_bash", &"siege_pursue"]
+const B := SiegeStrategy.B
 
 
 static func member(u: BattleUnitState) -> bool:
-	return u != null and u.enemy_state != null and u.enemy_state.enemy_data.archetype_id in [S, K, H]
-
-
-static func prepare(c: BattleController, u: BattleUnitState) -> void:
-	var state := u.enemy_state
-	if state.enemy_data.archetype_id == H:
-		u.gain_armor(10, {"controller": c, "reason": "重甲"})
-	elif state.enemy_data.archetype_id == K and state.curse_move != null:
-		state.curse_move.allow_opening = false
-		state.curse_move.stand_after = true
-		u.add_status(LastOrderStatus.new())
+	return u != null and u.enemy_state != null and u.enemy_state.enemy_data.archetype_id in [S, K, H, B]
 
 
 static func team(c: BattleController) -> Dictionary:
 	var result := {}
-	for other in c.enemy_units:
-		if member(other) and other.is_deployed and other.is_alive():
-			result[other.enemy_state.enemy_data.archetype_id] = other
+	for unit in c.enemy_units:
+		if member(unit) and unit.is_alive() and unit.is_deployed:
+			result[unit.enemy_state.enemy_data.archetype_id] = unit
 	return result
 
 
 static func finish(c: BattleController, u: BattleUnitState) -> void:
-	if c.battle_round > 0:
-		u.enemy_state.runtime_state.finished_round = c.battle_round
+	u.enemy_state.runtime_state.finished_round = c.battle_round
 	try_lock(c)
 
 
 static func on_death(c: BattleController, u: BattleUnitState) -> void:
-	if not member(u):
-		return
-	var survivors := team(c)
-	var k := survivors.get(K) as BattleUnitState
-	if k != null:
-		var status := k.get_status("last_order") as LastOrderStatus
-		if status != null:
-			status.arm()
-	# 最后行动的成员可能在自己的回合之前阵亡。
-	if c.battle_round > 0 and not survivors.is_empty():
+	if member(u) and c.battle_round > 0:
 		try_lock(c)
 
 
 static func try_lock(c: BattleController) -> void:
 	var group := team(c)
-	if group.is_empty():
-		return
 	for t in group.values():
-		if t.enemy_state.runtime_state.get("issued_round", -1) > c.battle_round or t.enemy_state.runtime_state.get("finished_round", 0) < c.battle_round:
+		var state: Dictionary = t.enemy_state.runtime_state
+		if state.get("issued_round", -1) > c.battle_round or state.get("finished_round", 0) < c.battle_round:
 			return
-	if group.has(K) and group.size() > 1:
-		var order := SiegeStrategy.choose(c, SiegeStrategy.coordinated(c, group))
-		for t in group.values():
-			assign(c, t, order)
-	else:
-		for t in group.values():
-			assign(c, t, SiegeStrategy.choose(c, SiegeStrategy.independent(c, t, group)))
+	var order := SiegeStrategy.coordinated(c, group) if group.has(K) else null
+	for role in group:
+		if order != null and role in [K, order.recipient]:
+			assign(c, group[role], order)
+		else:
+			assign(c, group[role], SiegeStrategy.independent(c, group[role]))
 	c.state_changed.emit()
 
 
 static func assign(c: BattleController, u: BattleUnitState, order: SiegeOrder) -> void:
 	var state := u.enemy_state
 	var role := state.enemy_data.archetype_id
-	var selected: EnemyMoveDefinition
-	if order != null:
-		selected = order.move_for(u)
-		if selected == null:
-			push_error("军令 %s 缺少 %s 的行动 %s" % [order.id, role, order.moves.get(role)])
-	state.runtime_state.last_order = order.id if order != null else &"wander"
+	var key: StringName = SiegeStrategy.FOLLOW[role] if role == order.recipient else order.id
+	if role != K and role != order.recipient:
+		state.runtime_state.last_regular = key
 	state.runtime_state.issued_round = c.battle_round + 1
+	var selected: EnemyMoveDefinition
+	for move in state.enemy_data.moves:
+		if move.move_id == key:
+			selected = move
+			break
 	var plan := EnemyMovePlanner.commit(c, u, selected, c.battle_round + 1)
 	state.intent_plan = plan
-	if selected == null:
-		return
 	plan.order = order
-	if selected.move_id in LOCKED:
-		for d in plan.declarations:
-			var key := order.blocker if d.card_id == CardIds.ENEMY_SIEGE_FLAIL else order.target
-			d.target_ids = PackedInt64Array([key])
-			d.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
-			d.target_source = EnemyIntentDeclaration.TargetSource.DECLARATION
-			d.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
-	else:
-		var step := plan.declarations[0]
-		match selected.move_id:
-			&"siege_brace":
-				step.warning_cells = [order.shield]
-			&"siege_leap", &"siege_fury":
-				step.warning_cells = [order.shield]
-				if order.small_hit != order.shield:
-					step.warning_cells.append(order.small_hit)
-			&"siege_retreat":
-				step.warning_cells = order.route.duplicate()
-			&"siege_cover":
-				if order.gather != BattleHexGrid.INVALID_CELL:
-					step.warning_cells = [order.gather]
-		if not step.warning_cells.is_empty():
-			step.warning_origin = step.warning_cells[0]
-			step.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
+	for step in plan.declarations:
+		if key == &"siege_roll":
 			step.target_kind = EnemyIntentDeclaration.TargetKind.AREA
+			step.warning_origin = order.origin
+			step.warning_cells.assign(order.route)
+		elif key in [&"siege_execution", &"siege_assist", &"siege_fragment", &"siege_fire"] and order.target >= 0:
+			step.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
+			step.target_ids = PackedInt64Array([order.target])
+		else:
+			continue
+		step.target_visibility = EnemyIntentDeclaration.TargetVisibility.EXPLICIT
+		step.target_source = EnemyIntentDeclaration.TargetSource.DECLARATION
 
 
-static func opening(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan) -> EnemyIntentAction:
-	var goal := plan.order.shield if plan.move.move_id == &"siege_brace" else plan.order.gather
-	# 盾格被占时只能靠近待命，无需为无法发动的架盾留费。
-	var reserved := plan.move
-	if plan.move.move_id == &"siege_brace" and goal != u.cell and c.get_unit_at_cell(goal) != null:
-		reserved = null
-	var path := SiegeGeometry.closest(c, u, goal, 3, u.current_ap, false, reserved)
-	if path.size() < 2:
-		return null
-	return EnemyOpeningMovementPlanner._move(path.back(), u.required_dash_ap(c._get_path_movement_cost(u, path), c.config), path)
+static func arrange(c: BattleController) -> void:
+	var group := team(c)
+	var leader := group.get(K) as BattleUnitState
+	if leader == null or leader.enemy_state.intent_plan == null:
+		return
+	var order := leader.enemy_state.intent_plan.order
+	if order != null and group.has(order.recipient):
+		var partner: BattleUnitState = group[order.recipient]
+		c.turn_order.erase(partner)
+		c.turn_order.insert(c.turn_order.find(leader) + 1, partner)
 
 
-static func warnings(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan) -> Array[Dictionary]:
+static func warnings(c: BattleController, unit: BattleUnitState, plan: EnemyIntentPlan) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var o := plan.order
-	if o == null:
-		return result
-	var cells: Array[Vector2i] = []
-	var arrows := {}
-	var conditional := false
-	match plan.move.move_id:
-		&"siege_leap", &"siege_fury":
-			if o.landing != BattleHexGrid.INVALID_CELL:
-				cells.assign(o.smash)
-				cells.append(o.landing)
-				conditional = plan.move.move_id == &"siege_leap"
-		&"siege_charge":
-			cells.append(o.landing)
-		&"siege_flail":
-			var t := SiegeGeometry.target(c, o.blocker)
-			if t != null and o.pull_end != BattleHexGrid.INVALID_CELL:
-				cells.append(o.pull_end)
-				arrows[t.cell] = o.pull_end
-		&"siege_retreat":
-			arrows = o.arrows
-			cells.assign(arrows.values())
-	if not cells.is_empty():
-		result.append({"owner": u, "cells": cells, "center": cells.back(), "label": plan.move.label, "conditional": conditional, "arrows": arrows})
+	if plan.move.move_id in [&"siege_breach", &"siege_earth"]:
+		var cells := SiegeGeometry.sector(c, unit, plan.order, plan.declarations[0].card_id)
+		result.append({"owner": unit, "cells": cells, "center": unit.cell, "label": plan.move.label, "tracking": true})
+	elif plan.move.move_id == &"siege_fire":
+		for cell in plan.order.centers:
+			result.append({"owner": unit, "cells": c.map_data.get_cells_in_range(cell, 1), "center": cell, "label": "烈火齐投"})
 	return result

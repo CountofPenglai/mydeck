@@ -39,8 +39,26 @@ static func resolve(user: BattleUnitState, card: CardData, context: Dictionary =
 ## 投掷仍使用远程射程。实际进行武器打击才要求组件可用；
 ## 只借用射程的爆瓶和自带射程的消耗品不消耗弹药，也不登记武器打击。
 static func requires_usable_component(card: CardData) -> bool:
-	return card != null and card.attack_mode != CardEnums.AttackMode.UNRESTRICTED and (
-		card.attack_mode != CardEnums.AttackMode.THROWN or (card.effect != null and card.effect.uses_strike))
+	return card != null and card.attack_mode != CardEnums.AttackMode.UNRESTRICTED and card.effect != null and card.effect.uses_strike
+
+
+static func is_ranged(mode: int) -> bool:
+	return mode in [CardEnums.AttackMode.RANGED, CardEnums.AttackMode.THROWN]
+
+
+## 投掷只豁免视线。射程加成只加给瞄准距离，不能扩张爆炸范围。
+static func ranged_reach(c: BattleController, user: BattleUnitState, origin: Vector2i, cell: Vector2i, reach: int) -> int:
+	var total := reach + c.surface_state.wind_range_bonus(origin) + int(BattleElevation.downhill(c, origin, cell))
+	return cap_range(user, total)
+
+
+static func cap_range(user: BattleUnitState, reach: int) -> int:
+	var blind := user.get_status("ranger_blind") as RangerBlindStatus
+	return mini(reach, blind.maximum_range) if blind != null else reach
+
+
+static func can_aim(c: BattleController, user: BattleUnitState, origin: Vector2i, cell: Vector2i, reach: int, mode: int) -> bool:
+	return cell_in_range(c, origin, cell, ranged_reach(c, user, origin, cell, reach), mode)
 
 
 static func needs_sight(attack_mode: int, range_type: int, user: BattleUnitState = null) -> bool:

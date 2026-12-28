@@ -27,6 +27,16 @@ func _ready() -> void:
 			var gap := Vector2i(8, 3) if id == &"reef_pass" else Vector2i(8, 7)
 			check(c.get_cell_detail_text(wall).contains("永久掩体"), "wall can be inspected")
 			check(not c.get_cell_detail_text(wall).contains("生命"), "permanent cover has no health bar")
+			if id == &"bastion_gate":
+				check(c.get_cell_detail_text(Vector2i(3, 3)).contains("高台"), "high ground detail")
+				check(c.get_cell_detail_text(Vector2i(4, 3)).contains("矮墙"), "low wall detail")
+				check(c.get_cell_detail_text(c.map_data.element_cells[0].cell).contains("魔血焦土"), "scorched earth detail")
+				var renderer := view.terrain_renderer
+				var raised := 0
+				for cell in c.map_data.get_all_cells():
+					if renderer.cell_to_world(cell).y > 0.0:
+						raised += 1
+				check(raised == c.map_data.high_ground.size(), "tile and object coordinates follow authored heights")
 			if id == &"abyss_ship":
 				var deck := Vector2i(4, 4)
 				check(c.get_cell_detail_text(deck).contains("甲板"), "deck before sinking")
@@ -39,7 +49,7 @@ func _ready() -> void:
 				view.invalidate_preview_cache()
 				check(_instances(terrain, "hex_ship_deck") == planks - 1, "sinking removes exactly one deck tile")
 				check(_instances(terrain, "hex_shallow_water") == waves + 1, "water fills the hole")
-				check(c.get_cell_detail_text(deck).begins_with("深渊"), "sunken deck shows abyss")
+				check(c.get_cell_detail_text(deck).begins_with("水源"), "sunken deck shows permanent water")
 			else:
 				check(c.get_cell_detail_text(gap).contains("不能停留"), "gap explains traversal")
 			check(c.get_cell_detail_text(Vector2i(-1, -1)).is_empty(), "outside has no tooltip")

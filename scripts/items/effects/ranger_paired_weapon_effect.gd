@@ -229,15 +229,11 @@ func on_ranger_stealth_cancelled(owner: BattleUnitState, _root: EquipmentData, _
 	var source := context.get("source") as BattleUnitState
 	if controller == null or source == null or not source.is_alive() or source.faction == owner.faction:
 		return
-	if owner.cell_distance_to(source) > controller.get_effective_attack_range_against(owner, source, "paired"):
+	if context.get("counterattack", false):
 		return
-	controller.enqueue_effect(
-		Callable(controller, "perform_strike_with_options"),
-		[owner, source, owner.character_state.weapon_equipment, 0, 1.0, "树海猎手反击", "paired", {"equipment_automatic": true, "skip_ranger_ambush": true}],
-		effect_priority,
-		"树海猎手反击",
-		context
-	)
+	controller.enqueue_effect(BattleReaction.counter,
+		[controller, owner, source, "树海猎手反击", "paired", {"equipment_automatic": true, "skip_ranger_ambush": true}],
+		effect_priority, "树海猎手反击", context)
 
 
 func on_environmental_enemy_damaged(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:

@@ -13,12 +13,16 @@ class_name EnemyMoveDefinition
 @export_range(-1, 1) var weapon_index := -1
 @export var stand_after := false
 @export var allow_opening := true
+## 仅配置过的两费招式允许开场声明「疾跑＋一刀」。
+@export var sprint_followup := false
 @export var warning_kind := EnemyIntentDeclaration.TargetKind.NONE
 
 
 func display_summary() -> String:
-	# Some move descriptions include the closing instruction in their own text.
-	return description + ("\n【收尾·驻足】" if stand_after and not description.contains("【收尾·驻足】") else "")
+	# 起始驻足已经禁止整回合自主移动，不能再叠加一条收尾提示。
+	if not stand_after or description.contains("【起始·驻足】") or description.contains("【收尾·驻足】"):
+		return description
+	return description + "\n【收尾·驻足】"
 
 
 func permits_weapon(state: EnemyState) -> bool:
@@ -28,6 +32,8 @@ func permits_weapon(state: EnemyState) -> bool:
 func validate() -> String:
 	if move_id.is_empty() or label.is_empty() or action_ids.is_empty():
 		return "招式缺少标识、名称或步骤"
+	if sprint_followup and (not allow_opening or action_ids.size() != 1 or base_caps != PackedInt32Array([2])):
+		return "疾跑追击需要独立的两费招式"
 	if base_caps.size() != action_ids.size() or inherit_from.size() != action_ids.size():
 		return "步骤、预算与目标来源的数量不符"
 	for i in action_ids.size():

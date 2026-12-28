@@ -4,6 +4,7 @@ class_name BattleMapTemplateService
 # Explicit resource dependencies survive export. New battle construction owns
 # selection, validation and whole-roster placement; saved layouts use the codec.
 const TEMPLATES := [preload("res://resources/battle/templates/reef_pass.tres"), preload("res://resources/battle/templates/bastion_gate.tres")]
+const CATHEDRAL := preload("res://resources/battle/templates/gray_cathedral.tres")
 const ABYSS_SHIP := preload("res://resources/battle/templates/abyss_ship.tres")
 const FALLBACK := preload("res://resources/battle/templates/compatibility_field.tres")
 
@@ -24,6 +25,8 @@ static func freeze_fixed_map(source: BattleMapData) -> BattleMapData:
 	return map
 
 static func get_template(id: StringName) -> BattleMapTemplate:
+	if id == CATHEDRAL.template_id:
+		return CATHEDRAL
 	if id == ABYSS_SHIP.template_id:
 		return ABYSS_SHIP
 	for template: BattleMapTemplate in TEMPLATES:
@@ -34,6 +37,8 @@ static func get_template(id: StringName) -> BattleMapTemplate:
 static func select(chapter: int, tier: int, enemy_archetypes: Array, seed: int, source_rng: RandomNumberGenerator = null) -> BattleMapTemplate:
 	if tier == AdventureEnums.EncounterTier.BOSS:
 		# 首领专属地图按出场身份选择，不能混入章节随机模板池。
+		if chapter == 2 and enemy_archetypes.has(CathedralBattle.PALADIN):
+			return CATHEDRAL
 		return ABYSS_SHIP if chapter == 1 and enemy_archetypes.has(&"abyss_scale") else null
 	var choices: Array[BattleMapTemplate] = []
 	for template: BattleMapTemplate in TEMPLATES:
@@ -49,13 +54,16 @@ static func select(chapter: int, tier: int, enemy_archetypes: Array, seed: int, 
 	var rng := source_rng if source_rng != null else RunRandomStreams.create(seed).get_stream(&"battle")
 	return choices[rng.randi_range(0, choices.size() - 1)]
 
-static func build(template: BattleMapTemplate, feature_seed: int, force_abyss: bool, source_rng: RandomNumberGenerator = null) -> BattleMapData:
+static func build(template: BattleMapTemplate, feature_seed: int, force_abyss: bool, source_rng: RandomNumberGenerator = null, tier := AdventureEnums.EncounterTier.WEAK) -> BattleMapData:
 	if template == null or template.authored_map == null:
 		return null
 	var map := template.authored_map.duplicate(true) as BattleMapData
 	map.rebuild_layout_geometry()
 	if not validate(template, map).is_empty():
 		return null
+	if template.template_id == CATHEDRAL.template_id:
+		CathedralBattle.place_furniture(map)
+		return map if validate(template, map).is_empty() else null
 	if template.template_id == ABYSS_SHIP.template_id:
 		# 甲板就是部署区。冻结其余可站立格的深渊，使部署、开战和读档看到相同的地形。
 		for cell in map.get_all_cells():
@@ -67,7 +75,11 @@ static func build(template: BattleMapTemplate, feature_seed: int, force_abyss: b
 		return map if validate(template, map).is_empty() else null
 	if force_abyss and template.terrain_candidates.is_empty():
 		return null
-	BattlefieldFeatureGenerator.populate_template(template, map, feature_seed, force_abyss, source_rng)
+	if template.chapter == 2 and tier in [AdventureEnums.EncounterTier.WEAK, AdventureEnums.EncounterTier.MIXED, AdventureEnums.EncounterTier.STRONG, AdventureEnums.EncounterTier.AMBUSH]:
+		var rng := source_rng if source_rng != null else RunRandomStreams.create(feature_seed).get_stream(&"battle")
+		BastionField.populate(template, map, rng, tier == AdventureEnums.EncounterTier.STRONG)
+	else:
+		BattlefieldFeatureGenerator.populate_template(template, map, feature_seed, force_abyss, source_rng)
 	if not validate(template, map).is_empty():
 		map = template.authored_map.duplicate(true) as BattleMapData
 		map.rebuild_layout_geometry()
@@ -93,6 +105,16 @@ static func validate(template: BattleMapTemplate, map: BattleMapData) -> PackedS
 				errors.append("未知空间类别")
 	if map.grid_columns != width or map.grid_rows != map.layout_rows.size():
 		errors.append("地图尺寸不匹配")
+	var heights := {}
+	for cell in map.high_ground:
+		if (not map.is_valid_cell(cell) and map.get_cell_kind(cell) != BattleMapData.CellKind.SOLID) or heights.has(cell):
+			errors.append("高台坐标无效或重复")
+		heights[cell] = true
+	var walls := {}
+	for cell in map.low_walls:
+		if map.get_cell_kind(cell) != BattleMapData.CellKind.SOLID or walls.has(cell):
+			errors.append("矮墙坐标无效或重复")
+		walls[cell] = true
 	var zones := {}
 	for zone in [map.player_deployment_cells, map.enemy_spawn_cells]:
 		if zone.is_empty():
@@ -133,7 +155,7 @@ static func validate(template: BattleMapTemplate, map: BattleMapData) -> PackedS
 			if entry is BattleElementCell and (entry.element < 1 or entry.element > 4):
 				errors.append("元素类别无效")
 			if entry is BattleObjectPlacement:
-				if entry.object_kind < 0 or entry.object_kind > BattleObjectDefinition.Kind.RUBBLE or zones.has(entry.cell):
+				if not BattleObjectDefinition.is_map_obstacle(entry.object_kind) or zones.has(entry.cell):
 					errors.append("障碍类别或位置无效")
 				blocked[entry.cell] = true
 	if not connected(map, blocked):

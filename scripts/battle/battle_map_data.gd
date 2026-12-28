@@ -26,8 +26,15 @@ enum CellKind { FLOOR, GAP, SOLID, OUTSIDE }
 @export_group("Elements")
 @export var element_cells: Array[BattleElementCell] = []
 @export_group("Battlefield Features")
+## 高度和通行性、地表独立。固定障碍默认高墙，矮墙由地图明确标注。
+@export var high_ground: Array[Vector2i] = []
+@export var low_walls: Array[Vector2i] = []
 @export var terrain_cells: Array[BattleTerrainCell] = []
 @export var object_placements: Array[BattleObjectPlacement] = []
+
+func is_high_ground(cell: Vector2i) -> bool:
+	return high_ground.has(cell)
+
 
 func is_valid_cell(cell: Vector2i) -> bool:
 	return get_cell_kind(cell) == CellKind.FLOOR

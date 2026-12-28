@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"siege_charge"
 label = "跟进冲锋"
-description = "近战。冲锋至范围4内指定目标相邻的预告落点，再打击1次。【收尾·驻足】"
+description = "【近战】冲锋至范围4内指定目标相邻的预告落点，再对武器范围内的目标敌人造成武器伤害。【收尾·驻足】"
 action_ids = PackedStringArray("enemy_117")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

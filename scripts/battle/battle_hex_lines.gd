@@ -60,3 +60,37 @@ static func fan(map: BattleMapData, origin: Vector2i, direction: int, length: in
 		if not blocked:
 			result.append(cell)
 	return result
+
+
+## 选择命中角色最多的六向扇形，同分按方向顺序取首个。
+static func best_fan(c: BattleController, u: BattleUnitState, origin: Vector2i, radius: int) -> Array[Vector2i]:
+	var best: Array[Vector2i] = []
+	var score := -1
+	for direction in 6:
+		var area := fan(c.map_data, origin, direction, radius)
+		var hits := opponents(c, u, area).size()
+		if hits > score:
+			best = area
+			score = hits
+	return best
+
+
+## 120° 扇形包含两条边。挡住视线的永久障碍截断后排。
+static func sector(c: BattleController, origin: Vector2i, direction: int, radius: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if direction < 0:
+		return result
+	var axis := BattleHexGrid.AXIAL_DIRECTIONS[direction]
+	for cell in c.map_data.get_cells_in_range(origin, radius):
+		var depth := c.map_data.get_distance(origin, cell)
+		var center := BattleHexGrid.axial_to_offset(BattleHexGrid.offset_to_axial(origin) + axis * depth)
+		if depth == 0 or c.map_data.get_distance(center, cell) > depth:
+			continue
+		var blocked := false
+		for point in BattleHexGrid.line(origin, cell):
+			if point != origin and c.map_data.blocks_static_sight(point):
+				blocked = true
+				break
+		if not blocked:
+			result.append(cell)
+	return result

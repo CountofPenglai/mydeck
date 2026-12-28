@@ -6,14 +6,15 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
+uses_strike = true
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_111"
-card_name = "朽弩狙击"
-description = "远程。打击指定敌人后沿反方向后撤2格。【收尾·驻足】"
-card_text = "远程。打击指定敌人后沿反方向后撤2格。【收尾·驻足】"
-resolution_rules = "远程。打击指定敌人后沿反方向后撤2格。【收尾·驻足】"
+card_name = "亡者狙击"
+description = "【远程】射程 6，紧随骑士对同一目标造成【1】＋武器伤害。"
+card_text = "【远程】射程 6，紧随骑士对同一目标造成【1】＋武器伤害。"
+resolution_rules = "【远程】射程 6，打击伤害 +1。紧随骑士向同一目标射击。"
 reward_eligible = false
 artwork = ExtResource("3")
 card_type = 0
@@ -21,6 +22,7 @@ attack_mode = 2
 damage_type = 3
 target_type = 1
 ap_cost = 0
+card_tags = 0
 override_range = true
-card_range = 4
+card_range = 6
 effect = SubResource("Effect")

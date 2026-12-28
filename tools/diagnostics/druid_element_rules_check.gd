@@ -6,7 +6,7 @@ var _exit_code := 0
 func _ready() -> void:
 	_coat()
 	_awaken()
-	_recheck_after_push()
+	_recheck_creation()
 	_pact()
 	_invocation()
 	_no_attachment()
@@ -49,7 +49,7 @@ func _awaken() -> void:
 	_expect(c.surface_state.get_element(u.cell) == BattleSurfaceState.Element.WATER and c.surface_state.get_element(enemy.cell) == BattleSurfaceState.Element.EARTH, "no spreading or removal")
 
 
-func _recheck_after_push() -> void:
+func _recheck_creation() -> void:
 	for first in [BattleSurfaceState.Element.STEAM, BattleSurfaceState.Element.POISON_BOG]:
 		var f := DruidExpansionFixture.make("druid_element_invocation", true)
 		var c: BattleController = f.c
@@ -63,9 +63,9 @@ func _recheck_after_push() -> void:
 		var ctx := {"selected_cell":old, "pay_resonance":true}
 		_expect(c.play_card(u, f.card, [u.cell], ctx), "two centers of same element")
 		if first == BattleSurfaceState.Element.STEAM:
-			_expect(u.cell_distance_to(enemy) == 2 and before - enemy.get_current_health() < 12, "steam pushes out of second area")
+			_expect(old == enemy.cell and before - enemy.get_current_health() >= mini(16, before), "steam leaves targets in both areas")
 		else:
-			_expect(before - enemy.get_current_health() >= mini(16, before), "bog without creation adds two twice")
+			_expect(enemy.has_status("poison") and enemy.get_status("poison").stacks == 2, "both bog creations share the action limit")
 
 
 func _pact() -> void:

@@ -22,7 +22,7 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], write_log:
 	var profile: StrikeProfile = user.build_strike_profile_object(equipment_slot, {"controller": controller, "target": target})
 	var allowed_range: int = controller.get_effective_attack_range_against(user, target, equipment_slot)
 	if _is_crossbow(profile):
-		allowed_range += crossbow_range_bonus
+		allowed_range = AttackComponentRules.cap_range(user, allowed_range + crossbow_range_bonus)
 	var distance: int = user.cell_distance_to(target)
 	if distance > allowed_range:
 		if write_log:

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"phalanx_shatter"
+label = "彻底散架"
+description = "偏心圆内造成【11】点力量伤害，眩晕 2。三枚齿轮各造成【5】点力量伤害。随后暴露 360°【破绽】，受到攻击伤害翻倍至下个自身回合开始。【起始·驻足】"
+action_ids = PackedStringArray("enemy_204")
+base_caps = PackedInt32Array(3)
+inherit_from = PackedInt32Array(-1)
+weapon_index = -1
+allow_opening = false
+stand_after = true
+warning_kind = 2

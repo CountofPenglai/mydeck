@@ -22,8 +22,8 @@ func _test_damage_baselines() -> void:
 		[&"bandit_bow", CardIds.ENEMY_COVERING_SHOT, 100, 6],
 		[&"hungry_fish", CardIds.ENEMY_HUNGRY_BITE, 100, 4],
 		[&"harpoon_fish", CardIds.ENEMY_STRIKE_MELEE, 100, 6],
-		[&"drowned_hunter", CardIds.ENEMY_HUNTER_PULL, 100, 2],
-		[&"drowned_hunter", CardIds.ENEMY_HUNTER_CUT, 100, 9],
+		[&"drowned_hunter", CardIds.ENEMY_HUNTER_SPEAR, 100, 10],
+		[&"drowned_hunter", CardIds.ENEMY_HUNTER_STAB, 100, 8],
 		[&"kraken", CardIds.ENEMY_KRAKEN_STRANGLE, 100, 3],
 	]:
 		var c := EnemyReworkFixture.create([row[0], &"bandit_blade"])
@@ -127,7 +127,7 @@ func _test_bite_zero_damage() -> void:
 	u.hand.assign([card])
 	var health := target.get_current_health()
 	_check(c.play_card(u, card, [target]), "bite resolves")
-	_check(target.get_current_health() == health and target.has_status("stun"), "zero damage bite still stuns water target")
+	_check(target.get_current_health() == health and target.has_status("slow") and not target.has_status("stun"), "zero damage bite slows water target")
 
 func _check(ok: bool, label: String) -> void:
 	if not ok:

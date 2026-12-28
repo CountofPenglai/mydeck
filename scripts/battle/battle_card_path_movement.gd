@@ -29,8 +29,8 @@ static func _query_path_uncached(controller: BattleController, unit: BattleUnitS
 		return []
 	var path := BattlePathfinder.find_path(controller.map_data, controller.surface_state, origin, destination,
 		func(cell: Vector2i) -> bool: return BattlePathfinder.can_traverse(controller, unit, cell),
-		controller.druid_element_rules.is_surface_protected(unit), true, unit.is_flying())
-	if not path.is_empty() and path.size() - 1 <= max_steps:
+		controller.druid_element_rules.is_surface_protected(unit), false, unit.is_flying(), unit.is_aquatic(), unit)
+	if not path.is_empty() and controller._get_path_movement_cost(unit, path) <= max_steps:
 		return path
 	return []
 
@@ -52,10 +52,13 @@ static func execute(controller: BattleController, unit: BattleUnitState, path: A
 
 
 static func is_path_valid(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i], pass_units := false) -> bool:
-	if controller == null or unit == null or path.is_empty() or path[0] != unit.cell or not unit.permits_steps(path.size() - 1) \
+	if controller == null or unit == null or path.is_empty() or path[0] != unit.cell or not unit.permits_steps(BattlePathfinder.paid_steps(unit, path)) \
 			or not BattlePathfinder.can_land(controller, unit, path.back()):
 		return false
+	var free := BattlePathfinder.free_steps(unit, path)
 	for index in range(1, path.size()):
+		if free.has(index):
+			continue
 		if controller.map_data.get_distance(path[index - 1], path[index]) != 1 \
 				or not _can_cross(controller, unit, path[index], pass_units):
 			return false
@@ -76,7 +79,7 @@ static func _queue_path(c: BattleController, unit: BattleUnitState, path: Array[
 			or not unit.is_alive() or not unit.is_deployed or (path.size() > 1 and not unit.can_start_voluntary_movement()):
 		return
 	result.started = true
-	var state := {"index": 1, "stopped": false, "pass_units": pass_units}
+	var state := {"index": 1, "stopped": false, "pass_units": pass_units, "slides": 0, "free": BattlePathfinder.free_steps(unit, path)}
 	for _index in range(1, path.size()):
 		c.enqueue_effect(Callable(BattleCardPathMovement, "_advance_one_landing"), [c, unit, path, state, result], 0, "移动落脚", null, 0.0)
 	c.enqueue_effect(func(): result.reached = unit.is_alive() and unit.is_deployed and unit.cell == path.back(), [], 0, "移动结果", null, 0.0)
@@ -123,6 +126,11 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 	state.stopped = c.process_surface_entry(unit, unit.cell)
 	if c.trap_controller.on_unit_moved(unit, previous, unit.cell):
 		state.stopped = true
+	if not state.stopped and int(state.slides) < BattleSurfaceState.SLIDES_PER_MOVE and BattleForcedMovement.enters_ice(c, unit, unit.cell):
+		state.slides += 1
+		while state.free.has(state.index):
+			state.index += 1
+		BattleForcedMovement.slide(c, unit, previous, state, result)
 	result.stopped = state.stopped
 
 

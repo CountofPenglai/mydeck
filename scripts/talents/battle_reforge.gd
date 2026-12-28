@@ -47,15 +47,11 @@ static func attacked(u: BattleUnitState, context: Dictionary) -> void:
 	if id.is_empty() or u.battle_controller == null:
 		return
 	var c := u.battle_controller
-	var key := "reforge_counter_" + id
 	var source := context.get("source") as BattleUnitState
-	if source == null or source.faction == u.faction or u.battle_action_flags.get(key, -1) == c.battle_round:
+	if context.get("counterattack", false) or source == null or source.faction == u.faction:
 		return
-	if not c.can_basic_attack_target(u, source):
-		return
-	# 受击通知早于伤害。先占用本轮次数，等这次攻击和它的派生效果结算完再反击。
-	u.battle_action_flags[key] = c.battle_round
-	c.resolution_runner.enqueue_after_current_effect_queue(Callable(BattleReforge, "_follow"), [u, source, "", "counter", id], "反震")
+	if c.can_basic_attack_target(u, source) and BattleReaction.available(c, u, BattleReaction.COUNTER):
+		c.resolution_runner.enqueue_after_current_effect_queue(Callable(BattleReforge, "_follow"), [u, source, "", "counter", id], "反震")
 
 
 static func _follow(u: BattleUnitState, target: Variant, slot: String, effect: String, id: String) -> void:
@@ -63,7 +59,9 @@ static func _follow(u: BattleUnitState, target: Variant, slot: String, effect: S
 	if c == null or weapon_id(u, effect) != id or not c.can_basic_attack_target(u, target, u.cell, slot):
 		return
 	var label := str(AdventureReforge.NAMES[effect])
-	if target is BattleUnitState:
+	if effect == "counter":
+		BattleReaction.counter(c, u, target, label)
+	elif target is BattleUnitState:
 		c.perform_strike(u, target, null, label, slot)
 	elif target is BattleObjectState:
 		c.perform_object_strike_with_modifier(u, target, null, 0, label, slot)

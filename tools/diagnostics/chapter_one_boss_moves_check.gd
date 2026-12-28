@@ -10,6 +10,7 @@ func _ready() -> void:
 	_heal()
 	_water()
 	_wave()
+	_sight()
 	print("CHAPTER_ONE_BOSS: %d failures" % failures)
 	get_tree().quit(failures)
 
@@ -77,11 +78,12 @@ func _heal() -> void:
 	var b := c.enemy_units[2]
 	a.set_current_health(8)
 	b.set_current_health(15)
-	_expect(_weights(c).get(&"lake_heal") == 12, "wounded heal")
+	_expect(_weights(c).get(&"lake_heal") == 30, "wounded heal")
 	_declare(c, &"lake_heal")
 	a.set_current_health(a.get_max_health() - 1)
 	_expect(_step(c) and a.get_current_health() == a.get_max_health() and b.get_current_health() == 15, "committed target")
-	_expect(p.get_current_health() == p.get_max_health() - 8 and p.current_ap == 2, "whole sacrifice")
+	_expect(p.get_current_health() == p.get_max_health() - 12 and p.current_ap == 2, "whole sacrifice")
+	_expect(a.get_damage_reduction() == 1 and a.get_damage_bonus() == 6, "prayer persists and stacks with link")
 	_declare(c, &"lake_heal")
 	p.set_current_health(8)
 	_step(c)
@@ -96,11 +98,13 @@ func _water() -> void:
 	_expect(_weights(c).get(&"lake_spring") == 12, "spring hits enemy and covers ally")
 	_declare(c, &"lake_spring")
 	var hp := t.get_current_health()
-	_expect(_step(c) and hp - t.get_current_health() == 3, "spring center damage")
+	_expect(_step(c) and hp - t.get_current_health() == 5, "spring center damage")
 	_expect(BattleCombatConditions.on_water(c, a.cell) and BattleCombatConditions.on_water(c, t.cell), "water spread")
 	_expect(_weights(c).get(&"lake_bless") == 10, "one wet ally")
 	_declare(c, &"lake_bless")
-	_expect(_step(c) and a.get_armor_stacks() == 3 and c.current_unit.get_armor_stacks() == 0, "bless others only")
+	hp = t.get_current_health()
+	_expect(EnemyIntentPresentation.area_warnings(c).size() == 1, "wet companion projects warning")
+	_expect(_step(c) and hp - t.get_current_health() == 6 and a.get_armor_stacks() == 0, "resonance pulse")
 
 
 func _wave() -> void:
@@ -112,7 +116,7 @@ func _wave() -> void:
 		_expect(_weights(c).keys() == [&"lake_wave"], "fourth turn forced")
 		c._lock_enemy_intent(p)
 		var d := p.enemy_state.intent_plan.declarations[0]
-		_expect(d.warning_cells.has(t.cell) and d.warning_cells.size() == 20 and d.warning_direction == 0, "five lanes locked")
+		_expect(d.warning_cells.has(t.cell) and d.warning_cells.size() == 56 and d.warning_direction == 0, "seven lanes locked")
 		var ally := c.enemy_units[1]
 		var outside := c.enemy_units[2]
 		ally.set_hex_cell(d.warning_cells[5], c.map_data)
@@ -129,19 +133,31 @@ func _wave() -> void:
 			_expect(t.cell == Vector2i(8, 4), "push along locked direction")
 			for cell in d.warning_cells:
 				_expect(BattleCombatConditions.on_water(c, cell), "wave water " + str(cell))
-			_expect(ally.get_armor_stacks() == armor + 4 and outside.get_armor_stacks() == other_armor + 4, "rally new and old water")
-			_expect(ally.has_status("opportunity") and outside.has_status("opportunity") and not p.has_status("opportunity"), "only other water allies guard")
-			if ally.has_status("opportunity"):
-				ally.get_status("opportunity").on_turn_start(ally)
-				_expect(ally.has_status("opportunity"), "guard through ally turn")
-			c.push_action_frame(BattleActionFrame.create(func(): EnemyRuleDispatcher.on_turn_started(c, p)))
-			_expect(not ally.has_status("opportunity") and not outside.has_status("opportunity"), "guard expires on priest turn")
+			_expect(ally.get_armor_stacks() == armor and outside.get_armor_stacks() == other_armor, "no wave armor")
+			_expect(not ally.has_status("opportunity") and not outside.has_status("opportunity"), "no wave guard")
 		else:
 			_expect(not ally.has_status("opportunity") and not BattleCombatConditions.on_water(c, d.warning_cells[0]), "unpaid wave no effects")
 		p.turn_serial = 4
 		_expect(not _weights(c).has(&"lake_wave"), "no retry")
 		p.turn_serial = 7
 		_expect(_weights(c).keys() == [&"lake_wave"], "eighth turn forced")
+
+
+func _sight() -> void:
+	var c := _new()
+	var p := c.current_unit
+	var t := c.enemy_units[1]
+	t.set_hex_cell(Vector2i(6, 4), c.map_data)
+	c.player_units[0].set_hex_cell(Vector2i(7, 4), c.map_data)
+	t.set_current_health(10)
+	_declare(c, &"lake_heal")
+	var cloud := Vector2i(5, 4)
+	c.apply_base_surface_element(cloud, BattleSurfaceState.Element.WATER)
+	c.apply_base_surface_element(cloud, BattleSurfaceState.Element.FIRE)
+	_expect(not c._targets_are_valid(p, CardRegistry.get_card(CardIds.ENEMY_LAKE_SPRING), [t.cell], false), "steam blocks whirlpool center")
+	var hp := p.get_current_health()
+	_step(c)
+	_expect(t.get_current_health() == 10 and p.get_current_health() == hp, "lost sight cancels sacrifice")
 
 
 func _expect(ok: bool, label: String) -> void:

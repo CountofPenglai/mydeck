@@ -1,13 +1,12 @@
-extends CardEffect
+extends EnemyBasicStrikeEffect
 class_name FishChampionParryEffect
 
-## 招架的加值按下一个自身回合标记，跨轮不提前兑现。
-func play(context: Dictionary = {}, _targets: Array = []) -> void:
+## 佯攻后的护甲与架势不依赖实际生命损失。
+func play(context: Dictionary = {}, targets: Array = []) -> void:
+	var c := context.controller as BattleController
 	var u := context.user as BattleUnitState
-	u.gain_armor(8, context)
-	var bonus := EnemyTurnDamageBonusStatus.new()
-	bonus.status_id = "champion_parry"
-	bonus.display_name = "架剑招架"
-	bonus.stacks = 2
-	bonus.active_turn = u.turn_serial + 1
-	u.add_status(bonus)
+	strike_target(context, targets[0], -2)
+	c.enqueue_effect(func():
+		if u.is_alive():
+			u.gain_armor(4, context)
+			WarriorStanceService.enter_stance(c, u, context), [], 0, "沉剑收身", context)

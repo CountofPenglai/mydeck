@@ -14,6 +14,7 @@ var combat_tags: PackedStringArray = []
 var owner: BattleUnitState
 var owner_faction: int = BattleUnitState.Faction.PLAYER
 var threat_level: int = 0
+var explosion_bonus := 0
 var is_trap: bool = false
 var trap_explosion_queued: bool = false
 var trap_endpoint: Vector2i = BattleHexGrid.INVALID_CELL

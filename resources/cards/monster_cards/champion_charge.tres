@@ -1,22 +1,19 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/cards/charge_card_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/fish_champion_thrust_effect.gd" id="2"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/hunter_cut.webp" id="3"]
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
-fixed_target_radius = 4
-long_charge_damage_bonus = 0
-strike_bonus = 2
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_072"
-card_name = "跃浪冲锋"
-description = "近战。冲锋至范围4内1名敌人的相邻格，进行1次获得+2伤害加值的武器打击。"
-card_text = "近战。冲锋至范围4内1名敌人的相邻格，进行1次获得+2伤害加值的武器打击。"
-resolution_rules = "先选目标，再选合法相邻格，实际路径最多5步。允许原地打击。"
+card_name = "破浪冲锋"
+description = "切换为长枪，朝点名方向【六向】【贯穿】【冲锋】5 格，沿途造成【4】＋武器伤害，向两侧撞开 1 格。"
+card_text = "切换为长枪，朝点名方向【六向】【贯穿】【冲锋】5 格，沿途造成【4】＋武器伤害，向两侧撞开 1 格。"
+resolution_rules = "切换为长枪，朝点名方向【六向】【贯穿】【冲锋】5 格，沿途造成【4】＋武器伤害，向两侧撞开 1 格。"
 reward_eligible = false
 artwork = ExtResource("3")
 card_type = 0
@@ -26,5 +23,5 @@ target_type = 1
 ap_cost = 2
 card_tags = 16
 override_range = true
-card_range = 4
+card_range = 99
 effect = SubResource("Effect")

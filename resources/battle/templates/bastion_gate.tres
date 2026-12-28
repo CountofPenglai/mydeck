@@ -25,6 +25,8 @@ layout_rows = PackedStringArray("  ........  ", " ...##..... ", "....##......", 
 player_deployment_cells = Array[Vector2i]([Vector2i(1, 2), Vector2i(2, 2), Vector2i(1, 3), Vector2i(2, 3), Vector2i(1, 4), Vector2i(2, 4), Vector2i(1, 5), Vector2i(2, 5), Vector2i(1, 6), Vector2i(2, 6)])
 enemy_spawn_cells = Array[Vector2i]([Vector2i(9, 2), Vector2i(10, 2), Vector2i(9, 3), Vector2i(10, 3), Vector2i(9, 4), Vector2i(10, 4), Vector2i(9, 5), Vector2i(10, 5), Vector2i(9, 6), Vector2i(10, 6), Vector2i(10, 7)])
 theme_id = &"bastion"
+high_ground = Array[Vector2i]([Vector2i(3, 2), Vector2i(3, 3), Vector2i(6, 2), Vector2i(6, 3), Vector2i(3, 6), Vector2i(3, 7), Vector2i(6, 6), Vector2i(6, 7)])
+low_walls = Array[Vector2i]([Vector2i(4, 3), Vector2i(5, 3), Vector2i(4, 6), Vector2i(5, 6)])
 terrain_cells = Array[ExtResource("3")]([SubResource("Terrain0"), SubResource("Terrain1"), SubResource("Terrain2")])
 hold_positions = Array[Dictionary]([{"id": &"guard_0", "cell": Vector2i(7, 4), "watched_cells": Array[Vector2i]([Vector2i(5, 4), Vector2i(5, 5)])}, {"id": &"guard_1", "cell": Vector2i(7, 5), "watched_cells": Array[Vector2i]([Vector2i(5, 4), Vector2i(5, 5)])}])
 

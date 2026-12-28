@@ -8,9 +8,7 @@ static func score(c: BattleController, u: BattleUnitState, card: CardData, targe
 	if card.card_id == CardIds.ENEMY_LAKE_SPRING:
 		return HighPriestRules.spring_score(c, u, targets[0])
 	if card.card_id == CardIds.ENEMY_PRIEST_HEAL:
-		return FishFormationRules.heal_score(targets[0])
-	if card.card_id == CardIds.ENEMY_CHAMPION_CLEAVE:
-		return 10.0 * FishChampionCleaveEffect.victims(c, u, origin, targets[0]).size()
+		return FishFormationRules.blessing_score(targets[0])
 	var destination: Vector2i = choice.get("landing_cell", origin)
 	if card.card_id == CardIds.ENEMY_STILL_WATER_HIDE and targets.size() == 1 and targets[0] is Vector2i:
 		destination = targets[0]

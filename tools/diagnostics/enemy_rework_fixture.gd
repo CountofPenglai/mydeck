@@ -31,3 +31,17 @@ static func create(archetypes: Array[StringName], chapter := 1) -> BattleControl
 	c.current_unit = c.enemy_units[0]
 	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	return c
+
+
+## 视觉与规则检查都从真实的冒险入口取得同一份大教堂布局。
+static func cathedral_entry(run: PartyRunState) -> Dictionary:
+	run.floor_index = 1
+	var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.BOSS_BATTLE)[0]
+	room.runtime_data.encounter = {
+		"id": "gray_bastion_paladin_boss", "tier": AdventureEnums.EncounterTier.BOSS, "seed": 10,
+		"enemies": ["gray_bastion_paladin"], "enemy_configs": AdventureEnemySnapshot.generate(2, ["gray_bastion_paladin"]),
+	}
+	room.content_revealed = true
+	room.visited = true
+	run.floor_state.danger = 0
+	return AdventureBattleSetupService.try_create_payload(run, room, AdventureEnums.EncounterTier.BOSS)

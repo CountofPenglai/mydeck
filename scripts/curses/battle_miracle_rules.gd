@@ -9,8 +9,7 @@ static func area(c: BattleController, id: String, origin: Vector2i, center: Vect
 	match id:
 		"ascension":
 			var direction := BattleHexGrid.direction_index(origin, center)
-			var trace := BattleHexCharge.trace(c, u, direction, 6)
-			return BattleHexLines.cells(c.map_data, origin, direction, trace.cells.size(), 3)
+			return BattleHexCharge.trace(c, u, direction, 6, origin, _wing_options()).cells
 		"judgment":
 			return c.map_data.get_cells_in_range(center, 1)
 	return c.map_data.get_cells_in_range(origin, 3)
@@ -41,12 +40,12 @@ static func cast(context: Dictionary, id: String, origin: Vector2i, center: Vect
 					c.heal_unit(u, ally, 6, "圣杯奇迹")
 		"ascension":
 			var direction := BattleHexGrid.direction_index(origin, center)
-			var line := BattleHexCharge.trace(c, u, direction, 6)
-			BattleHexCharge.execute(c, u, line, "圣翼奇迹", func(steps: Array[Vector2i], _reef: bool):
-				var covered := BattleHexLines.cells(c.map_data, origin, direction, steps.size(), 3)
-				for t in BattleHexLines.opponents(c, u, covered):
-					c.apply_damage(u, t, 8, "圣翼奇迹", metadata))
+			var line := BattleHexCharge.trace(c, u, direction, 6, origin, _wing_options())
+			BattleHexCharge.resolve(context, line)
 		"judgment":
 			for t in victims:
 				var amount := 10 if t.get_current_health() * 2 <= t.get_max_health() else 6
 				c.apply_damage(u, t, amount, "圣剑奇迹", metadata)
+
+static func _wing_options() -> Dictionary:
+	return {"width": 3, "base": 8, "fixed": true, "label": "圣翼奇迹", "curse_source": true}

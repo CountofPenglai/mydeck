@@ -48,7 +48,8 @@ func _new(ids: Array[StringName], distance := 1) -> BattleController:
 func _ready() -> void:
 	_knight()
 	_charge()
-	_slash_after_dodge()
+	_slash_at_landing()
+	_martin_assist()
 	_banner()
 	_defend()
 	print("BASTION_VETERANS: %d failures" % failures)
@@ -93,9 +94,12 @@ func _charge() -> void:
 			u.set_current_health(21)
 		_declare(c, &"penitent_stampede" if wide else &"penitent_ride")
 		var step := u.enemy_state.intent_plan.declarations[0]
-		_expect(step.warning_cells.has(t.cell) and step.warning_cells.size() == (12 if wide else 4), "ride preview")
+		# 宽 3 的末端半圆还接触落点前方一格和两侧前方各一格。
+		_expect(step.warning_cells.has(t.cell) and step.warning_cells.size() == (15 if wide else 4), "ride preview " + str(step.warning_cells))
 		if wide:
-			c.enemy_units[1].set_hex_cell(step.warning_cells[5], c.map_data)
+			var flank := Vector2i(5, 3)
+			_expect(step.warning_cells.has(flank), "wide charge covers the flank")
+			c.enemy_units[1].set_hex_cell(flank, c.map_data)
 		var hp := t.get_current_health()
 		var before := t.cell
 		_expect(_step(c) and hp - t.get_current_health() == (15 if wide else 19) and u.current_ap == 0, "ride center and adjacent slash " + str(wide) + " damage " + str(hp - t.get_current_health()))
@@ -105,7 +109,7 @@ func _charge() -> void:
 		_expect(not _weights(c).has(&"penitent_stampede"), "ride shared cooldown")
 
 
-func _slash_after_dodge() -> void:
+func _slash_at_landing() -> void:
 	for wide in [false, true]:
 		var c := _new([&"punishment_knight"], 3)
 		var u := c.current_unit
@@ -114,9 +118,10 @@ func _slash_after_dodge() -> void:
 			u.set_current_health(21)
 		_declare(c, &"penitent_stampede" if wide else &"penitent_ride")
 		var step := u.enemy_state.intent_plan.declarations[0]
-		t.set_hex_cell(Vector2i(8, 4), c.map_data)
+		# 窄冲锋落空后追斩；宽冲锋末端侧翼命中后仍须追斩。
+		t.set_hex_cell(Vector2i(7, 5) if wide else Vector2i(8, 4), c.map_data)
 		var before := t.get_current_health()
-		_expect(not step.warning_cells.has(t.cell) and _step(c) and before - t.get_current_health() == 7 and u.current_ap == 0, "slash on miss " + str(wide))
+		_expect(step.warning_cells.has(t.cell) == wide and _step(c) and before - t.get_current_health() == (17 if wide else 7) and u.current_ap == 0, "slash at landing " + str(wide))
 
 
 func _banner() -> void:
@@ -164,3 +169,21 @@ func _defend() -> void:
 	_expect(ally.get_attack() == 6, "standard persists")
 	flag.current_health = 0
 	_expect(ally.get_attack() == 5, "standard destroyed")
+
+
+func _martin_assist() -> void:
+	# 4 点协攻先触发，随后骑士的每段命中获得来自马丁的 2 点协攻加成。
+	for move in [&"penitent_ride", &"penitent_stampede", &"penitent_blood"]:
+		var c := _new([&"punishment_knight", &"field_priest"], 3)
+		var u := c.current_unit
+		var owner := c.enemy_units[1]
+		owner.set_hex_cell(Vector2i(1, 4), c.map_data)
+		if move != &"penitent_ride":
+			u.set_current_health(17)
+		MartinCompanion.attach(c, owner, u)
+		_declare(c, move)
+		var t := c.player_units[0]
+		var hp := t.get_current_health()
+		var damage := {&"penitent_ride": 27, &"penitent_stampede": 21, &"penitent_blood": 13}
+		_expect(_step(c) and hp - t.get_current_health() == damage[move], "assisted " + move + " damage " + str(hp - t.get_current_health()))
+		_expect(MartinCompanion.at_home(c, owner) == 3 and not u.has_status("martin_companion"), "companion returned exactly once after " + move)

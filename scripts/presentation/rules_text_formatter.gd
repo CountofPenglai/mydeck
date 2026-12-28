@@ -162,7 +162,7 @@ static func format_enemy_data(data: EnemyData) -> String:
 	var lines := PackedStringArray([
 		"%s | 生命 %d | 力量 %d | 敏捷 %d | 智力 %d" % [
 			data.get_rank_label(),
-			data.base_max_health + data.base_strength * 3,
+			data.base_max_health + data.base_strength * 3 + data.unscaled_health_bonus,
 			data.base_strength,
 			data.base_agility,
 			data.base_intelligence,
@@ -176,8 +176,7 @@ static func format_enemy_data(data: EnemyData) -> String:
 			fields.append(str(CardData.MUTATION_FIELD_LABELS.get(field_id, field_id)))
 		lines.append("永久畸变：%s" % "、".join(fields))
 	_append_enemy_deck_summary(lines, data.deck_rule)
-	for move in data.moves:
-		lines.append(move.label + "　" + move.display_summary())
+	_append_enemy_moves(lines, data)
 	if not data.trait_summary.strip_edges().is_empty():
 		lines.append("")
 		lines.append(data.trait_summary.strip_edges())
@@ -205,12 +204,23 @@ static func format_enemy_unit(unit: BattleUnitState, include_vitals := true) -> 
 			fields.append(str(CardData.MUTATION_FIELD_LABELS.get(field_id, field_id)))
 		lines.append("永久畸变：%s" % "、".join(fields))
 	_append_enemy_deck_summary(lines, data.deck_rule)
-	for move in data.moves:
-		lines.append(move.label + "　" + move.display_summary())
+	_append_enemy_moves(lines, data, unit.enemy_state.runtime_state.get("revealed_faults", {}))
 	if not data.trait_summary.strip_edges().is_empty():
 		lines.append("")
 		lines.append(data.trait_summary.strip_edges())
 	return "\n".join(lines)
+
+
+## 故障部位在状态栏显示，故障招式在首次公开意图时才替换原招说明。
+static func _append_enemy_moves(lines: PackedStringArray, data: EnemyData, revealed: Dictionary = {}) -> void:
+	for move in data.moves:
+		if data.archetype_id == &"phalanx":
+			if move.move_id in PhalanxAttackEffect.BROKEN and not revealed.has(move.move_id):
+				continue
+			var slot := PhalanxAttackEffect.CYCLE.find(move.move_id)
+			if slot >= 0 and revealed.has(PhalanxAttackEffect.BROKEN[slot]):
+				continue
+		lines.append(move.label + "　" + move.display_summary())
 
 
 static func format_battle_object(object_state: BattleObjectState) -> String:

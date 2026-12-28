@@ -7,13 +7,14 @@ static func encode(map: BattleMapData, template_id: StringName, template_version
 	var data := {"version": VERSION, "template_id": String(template_id), "template_version": template_version,
 		"layout_rows": Array(map.layout_rows), "hex_size": map.hex_size,
 		"grid_origin": [map.grid_origin.x, map.grid_origin.y], "map_size": [map.map_size.x, map.map_size.y],
+		"high_ground": _encode_cells(map.high_ground), "low_walls": _encode_cells(map.low_walls),
 		"theme_id": String(map.theme_id), "player_cells": _encode_cells(map.player_deployment_cells),
 		"enemy_zone_cells": _encode_cells(map.enemy_spawn_cells), "enemy_cells": _encode_cells(enemy_cells),
 		"terrain_cells": [], "element_cells": [], "object_placements": [], "hold_positions": []}
 	for entry in map.terrain_cells:
 		data.terrain_cells.append({"cell": [entry.cell.x, entry.cell.y], "terrain": entry.terrain})
 	for entry in map.element_cells:
-		data.element_cells.append({"cell": [entry.cell.x, entry.cell.y], "element": entry.element})
+		data.element_cells.append({"cell": [entry.cell.x, entry.cell.y], "element": entry.element, "renewable": entry.renewable})
 	for entry in map.object_placements:
 		data.object_placements.append({"cell": [entry.cell.x, entry.cell.y], "kind": entry.object_kind, "fall_direction": [entry.fall_direction.x, entry.fall_direction.y]})
 	for entry in map.hold_positions:
@@ -34,8 +35,8 @@ static func validate(data: Dictionary) -> PackedStringArray:
 	if not _number(data.get("hex_size")) or data.hex_size < 8 or data.hex_size > 128 \
 			or not _pair(data.get("grid_origin"), false) or not _pair(data.get("map_size"), false):
 		return PackedStringArray(["布局显示尺寸无效"])
-	for key in ["player_cells", "enemy_zone_cells", "enemy_cells"]:
-		if not _cell_list(data.get(key)):
+	for key in ["player_cells", "enemy_zone_cells", "enemy_cells", "high_ground", "low_walls"]:
+		if not _cell_list(data.get(key, [] if key in ["high_ground", "low_walls"] else null)):
 			return PackedStringArray(["布局坐标无效：" + key])
 	for key in ["terrain_cells", "element_cells", "object_placements", "hold_positions"]:
 		if not data.get(key) is Array or data[key].size() > 4096:
@@ -45,10 +46,10 @@ static func validate(data: Dictionary) -> PackedStringArray:
 				return PackedStringArray(["布局内容坐标无效"])
 			if key == "terrain_cells" and (not _integer(entry.get("terrain")) or entry.terrain < 1 or entry.terrain > 3):
 				return PackedStringArray(["未知地形"])
-			if key == "element_cells" and (not _integer(entry.get("element")) or entry.element < 1 or entry.element > 4):
+			if key == "element_cells" and (not entry.get("renewable", true) is bool or not _integer(entry.get("element")) or entry.element < 1 or entry.element > 4):
 				return PackedStringArray(["未知元素"])
 			if key == "object_placements":
-				if not _integer(entry.get("kind")) or entry.kind < 0 or entry.kind > BattleObjectDefinition.Kind.RUBBLE or not _pair(entry.get("fall_direction"), true):
+				if not _integer(entry.get("kind")) or not BattleObjectDefinition.is_map_obstacle(int(entry.kind)) or not _pair(entry.get("fall_direction"), true):
 					return PackedStringArray(["未知障碍或倒塌方向"])
 				var direction := Vector2i(int(entry.fall_direction[0]), int(entry.fall_direction[1]))
 				if direction != Vector2i.ZERO and not BattleHexGrid.AXIAL_DIRECTIONS.has(direction):
@@ -87,6 +88,8 @@ static func _decode_unchecked(data: Dictionary) -> BattleMapData:
 	map.grid_origin = Vector2(float(data.grid_origin[0]), float(data.grid_origin[1]))
 	map.map_size = Vector2(float(data.map_size[0]), float(data.map_size[1]))
 	map.theme_id = StringName(data.theme_id)
+	map.high_ground = _decode_cells(data.get("high_ground", []))
+	map.low_walls = _decode_cells(data.get("low_walls", []))
 	map.player_deployment_cells = _decode_cells(data.player_cells)
 	map.enemy_spawn_cells = _decode_cells(data.enemy_zone_cells)
 	for value in data.terrain_cells:
@@ -98,6 +101,7 @@ static func _decode_unchecked(data: Dictionary) -> BattleMapData:
 		var entry := BattleElementCell.new()
 		entry.cell = Vector2i(int(value.cell[0]), int(value.cell[1]))
 		entry.element = int(value.element)
+		entry.renewable = value.get("renewable", true)
 		map.element_cells.append(entry)
 	for value in data.object_placements:
 		var entry := BattleObjectPlacement.new()

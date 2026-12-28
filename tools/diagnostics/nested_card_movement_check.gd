@@ -79,7 +79,7 @@ func _test_retreat(kill: bool) -> void:
 	f.user.add_status(observer)
 	_check(f.controller.play_card(f.user, f.card, [f.target], {"landing_cell": Vector2i(2, 4)}), "retreat accepted")
 	_check(f.user.cell == Vector2i(2, 4), "movement starts at post-attack position")
-	_check(observer.seen_stun == 3 and stun.stacks == 3, "stun remains through card and movement until next turn starts")
+	_check(observer.seen_stun == 0 and stun.stacks == 0 and stun.skip_turn == f.user.turn_serial + 1, "threshold clears stacks and schedules the next turn without interrupting movement")
 	_check(f.user.current_ap == 6, "movement has no extra AP charge")
 	if kill:
 		_check(not f.target.is_alive(), "target death still allows retreat")
@@ -126,11 +126,11 @@ func _test_ai_charge() -> void:
 	var card := CardRegistry.get_card(CardIds.ENEMY_CH1_CHARGE)
 	f.user.hand.assign([card])
 	var choices := EnemyIntentPlanner.get_target_configurations(f.controller, f.user, card)
-	_check(not choices.is_empty(), "AI enumerates target and landing together")
+	_check(not choices.is_empty(), "AI enumerates named charge target")
 	if choices.is_empty():
 		return
 	var choice: Dictionary = choices[0]
-	_check(choice.context.has("landing_cell") and card.can_pay_play_cost(choice.context), "AI action has required prepayment choice")
+	_check(not choice.context.has("landing_cell") and card.can_pay_play_cost(choice.context), "AI charge needs no landing choice")
 	_check(f.controller.play_card(f.user, card, choice.targets, choice.context), "AI configuration executes")
 
 func _check(ok: bool, label: String) -> void:
@@ -157,7 +157,7 @@ func _test_surface_children_between_steps() -> void:
 	f.user.set_current_health(2)
 	var path: Array[Vector2i] = [Vector2i(4, 4), Vector2i(4, 5), Vector2i(4, 6)]
 	for cell in path.slice(1):
-		f.controller.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.MAGMA_FISSURE)
+		f.controller.surface_state.create_advanced_surface(cell, BattleSurfaceState.Element.LAVA, f.controller.battle_round)
 	var result := BattleCardPathMovement.execute(f.controller, f.user, path, "逐格救回")
 	_check(result.reached and result.steps == 2 and f.user.get_current_health() == 3 and rescue.rescues == 2, "each landing drains healing descendants before next step")
 	_check(f.controller.death_service.pending.is_empty(), "movement descendants leave no pending deaths")
@@ -175,7 +175,7 @@ func _test_migrated_followups() -> void:
 	var origin: Vector2i = f.user.cell
 	var aim: Vector2i = f.target.cell
 	var wing := CardRegistry.get_card(CardIds.CURSE_INDUSTRY_ASCENSION)
-	var line := BattleHexCharge.towards(f.controller, f.user, f.target, 6)
+	var line := BattleHexCharge.towards(f.controller, f.user, f.target, 6, origin, BattleMiracleRules._wing_options())
 	hp = f.target.get_current_health()
 	f.controller.push_action_frame(BattleActionFrame.create(func():
 		BattleMiracleRules.cast(f.merged({"card": wing}, true), "ascension", origin, aim)))
@@ -184,7 +184,7 @@ func _test_migrated_followups() -> void:
 	var observer := SurfaceRescue.new()
 	f.user.add_status(observer)
 	for cell in f.controller.map_data.get_all_cells():
-		if cell != f.user.cell: f.controller.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.MAGMA_FISSURE)
+		if cell != f.user.cell: f.controller.surface_state.create_advanced_surface(cell, BattleSurfaceState.Element.LAVA, f.controller.battle_round)
 	var evasive := ChapterTwoEnemyCardEffect.new()
 	evasive.kind = ChapterTwoEnemyCardEffect.Kind.EVASIVE_STEP
 	f.controller.push_action_frame(BattleActionFrame.create(func(): evasive.play(f, [])))

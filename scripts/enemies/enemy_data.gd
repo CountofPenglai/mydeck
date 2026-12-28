@@ -1,6 +1,9 @@
 extends Resource
 class_name EnemyData
 
+## 阶级与危险倍率结算后加到生命上限，不参与等级成长。
+@export var unscaled_health_bonus := 0
+
 # 敌人静态定义：属性、牌组规则与 AI 配置；当前血量、战术状态和声明版本放在 EnemyState。
 @export_group("Display")
 @export var enemy_name: String = "未命名敌人"
@@ -16,7 +19,10 @@ class_name EnemyData
 @export var base_agility: int = 4
 @export var base_intelligence: int = 0
 @export_range(0, 12, 1) var base_attack_range: int = 1
+## 0 表示采用该敌人阶级的基础晕抗。
+@export_range(0, 99, 1) var stun_resistance := 0
 @export var voluntary_step_limit := -1
+@export var aquatic := false
 @export var battle_token_radius: float = 24.0
 
 @export_group("Weapons")

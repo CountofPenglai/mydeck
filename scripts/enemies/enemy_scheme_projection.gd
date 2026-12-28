@@ -17,7 +17,10 @@ static func advance(c: BattleController, u: BattleUnitState, action: EnemyIntent
 	if target == null:
 		return
 	var origin: Vector2i = context.origin
-	if action.card.card_id == CardIds.MONSTER_APPROACH_BITE:
+	if action.card.effect is ChargeCardEffect:
+		var aim := action.play_context.merged({"controller": c, "user": u, "card": action.card, "targeting_origin": origin}, true)
+		context.origin = action.card.effect.preview_charge(aim, target.cell).path.back()
+	elif action.card.card_id == CardIds.MONSTER_APPROACH_BITE:
 		var best := origin
 		var distance := c.map_data.get_distance(origin, target.cell)
 		if distance <= u.get_attack_range():

@@ -6,22 +6,23 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
+uses_strike = true
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_107"
-card_name = "幽冥齐射"
-description = "获得6点护甲。转移至范围4内的空格。"
-card_text = "获得6点护甲。转移至范围4内的空格。"
-resolution_rules = "获得6点护甲。转移至范围4内的空格。"
+card_name = "亡魂齐射"
+description = "【投掷】射程 6，对目标敌人造成【2】＋武器伤害，在目标身后留下沉睡的断枪。"
+card_text = "【投掷】射程 6，对目标敌人造成【2】＋武器伤害，在目标身后留下沉睡的断枪。"
+resolution_rules = "【投掷】射程 6，打击伤害 +2，在目标身后留下沉睡的断枪。"
 reward_eligible = false
 artwork = ExtResource("3")
-card_type = 1
-attack_mode = 0
+card_type = 0
+attack_mode = 3
 damage_type = 3
-target_type = 0
+target_type = 1
 ap_cost = 2
-card_tags = 8
+card_tags = 0
 override_range = true
-card_range = 4
+card_range = 6
 effect = SubResource("Effect")

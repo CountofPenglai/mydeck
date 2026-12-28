@@ -962,7 +962,7 @@ func _append_encounter_preview(lines: PackedStringArray, room: AdventureRoomStat
 		if not enemy_data is Dictionary:
 			continue
 		var enemy := enemy_data as Dictionary
-		var suffix := " · 受咒 伤害+%d" % int(enemy.curse_damage_bonus) if enemy.empowered else ""
+		var suffix := " · %s 伤害+%d" % [enemy.curse_label, int(enemy.curse_damage_bonus)] if enemy.empowered else ""
 		var damage := int(enemy.get("damage_bonus_percent", 0))
 		var boost := " · 伤害合计 +%d%%" % damage if damage > 0 else ""
 		lines.append("• %s %s  HP %d%s%s" % [enemy.rank, enemy.name, enemy.max_health, boost, suffix])

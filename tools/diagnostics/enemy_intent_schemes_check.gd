@@ -31,7 +31,9 @@ func _test_planning() -> void:
 	var scenario := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
 	scenario.scene_prototype = null
 	scenario.players = [load("res://resources/characters/battle_warrior_state.tres") as CharacterState]
-	scenario.enemies = [ChapterOneEnemyCatalog.create_enemy(&"hungry_fish", 871)]
+	var training := EnemyState.new()
+	training.enemy_data = load("res://resources/enemies/battle_melee_enemy_data.tres").duplicate(true)
+	scenario.enemies = [training]
 	var c := BattleController.new()
 	c.setup(scenario)
 	var u: BattleUnitState = c.enemy_units[0]
@@ -74,7 +76,14 @@ func _test_catalogs() -> void:
 			var data := enemy.enemy_data
 			check(not data.behavior_pool.has("cards"), "generic category pool instead of card declarations: " + String(id))
 			check(data.distance_style in ["melee", "ranged"], "explicit distance preference: " + String(id))
-			if id != &"triumph_statue":
+			if not data.moves.is_empty():
+				var seen := {}
+				for move in data.moves:
+					check(EnemyMoveCatalog.validate_entry(move, seen).is_empty(), "unique valid move " + String(move.move_id))
+					seen[move.move_id] = true
+					for card_id in move.action_ids:
+						check(data.action_limits.has(StringName(card_id)), "authorized " + card_id)
+			elif id != &"triumph_statue":
 				check(not data.intent_scheme_ids.is_empty(), "public reusable schemes: " + String(id))
 
 func _test_review_boundaries() -> void:

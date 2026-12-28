@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 move_id = &"relic_bolt"
-label = "朽弩狙击"
-description = "远程。打击指定敌人后沿反方向后撤2格。【收尾·驻足】"
+label = "亡者狙击"
+description = "【远程】射程 6，紧随骑士对同一目标造成【1】＋武器伤害。"
 action_ids = PackedStringArray("enemy_111")
 base_caps = PackedInt32Array(0)
 inherit_from = PackedInt32Array(-1)

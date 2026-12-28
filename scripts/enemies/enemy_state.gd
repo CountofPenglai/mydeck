@@ -14,7 +14,6 @@ class_name EnemyState
 @export var battle_curse_id := ""
 var regular_plan: EnemyIntentPlan
 var curse_move: EnemyMoveDefinition
-var curse_weight := 10
 @export var deck: Array[CardStack] = []
 @export var extra_ap_bonus: int = 0
 @export var strength_bonus: int = 0
@@ -89,7 +88,8 @@ func get_max_health_with_danger(bonus_percent: int) -> int:
 		base_health = enemy_data.base_max_health + get_strength() * MAX_HEALTH_PER_STRENGTH + level_growth \
 			+ int(runtime_state.get("max_health_bonus", 0))
 	var scaled := ceili(float(base_health) * float(max_health_percent) * float(100 + bonus_percent) / 10000.0)
-	return maxi(1, scaled + curse_health_bonus + int(runtime_state.get("danger_unscaled_health_bonus", 0)))
+	var initial := maxi(1, scaled + enemy_data.unscaled_health_bonus + curse_health_bonus + int(runtime_state.get("danger_unscaled_health_bonus", 0)))
+	return initial * 2 if runtime_state.get("revived_remains", false) else initial
 
 
 func get_attack() -> int:
@@ -98,6 +98,8 @@ func get_attack() -> int:
 
 
 func get_damage_bonus(context: Dictionary = {}) -> int:
+	if context.get("resolved_damage_type") == CardEnums.DamageType.FIXED:
+		return 0
 	var bonus := flat_damage_bonus
 	# 武器面板和直接伤害都走此入口，与角色共用同一套状态加值。
 	var unit := context.get("unit") as BattleUnitState
@@ -239,7 +241,6 @@ func reset_battle_runtime() -> void:
 	intent_serial = 0
 	last_move_id = &""
 	action_uses.clear()
-	curse_weight = EnemyCurseRules.INITIAL
 	active_weapon_index = 0
 	runtime_state.clear()
 	seen_card_ids.clear()

@@ -6,20 +6,19 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
-base_strike_bonus = 2
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_068"
-card_name = "苍翠打击"
-description = "远程。进行1次伤害+2的武器打击，然后获得3点护甲。"
-card_text = "远程。进行1次伤害+2的武器打击，然后获得3点护甲。"
-resolution_rules = "远程。进行1次伤害+2的武器打击，然后获得3点护甲。"
+card_name = "溺水咒"
+description = "对范围 4 内的水格及其相邻岸上敌人造成【5】点智力伤害。水中敌人【定身】，岸上敌人向水格【牵引】1 格。"
+card_text = "对范围 4 内的水格及其相邻岸上敌人造成【5】点智力伤害。水中敌人【定身】，岸上敌人向水格【牵引】1 格。"
+resolution_rules = "对范围 4 内的水格及其相邻岸上敌人造成【5】点智力伤害。水中敌人【定身】，岸上敌人向水格【牵引】1 格。"
 reward_eligible = false
 artwork = ExtResource("3")
 card_type = 0
-attack_mode = 2
-damage_type = 3
-target_type = 1
-ap_cost = 2
+attack_mode = 0
+damage_type = 2
+target_type = 4
+ap_cost = 3
 effect = SubResource("Effect")

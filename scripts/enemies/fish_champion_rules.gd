@@ -1,49 +1,67 @@
 extends RefCounted
 class_name FishChampionRules
 
-## 冠军专属换装组合；架势、终势、实际路径与下一次打击均复用公共机制。
-static func on_turn_started(c: BattleController, unit: BattleUnitState) -> void:
-	if unit.enemy_state.active_weapon_index == 0:
-		WarriorStanceService.enter_stance(c, unit, {"controller": c, "phase": "turn_start"})
+## 佯攻后的进攻路线偏好多段命中，突围路线必须实际减少相邻敌人。
+static func route(c: BattleController, u: BattleUnitState, t: BattleUnitState) -> Dictionary:
+	return BattleHexCharge.towards(c, u, t, 5, u.cell, {"bonus": 4, "push": 1})
 
-static func preview_switch(c: BattleController, unit: BattleUnitState, target: BattleUnitState, after_turn_start: bool = false, origin: Vector2i = BattleHexGrid.INVALID_CELL) -> Dictionary:
-	if origin == BattleHexGrid.INVALID_CELL:
-		origin = unit.cell
-	var enters_spear := unit.enemy_state.active_weapon_index == 0
-	var finisher := enters_spear and (WarriorStanceService.has_stance(unit) or after_turn_start)
-	var result := {"finisher": finisher, "destination": origin, "damage_bonus": 0, "target_valid": false}
-	if not finisher or target == null or not target.is_alive() or not target.is_deployed or target.faction == unit.faction:
-		return result
-	result.target_valid = true
-	result.damage_bonus = 4
-	var best_distance := c.map_data.get_distance(origin, target.cell)
-	var best_steps := 0
-	for cell in c.map_data.get_cells_in_range(origin, 2):
-		var path := BattleCardPathMovement.query_path(c, unit, origin, cell, 2)
-		if path.is_empty():
+
+static func charge_target(c: BattleController, u: BattleUnitState, targets: Array, breakout: bool) -> BattleUnitState:
+	var adjacent := BattleHexLines.opponents(c, u, BattleHexGrid.neighbors(u.cell)).size()
+	if breakout and adjacent < 2:
+		return null
+	var best: BattleUnitState
+	var highest := -INF
+	for t in targets:
+		if not t is BattleUnitState or t == u:
 			continue
-		var distance := c.map_data.get_distance(cell, target.cell)
-		var steps := path.size() - 1
-		if distance < best_distance or (distance == best_distance and steps < best_steps):
-			best_distance = distance
-			best_steps = steps
-			result.destination = cell
-	return result
+		var line := route(c, u, t)
+		var end: Vector2i = line.path.back()
+		var close := 0
+		var count := 0
+		for victim in c.get_opposing_units(u):
+			if not victim.is_deployed or not victim.is_alive():
+				continue
+			var position := BattleShoulderAside.projected_position(c, u, victim, line)
+			var distance := c.map_data.get_distance(end, position)
+			close += int(distance == 1)
+			count += int(line.cells.has(victim.cell))
+			if WarriorStanceService.has_stance(u):
+				count += int(distance <= 2)
+		if breakout and close >= adjacent:
+			continue
+		var value := count - (10 * close if breakout else 0)
+		if value > highest or (value == highest and EnemyTargetSelectionService.precedes(c, u, t, best)):
+			highest = value
+			best = t
+	return best
 
-static func switch_weapon(c: BattleController, unit: BattleUnitState, target: BattleUnitState) -> bool:
-	if c == null or unit == null or unit.enemy_state == null or unit.enemy_state.enemy_data.archetype_id != &"fish_champion":
-		return false
-	var preview := preview_switch(c, unit, target)
-	if not unit.enemy_state.switch_weapon():
-		return false
-	if preview.finisher:
-		WarriorStanceService.begin_finisher(c, unit, {"controller": c, "target": target, "reason": "champion_switch"})
-		if preview.target_valid:
-			BattleCardPathMovement.move_to_committed_cell(c, unit, preview.destination, 2, "冠军长枪突进")
-			c.enqueue_effect(Callable(FishChampionRules, "_grant_strike_bonus"), [unit], 0, "冠军下一击", null, 0.0)
-	c._emit_log("%s 切换武器。" % unit.get_display_name())
-	return true
 
-static func _grant_strike_bonus(unit: BattleUnitState) -> void:
-	if unit.is_alive():
-		unit.gain_next_strike_damage_bonus(4)
+static func cleave(c: BattleController, u: BattleUnitState) -> Array[Vector2i]:
+	var best: Array[Vector2i] = []
+	var count := 0
+	for direction in 6:
+		var area := BattleHexLines.cells(c.map_data, u.cell, direction, 4, 3)
+		var hits := BattleHexLines.opponents(c, u, area).size()
+		if hits > count:
+			count = hits
+			best = area
+	return best
+
+
+static func weight(c: BattleController, u: BattleUnitState, id: StringName, targets: Array, can_keep_three: bool) -> int:
+	var last := u.enemy_state.last_move_id
+	match id:
+		&"champion_charge":
+			if last == &"champion_parry":
+				return 10
+			return 30 if last != id and charge_target(c, u, targets, true) != null else 0
+		&"champion_parry":
+			return 0 if last == id else 10
+		&"champion_double":
+			var value := 20 if can_keep_three else 14
+			return value / 2 if last == id else value
+		&"champion_cleave":
+			var victims := BattleHexLines.opponents(c, u, cleave(c, u))
+			return 0 if victims.is_empty() else 10 + 14 * int(last == &"champion_double") + 6 * int(victims.size() > 1)
+	return 0

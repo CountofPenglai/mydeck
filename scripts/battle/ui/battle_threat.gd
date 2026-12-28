@@ -16,19 +16,21 @@ var steps: Array[Dictionary] = []
 func _init(controller: BattleController, enemy: BattleUnitState) -> void:
 	source = enemy
 	first = EnemyTargetSelectionService.first_threat(controller, enemy)
-	hidden = enemy.is_stealthed()
+	hidden = enemy.is_stealthed() and EnemyIntentPresentation.public_rows(enemy, true).is_empty()
 	if hidden:
 		headline = "潜行中"
 		return
 	var plan := enemy.enemy_state.intent_plan
 	headline = EnemyIntentPresentation.compact(plan)
-	wandering = plan != null and not plan.is_finished() and plan.move != null and plan.move.move_id == &"wander"
+	wandering = plan != null and not plan.is_finished() and plan.move != null and plan.move.move_id == &"sprint_close"
 	steps = EnemyIntentPresentation.public_rows(enemy, true)
 	for row in steps:
 		var d := row.declaration as EnemyIntentDeclaration
 		if d == null or d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 			continue
 		if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
+			if d.card_id == CardIds.ENEMY_ABYSS_MAW:
+				first = AbyssScaleRules.maw_target(controller, enemy, d)
 			fixed_area = fixed_area or not d.warning_cells.is_empty() or not d.target_cells.is_empty()
 		elif d.target_kind == EnemyIntentDeclaration.TargetKind.UNIT:
 			var targets := EnemyMoveWarning.locked_units(controller, d)

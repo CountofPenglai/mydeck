@@ -10,6 +10,7 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	stats.append({"band": "vital", "label": "护甲", "value": str(u.get_armor_stacks())})
 	stats.append({"band": "vital", "label": "AP", "value": "%d / %d" % [u.current_ap, u.get_max_ap(config)]})
 	stats.append({"label": "力量 / 敏捷 / 智力", "value": "%d / %d / %d" % [u.get_strength(), u.get_agility(), u.get_intelligence()]})
+	stats.append({"label": "眩晕", "value": StunStatus.progress(u)})
 	var weapon := u.get_active_weapon_equipment()
 	var damage := u.enemy_state.build_strike_profile_object().primary_base_damage
 	stats.append({"label": "武器基础 / 通用加值", "value": "%d / %+d" % [damage, u.get_damage_bonus({"controller": c})]})
@@ -20,10 +21,15 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	if u.enemy_state.danger_damage_bonus_percent > 0:
 		stats.append({"band": "immediate", "label": data.get_rank_label() + "与危险", "value": "生命+%d%%  伤害+%d%%" % [u.enemy_state.danger_bonus_percent, u.enemy_state.danger_damage_bonus_percent]})
 	if not u.enemy_state.battle_curse_id.is_empty():
-		stats.append({"band": "immediate", "label": "受咒", "value": "生命+%d  伤害+%d" % [u.enemy_state.curse_health_bonus, u.enemy_state.curse_damage_bonus]})
+		stats.append({"band": "immediate", "label": EnemyCurseRules.label(u.enemy_state), "value": "生命+%d  伤害+%d" % [u.enemy_state.curse_health_bonus, u.enemy_state.curse_damage_bonus]})
 	var threat: Variant = EnemyTargetSelectionService.first_threat(c, u)
 	if threat != null and not u.is_stealthed():
 		stats.append({"band": "immediate", "label": "第一仇恨", "value": threat.get_display_name()})
+	if u.combat_tags.has("spectral_relic"):
+		var runtime := u.enemy_state.runtime_state
+		var order := "紧随骑士" if runtime.get("immediate", false) else "本轮最后" if u.combat_tags.has("last_in_round") else "敏捷 8"
+		var state := "警戒中" if u.has_status("opportunity") else "已受命" if runtime.get("ordered", false) else "等待命令"
+		stats.append({"band": "immediate", "label": "遗兵", "value": "%s · %s" % [order, state]})
 	var tags := EnemyTendencyRules.tags(u)
 	var style := "倾向贴近并在武器有效范围内作战。" if EnemyTendencyRules.distance_style(u) == &"melee" else "倾向保持有效射程，减少无必要的贴身。"
 	if tags.has("aggressive"):
@@ -39,8 +45,11 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	elif tags.has("wounded_guard") and EnemyTendencyRules.health_ratio(u) <= 0.35:
 		style += "，当前残血时更注重自保"
 	style += "。"
-	var p := u.enemy_state.intent_plan if not u.is_stealthed() else null
 	var intent_rows := EnemyIntentPresentation.public_rows(u)
+	var hidden := u.is_stealthed() and intent_rows.is_empty()
+	var p := u.enemy_state.intent_plan if not hidden else null
+	if u.is_stealthed() and u.enemy_state.runtime_state.has("next_feast"):
+		p = u.enemy_state.runtime_state.next_feast
 	var oracle := u.get_status("oracle") as OracleStatus
 	var no_turn := not EnemyIntentPresentation.has_turn(u)
 	if no_turn:
@@ -60,8 +69,8 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 			row.target = "沿用第 %d 项的实际目标" % (d.inherit_slot + 1)
 	var scheme := EnemyIntentSchemeRules.label(p.scheme_id) if p != null else "自由方案"
 	if p != null and p.move != null:
-		scheme = p.move.label
-	if u.is_stealthed():
+		scheme = p.get_headline()
+	if hidden:
 		scheme = "潜行中"
 	if data.archetype_id == &"kraken" and c != null:
 		stats.append({"band": "immediate", "label": "存活腕足", "value": str(BattleAttackCoverage.arms(c, u).size())})
@@ -70,15 +79,23 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		lines.append("%s：%s" % [stat.label, stat.value])
 	lines.append("战斗风格\n" + style)
 	var alerts := PackedStringArray()
+	var exposure := u.get_status("phalanx_exposure") as PhalanxAttackEffect.Exposure
+	if exposure != null:
+		alerts.append("破绽 · 下个自身回合前，来自%s的攻击伤害翻倍。" % ("所有方向" if exposure.full else "核心朝向 120° 内"))
+	if data.archetype_id == &"holy_spearman" and u.turn_serial < 3:
+		alerts.append("殉圣之誓 · %d个自身回合后殉圣" % (3 - u.turn_serial))
+	if data.archetype_id == &"gray_shield_guard" and u.get_armor_stacks() > 0:
+		alerts.append("据守 · 有护甲时具有借机攻击")
+	if u.has_status("martin_companion"):
+		alerts.append("小马丁 · 下次主动攻击前协攻")
+	if data.archetype_id == &"field_priest" and c != null:
+		alerts.append("留守的马丁 · %d/3" % MartinCompanion.at_home(c, u))
 	if c != null and c.cathedral != null and c.cathedral.holder_id == u.unit_id:
 		for i in CathedralBattle.BADGES.size():
 			if CathedralBattle.has_badge(u, CathedralBattle.BADGES[i]):
 				alerts.append(CathedralBattle.NAMES[i] + " · " + CathedralBattle.DESCRIPTIONS[i])
 		if oracle != null and not u.is_stealthed():
 			alerts.append(oracle.display_name)
-	if not u.is_stealthed() and u.has_status("last_order"):
-		var command := u.get_status("last_order") as LastOrderStatus
-		alerts.append(command.display_name + " · 友军死亡后，下个自身回合开始时施放" + u.enemy_state.curse_move.label + "（限一次）")
 	if not u.is_stealthed() and u.enemy_state.regular_plan != null:
 		alerts.append("追加行动后继续 " + u.enemy_state.regular_plan.get_headline())
 	lines.append_array(alerts)
@@ -102,6 +119,6 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	if p != null:
 		for step in p.forced_steps:
 			specials.append(str(step.get("label", "特性行动")))
-	return {"alerts": alerts, "no_turn": no_turn, "hidden": u.is_stealthed(), "title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
-		"compact_text": "潜行中" if u.is_stealthed() else ("无主动意图" if no_turn else EnemyIntentPresentation.compact(p)), "traits_text": traits.replace("【收尾·驻足】", "行动后留在原地。"), "plain_text": "\n".join(lines),
+	return {"alerts": alerts, "no_turn": no_turn, "hidden": hidden, "title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
+		"compact_text": "潜行中" if hidden else ("无主动意图" if no_turn else EnemyIntentPresentation.compact(p)), "traits_text": traits.replace("【收尾·驻足】", "行动后留在原地。"), "plain_text": "\n".join(lines),
 		"move_summary": summary.replace("【收尾·驻足】", "行动后留在原地。"), "uses_moves": not data.moves.is_empty(), "scheme": scheme, "specials": specials, "unallocated": p != null and p.move == null and not p.execution_prepared}

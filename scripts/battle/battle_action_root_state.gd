@@ -8,6 +8,9 @@ var frames: Array[BattleActionFrame] = []
 var completions: Dictionary = {}
 var completed_keys: Dictionary = {}
 var finalized_frames: Dictionary = {}
+# 同一行动及其派生效果共用。桶爆按物件另开传播记录。
+var surface_batches: Dictionary = {}
+var poisoned_units: Dictionary = {}
 
 func collect_completion(key: String, callback: Callable) -> void:
 	if not completions.has(key):

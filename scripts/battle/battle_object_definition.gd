@@ -15,6 +15,9 @@ enum Kind {
 	DORMANT_RELIC,
 	SACRED_PILLAR,
 	SLEEPING_REMAINS,
+	LAKE_ANCHOR,
+	LITTLE_CHALICE,
+	CHAPEL_PEW,
 }
 
 @export var kind: int = Kind.EXPLOSIVE_BARREL
@@ -24,10 +27,16 @@ enum Kind {
 @export var allows_flying_over: bool = true
 @export var blocks_movement: bool = true
 @export var blocks_line_of_sight: bool = false
+@export var tall := false
+@export var movable := false
 @export var targetable: bool = true
 @export var destructible: bool = true
 @export var persistent_element: int = BattleSurfaceState.Element.NONE
 @export var map_color: Color = Color(0.7, 0.7, 0.7)
+
+
+static func is_map_obstacle(value: int) -> bool:
+	return (value >= Kind.EXPLOSIVE_BARREL and value <= Kind.RUBBLE) or value in [Kind.SACRED_PILLAR, Kind.SLEEPING_REMAINS, Kind.CHAPEL_PEW]
 
 
 static func create_builtin(object_kind: int) -> BattleObjectDefinition:
@@ -43,7 +52,21 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.destructible = not altar
 			definition.allows_flying_over = false
 			definition.blocks_line_of_sight = true
+			definition.tall = true
 			definition.map_color = Color("767070") if altar else Color("dba83e")
+		Kind.CHAPEL_PEW:
+			definition.display_name = "长椅"
+			definition.blocks_line_of_sight = true
+			definition.description = "完整的木质长椅，破坏后可以通行。"
+			definition.max_health = 4
+			definition.map_color = Color("aa6f40")
+		Kind.LITTLE_CHALICE:
+			definition.display_name = "小圣杯"
+			definition.description = "进入时踩碎并受到 10 点伤害。生命圣餐施展时，每只留存的杯子恢复 20 点生命。"
+			definition.targetable = false
+			definition.destructible = false
+			definition.blocks_movement = false
+			definition.map_color = Color("ffe183")
 		Kind.DORMANT_RELIC:
 			definition.display_name = "沉睡遗兵"
 			definition.targetable = false
@@ -59,17 +82,17 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.display_name = "\u70b8\u836f\u6876"
 			definition.description = "被摧毁或受到火元素时爆炸，对本格及距离 1 内所有单位和可破坏对象造成 4 点环境伤害，并向这些格施加火元素。"
 			definition.max_health = 4
-			definition.blocks_line_of_sight = false
+			definition.blocks_line_of_sight = true
 			definition.map_color = Color(0.72, 0.18, 0.08)
 		Kind.WATER_CISTERN:
 			definition.display_name = "\u50a8\u6c34\u7f50"
 			definition.description = "被摧毁时，向本格及距离 1 内所有格施加水元素。"
 			definition.max_health = 5
-			definition.blocks_line_of_sight = false
+			definition.blocks_line_of_sight = true
 			definition.map_color = Color(0.08, 0.44, 0.68)
 		Kind.WIND_TOTEM:
 			definition.display_name = "\u98ce\u8680\u56fe\u817e"
-			definition.description = "存活时在本格提供永久气元素源。被摧毁时，尝试将每名相邻单位沿远离图腾的方向强制移动 1 格，并向本格及相邻格施加气元素；没有合法落点的单位留在原格。"
+			definition.description = "存活时在本格提供永久风元素源。被摧毁时，尝试将每名相邻单位沿远离图腾的方向强制移动 1 格，并向本格及相邻格施加风元素；没有合法落点的单位留在原格。"
 			definition.max_health = 5
 			definition.blocks_line_of_sight = false
 			definition.persistent_element = BattleSurfaceState.Element.AIR
@@ -80,14 +103,21 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.description = "被摧毁时，沿伤害来源指向墙柱的方向最多倒塌 2 格。每个倒塌格中的单位和对象受到 4 点环境伤害；存活单位随后尝试远离墙柱强制移动 1 格。结算后，在每个没有单位或对象的倒塌格生成建筑残骸。"
 			definition.max_health = 8
 			definition.blocks_line_of_sight = true
+			definition.tall = true
 			definition.map_color = Color(0.48, 0.45, 0.41)
 		Kind.RUBBLE:
 			definition.display_name = "\u5efa\u7b51\u6b8b\u9ab8"
 			definition.description = "存活时在本格提供永久土元素源；被摧毁时移除该元素源。"
 			definition.max_health = 5
 			definition.blocks_line_of_sight = true
+			definition.tall = true
 			definition.persistent_element = BattleSurfaceState.Element.EARTH
 			definition.map_color = Color(0.38, 0.36, 0.31)
+		Kind.LAKE_ANCHOR:
+			definition.display_name = "沉湖巨锚"
+			definition.description = "【召唤物】【爪牙】不可移动。摧毁后打断深湖呼唤，绞索回收改为近身横扫。"
+			definition.max_health = 12
+			definition.map_color = Color("3b6571")
 		Kind.KRAKEN_ARM:
 			definition.display_name = "腕足"
 			definition.description = "敌方爪牙物件。占据所在格，不阻挡视线；自身及相邻格属于所有者的武器攻击覆盖。不会阻塞战斗结束。"

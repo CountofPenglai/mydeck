@@ -10,12 +10,7 @@ func _init() -> void:
 	display_name = "致盲"
 
 
-func modify_attack_range(_unit: BattleUnitState, current_range: int, context: Dictionary = {}) -> int:
-	if int(context.get("range_type", EquipmentData.WeaponRangeType.MELEE)) != EquipmentData.WeaponRangeType.RANGED:
-		return current_range
-	return mini(current_range, maximum_range)
-
-
+## 射程由 AttackComponentRules 在所有武器和高度修正完成后统一限制。
 func on_turn_end(_unit: BattleUnitState, _context: Dictionary = {}) -> void:
 	remaining_turn_ends -= 1
 	if remaining_turn_ends <= 0:

@@ -44,14 +44,14 @@ func _elites() -> void:
 	var entry: Dictionary = ChapterOneEliteSelection.POOL[1]
 	var seen := {}
 	for i in 60:
-		var expected := AdventureCursePool.draw(1, twin) if twin.randi_range(0, 1) == 1 else ""
+		var expected := AdventureCursePool.draw(1, twin, true) if twin.randi_range(0, 1) == 1 else ""
 		var actual := Service.lock_entry(floor, 1, AdventureEnums.EncounterTier.ELITE, entry, rng)
 		_check(actual.curse_id == expected and rng.state == twin.state, "elite roll at zero danger")
 		seen[expected] = true
-	_check(seen.size() == 8, "common, chapter and uncursed elite")
+	_check(seen.size() == 7 and not seen.has("unrest"), "common, chapter and uncursed elite")
 	floor.curse_countdowns = PackedInt32Array([1])
 	var forced := Service.lock_entry(floor, 1, AdventureEnums.EncounterTier.ELITE, entry, rng)
-	_check(forced.curse_id == AdventureCursePool.draw(1, twin) and rng.state == twin.state, "forced elite skips optional roll")
+	_check(forced.curse_id == AdventureCursePool.draw(1, twin, true) and rng.state == twin.state, "forced elite skips optional roll")
 
 
 func _assignments() -> void:

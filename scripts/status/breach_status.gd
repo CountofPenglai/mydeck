@@ -12,18 +12,20 @@ func _init() -> void:
 
 
 func modify_incoming_damage(_unit: BattleUnitState, damage_context: DamageContext) -> void:
-	if stacks <= 0 or damage_context == null or damage_context.amount <= 0:
-		return
-	if applied_by == null or damage_context.source == null:
-		return
-	if damage_context.source.faction != applied_by.faction:
-		return
-	if applied_by.turn_serial >= expires_on_source_turn:
-		return
+	if applies_to(damage_context):
+		damage_context.amount = adjusted_damage(damage_context.amount)
+		damage_context.metadata["breach_status"] = self
+		stacks = 0
 
-	damage_context.amount = maxi(0, ceili(float(damage_context.amount) * damage_multiplier))
-	damage_context.metadata["breach_status"] = self
-	stacks = 0
+
+func adjusted_damage(amount: int) -> int:
+	return maxi(0, ceili(float(amount) * damage_multiplier))
+
+
+func applies_to(damage_context: DamageContext) -> bool:
+	return stacks > 0 and damage_context != null and damage_context.amount > 0 and applied_by != null \
+		and damage_context.source != null and damage_context.source.faction == applied_by.faction \
+		and applied_by.turn_serial < expires_on_source_turn
 
 
 func should_remove() -> bool:

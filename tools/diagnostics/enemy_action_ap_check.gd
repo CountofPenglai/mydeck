@@ -15,6 +15,8 @@ func _ready() -> void:
 	_test_plan_actual_ap()
 	_test_zero_cost()
 	_test_forced_steps()
+	_test_opening_sprint()
+	_test_control()
 	print("ENEMY_ACTION_AP: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(failures)
 
@@ -32,6 +34,7 @@ func _fixture() -> BattleController:
 	c.config.agility_per_move_cell = 0
 	u.hand.assign([CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)])
 	var stun := StunStatus.new()
+	u.enemy_state.enemy_data.stun_resistance = 4
 	stun.stacks = 3
 	u.add_status(stun)
 	return c
@@ -83,7 +86,7 @@ func _test_player_walk_and_dash() -> void:
 	_check(not c.move_unit_to_cell(u, start + Vector2i.DOWN * (speed - 1)) and u.current_ap == ap and u.dash_distance == 0, "far click cannot buy a dash")
 	_check(c.dash(u) and u.remaining_movement(c.config) == speed * 2 - 2, "dash adds a full allowance")
 	_check(not c.dash(u) and u.current_ap == ap - 2, "dash once")
-	_check(charge.modify_effective_range(u, "", 0) == speed + 3, "charge ignores spent distance and dash")
+	_check(charge.modify_effective_range(u, "", 0) == speed, "charge ignores spent distance and dash")
 	_check(c.apply_card_path_movement_to_cell(u, start + Vector2i.RIGHT, 1) and u.movement_spent == 2, "card movement has its own budget")
 	_check(c.force_move_toward(u, start, 1) == 1 and u.movement_spent == 2, "forced movement has its own budget")
 	u.start_turn(c.config)
@@ -227,3 +230,57 @@ func _test_forced_steps() -> void:
 	for step in steps:
 		_check(not behavior._execute_step(c, u, step), "preparatory step cannot bypass actual AP: " + step.type)
 	_check(_snapshot(c) == before, "rejected preparatory steps leave all gameplay state unchanged")
+
+
+func _test_opening_sprint() -> void:
+	for ap in [4, 3]:
+		var c := EnemyReworkFixture.create([&"gray_shield_guard"], 2)
+		var u := c.current_unit
+		var t := c.player_units[0]
+		t.set_hex_cell(Vector2i(8, 4), c.map_data)
+		c._lock_enemy_intent(u)
+		var plan := u.enemy_state.intent_plan
+		_check(plan.sprint_followup and plan.get_headline().begins_with("疾跑＋一刀"), "declare follow-up only on configured moves")
+		u.current_ap = ap
+		var hp := t.get_current_health()
+		_check(behavior.choose_action({"controller": c}, u).action_started and u.current_ap == ap - 2 and u.dash_distance > 0, "dash spends first")
+		for i in 4:
+			if not behavior.choose_action({"controller": c}, u).action_started:
+				break
+		_check((t.get_current_health() < hp) == (ap == 4), "recheck AP after dash")
+	var c := EnemyReworkFixture.create([&"gray_shield_guard"], 2)
+	var u := c.current_unit
+	var t := c.player_units[0]
+	t.set_hex_cell(Vector2i(11, 4), c.map_data)
+	c._lock_enemy_intent(u)
+	_check(u.enemy_state.intent_plan.move.move_id == &"sprint_close", "too far for dash attack")
+	t.set_hex_cell(Vector2i(8, 4), c.map_data)
+	var hp := t.get_current_health()
+	for i in 3:
+		if not behavior.choose_action({"controller": c}, u).action_started:
+			break
+	_check(u.cell_distance_to(t) == 1 and t.get_current_health() == hp and u.current_ap == 2, "sprint close never adds a strike")
+
+
+func _test_control() -> void:
+	var c := EnemyReworkFixture.create([&"bandit_blade"])
+	var u := c.player_units[0]
+	c.current_unit = u
+	var stun := StunStatus.new()
+	stun.stacks = 3
+	u.add_status(stun)
+	u.start_turn(c.config)
+	_check(StunStatus.progress(u) == "3/4" and u.current_ap == u.get_max_ap(c.config), "partial stun survives without AP loss")
+	u.add_status(StunStatus.new())
+	u.add_status(StunStatus.new())
+	_check(u.get_status("stun").stacks == 0 and not StunStatus.consume_skip(u), "pending stun does not refresh or cancel current turn")
+	u.start_turn(c.config)
+	_check(StunStatus.consume_skip(u) and not StunStatus.consume_skip(u), "exactly one skipped phase")
+	var distance := u.get_move_distance(c.config)
+	u.add_status(SlowStatus.new(1))
+	_check(u.get_move_distance(c.config) == distance - 1, "slow reduces distance")
+	u.grant_dash(c.config)
+	u.add_status(SlowStatus.new(5))
+	_check(u.get_move_distance(c.config) == 1 and u.dash_distance == distance - 1, "slow floor and purchased sprint")
+	u.get_status("slow").on_turn_end(u)
+	_check(u.get_status("slow").stacks == 5, "lose one slow at end of turn")

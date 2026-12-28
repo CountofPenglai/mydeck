@@ -5,9 +5,12 @@
 [resource]
 script = ExtResource("1")
 move_id = &"champion_parry"
-label = "架剑招架"
-description = "获得8点护甲。下个自身回合获得+2伤害加值。"
+label = "沉剑收身"
+description = "【近战】造成【−2】＋武器伤害，获得 4 护甲并进入【架势】。"
 action_ids = PackedStringArray("enemy_070")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)
 weapon_index = 0
+allow_opening = true
+stand_after = false
+warning_kind = 0

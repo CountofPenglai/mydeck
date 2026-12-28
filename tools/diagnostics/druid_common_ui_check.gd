@@ -12,6 +12,8 @@ class PreviewProbe extends BattleMapView:
 		pass
 
 func _ready() -> void:
+	if DisplayServer.get_name() == "headless":
+		FolioMotion.effects = false
 	_check_fixed_range_preview()
 	await _check_faces()
 	await _check_pounce_input()
@@ -19,7 +21,7 @@ func _ready() -> void:
 	get_tree().quit(0 if failures == 0 else 1)
 
 func _check_fixed_range_preview() -> void:
-	for id in ["druid_mana_claw", "druid_root_guard", "battle_charge"]:
+	for id in ["druid_mana_claw", "druid_root_guard"]:
 		var f := DruidExpansionFixture.make("druid_mana_claw", false)
 		var card := load("res://resources/cards/%s.tres" % id) as CardData
 		f.u.character_state.weapon_equipment = load("res://resources/items/druid_rise_eagle.tres") as EquipmentData
@@ -30,7 +32,7 @@ func _check_fixed_range_preview() -> void:
 		probe._draw_card_target_preview({"pending_card": card, "pending_equipment_slot": "weapon", "pending_target_type": CardEnums.TargetType.SINGLE})
 		var radius := card.get_effective_range(f.u, "weapon")
 		var edge := Vector2i(f.u.cell.x + radius, f.u.cell.y)
-		_expect(probe.cells.has(edge), "fixed/charge radius preview ignores departure weapon cap: " + id)
+		_expect(probe.cells.has(edge), "fixed radius preview ignores departure weapon cap: " + id)
 		probe.free()
 
 func _check_faces() -> void:
@@ -87,10 +89,7 @@ func _check_pounce_input() -> void:
 	scene.pending_extra_context = {"pay_resonance":true}
 	scene.pending_equipment_slot = "weapon"
 	scene.input_mode = BattleScene.InputMode.CARD_TARGET
-	scene._handle_card_target(target.cell, target)
-	_expect(scene.input_mode == BattleScene.InputMode.CARD_LANDING, "pounce enters shared landing UI")
-	_expect(u.current_ap == 10 and u.get_available_mana() == 1, "target click does not pay mana or AP")
-	await _capture("pounce-landing.png")
+	await _capture("pounce-direction.png")
 	scene._clear_input()
 	_expect(u.current_ap == 10 and u.get_available_mana() == 1, "cancel pounce preserves resources")
 	scene.pending_card = card
@@ -98,8 +97,7 @@ func _check_pounce_input() -> void:
 	scene.pending_equipment_slot = "weapon"
 	scene.input_mode = BattleScene.InputMode.CARD_TARGET
 	scene._handle_card_target(target.cell, target)
-	scene._handle_card_landing(Vector2i(7, 5))
-	_expect(u.cell == Vector2i(7, 5) and u.current_ap == 8 and u.get_available_mana() == 0, "second click executes pounce")
+	_expect(u.cell == Vector2i(6, 4) and u.current_ap == 8 and u.get_available_mana() == 0, "one click executes directional pounce")
 	# Exercise the real hand/discard selector after returning to human form.
 	u.set_druid_transformed(false)
 	c.resolve_effect_queue()

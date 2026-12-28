@@ -6,6 +6,5 @@
 script = ExtResource("1_effect")
 effect_priority = 0
 uses_strike = true
-target_range_bonus = 3
-long_charge_threshold = 5
+long_charge_threshold = 4
 long_charge_damage_bonus = 3

@@ -19,12 +19,12 @@ const ARCHETYPES := [
 
 const EXPECTED_HEALTH := {
 	&"gray_shield_guard": 33,
-	&"holy_spearman": 28,
+	&"holy_spearman": 48,
 	&"fortress_crossbow": 23,
 	&"field_priest": 25,
 	&"punishment_knight": 42,
 	&"standard_bearer": 29,
-	&"holy_bastion_commander": 44,
+	&"holy_bastion_commander": 52,
 	&"creation_shard": 25,
 	&"blood_construct": 25,
 	&"flesh_spawn": 2,
@@ -324,7 +324,7 @@ func _test_solo_paladin() -> void:
 		return
 	ChapterTwoEnemyRules.on_battle_started(controller)
 	var paladin: BattleUnitState = controller.enemy_units[0]
-	if controller.cathedral == null or controller.cathedral.pillars.size() != 4 or paladin.get_damage_reduction() != 2 or ChapterTwoEnemyRules.modify_max_ap(paladin, 4) != 5:
+	if controller.cathedral == null or controller.cathedral.pillars.size() != 4 or paladin.get_damage_reduction() != 2 or paladin.get_max_ap(controller.config) != 4 or not paladin.is_flying() or paladin.get_move_distance(controller.config) != 5:
 		_fail("paladin must receive the four pillar passives")
 
 

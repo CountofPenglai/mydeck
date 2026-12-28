@@ -16,7 +16,7 @@ weapon_kind = 4
 [sub_resource type="Resource" id="ForestHunter"]
 script = ExtResource("1_equipment")
 item_name = "树海猎手"
-description = "敌方单位的行动取消装备者的潜行后，若该敌人仍存活且位于本组件范围内，装备者自动使用本组件对其完成 1 次武器打击；来源无效、已死亡、属于友方或超出范围时不反击。"
+description = "敌人使你退出潜行后，若其仍存活且在本组件射程内，使用本组件对其【反击】。每名角色的行动回合限1次。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 4

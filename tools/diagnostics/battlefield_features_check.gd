@@ -25,8 +25,8 @@ func _test_layered_surface_state() -> void:
 	).contains("3 点环境伤害"):
 		_fail("BATTLEFIELD_FEATURES_DIAG: terrain detail omitted its gameplay effect")
 	surfaces.add_persistent_source(cell, BattleSurfaceState.Element.FIRE, "terrain:test", "terrain")
-	if surfaces.get_damage_bonus(cell) != 0 or surfaces.get_damage_reduction(cell, false) != 0:
-		_fail("BATTLEFIELD_FEATURES_DIAG: base elements still grant combat modifiers")
+	if surfaces.get_damage_reduction(cell, false) != 0:
+		_fail("BATTLEFIELD_FEATURES_DIAG: fire should not grant damage reduction")
 	surfaces.create_advanced_surface(cell, BattleSurfaceState.Element.ICE, 1)
 	if surfaces.is_terrain_effective(cell) or surfaces.get_movement_cost(cell) != 1:
 		_fail("BATTLEFIELD_FEATURES_DIAG: ground effect did not suppress terrain rules")
@@ -39,28 +39,17 @@ func _test_reactions_and_expiration() -> void:
 	var surfaces := BattleSurfaceState.new()
 	surfaces.setup(map_data)
 	var cell := Vector2i(4, 4)
-	surfaces.add_persistent_source(cell, BattleSurfaceState.Element.WATER, "water", "test")
-	surfaces.add_persistent_source(cell, BattleSurfaceState.Element.EARTH, "earth", "test")
-	surfaces.add_persistent_source(cell, BattleSurfaceState.Element.AIR, "air", "test")
-	var result := surfaces.apply_base_element(cell, BattleSurfaceState.Element.FIRE, 1)
-	var reactions: Array = result.get("reactions", []) as Array
-	var expected := [
-		BattleSurfaceState.Element.STEAM,
-		BattleSurfaceState.Element.LAVA,
-		BattleSurfaceState.Element.BLAZE,
-	]
-	if reactions != expected:
-		_fail("BATTLEFIELD_FEATURES_DIAG: multi-reaction order mismatch: %s" % [reactions])
-	if surfaces.get_ground_effect(cell) != BattleSurfaceState.Element.LAVA \
-			or surfaces.get_air_effect(cell) != BattleSurfaceState.Element.BLAZE:
-		_fail("BATTLEFIELD_FEATURES_DIAG: fixed channel overwrite order mismatch")
+	var e := BattleSurfaceState.Element
+	surfaces.add_persistent_source(cell, e.EARTH, "earth", "test")
+	var result := surfaces.apply_base_elements(cell, [e.WATER, e.FIRE], 1)
+	if result.reactions != [e.STEAM] or not surfaces.has_base(cell, e.EARTH):
+		_fail("simultaneous water and fire must consume each other first")
+	surfaces.advance_round(2)
+	if surfaces.get_air_effect(cell) != e.STEAM:
+		_fail("steam expired too early")
 	surfaces.advance_round(3)
-	if surfaces.get_ground_effect(cell) == BattleSurfaceState.Element.NONE:
-		_fail("BATTLEFIELD_FEATURES_DIAG: advanced effect expired too early")
-	surfaces.advance_round(4)
-	if surfaces.get_ground_effect(cell) != BattleSurfaceState.Element.NONE \
-			or surfaces.get_air_effect(cell) != BattleSurfaceState.Element.NONE:
-		_fail("BATTLEFIELD_FEATURES_DIAG: advanced effect did not expire on schedule")
+	if surfaces.get_air_effect(cell) != e.NONE:
+		_fail("steam must expire after two rounds")
 
 
 func _test_collection_lifecycle() -> void:
@@ -245,6 +234,7 @@ func _test_abyss_pity() -> void:
 		-1
 	)) != 1:
 		_fail("BATTLEFIELD_FEATURES_DIAG: ineligible battle changed abyss pity state")
+	service.free()
 
 
 func _feature_signature(

@@ -57,9 +57,12 @@ var pending_wolf_action_bonus := 0
 var reserved_weapon_action_bonuses: Dictionary = {}
 var active_attack_lifesteal_cards: Dictionary = {}
 var turn_serial: int = 0
+# 记录实际掉血事件，避免把护卫代受或同批次恢复误判为移动者的受伤结果。
+var life_loss_serial := 0
 var voluntary_steps := 0
 # 普通移动按地形记账。疾跑只在发动时记录本次增加的距离，不因换装备反复刷新。
 var movement_spent := 0
+var wind_movement := 0
 var dash_distance := 0
 var _spent_before_dash := 0
 var opening_hand_pending := false
@@ -220,6 +223,7 @@ func draw_opening_hand(config: BattleConfig, rng: RandomNumberGenerator) -> void
 
 func _reset_turn_movement() -> void:
 	voluntary_steps = 0
+	wind_movement = 0
 	movement_spent = 0
 	dash_distance = 0
 	_spent_before_dash = 0
@@ -331,8 +335,6 @@ func get_damage_bonus(context: Dictionary = {}) -> int:
 		result = character_state.get_damage_bonus(merged_context)
 	elif enemy_state != null:
 		result = enemy_state.get_damage_bonus(merged_context)
-	if battle_controller != null:
-		result += battle_controller.get_surface_damage_bonus(self)
 	if character_state == null:
 		result += DruidTalentRules.tree_bonus(self)
 	result += get_curse_damage_bonus(merged_context)
@@ -626,6 +628,7 @@ func bind_next_card_damage_bonus(card: CardData) -> void:
 		return
 	var bonus := pending_next_card_damage_bonus
 	if card.is_attack_card():
+		TideBlessingStatus.bind_attack(self, card)
 		bonus += pending_next_attack_damage_bonus
 		pending_next_attack_damage_bonus = 0
 		if bool(battle_action_flags.get("pending_next_attack_lifesteal", false)):
@@ -774,6 +777,7 @@ func notify_curse_battle_finished(victory: bool, context: Dictionary = {}) -> vo
 func notify_life_lost(amount: int, context: Dictionary = {}) -> void:
 	if amount <= 0:
 		return
+	life_loss_serial += 1
 	_notify_curse_effects("on_after_life_lost", [amount], _with_unit_context(context))
 
 
@@ -997,8 +1001,12 @@ func modify_outgoing_damage(damage_context: DamageContext) -> void:
 	remove_expired_statuses()
 
 
+func is_aquatic() -> bool:
+	return enemy_state != null and enemy_state.enemy_data != null and enemy_state.enemy_data.aquatic
+
+
 func is_flying() -> bool:
-	if combat_tags.has("flying"):
+	if combat_tags.has("flying") or CathedralBattle.has_badge(self, "wing"):
 		return true
 	if has_status("consumable_flight") or BattleTalentRules.has(self, "hunt_goddess") or BattleTalentRules.has(self, "nature_god"):
 		return true
@@ -1087,8 +1095,6 @@ func _get_attack_range(equipment_slot: String, context: Dictionary, range_only: 
 		result = character_state.get_attack_range(equipment_slot, get_active_weapon_face_index())
 	elif enemy_state != null:
 		result = enemy_state.get_attack_range(equipment_slot)
-	if battle_controller != null:
-		result = battle_controller.modify_attack_range_for_surface(self, result, equipment_slot)
 	var profile := build_strike_profile_object(equipment_slot, {"skip_surface_range": true})
 	var range_context := context.merged({"equipment_slot": equipment_slot, "range_type": profile.primary_range_type})
 	for status in statuses:
@@ -1103,6 +1109,11 @@ func _get_attack_range(equipment_slot: String, context: Dictionary, range_only: 
 	if not is_druid_transformed() and BattleTalentRules.has(self, "sun_moon"):
 		result += 1
 	result += distortion_state.lashing_range_bonus
+	if battle_controller != null and profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
+		var origin: Vector2i = context.get("targeting_origin", cell)
+		result = AttackComponentRules.ranged_reach(battle_controller, self, origin, context.get("target_cell", origin), result)
+	elif profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
+		result = AttackComponentRules.cap_range(self, result)
 	return maxi(0, result)
 
 
@@ -1276,7 +1287,9 @@ func grant_dash(config: BattleConfig) -> void:
 ## 例如走了 4 点后速度降至 2，仍可疾跑再走 2 点，恢复到 4 时也不会多送 2 点。
 func remaining_movement(config: BattleConfig, next_turn := false) -> int:
 	var speed := get_move_distance(config, 0, next_turn)
-	return speed if next_turn else maxi(0, maxi(speed, _spent_before_dash) + dash_distance - movement_spent)
+	if next_turn:
+		return speed + (2 if battle_controller != null and battle_controller.surface_state.has_base(cell, BattleSurfaceState.Element.AIR) else 0)
+	return maxi(0, maxi(speed + wind_movement, _spent_before_dash) + dash_distance - movement_spent)
 
 
 func walk_range(config: BattleConfig, next_turn := false) -> int:
@@ -2459,13 +2472,21 @@ func add_status(status: StatusEffect) -> void:
 
 	var existing := get_status(status.status_id)
 	if existing != null:
+		if existing is StunStatus and existing.skip_turn >= 0:
+			return
 		var previous := existing.stacks
 		existing.add_stacks(status.stacks)
+		if existing is StunStatus:
+			existing.check_threshold(self)
 		_publish_defense_gain(existing, existing.stacks - previous)
 		_notify_distortion_negative_status_added(status)
 		return
 
-	statuses.append(status if status.resource_path.is_empty() else status.duplicate(true))
+	if not status.resource_path.is_empty():
+		status = status.duplicate(true)
+	statuses.append(status)
+	if status is StunStatus:
+		status.check_threshold(self)
 	_publish_defense_gain(status, status.stacks)
 	_notify_distortion_negative_status_added(status)
 
@@ -2640,12 +2661,13 @@ func _is_negative_status(status: StatusEffect) -> bool:
 		return false
 	var negative_ids := PackedStringArray([
 		"stun",
+		"slow",
 		"breach",
 		"cripple",
 		"druid_anomaly",
 		"druid_weakness",
 		"ranger_blind",
-		"ranger_move_surcharge",
+		"poison",
 		"ranger_rooted",
 		"ranger_burn",
 		"ranger_discard_debt",

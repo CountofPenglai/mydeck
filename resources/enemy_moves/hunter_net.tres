@@ -5,8 +5,12 @@
 [resource]
 script = ExtResource("1")
 move_id = &"hunter_net"
-label = "拖网入围"
-description = "远程。以−2伤害打击圈外敌人，将其拉向轰落区至多2格。随后获得5点护甲。"
-action_ids = PackedStringArray("enemy_054", "enemy_045")
-base_caps = PackedInt32Array(2, 1)
-inherit_from = PackedInt32Array(-1, -1)
+label = "定身捕网"
+description = "【投掷】使范围 3 内一名点名敌人【定身】至其下个自身回合结束。"
+action_ids = PackedStringArray("enemy_209")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+weapon_index = -1
+allow_opening = true
+stand_after = false
+warning_kind = 1

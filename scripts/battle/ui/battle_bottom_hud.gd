@@ -150,7 +150,9 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 	attributes_label.text = "力量  %d      敏捷  %d      智力  %d" % [unit.get_strength(), unit.get_agility(), unit.get_intelligence()]
 	var effects := PackedStringArray()
 	for effect in unit.statuses:
-		if effect != null and effect.stacks > 0 and not effect.display_name.is_empty():
+		if effect is StunStatus:
+			effects.append("眩晕 " + StunStatus.progress(unit))
+		elif effect != null and effect.stacks > 0 and not effect.display_name.is_empty():
 			effects.append("%s ×%d" % [effect.display_name, effect.stacks])
 	status_label.text = _entry_summary(effects)
 	status_region.tooltip_text = "、".join(effects)

@@ -5,9 +5,8 @@
 [resource]
 script = ExtResource("1")
 move_id = &"fortress_load"
-label = "装填"
-description = "获得3点护甲并装填重弩。"
+label = "鼓风矢"
+description = "【远程】对距离至少2格的目标造成武器伤害，向目标格施加风元素。"
 action_ids = PackedStringArray("enemy_088")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)
-allow_opening = false

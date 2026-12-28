@@ -6,21 +6,21 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
-base_damage = 13
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_061"
 card_name = "铺轨重槌"
-description = "朝点名敌人当前方向落槌。对直线5格内的所有角色造成13点基础力量伤害，末端周围一圈的其他角色受到8点基础力量伤害。"
-card_text = "朝点名敌人当前方向落槌。对直线5格内的所有角色造成13点基础力量伤害，末端周围一圈的其他角色受到8点基础力量伤害。"
-resolution_rules = "以距目标方向最近的六向直线为准。永久障碍或边界前最后一格为震荡中心，无合法直线时不震荡。同一角色只受一次伤害，优先结算槌线。"
+description = "朝点名方向打出 6 格槌线。直击造成【16】点力量伤害，眩晕 4。末端半径 2 内其他角色受到【9】点力量伤害。"
+card_text = "朝点名方向打出 6 格槌线。直击造成【16】点力量伤害，眩晕 4。末端半径 2 内其他角色受到【9】点力量伤害。"
+resolution_rules = "朝点名方向打出 6 格槌线。直击造成【16】点力量伤害，眩晕 4。末端半径 2 内其他角色受到【9】点力量伤害。"
 reward_eligible = false
 artwork = ExtResource("3")
 card_type = 0
+attack_mode = 0
 damage_type = 0
 target_type = 1
-override_range = true
-card_range = 5
 ap_cost = 4
+override_range = true
+card_range = 6
 effect = SubResource("Effect")

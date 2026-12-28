@@ -184,9 +184,9 @@ func _test_battle_cry(controller: BattleController, warrior: BattleUnitState, en
 		_fail("WARRIOR_MECH: battle cry play failed")
 	if warrior.draw_pile.size() != 0 or warrior.discard_pile.size() < 3:
 		_fail("WARRIOR_MECH: battle cry did not mill two cards")
-	var stun := enemy.get_status("stun")
-	if stun == null or stun.stacks != 3:
-		_fail("WARRIOR_MECH: battle cry did not apply stun 3")
+	var stun := enemy.get_status("stun") as StunStatus
+	if stun == null or (stun.skip_turn != enemy.turn_serial + 1 if StunStatus.resistance(enemy) <= 3 else stun.stacks != 3):
+		_fail("WARRIOR_MECH: battle cry applies 3 stun and checks resistance")
 	if warrior.character_state.weapon_equipment == weapon_before:
 		_fail("WARRIOR_MECH: battle cry did not switch weapon")
 

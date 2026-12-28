@@ -10,6 +10,5 @@ func can_pay_play_cost(context: Dictionary = {}) -> bool:
 
 
 func play(context: Dictionary = {}, _targets: Array = []) -> void:
-	var unit := SpectralRelics.recipient(context.controller, context.user)
-	if unit != null:
+	for unit in SpectralRelics.recipients(context.controller, context.user):
 		unit.enemy_state.runtime_state.ordered = true

@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"siege_sweep"
 label = "战戟横扫"
-description = "打击正面范围2扇形内的敌人。【收尾·驻足】"
+description = "对正面范围 2 的扇形内所有敌人造成武器伤害。【收尾·驻足】"
 action_ids = PackedStringArray("enemy_119")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

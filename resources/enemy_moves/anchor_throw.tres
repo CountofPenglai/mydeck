@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"anchor_throw"
+label = "沉锚轰落"
+description = "朝点名方向直线投锚 5 格，碰撞即停。直击造成【9】点力量伤害，落点半径 2 内其他敌人受到【3】点力量伤害。召唤沉湖巨锚。【起始·驻足】"
+action_ids = PackedStringArray("enemy_213")
+base_caps = PackedInt32Array(3)
+inherit_from = PackedInt32Array(-1)
+weapon_index = -1
+allow_opening = false
+stand_after = true
+warning_kind = 1

@@ -4,14 +4,13 @@ class_name BattleController
 # 战斗主流程与各规则服务的接线入口；敌人意图的筛选、评分、移动规划和执行进度交给独立模块。
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
 const BattleDangerService = preload("res://scripts/adventure/adventure_battle_danger_service.gd")
+const BattleSurfaceService = preload("res://scripts/battle/battle_surface_service.gd")
 const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd")
 const BattlePathfinder = preload("res://scripts/battle/battle_pathfinder.gd")
 const BattlefieldFeatureGenerator = preload("res://scripts/battle/battlefield_feature_generator.gd")
 const RangerTurnDamageBonusStatus = preload("res://scripts/status/ranger_turn_damage_bonus_status.gd")
 const RangerGainMultiplierStatus = preload("res://scripts/status/ranger_gain_multiplier_status.gd")
-const RangerMoveSurchargeStatus = preload("res://scripts/status/ranger_move_surcharge_status.gd")
 const RangerBurnStatus = preload("res://scripts/status/ranger_burn_status.gd")
-const RangerBlindStatus = preload("res://scripts/status/ranger_blind_status.gd")
 const RangerCombatState = preload("res://scripts/ranger/ranger_combat_state.gd")
 const DruidTurnRules = preload("res://scripts/druid/druid_turn_rules.gd")
 const DruidElementRules = preload("res://scripts/druid/druid_element_rules.gd")
@@ -75,6 +74,10 @@ var player_units: Array[BattleUnitState] = []
 var enemy_units: Array[BattleUnitState] = []
 var battle_objects: Array[BattleObjectState] = []
 var turn_order: Array[BattleUnitState] = []
+## 合围处决在两个行动之间交棒，保留原行动者的预算和声明进度。
+var suspended_actor: BattleUnitState
+var suspended_turn_serial := 0
+var started_turn_count := 0
 var current_turn_index: int = -1
 var current_unit: BattleUnitState
 var turn_flow_state: int = TurnFlowState.IDLE
@@ -160,6 +163,9 @@ func setup(new_scenario: BattleScenario) -> void:
 			battle_objects,
 			rng
 		)
+		for obj in generated_objects:
+			if scenario.feature_chapter == 2 and obj.definition.kind == BattleObjectDefinition.Kind.EXPLOSIVE_BARREL:
+				MilitaryBarrel.configure(obj)
 		battle_objects.append_array(generated_objects)
 	resolution_runner.setup(self)
 	druid_element_rules.setup(self)
@@ -217,6 +223,7 @@ func setup(new_scenario: BattleScenario) -> void:
 		var unit := BattleUnitState.new()
 		unit.setup_enemy(id, enemy_state, config.default_token_radius)
 		unit.battle_controller = self
+		EnemyCurseRules.show_passive(unit)
 		unit.set_hex_cell(spawn_cell, map_data)
 		id += 1
 		units.append(unit)
@@ -262,6 +269,9 @@ func _reset_runtime_state() -> void:
 	battle_round = 0
 	action_phase_serial = 0
 	active_turn_serial = 0
+	suspended_turn_serial = 0
+	started_turn_count = 0
+	suspended_actor = null
 	mage_infusion_state.reset()
 	stealth_cancelled_actions.clear()
 	runtime_character_sources.clear()
@@ -393,10 +403,23 @@ func advance_turn() -> void:
 	if _check_battle_end():
 		return
 
+	if suspended_actor != null:
+		var actor := suspended_actor
+		suspended_actor = null
+		if actor.is_alive():
+			current_unit = actor
+			turn_flow_state = TurnFlowState.ACTIVE
+			active_turn_serial = suspended_turn_serial
+			_queue_enemy_decision(actor)
+			return
 	if turn_order.is_empty() or current_turn_index < 0 or current_turn_index >= turn_order.size() - 1:
+		if battle_round > 0:
+			# 轮末破坏及其后续爆炸先结清，再恢复空地上的永久来源。
+			push_action_frame(BattleActionFrame.create(
+				BattleSurfaceService.end_round, [self], 0, "轮末地表", null,
+				_start_next_round).after_settlement())
+			return
 		battle_round += 1
-		if battle_round > 1:
-			surface_state.advance_round(battle_round)
 		_rebuild_turn_order()
 		current_turn_index = 0
 	else:
@@ -418,6 +441,30 @@ func advance_turn() -> void:
 			return
 
 	_check_battle_end()
+
+
+func _start_next_round() -> void:
+	if phase != Phase.BATTLE or _check_battle_end():
+		return
+	battle_round += 1
+	push_action_frame(BattleActionFrame.create(
+		BattleSurfaceService.start_round, [self], 0, "轮初地表", null,
+		_continue_next_round).after_settlement())
+
+
+func _continue_next_round() -> void:
+	if phase != Phase.BATTLE or _check_battle_end():
+		return
+	_rebuild_turn_order()
+	current_turn_index = 0
+	for unit in turn_order:
+		current_unit = unit
+		if unit.is_alive():
+			turn_flow_state = TurnFlowState.START_PENDING
+			if not BattleTurnPhaseService.begin_turn(self, unit):
+				turn_flow_state = TurnFlowState.IDLE
+			return
+		current_turn_index += 1
 
 
 func end_current_turn() -> void:
@@ -610,6 +657,11 @@ func _activate_action_phase(unit: BattleUnitState) -> void:
 		advance_turn()
 		return
 	turn_flow_state = TurnFlowState.ACTIVE
+	# 正常完成抽牌和准备阶段，直接进入回合结束，不广播行动阶段开始。
+	if StunStatus.consume_skip(unit):
+		_emit_log("%s 因眩晕跳过行动。" % unit.get_display_name())
+		_request_turn_end(unit)
+		return
 	action_phase_serial += 1
 	if unit.is_mage_adventurer():
 		unit.mage_state.start_action_phase()
@@ -678,13 +730,13 @@ func get_movement_path(unit: BattleUnitState, cell: Vector2i, count_steps_only: 
 		return []
 	return BattlePathfinder.find_path(map_data, surface_state, unit.cell, cell,
 		func(candidate: Vector2i) -> bool: return BattlePathfinder.can_traverse(self, unit, candidate),
-		druid_element_rules.is_surface_protected(unit), count_steps_only, unit.is_flying())
+		druid_element_rules.is_surface_protected(unit), count_steps_only, unit.is_flying(), unit.is_aquatic(), unit)
 
 
 func _get_path_movement_cost(unit: BattleUnitState, path: Array[Vector2i]) -> int:
 	if unit != null and unit.is_flying():
 		return maxi(0, path.size() - 1)
-	return BattlePathfinder.get_path_cost(path, surface_state, druid_element_rules.is_surface_protected(unit))
+	return BattlePathfinder.get_path_cost(path, surface_state, druid_element_rules.is_surface_protected(unit), false, unit.is_aquatic(), unit)
 
 
 func play_card(user: BattleUnitState, card: CardData, targets: Array, strike_context: Dictionary = {}, play_mode: int = CardEnums.CardPlayMode.NORMAL) -> bool:
@@ -1020,6 +1072,10 @@ func _execute_paid_card_effect(frame: BattleCardFrame, context_dict: Dictionary)
 	):
 		_emit_log("%s 的原始目标在响应后已失效，效果未执行。" % frame.card.card_name)
 		return
+	if frame.user.has_status("martin_companion") and frame.card.is_attack_card():
+		var declared: Array = context_dict.get("confirmed_target_declaration", frame.targets)
+		if MartinCompanion.assist(self, frame.user, declared, _execute_paid_card_effect.bind(frame, context_dict)):
+			return
 	var duplicate_targets := frame.user.get_equipment_card_duplicate_targets(frame.card, frame.targets, context_dict)
 	frame.body_started = true
 	frame.card.play(context_dict, frame.targets)
@@ -1113,7 +1169,7 @@ func _apply_adventure_card_infusion(user: BattleUnitState, card: CardData, extra
 		return
 	runtime_state["adventure_element_infusion_used"] = true
 	var cell := extra_context.get("adventure_infusion_cell", user.cell) as Vector2i
-	apply_base_surface_element(cell, int(runtime_state["adventure_element_infusion"]))
+	apply_base_surface_element(cell, int(runtime_state["adventure_element_infusion"]), {"source": user, "surface_direction": extra_context.get("surface_direction", -1)})
 
 
 func should_card_enter_curse_after_play(frame: BattleCardFrame) -> bool:
@@ -1460,7 +1516,7 @@ func _is_abyss_card_surcharge_pending(user: BattleUnitState, card: CardData, ori
 		return false
 	if origin == BattleHexGrid.INVALID_CELL:
 		origin = user.cell
-	if not surface_state.is_terrain_effective(origin, BattleSurfaceState.Terrain.ABYSS):
+	if user.faction != BattleUnitState.Faction.PLAYER or not surface_state.is_water(origin) or AbyssScaleRules.active(self) == null:
 		return false
 	return next_turn or int(user.battle_action_flags.get("abyss_card_surcharge_turn", -1)) != user.turn_serial
 
@@ -1805,7 +1861,7 @@ func _get_movement_path_costs(unit: BattleUnitState, step_limit: int = -1) -> Di
 		return result
 	var costs := BattlePathfinder.find_reachable_costs(map_data, surface_state, unit.cell,
 		func(candidate: Vector2i) -> bool: return BattlePathfinder.can_traverse(self, unit, candidate),
-		druid_element_rules.is_surface_protected(unit), unit.is_flying(), step_limit)
+		druid_element_rules.is_surface_protected(unit), unit.is_flying(), step_limit, unit.is_aquatic(), unit)
 	for cell in costs:
 		if BattlePathfinder.can_land(self, unit, cell):
 			result[cell] = costs[cell]
@@ -1843,8 +1899,7 @@ func apply_transfer_to_cell(unit: BattleUnitState, cell: Vector2i, label: String
 	var start_cell := unit.cell
 	unit.set_hex_cell(cell, map_data)
 	BattleCardPathMovement.reveal_adjacent(self, unit)
-	if not unit.is_flying():
-		process_surface_entry(unit, cell)
+	process_surface_entry(unit, cell)
 	trap_controller.on_unit_moved(unit, start_cell, cell, false)
 	if notify_movement:
 		_complete_card_movement(unit, start_cell, label, -1, &"transfer")
@@ -2347,7 +2402,7 @@ func is_hostile_action_cancelled(source: BattleUnitState, target: BattleUnitStat
 	return action_id > 0 and stealth_cancelled_actions.has("%d:%d" % [action_id, target.unit_id])
 
 
-func should_cancel_hostile_effect(source: BattleUnitState, target: BattleUnitState, effect_kind: String = "效果", source_card: CardData = null) -> bool:
+func should_cancel_hostile_effect(source: BattleUnitState, target: BattleUnitState, effect_kind: String = "效果", source_card: CardData = null, counterattack := false) -> bool:
 	if source == null or target == null or source.faction == target.faction:
 		return false
 	if source_card != null and target.should_counter_hostile_card(source, source_card, {"controller": self, "source": source, "card": source_card}):
@@ -2385,6 +2440,7 @@ func should_cancel_hostile_effect(source: BattleUnitState, target: BattleUnitSta
 		"controller": self,
 		"source": source,
 		"effect_kind": effect_kind,
+		"counterattack": counterattack,
 		"action_id": action_id,
 	})
 	_emit_log("%s 的潜行抵消了来自 %s 的整次%s。" % [target.get_display_name(), source.get_display_name(), effect_kind])
@@ -2408,7 +2464,7 @@ func _get_card_attribute_value(source: BattleUnitState, card: CardData) -> int:
 
 
 func is_unit_concealed(unit: BattleUnitState) -> bool:
-	return unit != null and surface_state.is_concealing(unit.cell)
+	return false # 蒸汽只遮断远程视线，沙暴只对来源施加致盲。
 
 
 func gain_ranger_combo(unit: BattleUnitState, amount: int, context: Dictionary = {}) -> int:
@@ -2433,44 +2489,22 @@ func _close_ranger_combo_window(unit: BattleUnitState) -> void:
 
 
 func apply_base_surface_element(cell: Vector2i, element: int, source_context: Dictionary = {}) -> int:
-	if map_data == null or not map_data.is_valid_cell(cell) or not BattleSurfaceState.BASE_ELEMENTS.has(element):
-		return BattleSurfaceState.Element.NONE
-	var battle_object := get_battle_object_at_cell(cell)
-	if element == BattleSurfaceState.Element.FIRE and battle_object != null \
-			and battle_object.definition.kind == BattleObjectDefinition.Kind.EXPLOSIVE_BARREL:
-		apply_object_damage(
-			source_context.get("source") as BattleUnitState,
-			battle_object,
-			battle_object.current_health,
-			"\u70b9\u71c3",
-			{"environmental": true, "source_cell": source_context.get("source_cell", cell)}
-		)
-	var before_surface := _get_surface_effect_snapshot(cell)
-	var result: Dictionary = surface_state.apply_base_element(cell, element, battle_round)
-	var reactions: Array = result.get("reactions", []) as Array
-	var reaction_context := source_context.duplicate()
-	reaction_context["source_element"] = element
-	if not reaction_context.has("source_cell"):
-		reaction_context["source_cell"] = current_unit.cell if current_unit != null else cell
-	_resolve_final_surface_changes(cell, before_surface, reaction_context)
-	state_changed.emit()
-	return int(reactions.back()) if not reactions.is_empty() else element
+	return apply_base_surface_elements(cell, [element], source_context)
 
 
-func apply_advanced_surface(
-	cell: Vector2i,
-	element: int,
-	source_context: Dictionary = {}
-) -> bool:
-	if map_data == null or not map_data.is_valid_cell(cell) \
-			or not BattleSurfaceState.ADVANCED_ELEMENTS.has(element):
+func apply_base_surface_elements(cell: Vector2i, elements: Array, source_context: Dictionary = {}) -> int:
+	return BattleSurfaceService.apply(self, cell, elements, source_context)
+
+
+func apply_advanced_surface(cell: Vector2i, element: int, source_context: Dictionary = {}) -> bool:
+	if map_data == null or not map_data.is_valid_cell(cell) or not BattleSurfaceState.ADVANCED_ELEMENTS.has(element):
 		return false
-	var before_surface := _get_surface_effect_snapshot(cell)
+	if element == BattleSurfaceState.Element.BLAZE:
+		return apply_base_surface_element(cell, BattleSurfaceState.Element.FIRE, source_context) != BattleSurfaceState.Element.NONE
+	var refreshed := element in [surface_state.get_ground_effect(cell), surface_state.get_air_effect(cell)]
 	surface_state.create_advanced_surface(cell, element, battle_round)
-	var reaction_context := source_context.duplicate()
-	if not reaction_context.has("source_cell"):
-		reaction_context["source_cell"] = current_unit.cell if current_unit != null else cell
-	_resolve_final_surface_changes(cell, before_surface, reaction_context)
+	if not refreshed:
+		BattleSurfaceService._creation(self, cell, element, source_context)
 	state_changed.emit()
 	return true
 
@@ -2481,24 +2515,6 @@ func apply_surface_element(cell: Vector2i, element: int, source_context: Diction
 	if BattleSurfaceState.BASE_ELEMENTS.has(element):
 		return apply_base_surface_element(cell, element, source_context) != BattleSurfaceState.Element.NONE
 	return false
-
-
-func _get_surface_effect_snapshot(cell: Vector2i) -> Dictionary:
-	return {
-		"ground": surface_state.get_ground_effect(cell),
-		"air": surface_state.get_air_effect(cell),
-	}
-
-
-func _resolve_final_surface_changes(cell: Vector2i, before: Dictionary, context: Dictionary) -> void:
-	var final_ground := surface_state.get_ground_effect(cell)
-	var final_air := surface_state.get_air_effect(cell)
-	if final_ground != int(before.get("ground", BattleSurfaceState.Element.NONE)) \
-			and final_ground != BattleSurfaceState.Element.NONE:
-		_resolve_surface_reaction(cell, final_ground, context)
-	if final_air != int(before.get("air", BattleSurfaceState.Element.NONE)) \
-			and final_air != BattleSurfaceState.Element.NONE:
-		_resolve_surface_reaction(cell, final_air, context)
 
 
 func submit_mage_discard_conversion(unit: BattleUnitState, cards: Array[CardData], surface_choices: Array[int]) -> bool:
@@ -2554,7 +2570,7 @@ func _resolve_mage_discard_conversion(unit: BattleUnitState, cards: Array[CardDa
 	state_changed.emit()
 
 
-func submit_mage_active_infusion(unit: BattleUnitState, equipment_slot: String, target_cell: Vector2i, element: int) -> bool:
+func submit_mage_active_infusion(unit: BattleUnitState, equipment_slot: String, target_cell: Vector2i, element: int, surface_direction: int = -1) -> bool:
 	if not _can_submit_turn_action(unit, "法师主动灌注") or not _can_use_mage_active_infusion(
 		unit,
 		equipment_slot,
@@ -2564,7 +2580,7 @@ func submit_mage_active_infusion(unit: BattleUnitState, equipment_slot: String, 
 		return false
 	return push_action_frame(BattleActionFrame.create(
 		Callable(self, "_resolve_mage_active_infusion"),
-		[unit, equipment_slot, target_cell, element],
+		[unit, equipment_slot, target_cell, element, surface_direction],
 		0,
 		"%s 主动灌注" % unit.get_display_name(),
 		{"unit": unit, "phase": "mage_active_infusion"}
@@ -2589,7 +2605,7 @@ func _can_use_mage_active_infusion(unit: BattleUnitState, equipment_slot: String
 	return BattleHexGrid.distance(unit.cell, target_cell) <= attack_range
 
 
-func _resolve_mage_active_infusion(unit: BattleUnitState, equipment_slot: String, target_cell: Vector2i, element: int) -> void:
+func _resolve_mage_active_infusion(unit: BattleUnitState, equipment_slot: String, target_cell: Vector2i, element: int, surface_direction: int = -1) -> void:
 	if not _is_turn_action_execution_valid(unit) or not _can_use_mage_active_infusion(
 		unit,
 		equipment_slot,
@@ -2600,7 +2616,7 @@ func _resolve_mage_active_infusion(unit: BattleUnitState, equipment_slot: String
 	if not unit.mage_state.pay_mana(element):
 		return
 	unit.mage_state.active_infusion_used = true
-	place_mage_infusion(unit, target_cell, element)
+	place_mage_infusion(unit, target_cell, element, surface_direction)
 	_emit_log("%s 在格 (%d, %d) 灌注%s。" % [
 		unit.get_display_name(),
 		target_cell.x,
@@ -2609,12 +2625,12 @@ func _resolve_mage_active_infusion(unit: BattleUnitState, equipment_slot: String
 	])
 
 
-func place_mage_infusion(source: BattleUnitState, cell: Vector2i, element: int) -> bool:
+func place_mage_infusion(source: BattleUnitState, cell: Vector2i, element: int, surface_direction: int = -1) -> bool:
 	if source == null or map_data == null or not map_data.is_valid_cell(cell) \
 			or not BattleSurfaceState.BASE_ELEMENTS.has(element):
 		return false
 	var placed := mage_infusion_state.place_stone(source.faction, cell, element, active_turn_serial)
-	apply_base_surface_element(cell, element)
+	apply_base_surface_element(cell, element, {"source": source, "surface_direction": surface_direction})
 	state_changed.emit()
 	return placed
 
@@ -2641,11 +2657,15 @@ func consume_mage_primordial(unit: BattleUnitState) -> bool:
 	return true
 
 
-func force_move_toward(unit: BattleUnitState, destination: Vector2i, max_steps: int, source: BattleUnitState = null, collision_bonus: int = 0) -> int:
+func force_move_toward(unit: Variant, destination: Vector2i, max_steps: int, source: BattleUnitState = null, collision_bonus: int = 0) -> int:
+	if unit is BattleObjectState:
+		return BattleMovableObject.push(self, unit, destination, max_steps, false)
 	return BattleForcedMovement.start(self, unit, destination, max_steps, source, false, collision_bonus)
 
 
-func force_move_away(unit: BattleUnitState, origin: Vector2i, max_steps: int, source: BattleUnitState = null, collision_bonus: int = 0) -> int:
+func force_move_away(unit: Variant, origin: Vector2i, max_steps: int, source: BattleUnitState = null, collision_bonus: int = 0) -> int:
+	if unit is BattleObjectState:
+		return BattleMovableObject.push(self, unit, origin, max_steps, true)
 	return BattleForcedMovement.start(self, unit, origin, max_steps, source, true, collision_bonus)
 
 
@@ -2673,28 +2693,8 @@ func _apply_burn(target: BattleUnitState, damage: int, turns: int) -> void:
 	target.add_status(burn)
 
 
-func get_surface_damage_bonus(unit: BattleUnitState) -> int:
-	if unit == null:
-		return 0
-	if druid_element_rules.is_surface_protected(unit):
-		return 0
-	return surface_state.get_damage_bonus(unit.cell)
-
-
-func get_surface_damage_reduction(unit: BattleUnitState, context: Dictionary = {}) -> int:
-	if unit == null:
-		return 0
-	var damage_context: DamageContext = context.get("damage_context") as DamageContext
-	var is_ranged := damage_context != null \
-		and not bool(damage_context.metadata.get("ignore_ranged_surface_reduction", false)) \
-		and int(damage_context.metadata.get("range_type", -1)) == EquipmentData.WeaponRangeType.RANGED
-	if druid_element_rules.is_surface_protected(unit):
-		return 0
-	return surface_state.get_damage_reduction(unit.cell, is_ranged)
-
-
-func modify_attack_range_for_surface(unit: BattleUnitState, base_range: int, equipment_slot: String = "") -> int:
-	return base_range
+func get_surface_damage_reduction(unit: BattleUnitState, _context: Dictionary = {}) -> int:
+	return 0 if unit == null else surface_state.get_damage_reduction(unit.cell)
 
 
 func get_effective_attack_range_against(attacker: BattleUnitState, target: BattleUnitState, equipment_slot: String = "") -> int:
@@ -2722,44 +2722,16 @@ func _get_effective_attack_range_at_cell(attacker: BattleUnitState, target_cell:
 		"target_cell": target_cell,
 	}
 	var attack_range := attacker.get_attack_range_for_targeting(equipment_slot, range_context) if range_only else attacker.get_attack_range(equipment_slot, range_context)
-	var profile := attacker.build_strike_profile_object(equipment_slot)
-	if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
-		if (surface_state.is_ranged_range_capped(attacker.cell) or surface_state.is_ranged_range_capped(target_cell)) \
-				and not druid_element_rules.is_surface_protected(attacker):
-			attack_range = mini(attack_range, 2)
 	return attack_range
 
 
 func process_surface_entry(unit: BattleUnitState, cell: Vector2i) -> bool:
-	if unit == null or not unit.is_alive():
-		return false
-	if unit.is_flying():
-		return false
-	if surface_state.is_terrain_effective(cell, BattleSurfaceState.Terrain.MAGMA_FISSURE):
-		apply_environment_damage(unit, 3, "\u5ca9\u6d46\u88c2\u9699")
-	if surface_state.get_ground_effect(cell) == BattleSurfaceState.Element.LAVA and not druid_element_rules.is_surface_protected(unit):
-		apply_environment_damage(unit, 3, "\u7194\u5ca9", {"surface_origin": true})
-	return surface_state.stops_movement_on_entry(cell) and not druid_element_rules.is_surface_protected(unit)
+	BattleSurfaceService.entry(self, unit, cell)
+	return false
 
 
 func _apply_surface_turn_start(unit: BattleUnitState) -> void:
-	if unit == null or not unit.can_receive_pending_effects():
-		return
-	if unit.is_flying():
-		return
-	if surface_state.is_terrain_effective(unit.cell, BattleSurfaceState.Terrain.MAGMA_FISSURE):
-		apply_environment_damage(unit, 3, "\u5ca9\u6d46\u88c2\u9699")
-	if surface_state.get_ground_effect(unit.cell) == BattleSurfaceState.Element.LAVA and not druid_element_rules.is_surface_protected(unit):
-		apply_environment_damage(unit, 3, "\u7194\u5ca9", {"surface_origin": true})
-
-
-func _resolve_surface_reaction(cell: Vector2i, reaction: int, context: Dictionary) -> void:
-	var unit := get_unit_at_cell(cell)
-	var battle_object := get_battle_object_at_cell(cell)
-	druid_element_rules.apply_creation(unit, reaction, context)
-	if battle_object != null and reaction in [BattleSurfaceState.Element.LAVA, BattleSurfaceState.Element.BLAZE]:
-		var lava := reaction == BattleSurfaceState.Element.LAVA
-		apply_object_damage(null, battle_object, 3 if lava else 2, "熔岩生成" if lava else "烈焰生成", {"environmental":true})
+	BattleSurfaceService.start_turn(self, unit)
 
 
 func apply_environment_damage(
@@ -2805,6 +2777,8 @@ func apply_object_damage(
 	if target.current_health <= 0 and not target.destruction_queued:
 		target.destruction_queued = true
 		target.destroyed = true
+		if target.definition.kind == BattleObjectDefinition.Kind.LAKE_ANCHOR and target.owner != null:
+			SunkenHuntCoordination.lost_anchor(target.owner)
 		if cathedral != null and target.definition.kind == BattleObjectDefinition.Kind.SACRED_PILLAR:
 			cathedral.broken(self, target)
 		if target.definition.persistent_element != BattleSurfaceState.Element.NONE:
@@ -2839,7 +2813,10 @@ func _resolve_battle_object_destruction(
 	_emit_log("%s \u88ab\u6467\u6bc1\u3002" % target.get_display_name())
 	match target.definition.kind:
 		BattleObjectDefinition.Kind.EXPLOSIVE_BARREL:
-			_resolve_explosive_barrel(target.cell, action_id)
+			if target.definition.movable:
+				MilitaryBarrel.explode(self, target, action_id)
+			else:
+				_resolve_explosive_barrel(target.cell, action_id, target.object_id)
 		BattleObjectDefinition.Kind.WATER_CISTERN:
 			_apply_element_to_area(target.cell, 1, BattleSurfaceState.Element.WATER, action_id)
 		BattleObjectDefinition.Kind.WIND_TOTEM:
@@ -2849,13 +2826,13 @@ func _resolve_battle_object_destruction(
 	state_changed.emit()
 
 
-func _resolve_explosive_barrel(origin: Vector2i, action_id: int) -> void:
+func _resolve_explosive_barrel(origin: Vector2i, action_id: int, barrel_id: int) -> void:
 	var cells: Array[Vector2i] = map_data.get_cells_in_range(origin, 1)
 	_sort_cells_stably(cells)
 	for cell in cells:
 		var unit := get_unit_at_cell(cell)
 		if unit != null:
-			apply_environment_damage(unit, 4, "\u7206\u70b8")
+			apply_environment_damage(unit, 4, "\u7206\u70b8", {"explosion": true})
 		var battle_object := get_battle_object_at_cell(cell)
 		if battle_object != null:
 			apply_object_damage(null, battle_object, 4, "\u7206\u70b8", {
@@ -2863,10 +2840,7 @@ func _resolve_explosive_barrel(origin: Vector2i, action_id: int) -> void:
 				"source_cell": origin,
 				"action_id": action_id,
 			})
-		apply_base_surface_element(cell, BattleSurfaceState.Element.FIRE, {
-			"source_cell": origin,
-			"action_id": action_id,
-		})
+	BattleSurfaceService.apply_fire_area(self, cells, {"source_cell": origin, "action_id": action_id, "barrel_id": barrel_id})
 
 
 func _resolve_wind_totem(origin: Vector2i, action_id: int) -> void:
@@ -2939,14 +2913,16 @@ func spawn_battle_object(
 	cell: Vector2i,
 	fall_direction: Vector2i = Vector2i.ZERO
 ) -> BattleObjectState:
-	if map_data == null or not map_data.is_valid_cell(cell) \
-			or get_unit_at_cell(cell) != null or get_battle_object_at_cell(cell) != null:
+	if map_data == null or not map_data.is_valid_cell(cell) or get_battle_object_at_cell(cell) != null \
+			or (object_kind != BattleObjectDefinition.Kind.DORMANT_RELIC and get_unit_at_cell(cell) != null):
 		return null
 	var next_id := 0
 	for existing in battle_objects:
 		if existing != null:
 			next_id = maxi(next_id, existing.object_id + 1)
 	var battle_object := BattleObjectState.create(next_id, object_kind, cell, fall_direction)
+	if object_kind == BattleObjectDefinition.Kind.EXPLOSIVE_BARREL and scenario != null and scenario.feature_chapter == 2:
+		MilitaryBarrel.configure(battle_object)
 	battle_objects.append(battle_object)
 	if battle_object.definition.persistent_element != BattleSurfaceState.Element.NONE:
 		surface_state.add_persistent_source(
@@ -3032,7 +3008,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 		return 0
 
 	var source_card := metadata.get("source_card") as CardData
-	if should_cancel_hostile_effect(source, target, label, source_card):
+	if should_cancel_hostile_effect(source, target, label, source_card, metadata.get("counterattack", false)):
 		return 0
 	var redirect := _find_curse_damage_redirect(target, source, metadata)
 	if not redirect.is_empty():
@@ -3050,31 +3026,20 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	for key in metadata:
 		damage_context.metadata[key] = metadata[key]
 	if source != null and not bool(metadata.get("fixed_damage", false)) and not bool(metadata.get("environmental", false)):
-		damage_context.amount += 2 * BastionCrossfire.stacks(self, source, target)
+		damage_context.apply_position_bonuses()
+		if source == current_unit and metadata.get("range_type", -1) == EquipmentData.WeaponRangeType.RANGED \
+				and metadata.get("attack", false) and not metadata.get("strike", false):
+			source.ranger_state.ranged_struck_this_turn = true
 		source.modify_outgoing_damage(damage_context)
-	damage_context.amount = BattleDangerService.scale_damage(damage_context.amount, source, metadata.merged({"target": target}))
-	damage_context.metadata["danger_scaled"] = source != null and source.enemy_state != null and source.enemy_state.danger_damage_bonus_percent > 0
+	damage_context.apply_battle_modifiers()
 	target.modify_incoming_damage(damage_context)
 	if damage_context.prevented:
 		BattleEffectEvent.publish_damage(self, source, target, 0, metadata, true)
 		return 0
-	if target.has_method("get_damage_reduction"):
-		var reduction := target.get_damage_reduction({
-			"controller": self,
-			"source": source,
-			"target": target,
-			"label": label,
-			"amount": damage_context.amount,
-			"damage_context": damage_context,
-			"action_id": get_current_action_id(),
-		})
-		if reduction >= 0:
-			damage_context.reduce_amount(reduction)
-		else:
-			damage_context.amount += -reduction
-		if damage_context.prevented:
-			BattleEffectEvent.publish_damage(self, source, target, 0, metadata, true)
-			return 0
+	damage_context.apply_reduction()
+	if damage_context.prevented:
+		BattleEffectEvent.publish_damage(self, source, target, 0, metadata, true)
+		return 0
 	_process_before_damage(target, damage_context)
 	if damage_context.prevented:
 		BattleEffectEvent.publish_damage(self, source, target, 0, metadata, true)
@@ -3124,11 +3089,6 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 		source.notify_after_damage_dealt(event_context)
 		if source.card_has_active_lifesteal(source_card) or RangerTalentRules.melee_lifesteal(source, metadata):
 			heal_unit(source, source, actual, "吸血")
-		if surface_state.get_air_effect(source.cell) == BattleSurfaceState.Element.BLAZE:
-			var backlash_key := "ranger_blaze_backlash_%d" % get_current_action_id()
-			if not source.battle_action_flags.has(backlash_key):
-				source.battle_action_flags[backlash_key] = true
-				resolution_runner.enqueue_trigger(Callable(self, "apply_damage"), [null, source, 1, "烈焰反噬", {"environmental": true}], -10, "烈焰反噬")
 	if actual > 0:
 		target.notify_life_lost(actual, event_context.merged({"is_damage": true}))
 		target.notify_after_damage_taken(event_context)
@@ -3436,10 +3396,13 @@ func get_unit_at_cell(selected_cell: Vector2i) -> BattleUnitState:
 
 
 func get_battle_object_at_cell(selected_cell: Vector2i) -> BattleObjectState:
+	var floor_object: BattleObjectState
 	for battle_object in battle_objects:
 		if battle_object != null and battle_object.is_active() and battle_object.cell == selected_cell:
-			return battle_object
-	return null
+			if battle_object.blocks_movement():
+				return battle_object
+			floor_object = battle_object
+	return floor_object
 
 
 func get_battle_objects_in_range(
@@ -3485,11 +3448,15 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 	if map_data == null or map_data.get_cell_kind(cell) == BattleMapData.CellKind.OUTSIDE:
 		return ""
 	if map_data.get_cell_kind(cell) == BattleMapData.CellKind.SOLID:
-		return "永久掩体：阻挡移动、跨越与视线"
+		if map_data.low_walls.has(cell):
+			return "永久掩体 · 矮墙。阻挡移动与视线，高台可以越过低处矮墙射击。"
+		return "永久掩体 · 高墙。阻挡移动、跨越与视线，高台无法越过。"
 	if map_data.get_cell_kind(cell) == BattleMapData.CellKind.GAP:
 		return "裂缝／缺口：不能停留，具备跨越能力时可以经过，不阻挡视线"
 	var snapshot := surface_state.get_cell_snapshot(cell)
 	var sections: Array[String] = []
+	if map_data.is_high_ground(cell):
+		sections.append("高台。远程向低处射程 +1，伤害 +2。登高多消耗 1 格移动，受到强制位移坠落时受到 6 点固定伤害。飞行免除登高费用与坠落伤害。")
 	var terrain := int(snapshot.get("terrain", BattleSurfaceState.Terrain.NONE))
 	if map_data.theme_id == &"abyss_ship" and AbyssScaleRules.is_deck(self, cell):
 		sections.append("甲板。渊鳞的「咬碎船体」会让被点名的中心格沉入深渊。")
@@ -3511,6 +3478,8 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 	var permanent_elements: Array[int] = []
 	for source_value in snapshot.get("persistent_sources", []) as Array:
 		var source_entry := source_value as Dictionary
+		if bool(source_entry.get("covered", false)):
+			continue
 		var element := int(source_entry.get("element", BattleSurfaceState.Element.NONE))
 		if not permanent_elements.has(element):
 			permanent_elements.append(element)
@@ -3523,6 +3492,10 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 			])
 		if residues.has(element):
 			var residue := residues.get(element, {}) as Dictionary
+			if int(residue.get("expires_round", 0)) < 0:
+				var name := "魔血焦土" if element == BattleSurfaceState.Element.EARTH else BattleSurfaceState.label(element)
+				sections.append("%s（消耗后不恢复）\n%s" % [name, BattleSurfaceState.element_description(element)])
+				continue
 			var remaining := maxi(0, int(residue.get("expires_round", battle_round)) - battle_round)
 			sections.append("%s（剩余 %d 轮）\n%s" % [
 				BattleSurfaceState.label(element), remaining,
@@ -3540,7 +3513,7 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 			blocking.append("阻挡移动")
 			blocking.append("不可跨越" if battle_object.blocks_flying() else "可跨越")
 		if battle_object.blocks_line_of_sight():
-			blocking.append("阻挡视线")
+			blocking.append("高大障碍，阻挡视线" if battle_object.definition.tall else "低矮障碍，阻挡视线，高台可越过低处障碍")
 		if not blocking.is_empty():
 			lines.append("、".join(blocking))
 		if battle_object.definition != null and not battle_object.definition.description.is_empty():
@@ -3608,6 +3581,7 @@ func _resolve_enemy_decision_action(unit: BattleUnitState, decision_result: Dict
 	var result := behavior.choose_action({"controller": self}, unit)
 	internal_action_submission_depth = maxi(0, internal_action_submission_depth - 1)
 	decision_result["action_started"] = bool(result.get("action_started", false))
+	decision_result["handoff"] = result.get("handoff", false)
 
 
 func _finish_enemy_decision_action(unit: BattleUnitState, decision_result: Dictionary) -> void:
@@ -3618,7 +3592,14 @@ func _finish_enemy_decision_action(unit: BattleUnitState, decision_result: Dicti
 		return
 	if not _is_active_enemy_turn(unit):
 		return
-	if bool(decision_result.get("action_started", false)):
+	if decision_result.get("handoff", false):
+		suspended_actor = unit
+		suspended_turn_serial = active_turn_serial
+		current_turn_index += 1
+		current_unit = turn_order[current_turn_index]
+		turn_flow_state = TurnFlowState.START_PENDING
+		BattleTurnPhaseService.begin_turn(self, current_unit)
+	elif bool(decision_result.get("action_started", false)):
 		_queue_enemy_decision(unit)
 	else:
 		_complete_enemy_turn(unit)
@@ -3725,9 +3706,15 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 					{"controller": self}
 				)
 				object_range += BattleTargetProjection.attack_range(self, user, target_object.cell, equipment_slot, origin) - targetless_weapon_range
+				if object_profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
+					object_range = AttackComponentRules.cap_range(user, object_range)
 				if AttackComponentRules.needs_sight(card.attack_mode, object_profile.primary_range_type, user) \
 						and not targeting.has_line_of_sight(origin, target_object.cell):
 					return false
+			elif AttackComponentRules.is_ranged(card.attack_mode):
+				if not AttackComponentRules.can_aim(self, user, origin, target_object.cell, object_range, card.attack_mode):
+					return false
+				continue
 			if map_data.get_distance(origin, target_object.cell) > object_range and not BattleAttackCoverage.extended_cell(self, user, target_object.cell, object_context):
 				return false
 			continue
@@ -3780,12 +3767,19 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 					])
 				return false
 			if card.effect is RangerHuntMomentCardEffect and profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
-				card_range = effective_weapon_range + 2
+				card_range = AttackComponentRules.cap_range(user, effective_weapon_range + (card.effect as RangerHuntMomentCardEffect).crossbow_range_bonus)
 				if distance > card_range:
 					if write_log:
 						_emit_log("%s 距离 %.0f，超出 %s 射程 %.0f。" % [target.get_display_name(), distance, card.card_name, card_range])
 					return false
 				continue
+			if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
+				card_range = AttackComponentRules.cap_range(user, card_range)
+		elif AttackComponentRules.is_ranged(card.attack_mode):
+			var cell: Vector2i = target_context.get("projected_target_cells", {}).get(target.unit_id, target.cell)
+			if not AttackComponentRules.can_aim(self, user, origin, cell, card_range, card.attack_mode):
+				return false
+			continue
 		if distance > card_range:
 			if write_log:
 				_emit_log("%s 距离 %.0f，超出 %s 射程 %.0f。" % [target.get_display_name(), distance, card.card_name, card_range])
@@ -3881,6 +3875,8 @@ func _rebuild_turn_order() -> void:
 			turn_order.append(unit)
 
 	turn_order.sort_custom(Callable(self, "_compare_turn_order"))
+	SpectralRelics.arrange(turn_order, battle_round)
+	SiegeOrders.arrange(self)
 
 
 func _compare_turn_order(a: BattleUnitState, b: BattleUnitState) -> bool:
@@ -3915,6 +3911,7 @@ func _check_battle_end() -> bool:
 			break
 
 	if players_alive and enemies_alive:
+		AbyssScaleRules.after_settlement(self)
 		return false
 
 	phase = Phase.ENDED

@@ -1,6 +1,23 @@
 extends RefCounted
 class_name BattleStrikeResolver
 
+## 一段范围攻击共享打击编号、消耗和加值；各目标仍以自己的防御、距离与反击条件结算。
+class Area:
+	var snapshot := {}
+	var event := {}
+	var attack_scope := 0
+
+	func collect(hit: Dictionary) -> void:
+		if event.is_empty():
+			event = hit
+		else:
+			event.actual_damage += hit.actual_damage
+			event.attack_results.append_array(hit.attack_results)
+			event.attack_result_objects.append_array(hit.attack_result_objects)
+			if not event.has("target") and hit.has("target"):
+				event.target = hit.target
+
+
 var controller: BattleController
 var _next_strike_id := 1
 
@@ -25,6 +42,8 @@ func perform_strike_with_multiplier(attacker: BattleUnitState, target: BattleUni
 func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, target: BattleUnitState, source = null, damage_modifier: int = 0, damage_multiplier: float = 1.0, label: String = "打击", equipment_slot: String = "", options: Dictionary = {}) -> int:
 	if controller == null or attacker == null or target == null or (not attacker.is_alive() and not (options.get("committed_sacrifice", false) and attacker.can_receive_pending_effects())) or (not target.is_alive() and not (bool(options.get("allow_pending_death_target", false)) and target.can_receive_pending_effects())):
 		return 0
+	if options.get("recheck_range", false) and (not target.is_deployed or target.faction == attacker.faction or attacker.cell_distance_to(target) > controller.get_effective_attack_range_against(attacker, target)):
+		return 0
 	var component := AttackComponentRules.resolve(attacker, source as CardData, {"controller": controller, "user": attacker, "equipment_slot": equipment_slot})
 	if not component.ok:
 		return 0
@@ -44,25 +63,13 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	profile_context["label"] = label
 	profile_context["equipment_slot"] = equipment_slot
 	profile_context["strike"] = true
-	profile_context.merge(_strike_identity(attacker, equipment_slot))
-	var judgment := BattleReportRules.claim_judgment(controller, attacker)
-	damage_modifier += (judgment + BattleReportRules.claim_judgment(controller, attacker, true)) * 3
-	damage_modifier += CathedralBattle.claim_sword(attacker)
-	attacker.reserve_weapon_strike(profile_context, component.range_type)
+	var area := options.get("area") as Area
+	profile_context.erase("area")
+	profile_context = _prepare_strike(attacker, profile_context, component.range_type, area)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
-	profile_context = attacker.notify_before_strike(profile_context)
-	var resolved_multiplier := damage_multiplier
-	var specified := float(options.get("ranger_attack_multiplier", 1.0))
-	if bool(options.get("equipment_automatic", false)):
-		attacker.leave_stealth()
-		resolved_multiplier *= specified
-	elif bool(options.get("skip_ranger_ambush", false)):
-		resolved_multiplier *= specified
-	else:
-		var bonus := controller.consume_ranger_stealth_for_attack(attacker,
-			maxf(specified, float(options.get("ranger_ambush_override", 0.0))), profile_context)
-		resolved_multiplier *= maxf(bonus, specified)
-	resolved_multiplier *= float(profile_context.get("strike_damage_multiplier", 1.0))
+	var judgment := int(profile_context.judgment)
+	damage_modifier += int(profile_context.shared_bonus)
+	var resolved_multiplier := damage_multiplier * float(profile_context.shared_multiplier)
 	var primary_weapon_damage := int(options.get("primary_base_damage_override", profile.primary_base_damage))
 	var primary_base_damage := maxi(0, primary_weapon_damage + profile.primary_damage_bonus + damage_modifier)
 	var primary_damage := _apply_damage_multiplier(primary_base_damage, resolved_multiplier)
@@ -71,8 +78,11 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 		"strike_id": profile_context.strike_id,
 		"attack_action_id": profile_context.attack_action_id,
 		"strike": true,
+		"counterattack": options.get("counterattack", false),
 		"range_type": profile.primary_range_type,
 		"equipment_slot": profile.primary_slot,
+		"resolved_damage_type": profile.primary_damage_type,
+		"fixed_damage": profile.primary_damage_type == CardEnums.DamageType.FIXED,
 		"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.primary_equipment, profile.primary_range_type),
 		"source_card": source,
 		"ignore_ranged_surface_reduction": bool(options.get("ignore_ranged_surface_reduction", false)),
@@ -91,8 +101,11 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 			"strike_id": profile_context.strike_id,
 			"attack_action_id": profile_context.attack_action_id,
 			"strike": true,
+			"counterattack": options.get("counterattack", false),
 			"range_type": profile.primary_range_type,
 			"equipment_slot": "off",
+			"resolved_damage_type": profile.offhand_damage_type,
+			"fixed_damage": profile.offhand_damage_type == CardEnums.DamageType.FIXED,
 			"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.offhand_equipment, profile.primary_range_type),
 			"source_card": source,
 			"ignore_ranged_surface_reduction": bool(options.get("ignore_ranged_surface_reduction", false)),
@@ -121,14 +134,19 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 		"attack_results": attack_results,
 		"attack_result_objects": hit_results,
 		"equipment_slot": profile.primary_slot,
-		"strike_options": options,
+		"strike_options": options.duplicate(),
 	}
 	trigger_context.merge(profile_context)
+	trigger_context.strike_options.erase("area")
 	controller.resolution_runner.begin_trigger_event(&"after_strike")
-	attacker.notify_after_strike(trigger_context)
+	if area == null:
+		_notify_strike(attacker, trigger_context)
+	else:
+		area.collect(trigger_context)
 	BastionInfantry.struck(controller, target, attacker, profile.primary_range_type)
+	if target != original_target and GuardStatus.is_fish_guard(target) and not options.get("counterattack", false):
+		controller.enqueue_trigger(BattleReaction.counter.bind(controller, target, attacker, "盾矛反击"), [], BattleEffectPriority.BENEFIT, "盾矛反击")
 	controller.resolution_runner.invoke_trigger(Callable(controller.druid_battle_rules, "notify_strike_finished"), [attacker, target, trigger_context])
-	controller.enqueue_trigger(Callable(controller, "_emit_basic_attack_trigger"), [trigger_context], 0, "普通攻击触发", trigger_context)
 	controller.resolution_runner.end_trigger_event()
 	BattleReportRules.finish_judgment(controller, attacker, target, profile_context.strike_id, judgment)
 	return actual_damage
@@ -140,7 +158,8 @@ func perform_object_strike_with_modifier(
 	source = null,
 	damage_modifier: int = 0,
 	label: String = "打击",
-	equipment_slot: String = ""
+	equipment_slot: String = "",
+	area: Area = null
 ) -> int:
 	if controller == null or attacker == null or target == null \
 			or not attacker.is_alive() or not target.can_be_damaged():
@@ -160,16 +179,10 @@ func perform_object_strike_with_modifier(
 	}
 	if not attacker.can_use_attack_mode(equipment_slot, profile_context):
 		return 0
-	profile_context.merge(_strike_identity(attacker, equipment_slot))
-	damage_modifier += CathedralBattle.claim_sword(attacker)
-	attacker.reserve_weapon_strike(profile_context, component.range_type)
+	profile_context = _prepare_strike(attacker, profile_context, component.range_type, area)
+	damage_modifier += int(profile_context.shared_bonus)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
-	profile_context = attacker.notify_before_strike(profile_context)
-	var damage_multiplier := 1.0 if profile_context.goddess_followup else controller.consume_ranger_stealth_for_attack(
-		attacker,
-		0.0,
-		profile_context
-	)
+	var damage_multiplier := float(profile_context.shared_multiplier)
 	var primary_damage := maxi(
 		0,
 		profile.primary_base_damage + profile.primary_damage_bonus + damage_modifier
@@ -188,6 +201,7 @@ func perform_object_strike_with_modifier(
 			"equipment_slot": equipment_slot,
 			"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.primary_equipment, profile.primary_range_type),
 			"source_cell": attacker.cell,
+			"attack_scope_id": area.attack_scope if area != null else 0,
 			"source_card": source,
 		}
 	)
@@ -218,6 +232,7 @@ func perform_object_strike_with_modifier(
 				"equipment_slot": "off",
 				"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.offhand_equipment, profile.primary_range_type),
 				"source_cell": attacker.cell,
+				"attack_scope_id": area.attack_scope if area != null else 0,
 				"source_card": source,
 			}
 		)
@@ -251,16 +266,12 @@ func perform_object_strike_with_modifier(
 		"strike_options": {"object_target": true},
 	}
 	trigger_context.merge(profile_context)
-	controller.resolution_runner.begin_trigger_event(&"after_strike")
-	attacker.notify_after_strike(trigger_context)
-	controller.enqueue_trigger(
-		Callable(controller, "_emit_basic_attack_trigger"),
-		[trigger_context],
-		0,
-		"普通攻击触发",
-		trigger_context
-	)
-	controller.resolution_runner.end_trigger_event()
+	if area != null:
+		area.collect(trigger_context)
+	else:
+		controller.resolution_runner.begin_trigger_event(&"after_strike")
+		_notify_strike(attacker, trigger_context)
+		controller.resolution_runner.end_trigger_event()
 	return actual_damage
 
 
@@ -281,3 +292,63 @@ func _strike_identity(attacker: BattleUnitState, equipment_slot: String) -> Dict
 		"strike_equipment": attacker.character_state.weapon_equipment if attacker.character_state != null else attacker.enemy_state.get_active_weapon(),
 		"equipment_slot": equipment_slot,
 	}
+
+## 预留只在本次第一个合法命中执行。多次武器伤害会分别进入此处，双持不会再预留一次。
+func _prepare_strike(attacker: BattleUnitState, context: Dictionary, range_type: int, area: Area) -> Dictionary:
+	if area != null and not area.snapshot.is_empty():
+		context.merge(area.snapshot)
+		context["judgment"] = 0
+		return context
+	context.merge(_strike_identity(attacker, context.equipment_slot))
+	var judgment := BattleReportRules.claim_judgment(controller, attacker) if context.has("target") else 0
+	var blessing := BattleReportRules.claim_judgment(controller, attacker, true) if context.has("target") else 0
+	context["judgment"] = judgment
+	context["shared_bonus"] = (judgment + blessing) * 3 + CathedralBattle.claim_sword(attacker)
+	attacker.reserve_weapon_strike(context, range_type)
+	context = attacker.notify_before_strike(context)
+	var multiplier := float(context.get("ranger_attack_multiplier", 1.0))
+	if context.get("equipment_automatic", false):
+		attacker.leave_stealth()
+	elif not context.get("skip_ranger_ambush", false) and not context.get("goddess_followup", false):
+		var ambush := controller.consume_ranger_stealth_for_attack(attacker,
+			maxf(multiplier, float(context.get("ranger_ambush_override", 0.0))), context)
+		multiplier = maxf(ambush, multiplier)
+	context["shared_multiplier"] = multiplier * float(context.get("strike_damage_multiplier", 1.0))
+	if area != null:
+		area.snapshot = context.duplicate()
+		for key in ["target", "original_target", "target_object"]:
+			area.snapshot.erase(key)
+	return context
+
+
+func _notify_strike(attacker: BattleUnitState, event: Dictionary) -> void:
+	attacker.notify_after_strike(event)
+	controller.enqueue_trigger(Callable(controller, "_emit_basic_attack_trigger"), [event], 0, "普通攻击触发", event)
+
+
+func finish_area(area: Area) -> void:
+	if area.event.is_empty():
+		return
+	controller.resolution_runner.begin_trigger_event(&"after_strike")
+	_notify_strike(area.event.attacker, area.event)
+	controller.resolution_runner.end_trigger_event()
+
+
+func perform_area_strike(context: Dictionary, targets: Array, modifier: int, label: String, options: Dictionary = {}) -> void:
+	var area := Area.new()
+	var u := context.user as BattleUnitState
+	var slot := str(context.get("equipment_slot", ""))
+	var card := context.card as CardData
+	var runner := controller.resolution_runner
+	runner.begin_attack_scope()
+	area.attack_scope = runner.attack_after_scopes.back()
+	runner.timing.begin_group()
+	for t in targets:
+		if t is BattleObjectState:
+			controller.enqueue_effect(perform_object_strike_with_modifier, [u, t, card, modifier, label, slot, area], 0, label, context)
+		else:
+			controller.enqueue_effect(perform_strike_with_modifier_and_multiplier, [u, t, card, modifier, 1.0, label, slot,
+				options.merged({"area_strike": true, "area": area})], 0, label, context)
+	runner.timing.end_group()
+	controller.enqueue_effect(finish_area, [area], 0, label + "完成", context, 0.0)
+	runner.end_attack_scope()

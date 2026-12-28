@@ -49,8 +49,13 @@ func get_units_in_attack_range(source: BattleUnitState, range_bonus: int = 0, fi
 	if source == null:
 		return []
 	var result: Array[BattleUnitState] = []
-	var attack_range := maxi(0, source.get_attack_range(equipment_slot) + range_bonus)
+	var profile := source.build_strike_profile_object(equipment_slot)
 	for unit in get_units_by_filter(source, filter):
+		var attack_range := maxi(0, controller.get_effective_attack_range_against(source, unit, equipment_slot) + range_bonus)
+		if profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
+			attack_range = AttackComponentRules.cap_range(source, attack_range)
+			if AttackComponentRules.needs_sight(CardEnums.AttackMode.UNRESTRICTED, profile.primary_range_type, source) and not has_line_of_sight_between_units(source, unit):
+				continue
 		if source.get_range_distance_to(unit, {"controller": controller, "equipment_slot": equipment_slot}) <= attack_range:
 			result.append(unit)
 	result.sort_custom(func(a: BattleUnitState, b: BattleUnitState) -> bool:
@@ -89,11 +94,17 @@ func has_line_of_sight(origin: Vector2i, target: Vector2i) -> bool:
 	var line: Array[Vector2i] = controller.map_data.get_line(origin, target)
 	if line.size() <= 2:
 		return true
+	if controller.surface_state.blocks_sight(origin, target):
+		return false
+	var map := controller.map_data
 	for index in range(1, line.size() - 1):
-		if controller.map_data.blocks_static_sight(line[index]):
+		var cell := line[index]
+		# 只能从高台越过低处的矮障碍。目标的高度不改变这一判断。
+		var over_low := BattleElevation.downhill(controller, origin, cell)
+		if map.blocks_static_sight(cell) and not (over_low and map.low_walls.has(cell)):
 			return false
-		var battle_object := controller.get_battle_object_at_cell(line[index])
-		if battle_object != null and battle_object.blocks_line_of_sight():
+		var obstacle := controller.get_battle_object_at_cell(cell)
+		if obstacle != null and obstacle.blocks_line_of_sight() and (obstacle.definition.tall or not over_low):
 			return false
 	return true
 

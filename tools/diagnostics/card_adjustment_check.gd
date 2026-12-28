@@ -1,6 +1,6 @@
 extends Node
 
-const CHARGE_TARGET_DISTANCE := 7
+const CHARGE_TARGET_DISTANCE := 4
 
 var _exit_code: int = 0
 
@@ -61,8 +61,8 @@ func _test_charge(controller: BattleController, warrior: BattleUnitState, enemy:
 	var card := _card("battle_charge")
 	if card == null:
 		return
-	if card.target_type != CardEnums.TargetType.SINGLE or card.ap_cost != 2:
-		_fail("CARD_ADJUST: charge is not a 2 AP unit-target card")
+	if card.target_type != CardEnums.TargetType.AREA or card.ap_cost != 2:
+		_fail("CARD_ADJUST: charge is not a 2 AP directional card")
 		return
 
 	warrior.character_state.weapon_equipment = _make_weapon(
@@ -83,14 +83,14 @@ func _test_charge(controller: BattleController, warrior: BattleUnitState, enemy:
 	var expected := warrior.build_strike_profile_object("weapon").primary_base_damage \
 		+ warrior.build_strike_profile_object("weapon").primary_damage_bonus + 3
 	var before := enemy.get_current_health()
-	var line := controller.map_data.get_line(start_cell, enemy.cell)
-	if not controller.play_card(warrior, runtime_card, [enemy], {"equipment_slot": "weapon", "landing_cell": line[-2]}):
+	var line: Dictionary = runtime_card.effect.preview_charge({"controller": controller, "user": warrior, "card": runtime_card}, enemy.cell)
+	if not controller.play_card(warrior, runtime_card, [enemy.cell], {"equipment_slot": "weapon"}):
 		_fail("CARD_ADJUST: charge play failed")
 		return
 	var moved := BattleHexGrid.distance(start_cell, warrior.cell)
-	if BattleHexGrid.distance(warrior.cell, enemy.cell) != 1:
-		_fail("CARD_ADJUST: charge did not stop adjacent to its target")
-	if moved <= 5:
+	if warrior.cell != line.path.back():
+		_fail("CARD_ADJUST: charge did not reach projected landing")
+	if moved < 3:
 		_fail("CARD_ADJUST: charge diagnostic did not exercise long-distance movement")
 	if before - enemy.get_current_health() != expected:
 		_fail("CARD_ADJUST: long-distance charge did not gain +3 damage")
@@ -206,7 +206,7 @@ func _test_tri_phase_dissection(ranger: BattleUnitState) -> void:
 
 
 func _find_charge_target_cell(controller: BattleController, warrior: BattleUnitState) -> Vector2i:
-	var max_range := warrior.get_move_distance(controller.config) + 3
+	var max_range := warrior.get_move_distance(controller.config)
 	for cell: Vector2i in controller.map_data.get_all_cells():
 		if BattleHexGrid.distance(warrior.cell, cell) != CHARGE_TARGET_DISTANCE \
 				or CHARGE_TARGET_DISTANCE > max_range:

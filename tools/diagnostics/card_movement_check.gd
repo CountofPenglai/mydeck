@@ -18,15 +18,16 @@ func _test_charge_direction_movement() -> void:
 	var warrior := controller.player_units[0] as BattleUnitState
 	var target := controller.enemy_units[0] as BattleUnitState
 	target.set_hex_cell(Vector2i(2, 2), controller.map_data)
-	var destination := Vector2i(1, 2)
+
 	var card := load("res://resources/cards/battle_charge.tres") as CardData
 	var effect := card.effect as ChargeCardEffect
 	var context := {"controller": controller, "user": warrior, "card": card, "equipment_slot": "weapon"}
 	var valid_targets := effect.get_valid_targets(context)
-	if not valid_targets.has(target):
-		_fail("CARD_MOVE_DIAG: charge did not expose a reachable enemy target")
+	var destination: Vector2i = effect.preview_charge(context, target.cell).path.back()
+	if not valid_targets.has(target.cell):
+		_fail("CARD_MOVE_DIAG: charge did not expose a reachable direction")
 		return
-	if not effect.are_targets_valid(context, [target], false):
+	if not effect.are_targets_valid(context, [target.cell], false):
 		_fail("CARD_MOVE_DIAG: charge target query and validation disagree")
 		return
 	var started := Time.get_ticks_usec()
@@ -39,8 +40,8 @@ func _test_charge_direction_movement() -> void:
 	warrior.current_ap = 10
 	controller.current_unit = warrior
 	var target_health_before := target.get_current_health()
-	if not controller.play_card(warrior, card, [target], {"equipment_slot": "weapon", "landing_cell": destination}):
-		_fail("CARD_MOVE_DIAG: charge card frame rejected a valid enemy target")
+	if not controller.play_card(warrior, card, [target.cell], {"equipment_slot": "weapon"}):
+		_fail("CARD_MOVE_DIAG: charge card frame rejected a valid direction")
 		return
 	if warrior.cell != destination:
 		_fail("CARD_MOVE_DIAG: charge previewed %s but ended at %s" % [destination, warrior.cell])

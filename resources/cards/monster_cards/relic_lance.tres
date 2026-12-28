@@ -6,14 +6,15 @@
 
 [sub_resource type="Resource" id="Effect"]
 script = ExtResource("2")
+uses_strike = true
 
 [resource]
 script = ExtResource("1")
 card_id = &"enemy_110"
-card_name = "断枪齐刺"
-description = "沿预告直线4格齐刺并前往线末。【收尾·驻足】"
-card_text = "沿预告直线4格齐刺并前往线末。【收尾·驻足】"
-resolution_rules = "沿预告直线4格齐刺并前往线末。【收尾·驻足】"
+card_name = "亡者奔袭"
+description = "【六向】【贯穿】沿锁定方向【冲锋】 6 格，对沿途敌人各造成【3】＋武器伤害。"
+card_text = "【六向】【贯穿】沿锁定方向【冲锋】 6 格，对沿途敌人各造成【3】＋武器伤害。"
+resolution_rules = "【六向】【贯穿】沿锁定方向冲锋 6 格，对沿途敌人各进行一次伤害 +3 的打击。"
 reward_eligible = false
 artwork = ExtResource("3")
 card_type = 0
@@ -21,6 +22,7 @@ attack_mode = 1
 damage_type = 3
 target_type = 0
 ap_cost = 0
+card_tags = 16
 override_range = true
-card_range = 4
+card_range = 6
 effect = SubResource("Effect")

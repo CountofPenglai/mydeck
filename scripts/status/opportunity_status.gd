@@ -2,7 +2,6 @@ extends StatusEffect
 class_name OpportunityStatus
 
 ## 每个行动回合可借机一次。默认持续至自身回合开始，外部授予时由授予者收回。
-var spent_turn := -1
 var expires_with := -1
 
 
@@ -38,7 +37,8 @@ static func sources(c: BattleController, mover: BattleUnitState, origin: Vector2
 		if guard.faction == mover.faction or not guard.is_alive() or not guard.is_deployed:
 			continue
 		var watch := guard.get_status("opportunity") as OpportunityStatus
-		if watch == null or watch.spent_turn == c.active_turn_serial:
+		var entrenched := guard.enemy_state != null and guard.enemy_state.enemy_data.archetype_id == &"gray_shield_guard" and guard.get_armor_stacks() > 0
+		if (watch == null and not entrenched) or not BattleReaction.available(c, guard, BattleReaction.OPPORTUNITY):
 			continue
 		var radius := guard.get_attack_range()
 		if c.map_data.get_distance(guard.cell, origin) <= radius and c.map_data.get_distance(guard.cell, destination) > radius:
@@ -52,12 +52,18 @@ static func interrupt(c: BattleController, mover: BattleUnitState, destination: 
 	if guards.is_empty():
 		return false
 	var guard := guards[0]
-	var status := guard.get_status("opportunity") as OpportunityStatus
-	status.spent_turn = c.active_turn_serial
-	var receiver := GuardStatus.receiver(c, guard, mover, true)
-	var damage := c.perform_strike(guard, mover, null, "借机攻击")
-	if receiver == mover and damage > 0:
+	BattleReaction.claim(c, guard, BattleReaction.OPPORTUNITY)
+	var before := mover.life_loss_serial
+	c.perform_strike(guard, mover, null, "借机攻击")
+	if guard.combat_tags.has("spectral_relic"):
+		SpectralRelics.after_attack(c, guard)
+	# 等当前打击的所有派生效果结清，再决定能否迈出这一步。
+	c.enqueue_effect(_after_strike, [mover, before, state, resume], 0, "借机攻击后检查移动", null, 0.0)
+	return true
+
+
+static func _after_strike(mover: BattleUnitState, before: int, state: Dictionary, resume: Callable) -> void:
+	if mover.life_loss_serial != before:
 		state.stopped = true
 	else:
-		c.enqueue_effect(resume, [], 0, "借机攻击后继续移动", null, 0.0)
-	return true
+		resume.call()

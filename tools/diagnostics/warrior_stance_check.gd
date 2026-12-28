@@ -157,7 +157,7 @@ func _check_finisher_chain() -> void:
 	var f := WarriorWeaponTestFixture.create("clockwork_gear_pair")
 	var probe := FinisherProbe.new()
 	var stun := StunStatus.new()
-	stun.stacks = 6
+	stun.stacks = 3
 	f.u.add_status(stun)
 	f.u.add_status(probe)
 	WarriorStanceService.enter_stance(f.c, f.u)
@@ -165,5 +165,5 @@ func _check_finisher_chain() -> void:
 	f.u.discard_pile.assign([card])
 	_expect(f.c.play_card(f.u, card, [], {"equipment_slot": "weapon"}, CardEnums.CardPlayMode.MOMENTUM), "integrated whirlwind accepted")
 	_expect(probe.during_stance and f.u.get_current_health() == 3 and not f.u.is_death_confirmed(), "nested strike healing completes while stance retained")
-	_expect(probe.completion == {"stance": false, "ap": 9, "stun": 6, "hp": 3}, "finisher and refund precede AP completion")
-	_expect(stun.stacks == 6 and not f.c.is_resolving_actions(), "stun remains after the full chain")
+	_expect(probe.completion == {"stance": false, "ap": 9, "stun": 3, "hp": 3}, "finisher and refund precede AP completion")
+	_expect(stun.stacks == 3 and not f.c.is_resolving_actions(), "stun remains after the full chain")

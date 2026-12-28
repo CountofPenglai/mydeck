@@ -16,6 +16,7 @@ enum InputMode {
 	CURSE_CELL,
 	CONSUMABLE_CELL,
 	EQUIPMENT_CELL,
+	SURFACE_DIRECTION,
 }
 
 @export var scenario: BattleScenario
@@ -31,6 +32,7 @@ var pending_card: CardData
 var pending_play_mode: int = CardEnums.CardPlayMode.NORMAL
 var pending_equipment_slot: String = ""
 var pending_extra_context: Dictionary = {}
+var pending_surface_targets: Array = []
 var pending_unit_target: BattleUnitState
 var _weapon_choice_popup: PopupPanel
 var _weapon_choice_list: VBoxContainer
@@ -95,7 +97,7 @@ var _intent_choice_card: CardData
 var _intent_choice_play_mode: int = CardEnums.CardPlayMode.NORMAL
 var _intent_choice_extra_context: Dictionary = {}
 var _manifest_popup: PopupPanel
-var _manifest_view := preload("res://scripts/battle/ui/battle_selection_view.gd").new()
+var _manifest_view: HAND_GALLERY
 var _manifest_selected: Array[CardData] = []
 var _pending_curse: CurseInstance
 var _pending_curse_action_id: String = ""
@@ -383,11 +385,19 @@ func handle_map_click(position: Vector2, cancel_on_rejection := false) -> void:
 		InputMode.BASIC_ATTACK_TARGET:
 			_handle_basic_attack_target(clicked_unit, clicked_object)
 		InputMode.CARD_TARGET:
-			if not _handle_card_target(cell, clicked_unit, clicked_object) and cancel_on_rejection:
+			if not _handle_card_target(cell, clicked_unit, clicked_object) and cancel_on_rejection and input_mode != InputMode.SURFACE_DIRECTION:
 				_clear_input()
 		InputMode.CARD_LANDING:
-			if not _handle_card_landing(cell) and cancel_on_rejection:
+			if not _handle_card_landing(cell) and cancel_on_rejection and input_mode != InputMode.SURFACE_DIRECTION:
 				_clear_input()
+		InputMode.SURFACE_DIRECTION:
+			var user := controller.current_unit
+			if controller.map_data.is_valid_cell(cell) and cell != user.cell:
+				var heading := BattleHexGrid.direction_index(user.cell, cell)
+				var options := pending_extra_context.merged({"surface_direction": heading}, true)
+				if _submit_card(user, pending_card, pending_surface_targets.duplicate(), options, pending_play_mode):
+					_clear_input()
+					_hide_discard_popup()
 		InputMode.MOVE:
 			var moved := controller.move_current_unit_to_cell(cell)
 			if moved or cancel_on_rejection:
@@ -442,6 +452,17 @@ func _handle_basic_attack_target(
 
 # 只在控制器接受并支付后开始出牌动画，不改变行动帧、选择暂停或效果计时。
 func _submit_card(user: BattleUnitState, card: CardData, targets: Array, context: Dictionary, mode: int) -> bool:
+	if not context.has("surface_direction") and BattleSurfaceService.preview_card(controller, user, card, targets, context).choose_direction:
+		if not controller.can_preview_card_targets(user, card, targets, context.get("equipment_slot", ""), mode, context):
+			return false
+		pending_card = card
+		pending_play_mode = mode
+		pending_extra_context = context.duplicate()
+		pending_surface_targets = targets.duplicate()
+		input_mode = InputMode.SURFACE_DIRECTION
+		_append_log("脚下触发烈焰。指向任意一格预览扩散范围，点击确认方向。")
+		_refresh()
+		return false
 	var accepted := controller.play_card(user, card, targets, context, mode)
 	if accepted and hand_input != null:
 		hand_input.played(card)
@@ -817,6 +838,7 @@ func _clear_input() -> void:
 	pending_play_mode = CardEnums.CardPlayMode.NORMAL
 	pending_equipment_slot = ""
 	pending_extra_context.clear()
+	pending_surface_targets.clear()
 	pending_unit_target = null
 	_druid_prepare_hand_choice_active = false
 	_pending_curse = null
@@ -1958,6 +1980,7 @@ func _create_manifest_popup() -> void:
 	_manifest_popup.title = "选择显化牌"
 	_manifest_popup.exclusive = true
 	add_child(_manifest_popup)
+	_manifest_view = HAND_GALLERY.new()
 	_manifest_view.attach(_manifest_popup)
 
 

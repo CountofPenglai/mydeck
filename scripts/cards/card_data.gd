@@ -34,7 +34,7 @@ const MUTATION_FIELD_LABELS: Dictionary = {
 @export_enum("攻击", "技能", "附魔", "诅咒") var card_type: int = CardEnums.CardType.SKILL
 @export_flags("Physical", "Magical", "移动", "转移", "冲锋") var card_tags: int = 0
 @export_flags("Fire", "Water", "Earth", "Air") var element_tags: int = 0
-@export_enum("力量", "敏捷", "智力", "武器") var damage_type: int = CardEnums.DamageType.STRENGTH
+@export_enum("力量", "敏捷", "智力", "武器", "固定") var damage_type: int = CardEnums.DamageType.STRENGTH
 @export_enum("无需目标", "单体", "多目标", "指定范围", "自身", "全体") var target_type: int = CardEnums.TargetType.NONE
 @export_range(0, 99, 1) var ap_cost: int = 2
 @export_enum("标准", "附赠") var play_timing: int = CardEnums.PlayTiming.NORMAL
@@ -596,6 +596,8 @@ func get_display_name_for_context(context: Dictionary = {}) -> String:
 func get_description_for_context(context: Dictionary = {}) -> String:
 	var user := context.get("user") as BattleUnitState
 	var body := _face_description(context)
+	if user != null and user.battle_controller != null and user.hand.has(self):
+		body = BattleDamagePreview.hand_text(context.merged({"controller": user.battle_controller, "card": self}, true), body)
 	if user != null and user.should_exile_card_after_play(self) and not body.contains("【临时】"):
 		return "【临时】" + body
 	return body

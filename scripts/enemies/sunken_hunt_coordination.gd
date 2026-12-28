@@ -1,100 +1,235 @@
 extends RefCounted
 class_name SunkenHuntCoordination
 
-## 只读取存活伙伴已公开、尚未结算的重击区域，不窥视手牌或重新规划伙伴。
-static func get_pending_area(c: BattleController, hunter: BattleUnitState) -> Dictionary:
-	for ally in c.enemy_units:
-		if ally == hunter or not ally.is_deployed or ally.is_stealthed() or not ally.is_alive() or ally.enemy_state.enemy_data.archetype_id != &"sunken_anchor":
-			continue
-		var plan := ally.enemy_state.intent_plan
-		if plan == null or plan.is_finished():
-			continue
-		for d in plan.declarations:
-			if d.card_id == CardIds.ENEMY_ANCHOR_SLAM and d.status == &"pending" and d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT and d.target_cells.size() == 1:
-				return {"unit_id": ally.unit_id, "serial": d.declaration_serial, "center": d.target_cells[0], "cells": c.map_data.get_cells_in_range(d.target_cells[0], 1)}
-	return {}
-
-## 每次从候选施力点预判。入围要求从圈外拉到圈内；切割按近战模组射程判断。
-static func permits(c: BattleController, u: BattleUnitState, id: StringName, origin: Vector2i, target: Variant) -> bool:
-	if not target is BattleUnitState:
-		return false
-	var landing := BattleForcedMovement.projected_pull(c, target, origin, 2, u)
-	if id == &"hunter_cut":
-		return c.map_data.get_distance(origin, landing) <= u.get_attack_range("weapon")
-	var area := get_pending_area(c, u)
-	return not area.is_empty() and not area.cells.has(target.cell) and area.cells.has(landing)
-
-
-## 轰落先比较已覆盖人数，其次比较猎手无需先移动就能拉进来的目标，最后优先直接瞄准有人格。
-## 只保留几何结果；不代替猎手选择招式或预留 AP。
-static func preview(c: BattleController, u: BattleUnitState, centers: Array) -> Dictionary:
-	var opponents := c.get_hostile_target_candidates(u)
-	var pulls := _possible_pulls(c)
-	var best := {"center": BattleHexGrid.INVALID_CELL, "bonus": 0}
-	var best_score := -1
-	for center in centers:
-		var hits := 0
-		var direct := false
-		for target in opponents:
-			if target is BattleUnitState and not target.is_deployed:
-				continue
-			if c.map_data.get_distance(center, target.cell) <= 1:
-				hits += 1
-				direct = direct or target.cell == center
-		var assist := false
-		for start in pulls:
-			if c.map_data.get_distance(center, start) > 1 and c.map_data.get_distance(center, pulls[start]) <= 1:
-				assist = true
-				break
-		var score := hits * 4 + int(assist) * 2 + int(direct)
-		if score > best_score:
-			best_score = score
-			best = {"center": center, "bonus": 10 if hits >= 2 or assist else 0}
-	return best
-
-
-static func _possible_pulls(c: BattleController) -> Dictionary:
-	var result := {}
-	for hunter in c.enemy_units:
-		if not hunter.is_deployed or not hunter.is_alive() or hunter.enemy_state.enemy_data.archetype_id != &"drowned_hunter":
-			continue
-		if not EnemyMoveAuthority.available(hunter, CardIds.ENEMY_HUNTER_PULL):
-			continue
-		var card := CardRegistry.get_card(CardIds.ENEMY_HUNTER_PULL)
-		for choice in EnemyMovePosition.options(c, hunter, card, hunter.cell):
-			var target: Variant = choice.targets[0]
-			if target is BattleUnitState:
-				result[target.cell] = BattleForcedMovement.projected_pull(c, target, hunter.cell, 2, hunter)
-	return result
-
-
-static func adjust_weight(c: BattleController, u: BattleUnitState, id: StringName, targets: Array, weight: int) -> int:
-	match id:
-		&"anchor_slam":
-			return weight + int(preview(c, u, targets).bonus)
-		&"anchor_hold", &"anchor_double":
-			var neighbors := 0
-			for t in c.get_hostile_target_candidates(u):
-				if t is BattleUnitState and not t.is_deployed:
-					continue
-				if c.map_data.get_distance(u.cell, t.cell) == 1:
-					neighbors += 1
-			if neighbors >= (2 if id == &"anchor_hold" else 1):
-				weight += 10
-			# 声明连用的惩罚最后应用，连锤贴身从 20 变为 10。
-			if u.enemy_state.last_move_id == id:
-				weight = floori(weight * 0.5)
-		&"hunter_cut":
-			for t in targets:
-				if c.map_data.get_distance(u.cell, t.cell) > 1:
-					return weight + 10
-	return weight
+## 循环只在双方本轮回合均已结束后推进。猎手始终在沉锚者制定完毕后再决定配合目标。
+const ANCHOR := &"sunken_anchor"
+const HUNTER := &"drowned_hunter"
 
 
 static func declaration_order(units: Array[BattleUnitState]) -> Array[BattleUnitState]:
 	var result := units.duplicate()
 	result.sort_custom(func(a: BattleUnitState, b: BattleUnitState) -> bool:
-		var aa := a.enemy_state.enemy_data.archetype_id == &"sunken_anchor"
-		var ba := b.enemy_state.enemy_data.archetype_id == &"sunken_anchor"
+		var aa := ChapterOneEnemyRules._id(a) == ANCHOR
+		var ba := ChapterOneEnemyRules._id(b) == ANCHOR
 		return aa if aa != ba else a.unit_id < b.unit_id)
 	return result
+
+
+static func partner(c: BattleController, u: BattleUnitState) -> BattleUnitState:
+	var wanted := HUNTER if ChapterOneEnemyRules._id(u) == ANCHOR else ANCHOR
+	for ally in c.enemy_units:
+		if ally.is_alive() and ally.is_deployed and ChapterOneEnemyRules._id(ally) == wanted:
+			return ally
+	return null
+
+
+static func lock(c: BattleController, u: BattleUnitState) -> void:
+	var ally := partner(c, u)
+	var state := u.enemy_state
+	if ally == null:
+		state.runtime_state.erase("hunt_done")
+		state.intent_plan = EnemyMovePlanner.declare(c, u, c.battle_round + 1)
+	elif state.intent_plan == null or state.intent_plan.move == null:
+		state.intent_plan = EnemyMovePlanner.declare(c, u, c.battle_round + 1)
+	else:
+		state.runtime_state.hunt_done = true
+		state.intent_plan.finish()
+		if not ally.enemy_state.runtime_state.get("hunt_done", false):
+			return
+		var owner := u if ChapterOneEnemyRules._id(u) == ANCHOR else ally
+		var hunter := ally if owner == u else u
+		var next := (int(owner.enemy_state.runtime_state.get("hunt_round", 0)) + 1) % 3
+		for member in [owner, hunter]:
+			member.enemy_state.runtime_state.hunt_round = next
+			member.enemy_state.runtime_state.erase("hunt_done")
+			member.enemy_state.intent_plan = EnemyMovePlanner.declare(c, member, c.battle_round + 1)
+	c.state_changed.emit()
+
+
+static func next_id(c: BattleController, u: BattleUnitState) -> StringName:
+	var state := u.enemy_state
+	var stage := int(state.runtime_state.get("hunt_round", 0))
+	if ChapterOneEnemyRules._id(u) == ANCHOR:
+		if partner(c, u) == null:
+			return &"anchor_recall" if state.runtime_state.get("solo_last", &"") == &"anchor_call" else &"anchor_call"
+		return [&"anchor_throw", &"anchor_call", &"anchor_recall"][stage]
+	if partner(c, u) == null:
+		if skewered(c, u) != null:
+			return &"hunter_extract"
+		return &"hunter_stab" if state.runtime_state.get("solo_last", &"") == &"hunter_spear" else &"hunter_spear"
+	if stage == 2:
+		return &"hunter_extract" if skewered(c, u) != null else &"hunter_stab"
+	return &"hunter_net" if stage == 0 else &"hunter_spear"
+
+
+static func candidate(c: BattleController, u: BattleUnitState, costs: EnemyMovementCosts) -> EnemyDecisionNode:
+	var id := next_id(c, u)
+	var move := ChapterOneEnemyRules.move_for(u, id)
+	var targets := EnemyMovePlanner.reachable(c, u, move, costs)
+	if targets.is_empty() and id in [&"hunter_net", &"hunter_spear", &"hunter_stab"]:
+		return null
+	return EnemyDecisionNode.leaf(id, 1.0, {"move": move, "targets": targets})
+
+
+static func net_target(c: BattleController, hunter: BattleUnitState, targets: Array) -> BattleUnitState:
+	var owner := partner(c, hunter)
+	if owner != null and owner.enemy_state.intent_plan != null:
+		for d in owner.enemy_state.intent_plan.declarations:
+			if d.card_id == CardIds.ENEMY_ANCHOR_THROW:
+				for t in targets:
+					if d.target_ids.has(t.unit_id):
+						return t
+	return EnemyTargetSelectionService.select(c, hunter, targets) as BattleUnitState
+
+
+static func mark_id(hunter: BattleUnitState) -> String:
+	return "skewered_" + str(hunter.unit_id)
+
+
+static func skewered(c: BattleController, hunter: BattleUnitState) -> BattleUnitState:
+	for t in c.get_opposing_units(hunter):
+		if t.is_deployed and t.is_alive() and t.has_status(mark_id(hunter)):
+			return t
+	return null
+
+
+static func clear_marks(c: BattleController, hunter: BattleUnitState) -> void:
+	for t in c.units:
+		t.remove_status(mark_id(hunter))
+
+
+static func on_death(c: BattleController, u: BattleUnitState) -> void:
+	var ally := partner(c, u)
+	if ChapterOneEnemyRules._id(u) == HUNTER:
+		clear_marks(c, u)
+		if ally != null:
+			collect(c, ally)
+	else:
+		collect(c, u)
+	if ally != null and ally.enemy_state.runtime_state.get("hunt_done", false):
+		lock(c, ally)
+
+
+static func anchor(c: BattleController, owner: BattleUnitState) -> BattleObjectState:
+	for obj in c.battle_objects:
+		if obj.owner == owner and obj.is_active() and obj.definition.kind == BattleObjectDefinition.Kind.LAKE_ANCHOR:
+			return obj
+	return null
+
+
+static func collect(c: BattleController, owner: BattleUnitState) -> void:
+	var obj := anchor(c, owner)
+	if obj != null:
+		obj.destroyed = true
+		obj.current_health = 0
+		lost_anchor(owner)
+		c.state_changed.emit()
+
+
+static func lost_anchor(owner: BattleUnitState) -> void:
+	var plan := owner.enemy_state.intent_plan
+	if plan == null or plan.declarations.is_empty():
+		return
+	var d := plan.declarations[0]
+	if d.status != &"pending":
+		return
+	if d.card_id == CardIds.ENEMY_ANCHOR_CALL:
+		d.warning_cells.clear()
+		d.card_label = "深湖呼唤（巨锚已毁）"
+	if d.card_id == CardIds.ENEMY_ANCHOR_RECALL:
+		d.card_label = "绞索回收·近身横扫"
+		d.warning_direction = 0
+		plan.anchor_sweep = true
+
+
+## 碰撞点决定震荡，落锚另沿投掷路径从末端向前查找。
+static func trajectory(c: BattleController, u: BattleUnitState, target: BattleUnitState) -> Dictionary:
+	var direction := BattleHexGrid.direction_index(u.cell, target.cell)
+	var path: Array[Vector2i] = []
+	var end := u.cell
+	var victim: BattleUnitState
+	for i in 5:
+		var cell := BattleForcedMovement.next_cell(end, BattleHexGrid.AXIAL_DIRECTIONS[direction])
+		if c.map_data.get_cell_kind(cell) == BattleMapData.CellKind.OUTSIDE:
+			break
+		end = cell
+		if not c.map_data.is_valid_cell(cell):
+			break
+		victim = c.get_unit_at_cell(cell)
+		if victim != null or c.get_battle_object_at_cell(cell) != null:
+			break
+		path.append(cell)
+	return {"path": path, "impact": end, "direct": victim, "area": c.map_data.get_cells_in_range(end, 2)}
+
+
+static func place(c: BattleController, u: BattleUnitState, path: Array[Vector2i], context: Dictionary) -> void:
+	if not u.is_alive() or partner(c, u) == null:
+		return
+	for i in range(path.size() - 1, -1, -1):
+		var cell := path[i]
+		if not KrakenAbility.can_spawn(c, cell):
+			continue
+		var obj := c.spawn_battle_object(BattleObjectDefinition.Kind.LAKE_ANCHOR, cell)
+		if obj != null:
+			obj.owner = u
+			obj.owner_faction = u.faction
+			obj.combat_tags = ["enemy", "minion", "summon"]
+			obj.threat_level = 0
+			FishPriestTideEffect.flood(context, c.map_data.get_cells_in_range(cell, 1))
+		return
+
+
+static func sweep(c: BattleController, u: BattleUnitState, side: int) -> Dictionary:
+	var obj := anchor(c, u)
+	var radius := 1 if obj == null else c.map_data.get_distance(u.cell, obj.cell)
+	var axis := Vector2.ZERO if obj == null else c.map_data.cell_to_map(obj.cell) - c.map_data.cell_to_map(u.cell)
+	var area: Array[Vector2i] = []
+	var outer: Array[Vector2i] = []
+	for cell in c.map_data.get_cells_in_range(u.cell, radius):
+		if cell == u.cell:
+			continue
+		if obj != null:
+			var angle := side * axis.angle_to(c.map_data.cell_to_map(cell) - c.map_data.cell_to_map(u.cell))
+			if angle < -0.0001 or angle > TAU / 3.0 + 0.0001:
+				continue
+		area.append(cell)
+		if c.map_data.get_distance(u.cell, cell) == radius:
+			outer.append(cell)
+	return {"area": area, "outer": outer}
+
+
+static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPlan, d: EnemyIntentDeclaration) -> void:
+	var obj := anchor(c, u)
+	if d.card_id == CardIds.ENEMY_ANCHOR_CALL:
+		if partner(c, u) == null:
+			d.partner_id = u.unit_id
+			d.warning_origin = u.cell
+		elif obj != null:
+			d.partner_id = obj.object_id
+			d.warning_origin = obj.cell
+		else:
+			d.card_label = "深湖呼唤（场上无锚）"
+			return
+		d.warning_cells = c.map_data.get_cells_in_range(d.warning_origin, 3)
+	elif obj == null:
+		plan.anchor_sweep = true
+		d.card_label = "绞索回收·近身横扫"
+	else:
+		var left := BattleHexLines.opponents(c, u, sweep(c, u, -1).area)
+		var right := BattleHexLines.opponents(c, u, sweep(c, u, 1).area)
+		d.warning_direction = -1 if left.size() > right.size() else 1
+
+
+static func position(c: BattleController, u: BattleUnitState, cell: Vector2i, id: StringName, targets: Array) -> float:
+	if id == &"anchor_recall":
+		return 20.0 * BattleHexLines.opponents(c, u, BattleHexGrid.neighbors(cell)).size()
+	if id != &"hunter_extract" or targets.is_empty():
+		return 0.0
+	var owner := partner(c, u)
+	if owner == null or anchor(c, owner) == null:
+		return 0.0
+	var d := owner.enemy_state.intent_plan.declarations[0]
+	if d.card_id != CardIds.ENEMY_ANCHOR_RECALL or d.status != &"pending":
+		return 0.0
+	var landing := BattleForcedMovement.projected_pull(c, targets[0], cell, 2, u)
+	return 100.0 if sweep(c, owner, d.warning_direction).outer.has(landing) else 0.0

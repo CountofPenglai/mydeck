@@ -10,6 +10,7 @@ script = ExtResource("1")
 card_id = &"enemy_003"
 card_name = "拖曳撕扯"
 reward_eligible = false
+card_text = "对武器范围内的目标敌人造成武器伤害。造成正数伤害且目标仍存活时，将其拉近 1 格。"
 description = "使用者对目标进行一次武器打击。若该打击造成正数伤害且目标仍存活，将目标向使用者拉近 1 格；无法移动时目标留在原格。"
 artwork = ExtResource("3")
 card_type = 0

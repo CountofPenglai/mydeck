@@ -1,0 +1,157 @@
+extends RefCounted
+class_name BattleChargeResolution
+
+## 一次冲锋段独占命中记录和攻击批次。每个接触、地表和陷阱有自己的正文步骤，
+## 后一步等待前一步的伤害、物件破坏、派生效果和死亡检查全部完成。
+var c: BattleController
+var u: BattleUnitState
+var card: CardData
+var label: String
+var slot: String
+var options: Dictionary
+var direction: int
+var length: int
+var extended := false
+var reef := false
+var motion := {"stopped": false}
+var path: Array[Vector2i] = []
+var cells: Array[Vector2i] = []
+var seen := {}
+var axis: Array[Vector2i] = []
+var strike := BattleStrikeResolver.Area.new()
+
+
+func start(context: Dictionary, line: Dictionary, on_finish: Callable) -> void:
+	c = context.controller
+	u = context.user
+	card = context.get("card")
+	label = line.options.get("label", card.card_name if card != null else "冲锋")
+	slot = context.get("equipment_slot", "")
+	options = line.options.merged({"card": card})
+	direction = line.direction
+	length = line.length
+	if not u.can_start_voluntary_movement() or not u.is_alive() or not u.is_deployed or u.cell != line.path[0]:
+		return
+	if not c.resolution_runner.action_active:
+		var sequence := self
+		c.push_action_frame(BattleActionFrame.create(func(): sequence._schedule(line.steps, on_finish), [], 0, label))
+	else:
+		_schedule(line.steps, on_finish)
+
+
+func _schedule(steps: Array, on_finish: Callable) -> void:
+	path.append(u.cell)
+	c.resolution_runner.begin_attack_scope()
+	strike.attack_scope = c.resolution_runner.attack_after_scopes.back()
+	for i in steps.size():
+		var step: BattleHexCharge.Step = steps[i]
+		axis.append(step.cell)
+		c.enqueue_effect(_advance, [step, i + 1], 0, label + "路径", null, 0.0)
+	# 方法引用不持有 RefCounted。让队尾闭包保留本段状态，直到最后一次落地检查。
+	var sequence := self
+	c.enqueue_effect(func(): sequence._land(), [], 0, label + "落点", null, 0.0)
+	c.resolution_runner.end_attack_scope()
+	if on_finish.is_valid():
+		c.enqueue_effect(func():
+			if u.is_alive() and u.is_deployed:
+				on_finish.call(cells, reef), [], 0, label + "后续", null, 0.0)
+
+
+func _can_continue() -> bool:
+	return not motion.stopped and u.is_alive() and u.is_deployed and u.can_start_voluntary_movement() and u.cell == path.back()
+
+
+func _advance(step: BattleHexCharge.Step, progress: int) -> void:
+	if progress > length or not _can_continue() or not u.permits_steps(1):
+		return
+	if OpportunityStatus.interrupt(c, u, step.cell, motion, _advance.bind(step, progress)):
+		return
+	for cell in step.contacts:
+		c.enqueue_effect(_contact, [cell, progress], 0, label + "接触", null, 0.0)
+	c.enqueue_effect(_enter, [step.cell], 0, label + "经过", null, 0.0)
+
+
+func _contact(cell: Vector2i, progress: int) -> void:
+	if not _can_continue():
+		return
+	var obj := c.get_battle_object_at_cell(cell)
+	if BattleHexCharge.fixed_obstacle(c, cell, obj):
+		reef = c.map_data.get_cell_kind(cell) == BattleMapData.CellKind.SOLID or obj != null
+		motion.stopped = true
+		return
+	cells.append(cell)
+	var t := BattleHexCharge.occupant(c, u, cell)
+	if t != null and not seen.has(t):
+		seen[t] = true
+		if t.faction != u.faction or options.get("friendly_fire", false):
+			_hit(t, progress, cell)
+		var push := int(options.get("push", 0))
+		if push > 0 and (not options.get("push_center_only", false) or axis.has(cell)):
+			c.enqueue_effect(BattleShoulderAside.push_sideways, [c, u, t, cell, direction, push], 0, label + "撞开")
+		if not options.get("piercing", true):
+			motion.stopped = true
+			return
+	if obj == null or not obj.can_be_damaged() or seen.has(obj):
+		return
+	seen[obj] = true
+	if options.has("base"):
+		var damage := BattleHexCharge.direct_damage(c, u, null, options, axis.has(cell))
+		c.apply_object_damage(u, obj, damage, label, _metadata())
+	else:
+		c.strike_resolver.perform_object_strike_with_modifier(u, obj, card, BattleHexCharge.bonus(options, progress), label, slot, strike)
+	if not options.get("piercing", true):
+		c.enqueue_effect(func():
+			if obj.is_active():
+				motion.stopped = true, [], 0, label + "物件复核", null, 0.0)
+
+
+func _metadata() -> Dictionary:
+	return {"source_card": card, "attack": true, "attack_scope_id": strike.attack_scope,
+		"resolved_damage_type": options.get("damage_type", CardEnums.DamageType.STRENGTH),
+		"fixed_damage": options.get("fixed", false), "curse_source": options.get("curse_source", false)}
+
+
+func _hit(t: BattleUnitState, progress: int, cell: Vector2i) -> void:
+	var before := t.get_current_health()
+	if options.has("base"):
+		c.apply_damage(u, t, BattleHexCharge.direct_damage(c, u, t, options, axis.has(cell)), label, _metadata())
+	else:
+		c.perform_strike_with_options(u, t, card, BattleHexCharge.bonus(options, progress), 1.0, label, slot,
+			{"area_strike": true, "area": strike})
+	var lost := maxi(0, before - t.get_current_health())
+	var after_hit: Callable = options.get("after_hit", Callable())
+	if after_hit.is_valid():
+		c.enqueue_effect(after_hit, [t, lost], 0, label + "命中后", null, 0.0)
+	if int(options.get("stun", 0)) > 0 and not c.is_hostile_action_cancelled(u, t):
+		var stun := StunStatus.new()
+		stun.stacks = int(options.stun)
+		if t.is_alive():
+			t.add_status(stun)
+
+
+func _enter(cell: Vector2i) -> void:
+	if not _can_continue():
+		return
+	var previous := u.cell
+	# 贯穿时经过被占格也会触发地表与陷阱，最终落点统一回退。
+	u.set_hex_cell(cell, c.map_data)
+	path.append(cell)
+	u.voluntary_steps += 1
+	c.step_presented.emit(u, previous, false)
+	BattleCardPathMovement.reveal_adjacent(c, u)
+	if not extended and BattleHexCharge.extends_on_ice(c, u, cell):
+		extended = true
+		length += 2
+	c.process_surface_entry(u, cell)
+	motion.stopped = c.trap_controller.on_unit_moved(u, previous, cell)
+
+
+func _land() -> void:
+	# 被派生效果移走时保留真实位置。落点修正本身不再次结算移动。
+	if u.is_alive() and u.is_deployed and u.cell == path.back() and path.size() > 1:
+		for index in range(path.size() - 1, -1, -1):
+			if index == 0 or BattlePathfinder.can_land(c, u, path[index]):
+				u.set_hex_cell(path[index], c.map_data)
+				break
+		c._complete_card_movement(u, path[0], label, path.size() - 1, &"charge")
+	c.strike_resolver.finish_area(strike)

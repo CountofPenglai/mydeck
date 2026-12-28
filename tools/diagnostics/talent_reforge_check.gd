@@ -91,7 +91,8 @@ func _battle() -> void:
 	c.push_action_frame(BattleActionFrame.create(func():
 		c.apply_damage(e, u, 1, "test", {"attack": true})
 		c.apply_damage(e, u, 1, "test", {"attack": true})))
-	_check(hits.size() == 1, "once per round")
-	c.battle_round += 1
+	_check(hits.size() == 1, "one counter despite two attacks in the same turn")
+	# 同一轮中开始一个新行动回合就要刷新，不能依赖 battle_round。
+	c.active_turn_serial += 1
 	c.push_action_frame(BattleActionFrame.create(func(): c.apply_damage(e, u, 1, "test", {"attack": true})))
-	_check(hits.size() == 2, "next round")
+	_check(hits.size() == 2, "counter refreshed on next turn")

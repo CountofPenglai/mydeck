@@ -51,7 +51,7 @@ static func discounted(u: BattleUnitState, card: CardData) -> bool:
 
 
 ## 只在正式打击取得编号后调用，双持的主副手共享同一个名额。
-static func claim_judgment(c: BattleController, u: BattleUnitState, blessing := false) -> int:
+static func claim_judgment(c: BattleController, u: BattleUnitState, blessing := false, preview := false) -> int:
 	if c.current_unit != u or u.curse_zone.is_empty():
 		return 0
 	var copies := 0
@@ -59,9 +59,10 @@ static func claim_judgment(c: BattleController, u: BattleUnitState, blessing := 
 		var eligible := has_badge(curse, "judgment") if blessing else curse.get_curse_id() == "judgment"
 		if not eligible or not u.is_curse_effect_active(curse):
 			continue
-		var state := u.get_curse_runtime_state(curse)
+		var state := u.get_curse_runtime_state(curse, not preview)
 		if not state.has("turn_struck"):
-			state.turn_struck = true
+			if not preview:
+				state.turn_struck = true
 			copies += 1
 	return copies
 

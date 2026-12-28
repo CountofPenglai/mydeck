@@ -18,7 +18,7 @@ func reveal(c: BattleController, u: BattleUnitState, index: int, twisted: bool) 
 	warning.card_id = miracle
 	warning.card_label = CardRegistry.get_card(miracle).card_name
 	display_name = "神谕·下回合追加" + warning.card_label
-	if miracle in [CardIds.ENEMY_GOD_RAIN, CardIds.ENEMY_GOD_FALL, CardIds.ENEMY_GOD_WING]:
+	if miracle in CathedralMoves.WARNED:
 		CathedralMoves.warn(c, u, warning, miracle)
 
 

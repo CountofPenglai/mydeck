@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"siege_press"
 label = "肃清道路"
-description = "近战。对指定敌人进行1次战戟打击。"
+description = "【近战】对武器范围内的目标敌人造成武器伤害。"
 action_ids = PackedStringArray("enemy_043")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

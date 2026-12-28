@@ -1,6 +1,8 @@
 extends RefCounted
 class_name DamageContext
 
+const BattleDangerService = preload("res://scripts/adventure/adventure_battle_danger_service.gd")
+
 var controller: BattleController
 var source: BattleUnitState
 var target: BattleUnitState
@@ -37,3 +39,27 @@ func reduce_amount(value: int) -> int:
 ## 固定伤害跳过来源属性／增伤，仍走目标减伤、抵挡与护甲。
 static func fixed_metadata(extra: Dictionary = {}) -> Dictionary:
 	return extra.merged({"fixed_damage": true}, true)
+
+
+## 结算与预览共享纯数值步骤，仅改变这份伤害上下文，不广播事件或消耗任何状态。
+func apply_position_bonuses() -> void:
+	if metadata.get("range_type", -1) == EquipmentData.WeaponRangeType.RANGED and BattleElevation.downhill(controller, source.cell, target.cell):
+		amount += 2
+	amount += 2 * BastionCrossfire.stacks(controller, source, target)
+
+
+func apply_battle_modifiers() -> void:
+	amount = BattleDangerService.scale_damage(amount, source, metadata.merged({"target": target}))
+	metadata["danger_scaled"] = source != null and source.enemy_state != null and source.enemy_state.danger_damage_bonus_percent > 0
+	amount = controller.surface_state.water_damage(target.cell, amount, metadata)
+
+
+func apply_reduction() -> void:
+	var reduction := target.get_damage_reduction({
+		"controller": controller, "source": source, "target": target, "label": label, "amount": amount,
+		"damage_context": self, "action_id": controller.get_current_action_id(),
+	})
+	if reduction >= 0:
+		reduce_amount(reduction)
+	else:
+		amount -= reduction

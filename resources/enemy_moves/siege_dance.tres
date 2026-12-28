@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"siege_dance"
+label = "剑盾连舞"
+description = "两次横扫相差60°，各造成武器伤害。"
+action_ids = PackedStringArray("enemy_309", "enemy_310")
+base_caps = PackedInt32Array(2, 2)
+inherit_from = PackedInt32Array(-1, -1)
+stand_after = true

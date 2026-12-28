@@ -3,6 +3,7 @@ extends Node
 const ARCHETYPES := [
 	&"hungry_fish", &"harpoon_fish", &"bandit_blade", &"bandit_bow", &"fish_priest", &"phalanx",
 	&"unclean_one", &"fish_guard", &"fish_champion", &"kraken", &"high_priest", &"abyss_scale",
+	&"sunken_anchor", &"drowned_hunter",
 ]
 
 var _exit_code := 0
@@ -13,6 +14,7 @@ func _ready() -> void:
 	_test_card_catalog()
 	_test_enemy_catalog()
 	_test_encounter_catalog()
+	_test_deployment()
 	_test_tenacious_fish()
 	_test_kraken_no_threshold_bonus()
 	_test_champion_weapon_switch()
@@ -24,7 +26,7 @@ func _ready() -> void:
 
 func _test_global_balance_adjustments() -> void:
 	var fish := ChapterOneEnemyCatalog.create_enemy(&"hungry_fish", 101)
-	if fish == null or fish.get_max_health() != 15:
+	if fish == null or fish.get_max_health() != 18:
 		_fail("chapter one enemy health was not increased directly in its data")
 	elif fish.get_strength() != 2 or fish.get_agility() != 4 or fish.get_intelligence() != 2:
 		_fail("chapter one enemy base attributes were not increased directly")
@@ -116,6 +118,64 @@ func _test_encounter_catalog() -> void:
 			_fail("tier %d encounter bag repeated before exhaustion" % tier)
 
 
+func _test_deployment() -> void:
+	# 使用真实冒险布局和序列化后的入场数据，隔离危险度与随机受咒的额外生命。
+	var expected := {"hungry_fish": 18, "harpoon_fish": 24, "bandit_blade": 22, "bandit_bow": 18,
+		"fish_champion": 49, "fish_guard": 54, "fish_priest": 42, "phalanx": 180,
+		"drowned_hunter": 54, "sunken_anchor": 82, "high_priest": 144, "abyss_scale": 224}
+	var pools := {
+		AdventureEnums.EncounterTier.WEAK: ChapterOneEnemyCatalog.WEAK_ENCOUNTERS,
+		AdventureEnums.EncounterTier.MIXED: ChapterOneEnemyCatalog.MIXED_ENCOUNTERS,
+		AdventureEnums.EncounterTier.STRONG: ChapterOneEnemyCatalog.STRONG_ENCOUNTERS,
+		AdventureEnums.EncounterTier.ELITE: ChapterOneEliteSelection.POOL,
+		AdventureEnums.EncounterTier.BOSS: [ChapterOneEnemyCatalog.pick_encounter(AdventureEnums.EncounterTier.BOSS, 0), ChapterOneEnemyCatalog.pick_encounter(AdventureEnums.EncounterTier.BOSS, 1)],
+	}
+	for tier in pools:
+		for record: Dictionary in pools[tier]:
+			var run := AdventureRunLifecycle.build_run(713519, AdventureDefinition.new())
+			var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.BOSS_BATTLE)[0]
+			var name_id: String = record.id
+			var lineup := record.duplicate(true)
+			lineup.enemies = Array(PackedStringArray(record.enemies))
+			lineup.tier = tier
+			lineup.seed = 10
+			lineup.enemy_configs = AdventureEnemySnapshot.generate(1, lineup.enemies)
+			room.runtime_data.encounter = lineup
+			room.content_revealed = true
+			room.visited = true
+			run.floor_state.danger = 0
+			var preview := AdventureEncounterPreviewService.describe(run, room)
+			var entry := AdventureBattleSetupService.try_create_payload(run, room, tier)
+			if not entry.ok or preview.get("enemies", []).size() != lineup.enemies.size():
+				_fail("entry " + name_id + str(entry.errors))
+				continue
+			var payload: Dictionary = JSON.parse_string(JSON.stringify(entry.payload))
+			var c := BattleController.new()
+			c.setup(AdventureBattleScenarioBuilder.build(run, payload))
+			for i in c.enemy_units.size():
+				var u := c.enemy_units[i]
+				var id := String(u.enemy_state.enemy_data.archetype_id)
+				var hp: int = expected[id]
+				if preview.enemies[i].max_health != hp or u.get_max_health() != hp + u.enemy_state.curse_health_bonus:
+					_fail("entry hp " + id)
+				if u.is_aquatic() != (id not in ["sunken_anchor", "bandit_blade", "bandit_bow"]):
+					_fail("aquatic marker " + id)
+			for i in c.player_units.size():
+				if not c.deploy_player_unit_at_cell(c.player_units[i], c.map_data.player_deployment_cells[i]):
+					_fail("deployment " + name_id)
+			if not c.start_battle():
+				_fail("start " + name_id)
+				continue
+			c.resolve_effect_queue()
+			for u in c.enemy_units:
+				if u.enemy_state.intent_plan == null or u.enemy_state.intent_plan.move == null:
+					_fail("missing opener " + name_id)
+			var before := c.rng.state
+			EnemyIntentPresentation.area_warnings(c)
+			if before != c.rng.state:
+				_fail("preview consumed rng " + name_id)
+
+
 func _test_tenacious_fish() -> void:
 	var scenario := (load("res://resources/battle/sample_battle_scenario.tres") as BattleScenario).duplicate(true) as BattleScenario
 	scenario.scene_prototype = null
@@ -126,7 +186,7 @@ func _test_tenacious_fish() -> void:
 	var fish := controller.enemy_units[0]
 	ChapterOneEnemyRules.on_battle_started(controller)
 	controller.push_action_frame(BattleActionFrame.create(func(): controller.apply_damage(null, fish, 999, "diagnostic", {"fixed_damage": true})))
-	if not fish.is_alive() or fish.get_current_health() != 1 or fish.get_max_health() != 15:
+	if not fish.is_alive() or fish.get_current_health() != 1 or fish.get_max_health() != 18:
 		_fail("hungry fish did not consume tenacity while preserving base maximum health")
 
 
@@ -184,31 +244,26 @@ func _test_champion_weapon_switch() -> void:
 	controller.current_unit = champion
 	controller.turn_flow_state = BattleController.TurnFlowState.ACTIVE
 	champion.current_ap = 4
-	champion.enemy_state.enemy_data.move_weights = {&"champion_thrust": 10}
-	controller._lock_enemy_intent(champion)
-	if not behavior.choose_action({"controller": controller}, champion).action_started:
-		_fail("champion thrust did not execute")
-	if champion.enemy_state.active_weapon_index != 1 or WarriorStanceService.has_stance(champion):
-		_fail("champion switch or finisher was not resolved")
-	if champion.pending_next_strike_damage_bonus != 0 or champion.current_ap != 1:
-		_fail("thrust must pay 3 AP and consume its own strike bonus")
-	champion.current_ap = 4
-	champion.enemy_state.enemy_data.move_weights = {&"champion_charge": 10}
+	champion.enemy_state.last_move_id = &"champion_parry"
 	controller._lock_enemy_intent(champion)
 	if not behavior.choose_action({"controller": controller}, champion).action_started or champion.current_ap != 2:
-		_fail("champion could not resolve its own charge")
+		_fail("champion charge did not execute")
+	if champion.enemy_state.active_weapon_index != 1 or not WarriorStanceService.has_stance(champion):
+		_fail("champion must switch without consuming the finisher")
+	if not behavior.choose_action({"controller": controller}, champion).action_started or champion.current_ap != 0 or WarriorStanceService.has_stance(champion):
+		_fail("whirlwind must pay another 2 AP and consume the stance")
 
 
 func _test_abyss_scale() -> void:
 	var c := EnemyReworkFixture.create([&"abyss_scale"])
 	var boss := c.current_unit
 	ChapterOneEnemyRules.on_battle_started(c)
-	if boss.get_max_health() != 100 or boss.get_attack() != 6 or boss.get_attack_range() != 1:
+	if boss.get_max_health() != 140 or boss.get_attack() != 6 or boss.get_attack_range() != 1:
 		_fail("abyss scale baseline")
-	if not boss.hand.is_empty() or boss.enemy_state.enemy_data.moves.size() != 5:
+	if not boss.hand.is_empty() or boss.enemy_state.enemy_data.moves.size() != 6:
 		_fail("abyss scale move catalog")
 	ChapterOneEnemyRules.on_turn_ended(c, boss)
-	if boss.get_current_health() != 97:
+	if boss.get_current_health() != 137:
 		_fail("abyss scale exhaustion")
 
 

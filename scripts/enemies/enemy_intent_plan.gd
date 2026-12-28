@@ -31,9 +31,16 @@ const MAX_ACTIONS_PER_GROUP := 8
 var move: EnemyMoveDefinition
 var order: SiegeOrder
 var command_units: Array[int] = []
+# 列阵声明锁定遗兵槽位及落点，沉睡和唤醒不改变同一兵器的槽位。
+var relic_destinations: Dictionary = {}
 var move_step := 0
 ## 每次新声明使用新方案，前步可以明确取消此次后续招式。
 var followup_cancelled := false
+var abyss_turn := 0
+## 回身擒杀仅在本次两段之间保留实际受伤者。
+var paladin_marks := PackedInt64Array()
+var press_target := -1
+var anchor_sweep := false
 var move_paid := false
 var closing_started := false
 
@@ -49,6 +56,8 @@ var active_combo_tags: PackedStringArray = []
 var _execution_finished: bool = true
 var declarations: Array[EnemyIntentDeclaration] = []
 var fallback_declaration: EnemyIntentDeclaration
+var sprint_followup := false
+var sprint_attempted := false
 var opening_movement_started: bool = false
 var turn_started: bool = false
 # 已提交的行动等待完整结算后再完成声明；不能把提交成功当成效果已经生效。
@@ -62,6 +71,8 @@ func configure(primary_categories: Variant, fallback: int, locked_round: int, le
 	settled_combo_tags.clear()
 	declarations.clear()
 	fallback_declaration = null
+	sprint_followup = false
+	sprint_attempted = false
 	opening_movement_started = false
 	turn_started = false
 	pending_declaration = null
@@ -196,6 +207,8 @@ func clear() -> void:
 	fallback_declaration = null
 	pending_declaration = null
 	pending_action = null
+	sprint_followup = false
+	sprint_attempted = false
 	opening_movement_started = false
 	turn_started = false
 	round_locked = 0
@@ -334,7 +347,7 @@ func finish() -> void:
 
 func get_headline() -> String:
 	if move != null:
-		return move.label
+		return "疾跑＋一刀 · " + move.label if sprint_followup else move.label
 	if primary_intents.is_empty():
 		return "观望"
 	var labels := PackedStringArray()

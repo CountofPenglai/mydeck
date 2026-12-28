@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/sunken_anchor_effect.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/anchor_guard.webp" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+
+[resource]
+script = ExtResource("1")
+card_id = &"enemy_214"
+card_name = "深湖呼唤"
+description = "以巨锚为中心，单人时以自身为中心。对预告半径 3 内所有敌人造成【7】点智力伤害，水格额外 +3。随后施水。"
+card_text = "以巨锚为中心，单人时以自身为中心。对预告半径 3 内所有敌人造成【7】点智力伤害，水格额外 +3。随后施水。"
+resolution_rules = "以巨锚为中心，单人时以自身为中心。对预告半径 3 内所有敌人造成【7】点智力伤害，水格额外 +3。随后施水。"
+reward_eligible = false
+artwork = ExtResource("3")
+card_type = 0
+attack_mode = 0
+damage_type = 2
+target_type = 4
+ap_cost = 3
+effect = SubResource("Effect")

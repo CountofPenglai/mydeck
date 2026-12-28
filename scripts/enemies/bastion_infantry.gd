@@ -1,14 +1,26 @@
 extends RefCounted
 class_name BastionInfantry
 
-## 固定回合在加权之前筛选。弩手是否装填与上次招式分开记录，插入施咒不会改变弹药。
+## 循环按公开声明推进。被打断仍换招，纯移动不改变招式顺序。
+const CYCLES := {
+	&"fortress_crossbow": [&"fortress_snipe", &"fortress_load"],
+	&"gray_shield_guard": [&"wall_advance", &"wall_watch"],
+}
+
+
+static func record(state: EnemyState, id: StringName) -> void:
+	var cycle: Array = CYCLES.get(state.enemy_data.archetype_id, [])
+	if cycle.has(id):
+		state.runtime_state.next_attack = cycle[1 - cycle.find(id)]
+
+
 static func permits(u: BattleUnitState, move: EnemyMoveDefinition) -> bool:
 	var state := u.enemy_state
-	match state.enemy_data.archetype_id:
-		&"holy_spearman":
-			return (u.turn_serial == 2) == (move.move_id == &"holy_bloom")
-		&"fortress_crossbow":
-			return move == state.curse_move or (move.move_id == &"fortress_load") == state.runtime_state.has("unloaded")
+	var id := state.enemy_data.archetype_id
+	if id == &"holy_spearman":
+		return (u.turn_serial == 2) == (move.move_id == &"holy_bloom")
+	if CYCLES.has(id):
+		return move.move_id == state.runtime_state.get("next_attack", CYCLES[id][0])
 	return true
 
 
@@ -21,13 +33,7 @@ static func allies(c: BattleController, u: BattleUnitState, origin: Vector2i, ra
 
 
 static func bandages(c: BattleController, u: BattleUnitState) -> Array[BattleUnitState]:
-	var result := allies(c, u, u.cell, 3)
-	result.sort_custom(func(a, b): return missing(a) > missing(b) if missing(a) != missing(b) else a.unit_id < b.unit_id)
-	var selected: Array[BattleUnitState] = []
-	for t in result:
-		if missing(t) > 0 and selected.size() < 2:
-			selected.append(t)
-	return selected
+	return MartinCompanion.recipients(c, u)
 
 
 static func missing(t: BattleUnitState) -> int:
@@ -45,35 +51,46 @@ static func wall_score(c: BattleController, u: BattleUnitState, cell: Vector2i) 
 	return (20 if threatened >= 2 else 10) + (0 if allies(c, u, cell, 1).is_empty() else 5)
 
 
+## 横扫须预留整招费用；突刺可以用剩余 AP 疾跑。两种落点都按下一回合预算和水域费用判定。
+static func _sweep_weight(c: BattleController, u: BattleUnitState, costs: EnemyMovementCosts) -> int:
+	var hits := 0
+	for move in u.enemy_state.enemy_data.moves:
+		if move.move_id == &"holy_sweep":
+			for cell in EnemyMovePosition.origins(c, u, move, u.get_max_ap(c.config), costs, true):
+				hits = maxi(hits, HolySpearEffect.sweep(c, u, cell).size())
+				if hits >= 3:
+					return 70
+			break
+	return 40 if hits == 2 else 0
+
+
 static func weight(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, targets: Array, costs: EnemyMovementCosts, base: int) -> int:
 	match move.move_id:
-		&"wall_advance":
-			return 20 if adjacent_count(c, u, u.cell) == 0 else 10
-		&"wall_watch":
-			var best := 0
-			for cell in EnemyMovePosition.origins(c, u, move, u.get_max_ap(c.config), costs, true):
-				best = maxi(best, wall_score(c, u, cell))
-			return best
-		&"holy_stab":
-			var count := 0
-			for t in targets:
-				if t is BattleUnitState:
-					count = maxi(count, HolySpearEffect.supporters(c, u, t, u.cell).size())
-			return 10 + 15 * mini(2, count)
 		&"holy_sweep":
-			return [0, 5, 30, 50][mini(3, adjacent_count(c, u, u.cell))]
-		&"martin_bandage":
+			return _sweep_weight(c, u, costs)
+		&"holy_stab":
+			var stab := 100 - _sweep_weight(c, u, costs)
+			for cell in EnemyMovePosition.origins(c, u, move, u.get_max_ap(c.config), costs, true):
+				for t in HolySpearEffect.sweep(c, u, cell):
+					if targets.has(t) and not HolySpearEffect.supporters(c, u, t, cell).is_empty():
+						return stab + 30
+			return stab
+		&"martin_bandage", &"martin_pray":
+			var eligible := bandages(c, u)
 			var recovery := 0
-			for t in bandages(c, u):
+			for t in eligible:
 				recovery += mini(4, missing(t))
-			return 25 if recovery >= 7 else (15 if recovery >= 4 else (5 if recovery > 0 else 0))
+			var chance := eligible.size() * 30
+			if move.move_id == &"martin_pray":
+				return 100 - chance
+			return chance + (60 if recovery >= 8 else (30 if recovery >= 4 else 0))
 	return base
 
 
 static func opening_score(c: BattleController, u: BattleUnitState, id: StringName, cell: Vector2i, targets: Array) -> float:
 	match id:
 		&"wall_watch":
-			return 10.0 * wall_score(c, u, cell)
+			return 5.0 * allies(c, u, cell, 1).size()
 		&"holy_sweep":
 			return 20.0 * HolySpearEffect.sweep(c, u, cell).size()
 		&"holy_stab":

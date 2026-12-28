@@ -16,65 +16,60 @@ static func supporters(c: BattleController, u: BattleUnitState, target: BattleUn
 	return result
 
 
-static func aim(c: BattleController, u: BattleUnitState, origin: Vector2i, line: bool) -> Array[Vector2i]:
-	var best: Array[Vector2i] = []
-	var score := -1
-	for direction in 6:
-		var cells := BattleHexLines.cells(c.map_data, origin, direction, 4) if line else BattleHexLines.fan(c.map_data, origin, direction, 2)
-		var hits := BattleHexLines.opponents(c, u, cells).size()
-		if hits > score or (score == hits and cells.size() > best.size()):
-			score = hits
-			best = cells
-	return best
-
-
 static func sweep(c: BattleController, u: BattleUnitState, origin: Vector2i) -> Array[BattleUnitState]:
-	var cells := aim(c, u, origin, false) if u.enemy_state.active_weapon_index == 1 else c.map_data.get_cells_in_range(origin, 1)
-	return BattleHexLines.opponents(c, u, cells)
+	return BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(origin, u.get_attack_range()))
+
+
+static func bloom_line(c: BattleController, u: BattleUnitState) -> Array[Vector2i]:
+	var target: Variant = EnemyTargetSelectionService.select(c, u, c.get_hostile_target_candidates(u))
+	var direction := BattleHexGrid.direction_index(u.cell, target.cell) if target != null else 0
+	return BattleHexLines.cells(c.map_data, u.cell, direction, 4)
 
 
 func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Array[BattleUnitState]:
-	var u := context.user as BattleUnitState
+	var u: BattleUnitState = context.user
+	var c: BattleController = context.controller
 	match context.card.card_id:
 		CardIds.ENEMY_HOLY_SWEEP:
-			return sweep(context.controller, u, u.cell)
+			return sweep(c, u, u.cell)
 		CardIds.ENEMY_HOLY_BLOOM:
-			var step := u.enemy_state.intent_plan.pending_declaration
-			if step != null:
-				return BattleHexLines.opponents(context.controller, u, step.warning_cells)
+			var cells := bloom_line(c, u)
+			if not cells.is_empty():
+				cells.append_array(c.map_data.get_cells_in_range(cells.back(), 1))
+			return BattleHexLines.opponents(c, u, cells)
 	return super.get_target_declaration(context, targets)
 
 
-func is_object_target_allowed(_context: Dictionary = {}, _target: BattleObjectState = null) -> bool:
-	return false
-
-
 func play(context: Dictionary = {}, targets: Array = []) -> void:
-	var c := context.controller as BattleController
-	var u := context.user as BattleUnitState
-	var card := context.card as CardData
-	if card.card_id == CardIds.ENEMY_HOLY_STAB:
-		var t := targets[0] as BattleUnitState
-		strike_target(context, t)
-		c.enqueue_effect(func():
-			for ally in supporters(c, u, t, u.cell):
-				c.enqueue_effect(Callable(HolySpearEffect, "assist"), [c, u, t, ally], 0, "并肩突刺·助攻"), [], 0, "并肩突刺·集结")
-		return
-	var bloom := card.card_id == CardIds.ENEMY_HOLY_BLOOM
-	var affected := get_target_declaration(context, targets)
-	# 献祭与挥击同批，允许为本次招式付出最后的生命。
-	c.resolution_runner.begin_attack_scope()
-	if bloom:
-		c.lose_life(u, u, 4, "殉圣")
-	for victim in affected:
-		c.perform_strike_with_options(u, victim, card, 4 if bloom else 0, 1.0, card.card_name, "weapon", {"area_strike": true, "committed_sacrifice": bloom})
-	c.resolution_runner.end_attack_scope()
-	if bloom:
-		c.enqueue_effect(func():
-			if u.is_alive() and u.enemy_state.active_weapon_index == 0:
-				if u.enemy_state.switch_weapon():
-					ChapterTwoEnemyCatalog.apply_art_variant(u.enemy_state, &"bloom")
-				u.enemy_state.runtime_state.bloom_turn = u.turn_serial, [], 0, "血绽")
+	var c: BattleController = context.controller
+	var u: BattleUnitState = context.user
+	var card: CardData = context.card
+	match card.card_id:
+		CardIds.ENEMY_HOLY_STAB:
+			var t := targets[0] as BattleUnitState
+			strike_target(context, t)
+			c.enqueue_effect(func():
+				for ally in supporters(c, u, t, u.cell):
+					c.enqueue_effect(assist, [c, u, t, ally], 0, "并肩突刺·助攻"), [], 0, "并肩突刺·集结")
+		CardIds.ENEMY_HOLY_SWEEP:
+			BattleHexCharge.area_strike(context, sweep(c, u, u.cell), 3, card.card_name)
+		CardIds.ENEMY_HOLY_BLOOM:
+			# 穿刺与末端绽放独立判定。献祭、穿刺与花冠同批完成。
+			var cells := bloom_line(c, u)
+			c.resolution_runner.begin_attack_scope()
+			c.lose_life(u, u, 4, card.card_name)
+			BattleHexCharge.area_strike(context, BattleHexLines.opponents(c, u, cells), 0, card.card_name, {"committed_sacrifice": true})
+			if not cells.is_empty():
+				for t in BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cells.back(), 1)):
+					c.apply_damage(u, t, 10, "花冠", {"attack": true, "source_card": card})
+			c.resolution_runner.end_attack_scope()
+			c.enqueue_effect(_transform, [u], 0, "血绽")
+
+
+static func _transform(u: BattleUnitState) -> void:
+	if u.is_alive() and u.enemy_state.active_weapon_index == 0 and u.enemy_state.switch_weapon():
+		ChapterTwoEnemyCatalog.apply_art_variant(u.enemy_state, &"bloom")
+		u.enemy_state.runtime_state.bloom_turn = u.turn_serial
 
 
 static func assist(c: BattleController, u: BattleUnitState, t: BattleUnitState, ally: BattleUnitState) -> void:

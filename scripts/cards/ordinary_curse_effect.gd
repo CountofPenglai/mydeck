@@ -11,21 +11,16 @@ func life_cost() -> int:
 	return 3 if curse_id in BattleMiracleRules.IDS else 0
 
 
-## 只有已受命的法典实体可免除原牌生命代价，玩家传入的上下文字段不能代替授权。
-func _copy(u: BattleUnitState) -> bool:
-	return u != null and u.combat_tags.has("spectral_relic") and u.enemy_state.runtime_state.get("role") == &"codex" and u.enemy_state.runtime_state.get("ordered", false)
-
-
 func can_pay_play_cost(context: Dictionary = {}) -> bool:
 	var user := context.get("user") as BattleUnitState
-	return _copy(user) or (user != null and user.get_current_health() > life_cost())
+	return user != null and user.get_current_health() > life_cost()
 
 
 func pay_play_cost(context: Dictionary = {}) -> bool:
 	var cost := life_cost()
 	if not can_pay_play_cost(context):
 		return false
-	if cost == 0 or _copy(context.user):
+	if cost == 0:
 		return true
 	return context.controller.lose_life(context.user, context.user, cost, context.card.card_name, {"curse_source": true}) == cost
 
@@ -63,6 +58,17 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log
 	var cell: Vector2i = targets[0]
 	var distance := c.map_data.get_distance(context.get("targeting_origin", context.user.cell), cell)
 	return c.map_data.is_valid_cell(cell) and (distance == 1 if curse_id == "ascension" else distance <= context.card.card_range)
+
+
+func preview_charge(context: Dictionary, cell: Vector2i) -> Dictionary:
+	if curse_id != "ascension":
+		return {}
+	var u := context.user as BattleUnitState
+	return BattleHexCharge.trace(context.controller, u, BattleHexGrid.direction_index(u.cell, cell), 6, u.cell, BattleMiracleRules._wing_options())
+
+
+func preview_affected_cells(context: Dictionary, cell: Vector2i) -> Array[Vector2i]:
+	return affected_cells(context.controller, context.user.cell, cell, context.user)
 
 
 func affected_cells(c: BattleController, origin: Vector2i, center: Vector2i, user: BattleUnitState) -> Array[Vector2i]:
@@ -106,14 +112,12 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			if not c.should_cancel_hostile_effect(u, t, card.card_name, card):
 				_possess(c, t, card)
 		"unrest":
-			u.set_current_health(1)
+			var health := u.get_current_health()
+			var loss := mini(health - 1, ceili(health * 0.5))
+			c.lose_life(u, u, loss, card.card_name, {"curse_source": true})
 			var tenacity := TenacityStatus.new()
 			tenacity.stacks = 2
 			u.add_status(tenacity)
-			for i in 2:
-				c.enqueue_effect(func():
-					if ChargeMovementRules.can_strike_from(context, t, u.cell):
-						c.perform_strike(u, t, card, card.card_name, context.get("equipment_slot", "")), [], 0, "不休打击", context)
 		"drowning":
 			var cells := affected_cells(c, origin, center, u)
 			for victim in BattleHexLines.opponents(c, u, cells):

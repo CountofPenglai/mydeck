@@ -3,6 +3,7 @@ class_name BattleTerrainRenderer3D
 ## Read-only battle presentation. Owns an isolated 3D world and its resources;
 ## map rules, collision, random streams and action resolution stay in the controller.
 
+const CathedralProps := preload("res://scripts/battle/ui/cathedral_props.gd")
 const KIT := "res://assets/art/environment_3d/hex_kit_v1/"
 const PITCH := deg_to_rad(53.0)
 const GROUND_Y_SCALE := sin(PITCH)
@@ -13,6 +14,8 @@ const SURFACES := {
 	"quay_edge": 3, "keep_edge": 3, "ground_exposed_edge": 3, "quay_scree": 3,
 }
 const OBJECT_MODELS := {
+	BattleObjectDefinition.Kind.CHAPEL_PEW: "chapel_pew",
+	BattleObjectDefinition.Kind.LITTLE_CHALICE: "little_chalice",
 	BattleObjectDefinition.Kind.SACRED_PILLAR: "sun_pillar",
 	BattleObjectDefinition.Kind.SLEEPING_REMAINS: "reliquary",
 	BattleObjectDefinition.Kind.DORMANT_RELIC: "dormant_relic",
@@ -25,6 +28,7 @@ const OBJECT_MODELS := {
 	BattleObjectDefinition.Kind.ELEMENTAL_TRAP: "elemental_trap",
 	BattleObjectDefinition.Kind.TRIPWIRE_TRAP: "wire_snare",
 	BattleObjectDefinition.Kind.SHOCK_TRAP: "coil_trap",
+	BattleObjectDefinition.Kind.LAKE_ANCHOR: "ship_bitt",
 	BattleObjectDefinition.Kind.KRAKEN_ARM: "kraken_arm",
 }
 
@@ -115,13 +119,16 @@ func _request_render() -> void:
 	render_target_update_mode = UPDATE_WHEN_VISIBLE if _has_water and FolioMotion.speed != 2 else UPDATE_ONCE
 
 
+const PLATFORM_HEIGHT := 0.14
+
+
 func sync_state(map: BattleMapData, surface: BattleSurfaceState, objects: Array) -> void:
 	if map == null or camera == null:
 		return
 	var signature: Array = [map.get_instance_id(), map.theme_id, map.grid_columns,
 		map.grid_rows, map.hex_size, map.grid_origin, map.map_size]
 	for cell in map.get_layout_cells():
-		signature.append([cell, map.get_cell_kind(cell), surface.get_terrain(cell) if surface != null else 0])
+		signature.append([cell, map.get_cell_kind(cell), map.is_high_ground(cell), map.low_walls.has(cell), surface.get_terrain(cell) if surface != null else 0])
 	_map = map
 	if signature != _static_signature:
 		_static_signature = signature
@@ -153,6 +160,12 @@ func project_world(point: Vector3) -> Vector2:
 func map_to_world(point: Vector2) -> Vector3:
 	return Vector3(point.x, 0, point.y) / _map.hex_size
 
+func cell_to_world(cell: Vector2i) -> Vector3:
+	var at := map_to_world(_map.cell_to_map(cell))
+	if _map.is_high_ground(cell):
+		at.y += PLATFORM_HEIGHT
+	return at
+
 func object_screen_bounds(object: BattleObjectState) -> Rect2:
 	var visual := object_visuals.get(object.get_instance_id()) as MeshInstance3D
 	if visual == null:
@@ -165,6 +178,8 @@ func object_screen_bounds(object: BattleObjectState) -> Rect2:
 	return result
 
 func _mesh(model: String) -> Mesh:
+	if model in ["chapel_pew", "broken_pew", "little_chalice"] and not _meshes.has(model):
+		_meshes[model] = CathedralProps.build(model)
 	if not _meshes.has(model):
 		var packed := load(KIT + "models/" + model + ".glb") as PackedScene
 		if packed == null:
@@ -186,7 +201,8 @@ func _rebuild_terrain(surface: BattleSurfaceState) -> void:
 	static_revision += 1
 	var batches := {}
 	var ship := _map.theme_id == &"abyss_ship"
-	var reef := _map.theme_id != &"bastion"
+	var cathedral := _map.theme_id == &"gray_cathedral"
+	var reef := _map.theme_id != &"bastion" and not cathedral
 	_sun.rotation_degrees = Vector3(-41, 137 if reef else -139, 0)
 	for material in _surfaces:
 		material.set_shader_parameter("stage_size", _map.map_size / _map.hex_size)
@@ -213,7 +229,7 @@ func _rebuild_terrain(surface: BattleSurfaceState) -> void:
 	for cell: Vector2i in floors:
 		var floor_name: String = floors[cell]
 		var shallow := floor_name == "hex_shallow_water"
-		var at := map_to_world(_map.cell_to_map(cell))
+		var at := cell_to_world(cell)
 		var variant := posmod(cell.x * 7 + cell.y * 11, 6)
 		var turn_floor := (reef and not ship) or floor_name == "hex_magma_fissure"
 		_add(batches, floor_name, at, variant * PI / 3.0 if turn_floor else 0.0)
@@ -236,7 +252,7 @@ func _rebuild_terrain(surface: BattleSurfaceState) -> void:
 				continue
 			if _map.get_cell_kind(next) == BattleMapData.CellKind.SOLID:
 				vicinity += Vector2.RIGHT.rotated(-direction * PI / 3.0)
-			if neighbor.is_empty() or (ship and neighbor == "hex_shallow_water"):
+			if neighbor.is_empty() or (ship and neighbor == "hex_shallow_water") or (_map.is_high_ground(cell) and not _map.is_high_ground(next)):
 				var edge := "ground_exposed_edge"
 				var rotation := direction * PI / 3.0
 				if _map.get_cell_kind(next) == BattleMapData.CellKind.OUTSIDE and not shallow:
@@ -246,7 +262,12 @@ func _rebuild_terrain(surface: BattleSurfaceState) -> void:
 			elif not shallow and neighbor == "hex_shallow_water":
 				_add(batches, "reef_shore_edge", at, direction * PI / 3.0)
 		contacts[at] = Vector2(shoreline, 0) if shallow else vicinity.limit_length()
+		if cathedral and cell in [Vector2i(7, 8), Vector2i(3, 5), Vector2i(6, 5), Vector2i(1, 7), Vector2i(8, 7)]:
+			_add(batches, "broken_pew", at, -0.26 if cell.x < 5 else 0.22)
 		if _map.get_cell_kind(cell) != BattleMapData.CellKind.SOLID:
+			continue
+		if cathedral:
+			_add(batches, "bastion_broken_pillar", at, variant * PI / 3.0, 1.4)
 			continue
 		var solid_directions: Array[int] = []
 		for direction in range(6):
@@ -255,12 +276,14 @@ func _rebuild_terrain(surface: BattleSurfaceState) -> void:
 		var turn := variant * PI / 3.0
 		if not reef and not solid_directions.is_empty():
 			turn = solid_directions[0] * PI / 3.0
-		_add(batches, "reef_rock_cluster" if reef else "bastion_ruined_wall", at, turn)
+		var wall_scale := 0.4 if _map.low_walls.has(cell) else 1.0
+		_add(batches, "reef_rock_cluster" if reef else "bastion_ruined_wall", at, turn, wall_scale)
 		# One connector per shared edge; no six-sided facade or duplicate inner face.
 		for direction in solid_directions:
 			var next := neighbors[direction]
 			if cell.y < next.y or (cell.y == next.y and cell.x < next.x):
-				_add(batches, "reef_rock_link" if reef else "bastion_ruin_link", at, direction * PI / 3.0)
+				var link_scale := 0.4 if _map.low_walls.has(next) else wall_scale
+				_add(batches, "reef_rock_link" if reef else "bastion_ruin_link", at, direction * PI / 3.0, link_scale)
 	_has_water = batches.has("hex_shallow_water")
 	_request_render()
 	for model: String in batches:
@@ -325,10 +348,10 @@ func _is_void(cell: Vector2i, surface: BattleSurfaceState) -> bool:
 	return _map.get_cell_kind(cell) in [BattleMapData.CellKind.OUTSIDE, BattleMapData.CellKind.GAP] \
 		or (surface != null and surface.get_terrain(cell) == BattleSurfaceState.Terrain.ABYSS)
 
-func _add(batches: Dictionary, model: String, at: Vector3, turn: float) -> void:
+func _add(batches: Dictionary, model: String, at: Vector3, turn: float, height: float = 1.0) -> void:
 	if not batches.has(model):
 		batches[model] = []
-	(batches[model] as Array).append(Transform3D(Basis(Vector3.UP, turn), at))
+	(batches[model] as Array).append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(1, height, 1)), at))
 
 func _sync_objects(objects: Array) -> void:
 	var alive := {}
@@ -348,14 +371,14 @@ func _sync_objects(objects: Array) -> void:
 			object_root.add_child(visual)
 			object_visuals[key] = visual
 		var model_mesh := _mesh(model)
-		var at := map_to_world(_map.cell_to_map(object.cell))
+		var at := cell_to_world(object.cell)
 		if visual.mesh == model_mesh and visual.position == at:
 			continue
 		visual.mesh = model_mesh
 		visual.position = at
 		_request_render()
 		var turn := posmod(object.cell.x * 5 + object.cell.y * 3, 6) * PI / 3.0
-		visual.rotation.y = -0.22 if model in ["sun_pillar", "war_banner", "reliquary", "wire_snare"] else turn
+		visual.rotation.y = 0.0 if model == "chapel_pew" else -0.22 if model in ["sun_pillar", "war_banner", "reliquary", "wire_snare"] else turn
 	for key in object_visuals.keys():
 		if not alive.has(key):
 			var visual := object_visuals[key] as MeshInstance3D

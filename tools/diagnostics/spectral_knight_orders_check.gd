@@ -50,9 +50,9 @@ func _ready() -> void:
 	_dance()
 	_rank()
 	_volley()
-	_codex(false)
-	_codex(true)
-	_wing_copy()
+	_charge()
+	_sideways()
+	_interruption()
 	_no_repeat()
 	print("SPECTRAL: %d failures" % failures)
 	get_tree().quit(failures)
@@ -82,7 +82,7 @@ func _placement(c: BattleController, i: int, cell: Vector2i) -> void:
 func _deployment() -> void:
 	var c := _scene()
 	var k := c.current_unit
-	_expect(k.get_max_health() == 64 and k.get_attack() == 6 and k.get_agility() == 8, "panel")
+	_expect(k.get_max_health() == 140 and k.get_attack() == 6 and k.get_agility() == 9 and k.get_move_distance(c.config) == 5, "panel")
 	_expect(c.battle_objects.size() == 6, "six sleeping relics")
 	for relic in c.battle_objects:
 		_expect(not relic.blocks_movement() and not relic.blocks_line_of_sight(), "passable")
@@ -94,8 +94,8 @@ func _deployment() -> void:
 	var first := c.enemy_units[1]
 	_expect(first.cell != c.player_units[0].cell and first.cell_distance_to(c.player_units[0]) == 1, "relocate before warning")
 	_expect(k.current_ap == 4 and first.get_current_health() == 4 and first.is_flying() and not BattleMinionRules.blocks_victory(first), "free wake")
-	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(null, k, 64), [], 0, "骑士死亡"))
-	_expect(not first.is_alive() and c.battle_objects.size() == 6, "death recalls all")
+	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(null, k, k.get_current_health()), [], 0, "骑士死亡"))
+	_expect(not first.is_alive() and not c.enemy_units[2].is_alive(), "death recalls all")
 
 
 func _start(c: BattleController) -> void:
@@ -119,93 +119,112 @@ func _dance() -> void:
 	_declare(c, &"spectral_dance")
 	_start(c)
 	var hp := t.get_current_health()
-	_expect(_step(c) and k.current_ap == 2, "dance strike")
+	var origin := k.cell
+	_expect(_step(c) and k.current_ap == 2 and k.cell != origin and k.get_armor_stacks() == 8, "guard transfer")
 	_expect(_step(c) and _step(c) and k.current_ap == 0, "two independent commands")
 	for i in [1, 2]:
 		var child := c.enemy_units[i]
-		var before := child.cell
-		_expect(_act(c, child) and child.cell != before, "sword attack then move")
-		c.push_action_frame(BattleActionFrame.create(func(): ChapterTwoEnemyRules.on_turn_ended(c, child), [], 0, "消散"))
-		_expect(child.is_death_confirmed(), "expiry")
-	_expect(hp - t.get_current_health() == 22 and c.battle_objects.size() == 6, "dance 8+6+8")
+		_expect(_act(c, child) and child.has_status("opportunity") and child.get_armor_stacks() == 4, "sword readies watch")
+		c.push_action_frame(BattleActionFrame.create(func(): ChapterTwoEnemyRules.on_turn_ended(c, child), [], 0, "跨回合留场"))
+		_expect(child.is_alive(), "guard persists")
+	_expect(hp == t.get_current_health() and c.battle_objects.size() == 4, "watch is not an attack")
+	var sword := c.enemy_units[1]
+	sword.set_hex_cell(Vector2i(4, 4), c.map_data)
+	c.current_unit = t
+	c.turn_order.assign([sword, t])
+	c.push_action_frame(BattleActionFrame.create(func():
+		OpportunityStatus.interrupt(c, t, Vector2i(7, 4), {}, func(): pass)))
+	_expect(not sword.is_alive() and hp > t.get_current_health(), "one opportunity consumes awakening")
 
 
 func _rank() -> void:
 	var c := _scene()
-	var k := c.current_unit
-	var t := c.player_units[0]
-	t.set_hex_cell(Vector2i(4, 4), c.map_data)
-	_placement(c, 2, Vector2i(6,4))
-	_placement(c, 3, Vector2i(7,4))
+	var knight := c.current_unit
 	_declare(c, &"spectral_rank")
 	_start(c)
-	var hp := t.get_current_health()
-	_expect(_step(c) and t.has_status("stun") and _step(c) and _step(c), "rank stun and orders")
-	var lance := c.enemy_units[1]
-	_expect(c.turn_order.back().combat_tags.has("last_in_round"), "lances last")
-	_declare(c, &"spectral_volley")
-	_expect(_act(c, lance) and _act(c, c.enemy_units[2]), "new preview preserves orders")
-	_expect(hp - t.get_current_health() == 18, "rank 6+5+7")
+	var points := knight.enemy_state.intent_plan.relic_destinations
+	_expect(points.size() == 3 and c.enemy_units.size() == 1, "three locked landings without wake")
+	var first: int = points.keys()[0]
+	var initial: Vector2i = knight.enemy_state.runtime_state.relics[first].cell
+	c.spawn_battle_object(BattleObjectDefinition.Kind.RUBBLE, points[first])
+	var hp := c.player_units[0].get_current_health()
+	_expect(_step(c) and knight.current_ap == 1, "formation cost")
+	_expect(knight.enemy_state.runtime_state.relics[first].cell == initial, "blocked placement skipped")
+	_expect(hp - c.player_units[0].get_current_health() == 10, "only two successful areas hit")
 
 
 func _volley() -> void:
 	var c := _scene()
 	var k := c.current_unit
-	_placement(c, 4, Vector2i(7, 4))
-	_placement(c, 5, Vector2i(8, 4))
+	_placement(c, 4, Vector2i(8, 4))
+	_placement(c, 5, Vector2i(9, 4))
 	_declare(c, &"spectral_volley")
 	_start(c)
-	var start := k.cell
 	var bolt := c.enemy_units[1]
+	_expect(c.turn_order.find(bolt) == c.turn_order.find(k) + 1, "bolt follows knight")
 	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(null, bolt, 4), [], 0, "击破"))
-	_expect(_step(c) and k.get_armor_stacks() == 6 and k.cell != start and c.map_data.get_distance(start, k.cell) <= 4, "volley transfer")
-	_expect(_step(c) and k.current_ap == 1, "no command cost for destroyed bolt")
 	var t := c.player_units[0]
 	var hp := t.get_current_health()
-	_expect(_act(c, c.enemy_units[2]) and hp - t.get_current_health() == 3, "bolt shot")
+	_expect(_step(c) and hp - t.get_current_health() == 8, "knight thrown strike")
+	_expect(k.enemy_state.runtime_state.relics.size() == 7, "third lance")
+	_expect(_step(c) and k.current_ap == 1, "dead bolt costs nothing")
+	var other := c.enemy_units[2]
+	var old := other.cell
+	_expect(_act(c, other) and not other.is_alive() and old == other.cell, "shot then sleep without retreat")
 
 
-func _codex(destroy: bool) -> void:
-	var c := _scene(true)
+func _charge() -> void:
+	var c := _scene()
 	var k := c.current_unit
-	var t := c.player_units[0]
-	_placement(c, 6, Vector2i(7, 4))
-	_expect(_weights(c).keys() == [&"curse_blood"], "fourth turn window")
-	_declare(c, &"curse_blood")
+	SpectralRelics.throw_lance(c, k, Vector2i(2, 1), Vector2i(3, 1))
+	_declare(c, &"spectral_charge")
 	_start(c)
-	var codex := c.enemy_units[1]
-	if destroy:
-		c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(null, codex, 4), [], 0, "击破法典"))
-	var hp := t.get_current_health()
-	_expect(_step(c) and hp - t.get_current_health() == 12, "original cast")
-	if not destroy:
-		_expect(_step(c) and k.current_ap == 3, "codex command")
-		_expect(_act(c,codex) and hp - t.get_current_health() == 24 and codex.get_current_health() == 4, "independent free copy")
-	else:
-		_expect(SpectralRelics.recipient(c,k) == null and k.current_ap == 4, "no copy")
-	c.current_unit = k
-	_expect(not _weights(c).has(&"curse_blood"), "one cast")
+	var plan := k.enemy_state.intent_plan
+	_expect(plan.command_units.size() == 3, "all lances wake")
+	_expect(_step(c) and _step(c) and _step(c) and k.current_ap == 0, "three lances only cost two orders")
+	var ordered := 0
+	for child in c.enemy_units:
+		if child.combat_tags.has("spectral_relic") and child.enemy_state.runtime_state.ordered:
+			ordered += 1
+	_expect(ordered == 3 and c.turn_order.back().combat_tags.has("last_in_round"), "lance order")
+	var first := c.enemy_units[1]
+	_expect(_act(c, first) and not first.is_alive(), "one charge consumes awakening")
 
 
-func _wing_copy() -> void:
-	var c := _scene(true, "ascension")
-	var knight := c.current_unit
-	_placement(c, 6, Vector2i(7, 4))
-	_declare(c, &"curse_ascension")
+func _sideways() -> void:
+	for mode in ["ice", "earth", "dry"]:
+		var c := _new([&"spectral_knight"], 3)
+		var k := c.current_unit
+		var t := c.player_units[0]
+		var line := SpectralKnightRules.charge(c, k, t)
+		var side := SpectralKnightRules.predicted_landings(c, k, line)[0]
+		var start := t.cell
+		if mode == "ice":
+			c.apply_base_surface_element(side, BattleSurfaceState.Element.WATER)
+			c.apply_base_surface_element(side, BattleSurfaceState.Element.AIR)
+		elif mode == "earth":
+			c.apply_base_surface_element(start, BattleSurfaceState.Element.EARTH)
+		var projected := SpectralKnightRules.predicted_landings(c, k, line)[0]
+		_expect(t.cell == start and c.map_data.get_distance(start, projected) == {"dry": 1, "ice": 3, "earth": 0}[mode], "side prediction " + mode)
+		_declare(c, &"spectral_charge")
+		_expect(_step(c) and t.cell == projected, "actual side landing " + mode)
+
+
+func _interruption() -> void:
+	var c := _scene()
+	var k := c.current_unit
+	_declare(c, &"spectral_charge")
 	_start(c)
-	var codex := c.enemy_units[1]
-	var hp := knight.get_current_health()
-	_expect(_step(c) and hp - knight.get_current_health() == 3, "original wing cost")
-	_expect(_step(c) and codex.enemy_state.runtime_state.ordered, "wing command")
-	_expect(_act(c, codex) and codex.get_current_health() == 4, "wing copy casts from codex without duplicate cost")
-	_expect(not _act(c, codex), "one order produces one copy")
+	k.current_ap = 3
+	_expect(_step(c) and _step(c) and not _step(c), "only first order affordable")
+	var last := c.enemy_units[2]
+	_expect(not _act(c, last) and last.is_alive(), "uncommanded lance waits")
 
 
 func _no_repeat() -> void:
 	var c := _scene(true)
-	var k := c.current_unit
-	_declare(c, &"curse_blood")
-	_start(c)
-	k.set_current_health(5)
-	_step(c)
-	_expect(not _weights(c).has(&"curse_blood") and not c.enemy_units[1].enemy_state.runtime_state.ordered, "no retry, no unpaid copy")
+	_expect(c.battle_objects.size() == 6 and c.current_unit.enemy_state.curse_move == null, "no fourth-turn codex")
+	var weights := _weights(c)
+	_expect(weights.size() == 4, "four declarations")
+	_declare(c, &"spectral_dance")
+	_expect(not _weights(c).has(&"spectral_dance"), "last declaration excluded")

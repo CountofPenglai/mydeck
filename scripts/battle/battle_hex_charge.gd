@@ -1,44 +1,187 @@
 extends RefCounted
 class_name BattleHexCharge
 
-## 六向冲锋共用的只读轨迹。攻击线可以比可停留路径长，边缘被占的末格仍会受击。
-static func trace(c: BattleController, u: BattleUnitState, direction: int, length: int, origin := BattleHexGrid.INVALID_CELL) -> Dictionary:
+## 冲锋的中心线、接触顺序和只读预警。格距按六边格计算，碰撞在边长为 1 的地图平面计算。
+## steps 保留可能的冰面延长段。执行逐格重验占位和地表，不能把预报当作已发生的命中。
+class Step:
+	var cell: Vector2i
+	var contacts: Array[Vector2i] = []
+
+
+static func trace(c: BattleController, u: BattleUnitState, direction: int, length: int, origin := BattleHexGrid.INVALID_CELL, options: Dictionary = {}) -> Dictionary:
 	if origin == BattleHexGrid.INVALID_CELL:
 		origin = u.cell
-	var cells: Array[Vector2i] = []
+	var toward := origin
+	if direction >= 0 and direction < 6:
+		toward = BattleHexGrid.axial_to_offset(BattleHexGrid.offset_to_axial(origin) + BattleHexGrid.AXIAL_DIRECTIONS[direction])
+	return aim(c, u, toward, length, origin, options)
+
+
+static func towards(c: BattleController, u: BattleUnitState, target: BattleUnitState, length: int, origin := BattleHexGrid.INVALID_CELL, options: Dictionary = {}) -> Dictionary:
+	if origin == BattleHexGrid.INVALID_CELL:
+		origin = u.cell
+	return trace(c, u, BattleHexGrid.direction_index(origin, target.cell), length, origin, options)
+
+
+static func aim(c: BattleController, u: BattleUnitState, toward: Vector2i, length: int, origin := BattleHexGrid.INVALID_CELL, options: Dictionary = {}) -> Dictionary:
+	if origin == BattleHexGrid.INVALID_CELL:
+		origin = u.cell
+	var steps := _steps(origin, toward, length + 2, float(options.get("width", 1)))
 	var path: Array[Vector2i] = [origin]
-	var reef := false
-	var axial := BattleHexGrid.offset_to_axial(origin)
-	for step in length:
-		if not u.permits_steps(step + 1):
+	var cells: Array[Vector2i] = []
+	var line := {"path": path, "cells": cells, "reef": false, "options": options, "length": length,
+		"steps": steps, "direction": BattleHexGrid.direction_index(origin, toward), "progress": {}, "route": [origin]}
+	var stop := false
+	var extended := false
+	var destroyed := {}
+	var spent := {}
+	var injuries := {}
+	for index in steps.size():
+		if stop or index >= length or not u.permits_steps(index + 1):
 			break
-		axial += BattleHexGrid.AXIAL_DIRECTIONS[direction]
-		var cell := BattleHexGrid.axial_to_offset(axial)
-		if not c.map_data.is_valid_cell(cell):
-			reef = c.map_data.get_cell_kind(cell) == BattleMapData.CellKind.SOLID
+		var step := steps[index]
+		var from: Vector2i = path.back()
+		for guard in OpportunityStatus.sources(c, u, from, step.cell):
+			if spent.has(guard):
+				continue
+			spent[guard] = true
+			if BattleDamagePreview.intercepts(c, guard, u, injuries):
+				stop = true
+				break
+		if stop:
 			break
-		if not BattlePathfinder.can_traverse(c, u, cell) and c.get_unit_at_cell(cell) == null:
+		for cell in step.contacts:
+			var object := c.get_battle_object_at_cell(cell)
+			if fixed_obstacle(c, cell, object):
+				line.reef = c.map_data.get_cell_kind(cell) == BattleMapData.CellKind.SOLID or object != null
+				stop = true
+				break
+			cells.append(cell)
+			line.progress[cell] = index + 1
+			var other := occupant(c, u, cell)
+			var piercing := bool(options.get("piercing", true))
+			if other != null and not piercing:
+				stop = true
+				break
+			if object != null and object.can_be_damaged():
+				if object_damage(c, u, object, options, index + 1, cell == step.cell) >= object.current_health:
+					destroyed[cell] = true
+				elif not piercing:
+					stop = true
+					break
+		if stop:
 			break
-		cells.append(cell)
-		path.append(cell)
-	while path.size() > 1 and not BattlePathfinder.can_land(c, u, path.back()):
+		path.append(step.cell)
+		line.route.append(step.cell)
+		if c.trap_controller.crosses_hostile_tripwire(u, from, step.cell) or BattleDamagePreview.entry_lethal(c, u, step.cell, injuries):
+			break
+		if not extended and extends_on_ice(c, u, step.cell):
+			length += 2
+			extended = true
+	# 侧推先于落地。只改本次预判的占位，不能把已让开的末格当作仍有人。
+	var shifted := {}
+	if int(options.get("push", 0)) > 0:
+		for t in c.units:
+			if t == u or not t.is_deployed or not t.is_alive() or not line.progress.has(t.cell):
+				continue
+			if options.get("push_center_only", false) and not line.route.has(t.cell):
+				continue
+			var next := BattleShoulderAside.projected_position(c, u, t, line)
+			if next != t.cell:
+				shifted[t.cell] = next
+	# 回退只修正落脚点，实际经过的格子（含被占的末格）仍保留在 route 中。
+	while path.size() > 1:
+		var end: Vector2i = path.back()
+		if not shifted.values().has(end):
+			if BattlePathfinder.can_land(c, u, end) or shifted.has(end) or (destroyed.has(end) and occupant(c, u, end) == null):
+				break
 		path.pop_back()
-	return {"cells": cells, "path": path, "reef": reef}
+	return line
 
 
-static func towards(c: BattleController, u: BattleUnitState, target: BattleUnitState, length: int, origin := BattleHexGrid.INVALID_CELL) -> Dictionary:
-	if origin == BattleHexGrid.INVALID_CELL:
-		origin = u.cell
-	return trace(c, u, BattleHexGrid.direction_index(origin, target.cell), length, origin)
+static func _steps(origin: Vector2i, toward: Vector2i, count: int, width: float) -> Array[Step]:
+	var result: Array[Step] = []
+	var distance := BattleHexGrid.distance(origin, toward)
+	if distance == 0:
+		return result
+	var start := BattleHexGrid.cell_to_map(origin, 1.0, Vector2.ZERO)
+	var stride := (BattleHexGrid.cell_to_map(toward, 1.0, Vector2.ZERO) - start) / distance
+	var axis := stride.normalized()
+	var radius := (width + 1.0) * 0.5
+	var candidates := {}
+	for i in count:
+		var step := Step.new()
+		step.cell = BattleHexGrid.map_to_cell(start + stride * (i + 1), 1.0, Vector2.ZERO)
+		result.append(step)
+		# 邻域只用于枚举候选，实际命中取圆与扫掠矩形/末端半圆的首次接触位置。
+		var ring := ceili((radius + 1.0) / 1.5)
+		var center := BattleHexGrid.offset_to_axial(step.cell)
+		for q in range(-ring, ring + 1):
+			for r in range(maxi(-ring, -q - ring), mini(ring, -q + ring) + 1):
+				var cell := BattleHexGrid.axial_to_offset(center + Vector2i(q, r))
+				if candidates.has(cell):
+					continue
+				var delta := BattleHexGrid.cell_to_map(cell, 1.0, Vector2.ZERO) - start
+				var ahead := delta.dot(axis)
+				var side := absf(delta.cross(axis))
+				if ahead <= 0.00001 or side > radius + 0.00001:
+					continue
+				var contact := maxf(0.0, ahead - sqrt(maxf(0, radius * radius - side * side))) / stride.length()
+				if contact <= count + 0.00001:
+					candidates[cell] = contact
+	var ordered := candidates.keys()
+	ordered.sort_custom(func(a, b): return candidates[a] < candidates[b])
+	for cell in ordered:
+		result[maxi(0, ceili(candidates[cell] - 0.00001) - 1)].contacts.append(cell)
+	return result
 
 
-## 只让已走过的格子产生攻击。若被陷阱截停，后方的礁石和受击者均不生效。
-static func execute(c: BattleController, u: BattleUnitState, line: Dictionary, label: String, on_finish: Callable) -> void:
-	var movement := BattleCardPathMovement.execute(c, u, line.path, label, true)
-	c.enqueue_effect(func():
-		if not u.is_alive() or not movement.started:
-			return
-		# 最后一个可落脚格也可能触发截停。抵达该格不代表能继续穿过被占的尾段。
-		var completed := bool(movement.reached) and not bool(movement.get("stopped", false))
-		var traversed: Array[Vector2i] = line.cells if completed else line.cells.slice(0, movement.steps)
-		on_finish.call(traversed, completed and line.reef), [], 0, label + "命中")
+static func fixed_obstacle(c: BattleController, cell: Vector2i, obj: BattleObjectState) -> bool:
+	return not c.map_data.is_valid_cell(cell) or (obj != null and obj.blocks_movement() and not obj.can_be_damaged())
+
+
+static func occupant(c: BattleController, u: BattleUnitState, cell: Vector2i) -> BattleUnitState:
+	for other in c.units:
+		if other != u and other.is_alive() and other.is_deployed and other.get_occupied_cells().has(cell):
+			return other
+	return null
+
+
+static func extends_on_ice(c: BattleController, u: BattleUnitState, cell: Vector2i) -> bool:
+	return not u.is_flying() and not c.druid_element_rules.is_surface_protected(u) and c.surface_state.get_ground_effect(cell) == BattleSurfaceState.Element.ICE
+
+
+static func bonus(options: Dictionary, progress: int) -> int:
+	var amount := int(options.get("bonus", 0))
+	if progress >= int(options.get("threshold", 4)):
+		amount += int(options.get("long_bonus", 0))
+	return amount
+
+
+static func direct_damage(c: BattleController, u: BattleUnitState, target: BattleUnitState, options: Dictionary, center: bool) -> int:
+	var amount := int(options.get("center_base", options.base) if center else options.base)
+	if not options.get("fixed", false):
+		amount += u.get_damage_bonus({"controller": c, "target": target, "card": options.get("card"),
+			"resolved_damage_type": options.get("damage_type", CardEnums.DamageType.STRENGTH)})
+	return maxi(0, amount)
+
+
+static func object_damage(c: BattleController, u: BattleUnitState, obj: BattleObjectState, options: Dictionary, progress: int, center: bool) -> int:
+	if options.has("base"):
+		return direct_damage(c, u, null, options, center)
+	var query := {"controller": c, "user": u, "card": options.get("card"), "equipment_slot": options.get("equipment_slot", ""), "target_object": obj}
+	var profile := BattleDamagePreview.profile_for(query)
+	var extra := bonus(options, progress)
+	var total := maxi(0, profile.primary_base_damage + profile.primary_damage_bonus + extra)
+	if profile.add_offhand:
+		total += maxi(0, profile.offhand_base_damage + profile.offhand_damage_bonus + extra)
+	return total
+
+
+static func resolve(context: Dictionary, line: Dictionary, on_finish: Callable = Callable()) -> void:
+	BattleChargeResolution.new().start(context, line, on_finish)
+
+
+static func area_strike(context: Dictionary, targets: Array, modifier: int, label: String, options: Dictionary = {}) -> void:
+	var c := context.controller as BattleController
+	c.strike_resolver.perform_area_strike(context, targets, modifier, label, options)

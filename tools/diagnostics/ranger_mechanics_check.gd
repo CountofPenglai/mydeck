@@ -162,8 +162,15 @@ func _test_element_inventory(controller: BattleController, ranger: BattleUnitSta
 func _test_concealment(controller: BattleController, ranger: BattleUnitState) -> void:
 	controller.surface_state.create_advanced_surface(ranger.cell, BattleSurfaceState.Element.STEAM, controller.battle_round)
 	controller.enter_ranger_stealth(ranger, "diagnostic")
-	if not controller.is_unit_concealed(ranger):
-		_fail("RANGER_DIAG: stealth on Steam was not concealed")
+	if not ranger.is_stealthed() or controller.is_unit_concealed(ranger):
+		_fail("RANGER_DIAG: steam should not turn stealth into blanket concealment")
+	var near := ranger.cell + Vector2i.RIGHT
+	var far := ranger.cell + 2 * Vector2i.RIGHT
+	if not controller.targeting.has_line_of_sight(near, ranger.cell) or controller.targeting.has_line_of_sight(far, ranger.cell):
+		_fail("RANGER_DIAG: steam must block distant sight but leave adjacent selection legal")
+	controller.apply_advanced_surface(ranger.cell, BattleSurfaceState.Element.SANDSTORM)
+	if not ranger.has_status("ranger_blind") or not controller.targeting.has_line_of_sight(far, ranger.cell):
+		_fail("RANGER_DIAG: sandstorm should blind the ranger without obscuring them")
 
 
 func _deploy_players(controller: BattleController) -> void:

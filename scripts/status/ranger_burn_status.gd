@@ -18,7 +18,7 @@ func on_turn_start(unit: BattleUnitState, context: Dictionary = {}) -> void:
 		return
 	var controller: BattleController = context.get("controller") as BattleController
 	if controller != null:
-		controller.apply_damage(null, unit, damage_per_turn, "灼烧", {"environmental": true})
+		controller.apply_damage(null, unit, damage_per_turn, "灼烧", {"environmental": true, "fire": true})
 	remaining_turns -= 1
 	if remaining_turns <= 0:
 		stacks = 0

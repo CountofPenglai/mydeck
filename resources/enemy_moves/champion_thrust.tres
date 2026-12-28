@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"champion_thrust"
 label = "破浪突刺"
-description = "切换长枪。终势：向目标接近至多2格，下一次武器打击获得+4伤害加值。然后进行1次武器打击。"
+description = "切换长枪。终势　向目标接近至多 2 格，下一次武器攻击伤害 +4。然后对武器范围内的目标敌人造成武器伤害。"
 action_ids = PackedStringArray("enemy_071")
 base_caps = PackedInt32Array(3)
 inherit_from = PackedInt32Array(-1)

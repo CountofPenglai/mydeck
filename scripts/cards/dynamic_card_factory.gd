@@ -4,7 +4,7 @@ class_name DynamicCardFactory
 # 无状态定义工厂，不依赖敌人目录或 CardRegistry，避免循环初始化。
 const CHAPTER_ONE := {
 	CardIds.ENEMY_CH1_SLAM: ["猛击", "使用者对目标进行一次武器打击。结算后，若目标仍存活且使用者有护甲，向目标施加 1 层眩晕。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.SLAM, 0],
-	CardIds.ENEMY_CH1_CHARGE: ["冲锋", "使用者向目标移动至多 2 格。移动后，若目标仍存活且位于使用者的有效攻击范围内，对其进行一次武器打击；否则不进行打击。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.CHARGE, 4],
+	CardIds.ENEMY_CH1_CHARGE: ["冲锋", "近战。向范围 3 内的点名敌人方向【冲锋】3 格，对撞到的敌人造成武器伤害。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.CHARGE, 4],
 	CardIds.ENEMY_CH1_DEFENSIVE_STANCE: ["防御架势", "使用者获得 6 护甲。", 2, CardEnums.TargetType.NONE, CardEnums.CardType.SKILL, CardEnums.DamageType.STRENGTH, ChapterOneEnemyClassCardEffect.Kind.DEFENSIVE_STANCE, 0],
 	CardIds.ENEMY_CH1_PERILOUS_ASSAULT: ["险步突袭", "使用者对目标进行一次武器打击。结算后，若使用者与目标相邻，使用者远离目标移动 1 格；该移动不要求打击命中或造成伤害。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.PERILOUS_ASSAULT, 0],
 	CardIds.ENEMY_CH1_CROSSBOW_TETHER: ["弩索牵引", "使用者对目标进行一次武器打击。若该打击造成正数伤害且目标仍存活，将目标向使用者拉近 1 格。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.WEAPON, ChapterOneEnemyClassCardEffect.Kind.CROSSBOW_TETHER, 4],
@@ -64,6 +64,9 @@ static func create_card(card_id: StringName) -> CardData:
 	card.artwork = _get_artwork(card_id)
 	card.card_name = spec[0]
 	card.description = spec[1]
+	card.resolution_rules = card.description
+	card.card_text = card.description.replace("使用者对目标进行一次武器打击", "对武器范围内的目标敌人造成武器伤害") \
+		.replace("对其进行一次武器打击", "对其造成武器伤害").replace("该打击", "该攻击").replace("打击命中", "攻击命中")
 	card.ap_cost = spec[2]
 	card.target_type = spec[3]
 	card.card_type = spec[4]
@@ -81,16 +84,15 @@ static func create_card(card_id: StringName) -> CardData:
 		card.card_tags |= CardEnums.CardTag.MOVE
 	if card_id == CardIds.ENEMY_CH1_CHARGE:
 		card.card_tags |= CardEnums.CardTag.CHARGE
-		# 怪物与玩家共用目标／落点和结算规则，仅参数不同。
+		# 流寇以点名目标决定朝向，使用固定距离的普通冲锋。
 		var charge := ChargeCardEffect.new()
 		charge.fixed_target_radius = 3
 		charge.long_charge_damage_bonus = 0
 		card.effect = charge
 		card.attack_mode = CardEnums.AttackMode.MELEE
 		card.card_range = 3
-		card.description = "近战。选择范围3内的1名敌人，再选择其相邻的1个合法落点。移动至该格，然后进行1次武器打击。"
 		card.card_text = card.description
-		card.resolution_rules = "目标半径3，实际路径最多4步，可绕至目标身后；已相邻可选择原格。目标和落点选定后统一付费，逐格结算地表，无法抵达或打击不合法时不打击。"
+		card.resolution_rules = "指定目标只决定朝向。按接触顺序结算，撞到角色或未摧毁的物件即停止。"
 	return card
 
 

@@ -12,36 +12,39 @@ func is_surface_protected(unit: BattleUnitState) -> bool:
 
 
 func has_creation(element: int) -> bool:
-	return element in [BattleSurfaceState.Element.LAVA, BattleSurfaceState.Element.BLAZE,
-		BattleSurfaceState.Element.ICE, BattleSurfaceState.Element.SANDSTORM, BattleSurfaceState.Element.STEAM]
+	return element in [BattleSurfaceState.Element.LAVA, BattleSurfaceState.Element.FIRE,
+		BattleSurfaceState.Element.AIR, BattleSurfaceState.Element.POISON_BOG, BattleSurfaceState.Element.SANDSTORM]
 
 
 ## 地表变更和唤灵共用生成效果。唤灵只影响命中的单位，不复制地表或伤害物件。
-func apply_creation(unit: BattleUnitState, reaction: int, context: Dictionary) -> void:
-	if unit == null or unit.is_flying() or is_surface_protected(unit):
+func apply_creation(unit: BattleUnitState, reaction: int, _context: Dictionary) -> void:
+	if unit == null or not unit.can_receive_pending_effects():
+		return
+	if reaction == BattleSurfaceState.Element.AIR:
+		if unit == _controller.current_unit:
+			unit.wind_movement = 2
+		return
+	if is_surface_protected(unit):
+		return
+	if reaction == BattleSurfaceState.Element.SANDSTORM:
+		var blind := RangerBlindStatus.new()
+		blind.remaining_turn_ends = 1 + int(_controller.current_unit == unit)
+		unit.remove_status(blind.status_id)
+		unit.add_status(blind)
+		return
+	if unit.is_flying():
 		return
 	match reaction:
-		BattleSurfaceState.Element.STEAM:
-			_controller.force_move_away(
-				unit,
-				context.get("source_cell", unit.cell) as Vector2i,
-				1,
-				context.get("source") as BattleUnitState
-			)
 		BattleSurfaceState.Element.LAVA:
-			_controller.apply_environment_damage(unit, 3, "\u7194\u5ca9\u751f\u6210", {"surface_origin": true})
-		BattleSurfaceState.Element.BLAZE:
-			_controller.apply_environment_damage(unit, 2, "\u70c8\u7130\u751f\u6210")
-		BattleSurfaceState.Element.ICE:
-			var surcharge := RangerMoveSurchargeStatus.new()
-			surcharge.stacks = 1
-			surcharge.surcharge = 1
-			unit.remove_status(surcharge.status_id)
-			unit.add_status(surcharge)
-		BattleSurfaceState.Element.SANDSTORM:
-			var blind := RangerBlindStatus.new()
-			blind.stacks = 1
-			blind.maximum_range = 2
-			blind.remaining_turn_ends = 1
-			unit.remove_status(blind.status_id)
-			unit.add_status(blind)
+			_controller.apply_environment_damage(unit, 3, "熔岩", {"surface_origin": true})
+		BattleSurfaceState.Element.FIRE:
+			_controller.apply_environment_damage(unit, 2, "火焰", {"surface_origin": true, "fire": true})
+		BattleSurfaceState.Element.POISON_BOG:
+			var root := _controller.resolution_runner.get_action_root()
+			if root != null:
+				if root.poisoned_units.has(unit):
+					return
+				root.poisoned_units[unit] = true
+			var poison := preload("res://scripts/status/poison_status.gd").new()
+			poison.stacks = 2
+			unit.add_status(poison)

@@ -41,12 +41,10 @@ static func begin_turn(controller: BattleController, unit: BattleUnitState) -> b
 static func resolve_start(controller: BattleController, unit: BattleUnitState) -> void:
 	if controller.phase != BattleController.Phase.BATTLE or unit == null or not unit.is_alive():
 		return
-	controller.active_turn_serial += 1
+	# 仅真实回合开始时发放新序号，插入的行动结束后继续使用原行动者的序号。
+	controller.started_turn_count += 1
+	controller.active_turn_serial = controller.started_turn_count
 	unit.start_turn(controller.config)
-	var stun := unit.get_status("stun") as StunStatus
-	if stun != null:
-		stun.consume_at_turn_start(unit, controller)
-		unit.remove_expired_statuses()
 	controller.druid_battle_rules.expire_source_statuses(unit)
 	# 产法是法力区收益的规则前置阶段，其派生完成后才收集同一时点的收益。
 	controller.enqueue_effect(Callable(DruidTurnRules, "resolve_turn_start"), [unit, {"controller": controller, "phase": "turn_start"}], 0, "回合开始产法", null, 0.0)
@@ -102,6 +100,7 @@ static func initialize_current_weapon(controller: BattleController, unit: Battle
 
 static func collect_end(c: BattleController, unit: BattleUnitState) -> void:
 	c.resolution_runner.begin_trigger_event(&"turn_end")
+	c.enqueue_trigger(BattleController.BattleSurfaceService.end_turn, [c, unit], BattleEffectPriority.SURFACE, "回合结束地表")
 	c._queue_unit_status_effects("on_turn_end", unit)
 	c._queue_global_effects("on_turn_end", unit)
 	BattleTalentRules.collect(unit, ["holy_flame"])

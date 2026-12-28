@@ -34,22 +34,7 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 		return
 
 	var targets := _get_targets(context, controller, user)
-	controller.resolution_runner.timing.begin_group()
-	for target in targets:
-		controller.enqueue_effect(
-			Callable(controller, "perform_strike_with_options"),
-			[user, target, card, 0, 1.0, "野蛮斗殴", "weapon", {}],
-			effect_priority,
-			"野蛮斗殴：武器打击",
-			{
-				"controller": controller,
-				"user": user,
-				"target": target,
-				"card": card,
-				"weapon_only": true,
-			}
-		)
-	controller.resolution_runner.timing.end_group()
+	controller.strike_resolver.perform_area_strike(context.merged({"equipment_slot": "weapon"}, true), targets, 0, "野蛮斗殴")
 
 
 func can_activate_from_exile(context: Dictionary = {}) -> bool:

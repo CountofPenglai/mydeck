@@ -13,7 +13,7 @@ func get_area_target_cells(context: Dictionary = {}) -> Array[Vector2i]:
 		return result
 	var origin: Vector2i = context.get("targeting_origin", u.cell)
 	for cell in c.map_data.get_cells_in_range(origin, 4):
-		if c.surface_state.get_readable_elements(cell).has(BattleSurfaceState.Element.WATER) and not BattleCardPathMovement.query_path(c, u, origin, cell, 4).is_empty():
+		if c.surface_state.is_water(cell) and not BattleCardPathMovement.query_path(c, u, origin, cell, 4).is_empty():
 			result.append(cell)
 	return result
 

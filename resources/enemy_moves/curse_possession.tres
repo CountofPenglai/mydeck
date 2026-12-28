@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"curse_possession"
 label = "凭依之业"
-description = "选择范围3内的1名敌人。令其对武器范围内最近的1名其他友军进行1次伤害+6的武器打击。若没有合法目标，令其对自身造成等于当前攻击值+6的伤害。"
+description = "选择范围 3 内的目标敌人。令其对武器范围内最近的 1 名其他友军造成【6】＋武器伤害。没有合法目标时，令其对自身造成当前攻击值＋6 点伤害。"
 action_ids = PackedStringArray("neutral_011")
 base_caps = PackedInt32Array(0)
 inherit_from = PackedInt32Array(-1)

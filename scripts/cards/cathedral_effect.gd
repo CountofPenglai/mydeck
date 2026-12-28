@@ -6,28 +6,32 @@ func is_object_target_allowed(_context: Dictionary = {}, _target: BattleObjectSt
 	return false
 
 
+func resolves_hostility_per_target() -> bool:
+	return true
+
+
 func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log := true) -> bool:
 	var c := context.controller as BattleController
 	var u := context.user as BattleUnitState
 	match context.card.card_id:
 		CardIds.ENEMY_GOD_WING:
-			return targets.size() == 1 and targets[0] is BattleUnitState and CathedralMoves.landing(c, u, targets[0]) != BattleHexGrid.INVALID_CELL
+			return targets.size() == 1 and targets[0] is BattleUnitState and u.cell_distance_to(targets[0]) <= 7
+		CardIds.ENEMY_PALADIN_THROW:
+			return CathedralMoves.grab(c, u) != null
 		CardIds.ENEMY_GOD_ORACLE:
 			var oracle := u.get_status("oracle") as OracleStatus
 			if oracle == null or oracle.warning == null or CardRegistry.get_card(oracle.miracle).is_movement_blocked_for(u):
 				return false
 			if oracle.miracle == CardIds.ENEMY_GOD_FALL:
 				return oracle.warning.warning_origin == u.cell
-			if oracle.miracle in [CardIds.ENEMY_GOD_CUP, CardIds.ENEMY_GOD_WING]:
+			if oracle.miracle == CardIds.ENEMY_GOD_WING:
 				return _oracle_target(c, u, oracle) != null
 	return true
 
 
 func _oracle_target(c: BattleController, u: BattleUnitState, oracle: OracleStatus) -> BattleUnitState:
-	if oracle.miracle == CardIds.ENEMY_GOD_CUP:
-		return CathedralMoves.select_target(c, u, false)
 	for t in c.get_opposing_units(u):
-		if t.is_deployed and oracle.warning.target_ids.has(t.unit_id) and u.cell_distance_to(t) <= 5 and CathedralMoves.landing(c, u, t) != BattleHexGrid.INVALID_CELL:
+		if t.is_deployed and oracle.warning.target_ids.has(t.unit_id) and u.cell_distance_to(t) <= 7:
 			return t
 	return null
 
@@ -43,23 +47,33 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		var oracle := u.get_status("oracle") as OracleStatus
 		id = oracle.miracle
 		d = oracle.warning
-		if id in [CardIds.ENEMY_GOD_CUP, CardIds.ENEMY_GOD_WING]:
+		if id == CardIds.ENEMY_GOD_WING:
 			t = _oracle_target(c, u, oracle)
 	var label := CardRegistry.get_card(id).card_name
-	var adjacent := c.map_data.get_cells_in_range(u.cell, 1)
 	match id:
 		CardIds.ENEMY_PALADIN_PRESS:
-			for victim in BattleHexLines.opponents(c, u, CathedralMoves.fan(c, u, u.cell)):
-				_hit(context, victim, 6, label)
+			var primary := CathedralMoves.press_target(c, u, u.cell, true)
+			var victims := CathedralMoves.sharing(c, u, primary)
+			for victim in victims:
+				_hit(context, victim, roundi(30.0 / victims.size()), label)
+			for victim in victims:
 				if victim.is_alive() and not c.is_hostile_action_cancelled(u, victim):
-					c.force_move_away(victim, u.cell, 1, u)
+					c.force_move_away(victim, u.cell, maxi(1, 4 - victims.size()), u)
 		CardIds.ENEMY_PALADIN_DOUBLE:
-			c.perform_strike(u, t, card, label)
-			c.enqueue_effect(func():
-				if u.is_alive() and t.is_alive() and u.cell_distance_to(t) <= u.get_attack_range():
-					c.perform_strike_with_modifier(u, t, card, 3, label), [], 0, "回身第二斩", context)
+			var plan := u.enemy_state.intent_plan
+			var mark := func(victim: BattleUnitState, loss: int):
+				if loss > 0:
+					plan.paladin_marks.append(victim.unit_id)
+			BattleHexCharge.resolve(context, CathedralMoves.double_line(c, u, t, mark))
+		CardIds.ENEMY_PALADIN_THROW:
+			var victim := CathedralMoves.grab(c, u)
+			if victim != null and not c.should_cancel_hostile_effect(u, victim, label, card):
+				_hit(context, victim, 14, label)
+				if victim.is_alive():
+					BattleForcedMovement.throw_over(c, u, victim)
 		CardIds.ENEMY_PALADIN_GUARD:
 			u.gain_armor(10, context)
+			OpportunityStatus.grant_until_turn(u, u)
 		CardIds.ENEMY_PALADIN_VERDICT:
 			_area(context, d.warning_cells, 16, label)
 			for cell in d.warning_cells:
@@ -67,51 +81,61 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 				if obj != null and obj.can_be_damaged():
 					c.apply_object_damage(u, obj, 16, label, {"source_card": card})
 		CardIds.ENEMY_GOD_CUP:
-			if t != null:
-				_hit(context, t, 6, label)
-				c.heal_unit(u, u, 12, label)
+			if c.cathedral != null:
+				c.heal_unit(u, u, 20 * c.cathedral.clear_cups(), label)
 		CardIds.ENEMY_GOD_THIRST:
 			u.active_attack_lifesteal_cards[card.get_instance_id()] = true
 			for victim in c.get_opposing_units(u):
 				if victim.is_deployed:
-					_hit(context, victim, 6, label)
+					_hit(context, victim, 8, label)
 		CardIds.ENEMY_GOD_SHIELD:
-			u.gain_armor(14, context)
-			for victim in BattleHexLines.opponents(c, u, adjacent):
+			u.gain_armor(24, context)
+			for victim in BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(u.cell, 2)):
 				if not c.should_cancel_hostile_effect(u, victim, label, card):
 					c.force_move_away(victim, u.cell, 2, u)
+			OpportunityStatus.grant_until_turn(u, u)
 		CardIds.ENEMY_GOD_STRIP:
 			var total := 0
+			var victims: Array[BattleUnitState] = []
 			for victim in c.get_opposing_units(u):
 				if victim.is_deployed and not c.should_cancel_hostile_effect(u, victim, label, card):
-					total += victim.lose_armor(6, context)
+					total += victim.lose_armor(8, context)
+					victims.append(victim)
 			u.gain_armor(total, context)
+			for victim in victims:
+				c.force_move_toward(victim, u.cell, 3, u)
 		CardIds.ENEMY_GOD_WING:
-			if t == null or not c.apply_transfer_to_cell(u, CathedralMoves.landing(c, u, t), label):
-				return
+			var health := t.get_current_health()
+			c.perform_strike_with_modifier(u, t, card, 8, label)
+			var marked := health > t.get_current_health()
 			c.enqueue_effect(func():
-				if u.is_alive() and t.is_alive() and u.cell_distance_to(t) == 1:
-					c.perform_strike_with_modifier(u, t, card, 2, label), [], 0, label, context)
+				if not u.is_alive() or not t.is_alive():
+					return
+				var destination := CathedralMoves.landing(c, u, t)
+				if destination != BattleHexGrid.INVALID_CELL and c.apply_transfer_to_cell(u, destination, label) and marked:
+					c.enqueue_effect(func():
+						if u.is_alive() and t.is_alive() and u.cell_distance_to(t) == 1:
+							_area(context, c.map_data.get_cells_in_range(t.cell, 2), 8, label), [], 0, label, context), [], 0, label, context)
 		CardIds.ENEMY_GOD_FALL:
 			_fall(context, d, label)
 		CardIds.ENEMY_GOD_BLADES:
-			for victim in BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(u.cell, u.get_attack_range())):
-				c.perform_strike_with_options(u, victim, card, 2, 1.0, label, "weapon", {"area_strike": true})
+			var victims := BattleHexLines.opponents(c, u, CathedralMoves.blades(c, d.warning_origin))
+			c.strike_resolver.perform_area_strike(context, victims, 6, label)
 		CardIds.ENEMY_GOD_RAIN:
 			for center in d.target_cells:
-				_area(context, c.map_data.get_cells_in_range(center, 1), 10, label)
+				_area(context, CathedralMoves.rain(c, center), 10, label)
 
 
 func _fall(context: Dictionary, d: EnemyIntentDeclaration, label: String) -> void:
 	var c := context.controller as BattleController
 	var u := context.user as BattleUnitState
-	var line := BattleHexCharge.trace(c, u, d.warning_direction, 6)
-	BattleHexCharge.execute(c, u, line, label, func(steps, wall):
-		var area := BattleHexLines.cells(c.map_data, d.warning_origin, d.warning_direction, steps.size(), 3)
-		_area(context, area.filter(func(cell): return d.warning_path.has(cell)), 10, label)
+	var line := BattleHexCharge.trace(c, u, d.warning_direction, 8, u.cell, CathedralMoves.fall_options(u))
+	BattleHexCharge.resolve(context, line, func(_steps, wall):
 		if wall:
-			c.apply_damage(u, u, 6, "撞墙", DamageContext.fixed_metadata())
-		_area(context, c.map_data.get_cells_in_range(u.cell, 1), 6, label))
+			c.apply_damage(u, u, 10, "撞墙", DamageContext.fixed_metadata())
+		c.enqueue_effect(func():
+			if u.is_alive():
+				_area(context, c.map_data.get_cells_in_range(u.cell, 2), 10, label), [], 0, "折翼坠击落地"))
 
 
 func _area(context: Dictionary, area: Array[Vector2i], amount: int, label: String) -> void:

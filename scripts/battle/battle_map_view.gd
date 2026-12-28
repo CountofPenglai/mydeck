@@ -33,6 +33,7 @@ var _last_position := Vector2.ZERO
 var _move_preview_costs: Dictionary = {}
 var _move_contour_layers: Array[Dictionary] = []
 var _move_preview_signature: Array = []
+var _surface_preview_caption := ""
 var _move_hover_cell := BattleHexGrid.INVALID_CELL
 var _move_hover_path: Array[Vector2i] = []
 var _movement_state_poll_elapsed := 0.0
@@ -225,7 +226,7 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 			queue_redraw()
 	else:
 		_clear_threat_hover()
-	if battle_scene != null and battle_scene.input_mode in [BattleScene.InputMode.CONSUMABLE_CELL, BattleScene.InputMode.CARD_TARGET, BattleScene.InputMode.CARD_LANDING]:
+	if battle_scene != null and battle_scene.input_mode in [BattleScene.InputMode.CONSUMABLE_CELL, BattleScene.InputMode.CARD_TARGET, BattleScene.InputMode.CARD_LANDING, BattleScene.InputMode.SURFACE_DIRECTION]:
 		queue_redraw()
 	if not _pointer_down:
 		_update_movement_hover(event.position)
@@ -320,11 +321,35 @@ func _draw() -> void:
 	_draw_screen_space_unit_labels(labels, font, focus)
 	_draw_movement_labels(labels)
 	_draw_charge_labels(warnings, font)
+	_draw_damage_preview(font)
 
 
 ## 数字跟随实际路线起段，折返重叠时分别偏到两侧。撞礁提示随点名角色的位置更新。
 func _draw_charge_labels(warnings: Array[Dictionary], font: Font) -> void:
 	for warning in warnings:
+		if warning.has("participants"):
+			var people: Array = warning.participants
+			for unit in people:
+				var face := map_to_screen(unit.position) + Vector2(0, 22)
+				var label := "主目标" if unit == warning.target else "分摊"
+				var amount := AdventureBattleDangerService.scale_damage(roundi(30.0 / people.size()), warning.owner)
+				_draw_movement_label(font, face, "%s %d" % [label, amount], BattleMapMarks.TRACKING)
+		if warning.has("counts"):
+			var amount := AdventureBattleDangerService.scale_damage(10, warning.owner)
+			for cell in warning.counts:
+				var count: int = warning.counts[cell]
+				var point := map_to_screen(controller.map_data.cell_to_map(cell))
+				if count > 1 or controller.get_unit_at_cell(cell) != null:
+					_draw_movement_label(font, point, "%d×%d" % [count, amount], Color("ffcbac"))
+		if warning.has("grab"):
+			for cell in warning.grab:
+				var point := map_to_screen(controller.map_data.cell_to_map(cell))
+				draw_arc(point, controller.map_data.hex_size * view_zoom * 0.43, 0, TAU, 24, BattleMapMarks.TRACKING, 2.0)
+			_draw_landing_shadow(warning.owner, warning.landing)
+		if warning.get("wing_impact", false):
+			_draw_movement_label(font, map_to_screen(warning.target.position) + Vector2(0, 22), "光枪伤及生命后坠击", BattleMapMarks.TRACKING)
+		if warning.has("hammer"):
+			_draw_movement_label(font, map_to_screen(controller.map_data.cell_to_map(warning.hammer)), "槌头", BattleMapMarks.TRACKING)
 		if not warning.has("charge_index"):
 			continue
 		var index: int = warning.charge_index
@@ -350,6 +375,7 @@ func _draw_map_space(warnings: Array[Dictionary]) -> void:
 	_draw_background()
 	_draw_ground_effects()
 	_draw_air_effects()
+	_draw_elevation()
 	_draw_element_markers()
 	_draw_firefly_projections()
 	_draw_static_zones()
@@ -435,11 +461,29 @@ func _draw_ground_effects() -> void:
 	if controller == null or controller.surface_state == null:
 		return
 	for cell in controller.map_data.get_all_cells():
+		if controller.surface_state.is_scorched_earth(cell):
+			_draw_scorched_earth(cell)
 		var element := controller.surface_state.get_ground_effect(cell)
 		if element == BattleSurfaceState.Element.NONE:
 			continue
 		var fill := BattleSurfaceState.color(element)
 		_draw_hex_cell(cell, fill, fill.lightened(0.18))
+
+
+## 油泥只画在尚未消耗的灰垒土格。裂纹朝向由格坐标决定，不动用战斗随机数。
+func _draw_scorched_earth(cell: Vector2i) -> void:
+	var map := controller.map_data
+	var center := map.cell_to_map(cell)
+	var angle := posmod(cell.x * 5 + cell.y * 7, 6) * PI / 3.0
+	var axis := Vector2.RIGHT.rotated(angle) * map.hex_size
+	var normal := axis.orthogonal()
+	var crack := PackedVector2Array([center - axis * 0.76, center - axis * 0.24 + normal * 0.13,
+		center - normal * 0.19, center + axis * 0.43, center + axis * 0.7 - normal * 0.23])
+	draw_colored_polygon(map.get_cell_polygon(cell), Color("361a10ad"))
+	draw_polyline(crack, Color("3b0d0aba"), 4.5, true)
+	draw_polyline(crack, Color("ac3e28cf"), 1.6, true)
+	draw_line(crack[1], center + normal * 0.55, Color("ac3e289e"), 1.2, true)
+	draw_line(crack[2] - normal * 0.2, crack[3] - normal * 0.21, Color("efb68588"), 1.4, true)
 
 
 func _draw_air_effects() -> void:
@@ -459,6 +503,25 @@ func _draw_air_effects() -> void:
 			2.0,
 			6.0
 		)
+
+
+## 高台边线与双折纹独立于元素标记，铺火、积水后仍可辨认高度。
+func _draw_elevation() -> void:
+	var map := controller.map_data
+	for cell in map.high_ground:
+		if not map.is_valid_cell(cell):
+			continue
+		var size := map.hex_size
+		var center := map.cell_to_map(cell)
+		var polygon := map.get_cell_polygon(cell)
+		for i in polygon.size():
+			polygon[i] = center.lerp(polygon[i], 0.92)
+		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color("eeb559dc"), 2.0, true)
+		for y in [0.48, 0.61]:
+			var tip := center + Vector2(0, y) * size
+			var arrow := PackedVector2Array([tip + Vector2(-0.16, 0.1) * size, tip, tip + Vector2(0.16, 0.1) * size])
+			draw_polyline(arrow, Color("44260a"), 4.5, true)
+			draw_polyline(arrow, Color("ffdf8c"), 2.0, true)
 
 
 func _draw_element_markers() -> void:
@@ -486,6 +549,7 @@ func _draw_element_markers() -> void:
 
 
 func _draw_target_preview() -> void:
+	_surface_preview_caption = ""
 	if battle_scene == null:
 		return
 
@@ -500,11 +564,45 @@ func _draw_target_preview() -> void:
 			_draw_card_target_preview(preview)
 		BattleScene.InputMode.CARD_LANDING:
 			_draw_card_landing_preview(preview)
+		BattleScene.InputMode.SURFACE_DIRECTION:
+			_draw_blaze_direction(preview)
 		BattleScene.InputMode.CONSUMABLE_CELL:
 			_draw_consumable_preview()
 		BattleScene.InputMode.EQUIPMENT_CELL:
 			for point in preview.equipment_cells:
 				_draw_hex_cell(point, LEGAL_FILL, LEGAL_STROKE)
+
+
+func _draw_blaze_direction(preview: Dictionary) -> void:
+	var unit := controller.current_unit
+	if unit == null:
+		return
+	var map := controller.map_data
+	var origin := map.cell_to_map(unit.cell)
+	var hovered := map.map_to_cell(_pick_map_position(get_local_mouse_position()))
+	var heading := BattleHexGrid.direction_index(unit.cell, hovered) if map.is_valid_cell(hovered) else -1
+	var neighbors := BattleHexGrid.neighbors(unit.cell)
+	if heading >= 0:
+		var context: Dictionary = preview.pending_extra_context.merged({"surface_direction": heading}, true)
+		_draw_surface_prediction(unit, preview.pending_card, battle_scene.pending_surface_targets, context)
+	for i in neighbors.size():
+		var axis := (map.cell_to_map(neighbors[i]) - origin).normalized()
+		var tip := origin + axis * map.hex_size * 0.93
+		var tail := origin + axis * map.hex_size * 0.62
+		var normal := axis.orthogonal() * map.hex_size * 0.15
+		var color := Color("fff0b5") if i == heading else Color("eb9948")
+		draw_colored_polygon(PackedVector2Array([tip, tail + normal, tail - normal]), color)
+
+
+func _draw_surface_prediction(unit: BattleUnitState, card: CardData, targets: Array, context: Dictionary) -> void:
+	var batch := BattleSurfaceService.preview_card(controller, unit, card, targets, context)
+	if batch.choose_direction:
+		_surface_preview_caption = "脚下触发烈焰，确认后选择方向"
+	elif not batch.ignitions.is_empty():
+		_surface_preview_caption = "爆燃 %d 格　基础伤害 %d" % [batch.ignitions.size(), batch.ignition_damage()]
+	for point in batch.changed:
+		var edge := Color("ff6139") if batch.ignitions.has(point) else Color("f9c370")
+		_draw_hex_cell(point, Color(edge, 0.24), edge)
 
 
 func _draw_consumable_preview() -> void:
@@ -549,14 +647,14 @@ func _movement_state_signature() -> Array:
 		controller.resolution_state_notification_active, controller.internal_action_submission_depth,
 		unit.can_start_voluntary_movement(),
 		unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": controller, "phase": "action"}),
-		unit.is_flying(), controller.druid_element_rules.is_surface_protected(unit),
+		unit.is_flying(), unit.is_aquatic(), controller.druid_element_rules.is_surface_protected(unit),
 		controller.map_data.grid_columns, controller.map_data.grid_rows,
 		controller.map_data.hex_size, controller.map_data.grid_origin,
 	]
 	signature.append([unit.walk_range(controller.config), unit.voluntary_steps])
 	for cell in controller.map_data.get_all_cells():
 		var step_cost := controller.surface_state.get_movement_cost(cell) if controller.surface_state != null else 1
-		signature.append([cell, controller.targeting.is_unit_cell_clear(unit, cell, false), step_cost, controller.surface_state.stops_movement_on_entry(cell) if controller.surface_state != null else false])
+		signature.append([cell, controller.targeting.is_unit_cell_clear(unit, cell, false), step_cost, controller.surface_state.get_ground_effect(cell), controller.surface_state.is_water(cell), controller.map_data.is_high_ground(cell)])
 	return signature
 
 
@@ -772,6 +870,8 @@ func is_legal_target_at(local_position: Vector2) -> bool:
 	if mode == BattleScene.InputMode.MOVE:
 		_ensure_movement_preview()
 		return _move_preview_costs.has(cell)
+	if mode == BattleScene.InputMode.SURFACE_DIRECTION:
+		return cell != controller.current_unit.cell
 	if mode not in [BattleScene.InputMode.CARD_TARGET, BattleScene.InputMode.CARD_LANDING]:
 		return false
 	var preview := battle_scene.get_map_preview_context()
@@ -809,11 +909,12 @@ func _draw_card_target_preview(preview: Dictionary) -> void:
 	if target_type == CardEnums.TargetType.AREA or extra_context.get("preplay_cell_pending", false):
 		for cell in _area_cells(preview):
 			_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
-		var hovered := controller.map_data.map_to_cell(screen_to_map(get_local_mouse_position()))
+		var hovered := controller.map_data.map_to_cell(_pick_map_position(get_local_mouse_position()))
 		if card.effect != null and _card_area_preview_cells.has(hovered):
 			var info := _build_effect_preview_context(unit, card, equipment_slot, play_mode, extra_context)
 			if card.has_card_tag(CardEnums.CardTag.MOVE, info):
 				_draw_opportunities(BattleCardPathMovement.query_path(controller, unit, unit.cell, hovered, 999))
+			_draw_surface_prediction(unit, card, [hovered], info)
 			for point in card.effect.preview_affected_cells(info, hovered):
 				_draw_hex_cell(point, Color(0.9, 0.35, 0.2, 0.25), Color(0.95, 0.55, 0.35, 0.8))
 	elif target_type == CardEnums.TargetType.SINGLE:
@@ -827,8 +928,12 @@ func _draw_card_target_preview(preview: Dictionary) -> void:
 			for cell in controller.map_data.get_all_cells():
 				var effective_range := card_range + controller.get_effective_attack_range_at_cell(unit, cell, equipment_slot) - targetless_weapon_range
 				if card.effect is RangerHuntMomentCardEffect and profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
-					effective_range = controller.get_effective_attack_range_at_cell(unit, cell, equipment_slot) + 2
+					effective_range = controller.get_effective_attack_range_at_cell(unit, cell, equipment_slot) + (card.effect as RangerHuntMomentCardEffect).crossbow_range_bonus
 				if BattleAttackCoverage.contains_cell(controller, unit, cell, {"card": card, "equipment_slot": equipment_slot, "range": effective_range}):
+					_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
+		elif AttackComponentRules.is_ranged(card.attack_mode):
+			for cell in controller.map_data.get_all_cells():
+				if AttackComponentRules.can_aim(controller, unit, unit.cell, cell, card_range, card.attack_mode):
 					_draw_hex_cell(cell, LEGAL_FILL, LEGAL_STROKE)
 		else:
 			_draw_range_cells(unit.cell, card_range, false)
@@ -945,6 +1050,80 @@ func _draw_card_aim() -> void:
 	BattleMapMarks.crosshair(self, center, radius, BattleMapMarks.AIM)
 
 
+func _draw_landing_shadow(unit: BattleUnitState, cell: Vector2i) -> void:
+	var foot := map_to_screen(controller.map_data.cell_to_map(cell))
+	var art := BattleFigureArt.for_unit(unit)
+	var ink := Color("a1f7fc")
+	draw_arc(foot, 14, 0, TAU, 36, ink, 2.0, true)
+	if art != null:
+		var extent := BattleFigureDraw.side(self, unit, art)
+		var bounds := Rect2(foot - art.foot * extent, Vector2.ONE * extent)
+		draw_texture_rect(unit.get_battle_texture(), bounds, false, Color(1.25, 1.5, 1.8, 0.68))
+	else:
+		_draw_movement_label(get_theme_default_font(), foot, "落点", ink)
+
+
+## 路线和数值都基于本次悬停。列表贴近目标，纵向错开重叠行。
+func _draw_damage_preview(font: Font) -> void:
+	if not _surface_preview_caption.is_empty():
+		var extent := _movement_label_size(font, _surface_preview_caption)
+		var center := get_local_mouse_position() + Vector2(0, 48)
+		center = center.clamp(extent * 0.5, size - extent * 0.5)
+		_draw_movement_label(font, center, _surface_preview_caption, Color("ffdfad"))
+	if battle_scene == null or battle_scene.input_mode != BattleScene.InputMode.CARD_TARGET:
+		return
+	var pointer := get_local_mouse_position()
+	if not is_legal_target_at(pointer):
+		return
+	var p := battle_scene.get_map_preview_context()
+	var card := p.pending_card as CardData
+	var u := controller.current_unit
+	var info := _build_effect_preview_context(u, card, p.pending_equipment_slot, p.pending_play_mode, p.pending_extra_context)
+	var cell := controller.map_data.map_to_cell(_pick_map_position(pointer))
+	var results := {}
+	if p.pending_target_type == CardEnums.TargetType.AREA and card.effect != null:
+		var line: Dictionary = card.effect.preview_charge(info, cell)
+		if line.is_empty():
+			var hits := BattleDamagePreview.direct_area(info, cell)
+			for target in hits:
+				results[target.cell] = hits[target].text()
+		else:
+			var route := PackedVector2Array()
+			for step in line.route:
+				route.append(map_to_screen(controller.map_data.cell_to_map(step)))
+			if route.size() > 1:
+				draw_polyline(route, BattleMapMarks.INK, 5.0, true)
+				draw_polyline(route, BattleMapMarks.TRACKING, 2.0, true)
+			_draw_landing_shadow(u, line.path.back())
+			for t in BattleHexLines.opponents(controller, u, line.cells):
+				results[t.cell] = BattleDamagePreview.charge(info, t, line).text()
+			for point in line.cells:
+				var obj := controller.get_battle_object_at_cell(point)
+				if obj != null and obj.can_be_damaged():
+					var amount := BattleHexCharge.object_damage(controller, u, obj, line.options, line.progress[point], line.route.has(point))
+					results[point] = "耐久 %d→%d" % [obj.current_health, maxi(0, obj.current_health - amount)]
+	elif p.pending_target_type == CardEnums.TargetType.SINGLE:
+		var t := controller.get_unit_at_cell(cell)
+		if t != null:
+			var result := BattleDamagePreview.single(info, t)
+			if result != null:
+				results[result.target.cell] = result.text()
+	var occupied: Array[Rect2] = []
+	for point in results:
+		var anchor := map_to_screen(controller.map_data.cell_to_map(point))
+		var text: String = results[point]
+		var extent := _movement_label_size(font, text)
+		var rect := Rect2(anchor + Vector2(0, 32) - extent * 0.5, extent)
+		rect.position.x = clampf(rect.position.x, 2, maxf(2, size.x - extent.x - 2))
+		rect.position.y = minf(rect.position.y, size.y - extent.y - 2)
+		while occupied.any(func(other): return rect.intersects(other)):
+			rect.position.y -= extent.y + 3
+		occupied.append(rect)
+		draw_line(anchor, rect.get_center(), Color("ffcf86"), 1.4, true)
+		draw_circle(anchor, 4, Color("ffcf86"))
+		_draw_movement_label(font, rect.get_center(), text, Color("ffdfad"))
+
+
 func _draw_target_marker(unit: BattleUnitState) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var center := map_to_screen(unit.position)
@@ -968,6 +1147,8 @@ func _draw_battle_objects() -> void:
 		if battle_object == null or not battle_object.is_active():
 			continue
 		var center := map_to_screen(controller.map_data.cell_to_map(battle_object.cell))
+		if battle_object.definition.kind == BattleObjectDefinition.Kind.LAKE_ANCHOR:
+			_draw_movement_label(get_theme_default_font(), center - Vector2(0, 23), "沉湖巨锚", BattleMapMarks.TRACKING)
 		if battle_object.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
 			draw_line(center, map_to_screen(controller.map_data.cell_to_map(battle_object.trap_endpoint)), Color(0.95, 0.72, 0.3), 3.0)
 		if battle_object.definition.kind in [BattleObjectDefinition.Kind.TRIPWIRE_TRAP, BattleObjectDefinition.Kind.SHOCK_TRAP]:
@@ -1001,7 +1182,7 @@ func _draw_enemy_area_warnings(warnings: Array[Dictionary]) -> void:
 				continue
 			var cells: Array[Vector2i] = warning.cells
 			for cell in cells:
-				draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color(color, 0.14))
+				draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color(color, 0.34 if warning.get("strong_cells", []).has(cell) else 0.14))
 			for edge in MovementContours.boundary_segments(controller.map_data, cells):
 				if tracking:
 					for i in range(1, edge.size()):
@@ -1023,6 +1204,9 @@ func _draw_units() -> void:
 		var color := Color(0.45, 0.67, 0.79)
 		if unit.faction == BattleUnitState.Faction.ENEMY:
 			color = Color(0.78, 0.38, 0.3)
+		var exposed := unit.get_status("phalanx_exposure") as PhalanxAttackEffect.Exposure
+		if exposed != null:
+			_draw_exposure(unit, exposed)
 		var occupied := unit.get_occupied_cells()
 		if occupied.size() > 1:
 			for cell in occupied:
@@ -1039,6 +1223,19 @@ func _draw_units() -> void:
 				_draw_hex_cell(coverage_cell, Color.TRANSPARENT, Color(color.r, color.g, color.b, 0.24))
 			for origin in unit.get_alternate_range_origins({"controller": controller}):
 				_draw_range_cells(origin, unit.get_attack_range(), false, Color(color.r, color.g, color.b, 0.18))
+
+
+## 破绽方向按地图坐标绘制。核心是本体上的提示，不产生额外可选目标。
+func _draw_exposure(unit: BattleUnitState, exposed: PhalanxAttackEffect.Exposure) -> void:
+	var angle := exposed.axis.angle()
+	var half := PI if exposed.full else PI / 3.0
+	var radius := controller.map_data.hex_size * 0.89
+	var color := Color("ffce72")
+	draw_arc(unit.position, radius, angle - half, angle + half, 48, Color("5c2119"), 6.0 / view_zoom, true)
+	draw_arc(unit.position, radius, angle - half, angle + half, 48, color, 2.5 / view_zoom, true)
+	var core := unit.position + exposed.axis * radius
+	draw_circle(core, 7.0 / view_zoom, Color("5c2119"))
+	draw_circle(core, 4.5 / view_zoom, color)
 
 
 func _draw_screen_space_units() -> void:

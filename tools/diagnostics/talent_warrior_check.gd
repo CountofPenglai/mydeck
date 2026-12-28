@@ -45,7 +45,7 @@ func _payments() -> void:
 	u.current_ap = 0
 	_check(not c.can_play_card_with_mode(u, card, CardEnums.CardPlayMode.NORMAL), "two AP short")
 	u.current_ap = 1
-	_check(c.play_card(u, card, [e], {"landing_cell": u.cell}) and u.current_ap == 0 and u.get_current_health() == 3, "one AP plus three life")
+	_check(c.play_card(u, card, [e.cell]) and u.current_ap == 0 and u.get_current_health() == 3, "one AP plus three life")
 	_check(WarriorTalentRules.veteran(u, MOMENTUM), "normal does not consume")
 
 
@@ -58,8 +58,10 @@ func _abyss() -> void:
 		u.discard_pile.append(card)
 		if veteran:
 			u.character_state.learned_talents = PackedStringArray(["veteran"])
-		c.surface_state.set_terrain(u.cell, BattleSurfaceState.Terrain.ABYSS)
+		c.surface_state.set_base_element(u.cell, BattleSurfaceState.Element.WATER)
 		var cost := 1 if veteran else 2
+		_check(c.get_card_ap_cost_for_mode(u, card, MOMENTUM) == cost - 1, "water alone has no AP tax")
+		f.e.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"abyss_scale", 17)
 		u.current_ap = cost - 1
 		_check(not c.can_play_card_with_mode(u, card, MOMENTUM) and not c.can_preview_card_targets(u, card, [f.e], "", MOMENTUM), "check combined AP")
 		_check(not c.play_card(u, card, [f.e], {}, MOMENTUM) and u.current_ap == cost - 1 and u.discard_pile.has(card), "reject partial payment")

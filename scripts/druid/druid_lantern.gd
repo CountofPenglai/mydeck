@@ -24,15 +24,12 @@ static func counter(u: BattleUnitState, runtime: EquipmentRuntimeState, ctx: Dic
 	var source := ctx.get("source") as BattleUnitState
 	if source == null or source.faction == u.faction or not u.is_alive() or not u.is_druid_transformed():
 		return
-	var id := int(ctx.get("attack_action_id", 0))
-	if fuel(runtime).is_empty() or (id != 0 and runtime.get_data("counter_id") == id) or runtime.get_flag("countering"):
+	if ctx.get("counterattack", false) or fuel(runtime).is_empty():
 		return
-	if c.druid_battle_rules.get_automatic_strike(u, source).is_empty():
+	if c.druid_battle_rules.get_automatic_strike(u, source).is_empty() or not BattleReaction.claim(c, u, BattleReaction.COUNTER):
 		return
-	runtime.set_flag("countering", true)
-	runtime.set_data("counter_id", id)
 	c.perform_unit_strike_with_options_and_after_effects(u, source, null, 0, 1.0, "不熄火灵", "weapon",
-		{"equipment_automatic":true}, _burn.bind(u, runtime, source.cell))
+		{"equipment_automatic": true, "counterattack": true}, _burn.bind(u, runtime, source.cell))
 
 
 static func _burn(u: BattleUnitState, runtime: EquipmentRuntimeState, cell: Vector2i) -> void:
@@ -43,4 +40,3 @@ static func _burn(u: BattleUnitState, runtime: EquipmentRuntimeState, cell: Vect
 		var oldest: CardData = cards.front()
 		if u.remove_outside_card(oldest):
 			u.add_card_to_discard(oldest, {"controller":c, "reason":"lantern_fuel"})
-	runtime.set_flag("countering", false)

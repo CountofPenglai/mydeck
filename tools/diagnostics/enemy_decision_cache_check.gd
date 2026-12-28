@@ -185,12 +185,13 @@ func _test_fresh_execution() -> void:
 	var behavior := TacticalEnemyBehavior.new()
 	var ap := u.current_ap
 	var hp := target.get_current_health()
-	var landing: Vector2i = action.play_context.landing_cell
+	# 统一冲锋只预选朝向，执行前仍须重新确认定身和实际目标。
 	var old_cell := target.cell
-	target.set_hex_cell(landing, c.map_data)
-	_check(not behavior._execute_action(c, u, action), "occupied planned landing is rejected by live execution check")
-	_check(not _choices(_charge_candidates(c)).has([ [target.unit_id], action.play_context ]), "next decision recomputes occupied landings")
-	target.set_hex_cell(old_cell, c.map_data)
+	u.add_status(RangerRootedStatus.new())
+	_check(not behavior._execute_action(c, u, action), "root imposed after planning prevents charge")
+	_check(_charge_candidates(c).is_empty(), "next decision observes root")
+	u.remove_status("ranger_rooted")
+	_check(not _charge_candidates(c).is_empty(), "charge restored without cached landing")
 	u.current_ap = 0
 	_check(not behavior._execute_action(c, u, action), "AP lost after planning prevents execution")
 	u.current_ap = ap

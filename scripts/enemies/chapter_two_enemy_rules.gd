@@ -19,8 +19,10 @@ static func on_battle_started(controller: BattleController) -> void:
 		if unit == null or unit.enemy_state == null:
 			continue
 		ChapterTwoEnemyCatalog.apply_art_variant(unit.enemy_state, &"base")
-		if SiegeOrders.member(unit):
-			SiegeOrders.prepare(controller, unit)
+		if _id(unit) == SiegeOrders.S:
+			unit.add_status(SiegeBlockStatus.new())
+		if _id(unit) == &"gray_shield_guard":
+			unit.gain_armor(4, {"controller": controller})
 		if _id(unit) == &"spectral_knight":
 			SpectralRelics.prepare(controller, unit)
 		match _id(unit):
@@ -41,9 +43,6 @@ static func on_turn_started(controller: BattleController, unit: BattleUnitState)
 	if controller == null or unit == null or not unit.is_alive() or unit.enemy_state == null:
 		return
 	match _id(unit):
-		&"siege_shield":
-			unit.remove_status("guard")
-			unit.enemy_state.runtime_state.erase("braced")
 		&"standard_bearer":
 			BattleStandard.expire_mark(controller, unit)
 		&"corrupt_heart_veil":
@@ -55,9 +54,6 @@ static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -
 	if controller == null or unit == null or unit.enemy_state == null:
 		return
 	match _id(unit):
-		&"spectral_relic":
-			if unit.is_alive():
-				controller.lose_life(null, unit, unit.get_current_health(), "遗兵沉睡")
 		&"holy_spearman":
 			if unit.is_alive() and unit.turn_serial > int(unit.enemy_state.runtime_state.get("bloom_turn", 99999)):
 				controller.lose_life(unit, unit, 3, "血绽")
@@ -75,6 +71,8 @@ static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -
 					if player != null and player.is_alive() and unit.cell_distance_to(player) <= 2:
 						controller.apply_damage(unit, player, player.curse_zone.size(), "诅咒共振", {"fixed_damage": true})
 		&"gray_bastion_paladin", &"military_god_remains":
+			if controller.cathedral != null:
+				controller.cathedral.end_turn(unit)
 			if CathedralBattle.has_badge(unit, "cup"):
 				controller.heal_unit(unit, unit, 4, "圣杯徽记")
 
@@ -142,9 +140,7 @@ static func modify_damage_reduction(unit: BattleUnitState, current: int, _contex
 	return current
 
 
-static func modify_max_ap(unit: BattleUnitState, current: int) -> int:
-	if CathedralBattle.has_badge(unit, "wing"):
-		return current + 1
+static func modify_max_ap(_unit: BattleUnitState, current: int) -> int:
 	return current
 
 
@@ -153,7 +149,7 @@ static func modify_move_distance(unit: BattleUnitState, current: int) -> int:
 		return current
 	current += int(unit.enemy_state.runtime_state.get("forced_march_move_bonus", 0))
 	if CathedralBattle.has_badge(unit, "wing"):
-		current += 1
+		current += 2
 	return current
 
 

@@ -210,6 +210,8 @@ func get_strength() -> int:
 
 
 func get_damage_bonus(context: Dictionary = {}) -> int:
+	if context.get("resolved_damage_type") == CardEnums.DamageType.FIXED:
+		return 0
 	var bonus := _get_attribute_damage_bonus(context)
 	# 武器打击主副手与直接伤害都从这里取值，避免只给技能加伤。
 	bonus += BattleTalentRules.damage_bonus(context.get("unit") as BattleUnitState)
@@ -354,7 +356,7 @@ func build_strike_profile_object(equipment_slot: String = "", context: Dictionar
 	profile.primary_base_damage = UNARMED_BASE_DAMAGE
 	profile.primary_range = UNARMED_ATTACK_RANGE
 	profile.primary_range_type = EquipmentData.WeaponRangeType.MELEE
-	profile.primary_damage_type = _resolve_damage_type(context, primary_equipment)
+	profile.primary_damage_type = primary_equipment.damage_type if primary_equipment != null else CardEnums.DamageType.STRENGTH
 	var damage_context := context.duplicate()
 	damage_context["resolved_damage_type"] = profile.primary_damage_type
 	damage_context["equipment"] = primary_equipment

@@ -5,10 +5,11 @@
 [resource]
 script = ExtResource("1")
 move_id = &"spectral_dance"
-label = "旧日剑舞"
-description = "突进至多4格并进行1次伤害+2的打击。命令残剑。【收尾·驻足】"
+label = "亡魂护阵"
+description = "获得 8 护甲，转移至范围 4 内空格。依次命令两把残剑开启警戒。"
 action_ids = PackedStringArray("enemy_105", "enemy_108", "enemy_108")
 base_caps = PackedInt32Array(2, 1, 1)
 inherit_from = PackedInt32Array(-1, -1, -1)
 allow_opening = false
-stand_after = true
+stand_after = false
+warning_kind = 0

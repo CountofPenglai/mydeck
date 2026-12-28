@@ -10,6 +10,18 @@ func lock_intent(context: Dictionary = {}, enemy_state = null) -> void:
 		return
 	if controller.cathedral != null and controller.cathedral.awakening and unit.enemy_state.enemy_data.archetype_id == CathedralBattle.REMAINS:
 		return
+	# 开战效果结清时若已公开饕餮，首次批量声明不能用普通招式覆盖它。
+	var existing := unit.enemy_state.intent_plan
+	if existing != null and existing.move != null and existing.move.move_id == &"abyss_gluttony" and not existing.turn_started and not existing.is_finished() and unit.turn_serial == 0:
+		return
+	if unit.enemy_state.runtime_state.has("next_feast"):
+		unit.enemy_state.intent_plan = unit.enemy_state.runtime_state.next_feast
+		unit.enemy_state.runtime_state.erase("next_feast")
+		controller.state_changed.emit()
+		return
+	if ChapterOneEnemyRules._id(unit) in [SunkenHuntCoordination.ANCHOR, SunkenHuntCoordination.HUNTER]:
+		SunkenHuntCoordination.lock(controller, unit)
+		return
 	if SiegeOrders.member(unit):
 		SiegeOrders.finish(controller, unit)
 		return

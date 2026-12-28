@@ -17,7 +17,7 @@ static func wet_allies(c: BattleController, u: BattleUnitState) -> Array[BattleU
 static func heal_target(targets: Array) -> BattleUnitState:
 	var best: BattleUnitState
 	for t in targets:
-		if t.get_max_health() - t.get_current_health() >= LakeHealEffect.AMOUNT and (best == null or EnemyTendencyRules.health_ratio(t) < EnemyTendencyRules.health_ratio(best)):
+		if t.get_current_health() < t.get_max_health() and (best == null or EnemyTendencyRules.health_ratio(t) < EnemyTendencyRules.health_ratio(best)):
 			best = t
 	return best
 
@@ -31,16 +31,16 @@ static func spring_at(c: BattleController, u: BattleUnitState, cell: Vector2i) -
 			continue
 		if t.faction != u.faction and t.get_occupied_cells().has(cell):
 			hit = t
-		elif t.faction == u.faction and c.map_data.get_distance(t.cell, cell) <= 1 and not BattleCombatConditions.on_water(c, t.cell):
+		elif t.faction == u.faction and c.map_data.get_distance(t.cell, cell) <= 2 and not BattleCombatConditions.on_water(c, t.cell):
 			dry = true
 	return {"target": hit, "dry": dry}
 
 
 static func spring_score(c: BattleController, u: BattleUnitState, cell: Vector2i) -> float:
 	var coverage := spring_at(c, u, cell)
-	var score := 0.0
+	var score := 100.0 * BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, 2)).size()
 	if coverage.target != null:
-		score = 1000.0 + EnemyTargetSelectionService.score(c, u, coverage.target)
+		score += EnemyTargetSelectionService.score(c, u, coverage.target)
 	return score + int(coverage.dry)
 
 
@@ -53,7 +53,7 @@ static func weight(c: BattleController, u: BattleUnitState, id: StringName, targ
 			var t := heal_target(targets)
 			if t == null or u.get_current_health() <= LakeHealEffect.AMOUNT:
 				return 0
-			return 12 if EnemyTendencyRules.health_ratio(t) <= 0.5 else 10
+			return 30 if EnemyTendencyRules.health_ratio(t) < 0.5 else 10
 		&"lake_spring":
 			var value := 0
 			for center in targets:
@@ -71,10 +71,29 @@ static func wave_plan(c: BattleController, u: BattleUnitState) -> Dictionary:
 	var best: Array[Vector2i] = []
 	var score := -1
 	for direction in 6:
-		var area := BattleHexLines.cells(c.map_data, u.cell, direction, 4, 5)
+		var area := wave_area(c.map_data, u.cell, direction)
 		var hits := BattleHexLines.opponents(c, u, area).size()
 		if hits > score or (hits == score and area.size() > best.size()):
 			axis = direction
 			best = area
 			score = hits
 	return {"direction": axis, "area": best}
+
+
+## 六边形交错行取最贴近垂直轴的列起点。每列单独检测永久障碍。
+static func wave_area(map: BattleMapData, origin: Vector2i, axis: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var forward := BattleHexGrid.AXIAL_DIRECTIONS[axis]
+	for lane in range(-3, 4):
+		var offset := BattleHexGrid.AXIAL_DIRECTIONS[posmod(axis + signi(lane), 6)] * absi(lane)
+		var start := BattleHexGrid.offset_to_axial(origin) + offset - forward * (1 + absi(lane) / 2)
+		var entered := false
+		for n in 8:
+			var cell := BattleHexGrid.axial_to_offset(start + n * forward)
+			if map.get_cell_kind(cell) == BattleMapData.CellKind.OUTSIDE and not entered:
+				continue
+			if map.blocks_static_sight(cell):
+				break
+			cells.append(cell)
+			entered = true
+	return cells

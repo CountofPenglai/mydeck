@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"banner_lead"
 label = "身先士卒"
-description = "近战。向目标移动至多2格，进行1次打击。"
+description = "【近战】向目标移动至多2格，对武器范围内的目标敌人造成武器伤害。"
 action_ids = PackedStringArray("enemy_085")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

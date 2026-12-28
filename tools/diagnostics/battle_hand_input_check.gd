@@ -167,10 +167,8 @@ func _check_targeting() -> void:
 	ap = unit.current_ap
 	_drag(_center(0), target)
 	_button(false)
-	_expect(battle.input_mode == BattleScene.InputMode.CARD_LANDING and unit.current_ap == ap, "charge lost landing choice or paid early")
-	if battle.input_mode == BattleScene.InputMode.CARD_LANDING:
-		_click(self_point)
-		_expect(unit.current_ap == ap - 2 and battle.input_mode == BattleScene.InputMode.NONE, "charge landing click failed")
+	await _frames()
+	_expect(battle.input_mode == BattleScene.InputMode.NONE and unit.current_ap == ap - 2 and not unit.hand.has(charge), "directional charge drag pays once without a landing click")
 	var guard := _card("defensive_stance")
 	await _hand([guard])
 	ap = unit.current_ap

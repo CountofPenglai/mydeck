@@ -62,8 +62,8 @@ func _ready() -> void:
 	_expect(permanent_text.contains("火"), "permanent terrain lost its element")
 	_expect(permanent_text.count("火（永久）") == 1, "duplicate sources repeat the same element")
 	var temporary_text := _tooltip(map, temporary)
-	_expect(temporary_text.contains("冰面（剩余 2 轮）") and temporary_text.contains("水（剩余 2 轮）") and temporary_text.contains("蒸汽（剩余 3 轮）"), "independent element durations are missing or incorrect")
-	_expect(temporary_text.contains("停止本次移动") and temporary_text.contains("伤害减免"), "temporary effects lost their gameplay rules")
+	_expect(temporary_text.contains("冰面（剩余 2 轮）") and temporary_text.contains("水（剩余 2 轮）") and temporary_text.contains("蒸汽（剩余 2 轮）"), "independent element durations are missing or incorrect")
+	_expect(temporary_text.contains("免费滑行 2 格") and temporary_text.contains("相邻和投掷"), "temporary effects lost their gameplay rules")
 	var object_text := _tooltip(map, object_state.cell)
 	_expect(object_text.contains("储水罐") and object_text.contains("5/5") and object_text.contains("被摧毁时"), "object summary lost health or destruction effect")
 	for cell in [special, temporary, object_state.cell]:

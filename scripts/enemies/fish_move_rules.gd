@@ -6,7 +6,7 @@ const ROTATION := {&"harpoon_hide": &"harpoon_pursuit", &"harpoon_pursuit": &"ha
 
 
 static func record(state: EnemyState, move_id: StringName) -> void:
-	if state.enemy_data.archetype_id != &"harpoon_fish" or move_id == &"wander":
+	if state.enemy_data.archetype_id != &"harpoon_fish" or move_id == &"sprint_close":
 		return
 	state.runtime_state["harpoon_next"] = ROTATION.get(move_id, &"")
 

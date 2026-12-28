@@ -15,6 +15,8 @@ class StrikeOrderStatus extends StatusEffect:
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() == "headless":
+		FolioMotion.effects = false
 	var instant := _run_sequence(false, 1.0)
 	var normal := _run_sequence(true, 1.0)
 	var fast := _run_sequence(true, 4.0)
@@ -171,18 +173,18 @@ func _run_sequence(timed: bool, speed: float) -> Dictionary:
 	_drain(controller)
 	_expect(owner.discard_pile.has(defense), "card finalizes after interval")
 	var stun := StunStatus.new()
-	stun.stacks = 5
+	stun.stacks = 3
 	owner.add_status(stun)
 	var dance := _card("attack_defense_dance", owner)
 	var before := target.get_current_health()
 	_expect(controller.play_card(owner, dance, [target], {"equipment_slot": "weapon"}), "real multi-step attack is accepted")
 	_expect(target.get_current_health() < before, "first hit applies before first wait")
 	if timed:
-		_expect(stun.stacks == 5, "AP stun finalization stays behind all effects")
+		_expect(stun.stacks == 3, "AP stun finalization stays behind all effects")
 	var waits := _drain(controller)
 	if timed:
 		_expect(waits >= 2, "multi-step card presents separate intervals")
-	_expect(stun.stacks == 5, "AP actions do not consume stun")
+	_expect(stun.stacks == 3, "AP actions do not consume stun")
 	# Absorbed hits do not fabricate damage; damage events retain actual applied amount.
 	controller.push_action_frame(BattleActionFrame.create(func():
 		controller.enqueue_effect(Callable(controller, "apply_damage"), [target, owner, 4, "blocked fixture"])

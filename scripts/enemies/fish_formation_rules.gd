@@ -1,94 +1,139 @@
 extends RefCounted
 class_name FishFormationRules
 
-## 只读的强怪局面权重和友方选点。锁定友军只在声明时选，治疗则在执行时重新比较。
-static func cover_target(u: BattleUnitState, targets: Array) -> BattleUnitState:
+## 以可到达的友军为候选，依次比较生命、围攻和保护对象身份。
+const ORDER := {&"high_priest": 3, &"fish_priest": 2, &"fish_champion": 1}
+
+
+static func priority(c: BattleController, t: BattleUnitState) -> int:
+	var surrounded := BattleHexLines.opponents(c, t, BattleHexGrid.neighbors(t.cell)).size() >= 2
+	var base := int(ORDER.get(t.enemy_state.enemy_data.archetype_id, 0)) if t.enemy_state != null else 0
+	return base + 10 * int(surrounded) + 20 * int(t.get_current_health() * 4 <= t.get_max_health())
+
+
+static func cover_target(c: BattleController, targets: Array) -> BattleUnitState:
 	var best: BattleUnitState
 	for t in targets:
-		if best == null or (u.cell_distance_to(t) > 1 and u.cell_distance_to(best) == 1):
+		if best == null or priority(c, t) > priority(c, best):
 			best = t
 	return best
 
 
-static func heal_weight(t: BattleUnitState) -> int:
-	if t.get_max_health() - t.get_current_health() < FishPriestHealEffect.AMOUNT:
-		return 5
-	return 20 if EnemyTendencyRules.health_ratio(t) <= 0.5 else 10
+static func blessing_score(t: BattleUnitState) -> float:
+	var plan := t.enemy_state.intent_plan if t.enemy_state != null else null
+	if plan != null and not plan.is_finished() and plan.move != null and plan.move.move_id in [&"champion_charge", &"champion_cleave", &"guard_bash", &"fish_pounce"]:
+		return 20.0
+	return 10.0
 
 
-static func heal_score(t: BattleUnitState) -> float:
-	return float(heal_weight(t)) + 1.0 - EnemyTendencyRules.health_ratio(t)
-
-
-static func _water_score(c: BattleController, u: BattleUnitState, center: Vector2i) -> int:
+static func _rain(c: BattleController, u: BattleUnitState, center: Vector2i) -> int:
 	var dry := 0
-	for cell in c.map_data.get_cells_in_range(center, 1):
-		dry += int(not BattleCombatConditions.on_water(c, cell))
-	for ally in c.units:
-		if ally == u or ally.faction != u.faction or not ally.is_deployed or not ally.is_alive():
+	var wounded := 0
+	var score := 0
+	for t in c.units:
+		if t.faction != u.faction or not t.is_deployed or not t.is_alive() or c.map_data.get_distance(center, t.cell) > 2:
 			continue
-		if c.map_data.get_distance(center, ally.cell) <= 1 and not BattleCombatConditions.on_water(c, ally.cell):
-			dry += 10
-	return dry
+		dry += int(not BattleCombatConditions.on_water(c, t.cell))
+		wounded += int(t.get_current_health() < t.get_max_health())
+		score += mini(5, t.get_max_health() - t.get_current_health())
+	return 100 * int(dry > 0 or wounded > 1) + dry * 5 + score
 
 
 static func tide_center(c: BattleController, u: BattleUnitState, centers: Array) -> Vector2i:
 	var best := BattleHexGrid.INVALID_CELL
-	var score := -1
+	var highest := -1
 	for center in centers:
-		var value := _water_score(c, u, center)
-		if value > score:
+		var value := _rain(c, u, center)
+		if value > highest:
 			best = center
-			score = value
+			highest = value
 	return best
 
 
-static func adjust_weight(c: BattleController, u: BattleUnitState, id: StringName, targets: Array, base: int) -> int:
+static func spray(c: BattleController, u: BattleUnitState, origin: Vector2i) -> Dictionary:
+	var best := {"score": -INF, "relief": false, "area": []}
+	for direction in 6:
+		var area := BattleHexLines.sector(c, origin, direction, 4)
+		var hits := BattleHexLines.opponents(c, u, area)
+		var value := hits.size()
+		var relief := false
+		for t in hits:
+			var dest := BattleForcedMovement.projected_push(c, t, origin, 1, u)
+			if dest == t.cell:
+				continue
+			for ally in c.enemy_units:
+				if not ally.is_alive() or not ally.is_deployed:
+					continue
+				var before := c.map_data.get_distance(t.cell, origin if ally == u else ally.cell)
+				var after := c.map_data.get_distance(dest, origin if ally == u else ally.cell)
+				if after == 1 and before > 1:
+					value -= 20
+				if after > 1 and before == 1 and priority(c, ally) >= 10:
+					value += priority(c, ally)
+					relief = true
+		if value > best.score:
+			best = {"score": value, "relief": relief, "area": area}
+	return best
+
+
+static func positioning(c: BattleController, u: BattleUnitState, id: StringName, cell: Vector2i, targets: Array) -> float:
+	match id:
+		&"priest_strike":
+			return 15.0 * FishPriestStrikeEffect.victims(c, u, cell).size()
+		&"guard_bash":
+			return float(spray(c, u, cell).score)
+		&"guard_stab", &"champion_double", &"guard_brace":
+			var score := 0.0
+			if id != &"guard_brace" and not targets.is_empty():
+				score = -3.0 * absi(3 - c.map_data.get_distance(cell, targets[0].cell))
+			if id != &"champion_double":
+				for ally in c.enemy_units:
+					if ally != u and ally.is_alive() and ally.is_deployed and c.map_data.get_distance(cell, ally.cell) == 1:
+						score += 4 + priority(c, ally)
+			return score
+	return 0.0
+
+
+static func adjust_weight(c: BattleController, u: BattleUnitState, move: EnemyMoveDefinition, targets: Array, base: int, costs: EnemyMovementCosts, reach: Dictionary) -> int:
+	var id := move.move_id
+	if u.enemy_state.enemy_data.archetype_id == &"fish_champion":
+		return FishChampionRules.weight(c, u, id, targets, reach.get("spear_edge", false))
 	match id:
 		&"guard_cover":
-			if u.cell_distance_to(cover_target(u, targets)) > 1:
-				return 20
-			return 10 if u.get_armor_stacks() == 0 else 5
+			return 28 if priority(c, cover_target(c, targets)) >= 10 else 8
 		&"guard_bash":
-			for t in targets:
-				if BattleCombatConditions.has_adjacent_ally(c, u, t):
-					return 20
+			var useful := false
+			for cell in EnemyMovePosition.origins(c, u, move, u.get_max_ap(c.config), costs, true):
+				var wave := spray(c, u, cell)
+				if wave.relief:
+					return 24
+				useful = useful or wave.score > 0
+			return 8 if useful else 0
 		&"guard_stab":
-			if BattleCombatConditions.has_adjacent_ally(c, u, u):
-				for t in targets:
-					if c.map_data.get_distance(u.cell, t.cell) == 2:
-						return 20
+			return 12
+		&"guard_brace":
+			var adjacent := 0
+			var danger := false
+			for t in c.enemy_units:
+				if t != u and t.is_deployed and t.is_alive() and t.cell_distance_to(u) == 1:
+					adjacent += 1
+					danger = danger or priority(c, t) >= 10
+			var guard := u.get_status("guard") as GuardStatus
+			var used := guard != null and guard.used_round >= 0 and guard.used_round >= c.battle_round - 1
+			return 6 + 12 * int(danger or adjacent >= 2) + 6 * int(used or EnemyTendencyRules.health_ratio(u) <= 0.5)
 		&"priest_heal":
-			var weight := 0
 			for t in targets:
-				weight = maxi(weight, heal_weight(t))
-			return weight
+				if blessing_score(t) > 10.0:
+					return 20
+			return 10
 		&"priest_tide":
-			var score := _water_score(c, u, tide_center(c, u, targets))
-			if score == 0:
-				return 0
-			var weight := 20 if score >= 10 else 10
-			return floori(weight * 0.5) if u.enemy_state.last_move_id == id else weight
-		&"priest_strike", &"champion_parry":
-			var limit := 1 if id == &"priest_strike" else 2
-			if u.get_armor_stacks() == 0 and EnemyTendencyRules.nearest_distance(c, u, u.cell) <= limit:
-				return 15
-		&"champion_cleave":
-			return 20 if targets.size() >= 2 else 10
-		&"champion_thrust":
-			var reach := u.get_attack_range("reserve")
-			for t in targets:
-				if u.cell_distance_to(t) > reach and c.map_data.get_distance(FishChampionRules.preview_switch(c, u, t, true).destination, t.cell) <= reach:
+			return 20 if _rain(c, u, tide_center(c, u, targets)) >= 100 else 10
+		&"priest_strike":
+			var useful := false
+			for cell in EnemyMovePosition.origins(c, u, move, u.get_max_ap(c.config), costs, true):
+				var count := FishPriestStrikeEffect.victims(c, u, cell).size()
+				if count >= 2:
 					return 20
-		&"champion_charge":
-			var selected: Variant = EnemyTargetSelectionService.select(c, u, targets)
-			if selected != null and u.cell_distance_to(selected) in [2, 3]:
-				return 20
-		&"champion_double":
-			for t in targets:
-				if EnemyTendencyRules.health_ratio(t) <= 0.5:
-					return 20
-		&"champion_recall":
-			if BattleHexLines.opponents(c, u, BattleHexGrid.neighbors(u.cell)).size() >= 2:
-				return 20
+				useful = useful or count > 0
+			return 10 if useful else 0
 	return base

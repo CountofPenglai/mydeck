@@ -11,6 +11,7 @@ func _ready() -> void:
 	_dual_guard()
 	_guard_actions()
 	_priest()
+	_blessed_charge()
 	_sword()
 	_spear()
 	print("FISH_FORMATION: %d failures" % failures)
@@ -72,7 +73,7 @@ func _guard() -> void:
 	h.set_hex_cell(Vector2i(3, 5), c.map_data)
 	p.set_hex_cell(Vector2i(2, 5), c.map_data)
 	ChapterOneEnemyRules.on_battle_started(c)
-	_expect(h.get_max_health() == 25 and h.has_status("guard"), "guard deployment")
+	_expect(h.get_max_health() == 40 and h.has_status("guard"), "guard deployment")
 	var hp := h.get_current_health()
 	c.perform_strike_with_options(t, a, null, 0, 1.0, "范围", "", {"area_strike": true})
 	_expect(h.get_current_health() == hp and a.get_current_health() < a.get_max_health(), "area strike does not redirect")
@@ -83,7 +84,17 @@ func _guard() -> void:
 	c.perform_strike(t, a)
 	_expect(h.get_armor_stacks() < 15 and a.get_current_health() == before - 1, "guard uses own armor")
 	c.perform_strike(t, p)
-	_expect(p.get_current_health() < p.get_max_health(), "one shared use per round")
+	_expect(p.get_current_health() == p.get_max_health(), "different allies have independent limits")
+	c.perform_strike(t, p)
+	_expect(p.get_current_health() < p.get_max_health(), "the same ally is protected once")
+	GuardStatus.temporary_layer(h)
+	var prior := p.get_current_health()
+	c.perform_strike(t, p)
+	_expect(p.get_current_health() == prior, "second layer enables one more interception")
+	c.perform_strike(t, p)
+	_expect(p.get_current_health() < prior, "new layer keeps existing records")
+	h.get_status("guard").on_turn_start(h)
+	_expect(h.get_status("guard").stacks == 1, "extra layer expires")
 	c.battle_round += 1
 	var second := p.get_current_health()
 	c.perform_strike(t, p)
@@ -119,110 +130,139 @@ func _dual_guard() -> void:
 
 
 func _guard_actions() -> void:
+	for active in [true, false]:
+		var c := _new(&"fish_guard")
+		var u := c.current_unit
+		var p := c.enemy_units[2]
+		var t := c.player_units[0]
+		ChapterOneEnemyRules.on_battle_started(c)
+		_expect(not _weights(c).has(&"guard_cover"), "no dry transfer")
+		var water := Vector2i(2, 5)
+		c.apply_base_surface_element(water, BattleSurfaceState.Element.WATER)
+		p.set_current_health(5)
+		_expect(_weights(c).get(&"guard_cover") == 28, "critical rescue")
+		var hp := t.get_current_health()
+		if active:
+			_declare(c, &"guard_cover")
+			_expect(_step(c) and u.current_ap == 1 and u.cell == water, "active transfer")
+		else:
+			_expect(GuardStatus.receiver(c, t, p, true) == u and u.cell != water, "preview leaves guard untouched")
+			u.gain_armor(20)
+			c.current_unit = t
+			c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(t, p)))
+			_expect(p.get_current_health() == 5 and u.current_ap == 4 and u.cell == water, "passive transfer")
+		_expect(t.get_current_health() < hp, "strike after transfer active=%s" % active)
 	var c := _new(&"fish_guard")
+	ChapterOneEnemyRules.on_battle_started(c)
 	var u := c.current_unit
 	var t := c.player_units[0]
-	_expect(_weights(c).get(&"guard_cover") == 20, "restore cover")
-	_declare(c, &"guard_cover")
-	var d := u.enemy_state.intent_plan.declarations[0]
-	_expect(d.target_ids.size() == 1, "ally announced")
-	_expect(_step(c) and u.get_armor_stacks() == 5 and u.current_ap == 2, "walk then shield")
-	_expect(not _step(c), "keeps formation on closing")
-	c = _new(&"fish_guard")
-	u = c.current_unit
-	_declare(c, &"guard_cover")
-	var locked := u.enemy_state.intent_plan.declarations[0].target_ids
-	for ally in c.enemy_units:
-		if locked.has(ally.unit_id):
-			ally.set_hex_cell(Vector2i(10, 5), c.map_data)
-	_step(c)
-	_expect(u.get_armor_stacks() == 0 and not u.enemy_state.action_uses.has(CardIds.ENEMY_GUARD_COVER), "no substitution for unreachable ally")
-	c = _new(&"fish_guard")
-	u = c.current_unit
-	t = c.player_units[0]
-	t.gain_armor(20)
+	var start := t.cell
 	_declare(c, &"guard_bash")
-	_expect(not _weights(c).has(&"guard_bash"), "bash interval")
-	_expect(_step(c) and t.has_status("stun") and t.get_armor_stacks() == 15, "stun after full block")
-	c = _new(&"fish_guard", 2)
+	_expect(not _weights(c).has(&"guard_bash"), "spray interval")
+	_expect(_step(c) and t.cell != start and c.surface_state.is_water(start), "spray pushes and wets")
+	c = _new(&"fish_guard", 3)
 	t = c.player_units[0]
 	_declare(c, &"guard_stab")
+	c.current_unit.enemy_state.intent_plan.opening_movement_started = true
 	var hp := t.get_current_health()
-	_expect(_step(c) and t.get_current_health() == hp - 5, "guard reach two")
+	_expect(_step(c) and t.get_current_health() == hp - 7 and t.has_status("slow"), "guard reach three damage=%d slow=%s pos=%s" % [hp - t.get_current_health(), t.has_status("slow"), c.current_unit.cell])
+	c = _new(&"fish_guard")
+	u = c.current_unit
+	ChapterOneEnemyRules.on_battle_started(c)
+	_declare(c, &"guard_brace")
+	u.enemy_state.intent_plan.opening_movement_started = true
+	_expect(_step(c) and u.get_armor_stacks() == 6 and u.get_status("guard").stacks == 2, "temporary guard layer")
 
 
 func _priest() -> void:
 	var c := _new(&"fish_priest")
 	var u := c.current_unit
 	var ally := c.enemy_units[1]
-	_expect(not _weights(c).has(&"priest_heal") and _weights(c).get(&"priest_tide") == 20, "no healing at full health")
+	ally.set_current_health(6)
+	_expect(_weights(c).get(&"priest_heal") == 10 and _weights(c).get(&"priest_tide") == 20, "bless or heal")
 	_declare(c, &"priest_tide")
-	_expect(_weights(c).get(&"priest_tide") == 10, "water half after ally bonus")
 	var d := u.enemy_state.intent_plan.declarations[0]
-	_expect(d.warning_cells.has(ally.cell) and d.warning_cells.size() == 7, "tide preannounced")
-	ally.set_hex_cell(Vector2i(10, 5), c.map_data)
-	_expect(_step(c) and u.current_ap == 2, "tide paid")
+	_expect(d.warning_cells.has(ally.cell) and d.warning_cells.size() == 19, "tide preannounced")
+	_expect(_step(c) and u.current_ap == 2 and ally.get_current_health() == 11, "tide heals")
 	for cell in d.warning_cells:
 		_expect(BattleCombatConditions.on_water(c, cell), "water on empty announced cell")
 	c = _new(&"fish_priest")
 	u = c.current_unit
-	ally = c.enemy_units[1]
-	u.set_current_health(u.get_max_health() - 2)
-	_expect(_weights(c).get(&"priest_heal") == 5, "light wound")
-	ally.set_current_health(6)
-	_expect(_weights(c).get(&"priest_heal") == 20, "priority heal ally")
 	_declare(c, &"priest_heal")
-	_expect(_step(c) and ally.get_current_health() == 10 and u.current_ap == 3, "actual heal")
-	_expect(not _weights(c).has(&"priest_heal"), "heal interval")
-	c = _new(&"fish_priest")
+	_expect(_step(c), "bless")
+	var id := "tide_blessing_" + str(u.unit_id)
+	for target in c.enemy_units:
+		if target.has_status(id):
+			ally = target
+	var boon := ally.get_status(id) as TideBlessingStatus
+	_expect(boon != null and boon.charges == 1, "one charge")
+	TideBlessingStatus.grant(u, ally, false)
+	_expect(boon != null and boon.charges == 2 and boon.get_damage_bonus(ally, {"strike": true}) == 2, "stack blessing")
+	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(u, u, 999)))
+	_expect(not ally.has_status(id), "death clears blessing")
+	for wet in [true, false]:
+		c = _new(&"fish_priest", 3)
+		var t := c.player_units[0]
+		var water := t.cell if wet else Vector2i(5, 4)
+		c.apply_base_surface_element(water, BattleSurfaceState.Element.WATER)
+		_declare(c, &"priest_strike")
+		var hp := t.get_current_health()
+		_expect(_step(c) and hp > t.get_current_health() and t.cell == water and t.has_status("ranger_rooted") == wet, "root or pull")
+
+
+func _blessed_charge() -> void:
+	var c := _new(&"fish_champion", 4)
+	var u := c.current_unit
+	var priest := c.enemy_units[2]
 	var t := c.player_units[0]
-	var hp := t.get_current_health()
-	_declare(c, &"priest_strike")
-	_expect(_step(c) and c.current_unit.get_armor_stacks() == 3 and hp - t.get_current_health() == 6, "staff and three armor")
+	u.set_current_health(2)
+	WarriorStanceService.enter_stance(c, u, {})
+	u.enemy_state.last_move_id = &"champion_parry"
+	TideBlessingStatus.grant(priest, u, false)
+	TideBlessingStatus.grant(priest, u, false)
+	var boon := u.get_status("tide_blessing_" + str(priest.unit_id)) as TideBlessingStatus
+	_declare(c, &"champion_charge")
+	var target_hp := t.get_current_health()
+	_expect(_step(c) and boon.charges == 1 and u.get_current_health() == 2 + target_hp - t.get_current_health(), "charge consumes one lifesteal")
+	var after := u.get_current_health()
+	_expect(_step(c) and boon.charges == 0 and u.get_current_health() > after, "finisher consumes its own lifesteal")
+	_expect(boon.stacks == 2 and u.get_current_health() == 2 + target_hp - t.get_current_health(), "weapon bonus remains after both charges")
 
 
 func _sword() -> void:
-	var c := _new(&"fish_champion")
-	var u := c.current_unit
-	var t := c.player_units[0]
-	var w := _weights(c)
-	_expect(w.size() == 3 and w.get(&"champion_parry") == 15 and not w.has(&"champion_recall"), "sword set")
-	_declare(c, &"champion_parry")
-	_expect(not _weights(c).has(&"champion_parry"), "parry interval")
-	_expect(_step(c) and u.get_armor_stacks() == 8 and u.get_status_damage_bonus() == 0, "parry bonus waits")
-	u.turn_serial += 1
-	u.current_ap = 4
-	FishChampionRules.on_turn_started(c, u)
-	var before := t.get_current_health()
-	_declare(c, &"champion_thrust")
-	_expect(_step(c) and before - t.get_current_health() == 10, "parry + finisher + spear")
-	_expect(u.enemy_state.active_weapon_index == 1 and not WarriorStanceService.has_stance(u), "completed switch")
-	c = _new(&"fish_champion", 4)
-	_expect(_weights(c).get(&"champion_thrust") == 20, "approach bonus")
-	_declare(c, &"champion_thrust")
-	c.current_unit.current_ap = 0
-	_step(c)
-	_expect(c.current_unit.enemy_state.active_weapon_index == 0, "interrupted switch")
-	c = _new(&"fish_champion")
-	t = c.player_units[0]
-	before = t.get_current_health()
-	_declare(c, &"champion_cleave")
-	_expect(_step(c) and before - t.get_current_health() == 6, "sword cleave")
+	for mode in ["normal", "short", "interrupted"]:
+		var c := _new(&"fish_champion")
+		var u := c.current_unit
+		var t := c.player_units[0]
+		var w := _weights(c)
+		_expect(w.size() == 1 and w.get(&"champion_parry") == 10, "sword set")
+		_declare(c, &"champion_parry")
+		if mode != "interrupted":
+			_expect(_step(c) and u.get_armor_stacks() == 4 and WarriorStanceService.has_stance(u), "parry stance")
+		u.turn_serial += 1
+		u.current_ap = 3 if mode == "short" else 4
+		t.set_hex_cell(Vector2i(7, 4), c.map_data)
+		_declare(c, &"champion_charge")
+		var before := t.get_current_health()
+		_expect(_step(c) and u.enemy_state.active_weapon_index == 1 and t.get_current_health() < before, "charge and equip spear")
+		var ap := u.current_ap
+		var again := _step(c)
+		_expect(again == (mode == "normal") and u.current_ap == (0 if again else ap), "independent finisher cost " + mode)
+		_expect(WarriorStanceService.has_stance(u) == (mode == "short"), "stance consumed only by finisher " + mode)
 
 
 func _spear() -> void:
-	for key in [&"champion_charge", &"champion_double", &"champion_recall"]:
-		var c := _new(&"fish_champion", 2)
-		var u := c.current_unit
-		u.enemy_state.switch_weapon()
-		var t := c.player_units[0]
-		var w := _weights(c)
-		_expect(w.size() == 3 and w.get(&"champion_charge") == 20, "spear set")
-		t.set_current_health(ceili(t.get_max_health() * 0.5) + 2)
-		var before := t.get_current_health()
-		_declare(c, key)
-		_expect(_step(c) and before - t.get_current_health() == {&"champion_charge": 6, &"champion_double": 11, &"champion_recall": 5}[key], "spear damage " + key)
-		_expect(u.enemy_state.active_weapon_index == (0 if key == &"champion_recall" else 1), "weapon after " + key)
+	var c := _new(&"fish_champion", 3)
+	var u := c.current_unit
+	u.enemy_state.switch_weapon()
+	_expect(_weights(c).get(&"champion_double") == 20, "spear edge")
+	_declare(c, &"champion_double")
+	_expect(_step(c) and u.has_status("opportunity"), "spear opportunity")
+	_expect(_weights(c).get(&"champion_cleave") == 24, "cleave follows spear")
+	u.current_ap = 4
+	_declare(c, &"champion_cleave")
+	c.player_units[0].set_hex_cell(Vector2i(11, 8), c.map_data)
+	_expect(_step(c) and u.enemy_state.active_weapon_index == 0, "empty area still switches")
 
 
 func _expect(ok: bool, label: String) -> void:

@@ -5,9 +5,12 @@
 [resource]
 script = ExtResource("1")
 move_id = &"champion_double"
-label = "逐浪连刺"
-description = "近战。进行1次武器打击。若目标的生命不高于一半，则追击1次，该次打击伤害+3。"
+label = "长枪追击"
+description = "【近战】对范围 3 内的目标敌人造成武器伤害。获得【借机攻击】至下个自身回合开始。"
 action_ids = PackedStringArray("enemy_073")
-base_caps = PackedInt32Array(3)
+base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)
 weapon_index = 1
+allow_opening = true
+stand_after = true
+warning_kind = 0

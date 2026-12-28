@@ -49,6 +49,7 @@ class Profile:
 
 
 static var _profiles := {
+	ROOT + "chapter_two/gray_bastion_paladin_battle.png": Profile.new(-1, 1.12, 0.5),
 	ROOT + "warrior_alan_battle.png": Profile.new(0, 1.04, 0.521, Style.MELEE, Alternate.BASH),
 	ROOT + "ranger_lina_battle.png": Profile.new(4, 1.0, 0.5, Style.BOW, Alternate.KNIFE),
 	ROOT + "druid_mira_battle.png": Profile.new(8, 1.0, 0.5, Style.STAFF, Alternate.STAFF_BLOW),
@@ -75,7 +76,6 @@ static var _profiles := {
 	ROOT + "chapter_one/phalanx_battle.png": Profile.new(52, 1.05, 0.49),
 	ROOT + "chapter_one/sunken_anchor_battle.png": Profile.new(54, 1.05, 0.52),
 	ROOT + "chapter_two/spectral_relic_bolt.png": Profile.new(-1, 0.94, 0.5, Style.RELIC),
-	ROOT + "chapter_two/spectral_relic_codex.png": Profile.new(-1, 0.94, 0.5, Style.RELIC),
 	ROOT + "chapter_two/spectral_relic_lance.png": Profile.new(-1, 0.94, 0.5, Style.RELIC),
 	ROOT + "chapter_two/spectral_relic_sword.png": Profile.new(-1, 0.94, 0.5, Style.RELIC),
 }

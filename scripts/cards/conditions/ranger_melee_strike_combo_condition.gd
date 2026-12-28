@@ -3,7 +3,7 @@ class_name RangerMeleeStrikeComboCondition
 
 
 func _init() -> void:
-	condition_name = "本回合你已使用近战配件进行过武器打击"
+	condition_name = "本回合你已使用近战配件进行过武器攻击"
 
 
 func can_pay(context: Dictionary = {}) -> bool:

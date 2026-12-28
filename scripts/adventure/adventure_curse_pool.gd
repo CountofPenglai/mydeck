@@ -7,8 +7,10 @@ const CHAPTERS := {1: ["drowning", "isolation", "scale"], 2: ["martyrdom", "alms
 const BOSSES := {"high_priest": "universal_love", "abyss_scale": "gluttony", "gray_bastion_paladin": "devotion"}
 
 
-static func draw(chapter: int, rng: RandomNumberGenerator) -> String:
-	var pool: Array = COMMON if rng.randi_range(0, 1) == 0 else CHAPTERS[chapter]
+static func draw(chapter: int, rng: RandomNumberGenerator, elite := false) -> String:
+	var pool: Array = CHAPTERS[chapter]
+	if rng.randi_range(0, 1) == 0:
+		pool = COMMON.filter(func(id): return id != "unrest") if elite else COMMON
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 

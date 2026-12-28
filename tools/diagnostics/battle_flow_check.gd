@@ -620,7 +620,7 @@ func _test_stun_rules() -> void:
 	var unit := _prepare_player_turn(controller)
 	var target := _create_proxy_unit("stun target")
 	var stun := StunStatus.new()
-	stun.stacks = 5
+	stun.stacks = 3
 	unit.statuses.clear()
 	unit.add_status(stun)
 	var damage := DamageContext.create(controller, unit, target, 4, "stun damage")
@@ -641,17 +641,18 @@ func _test_stun_rules() -> void:
 		_fail("FLOW_DIAG: stun must not reduce movement")
 	stun.on_ap_action_completed(unit, 3)
 	stun.on_turn_end(unit)
-	if stun.stacks != 5:
-		_fail("FLOW_DIAG: stun acquired during a turn must survive action and turn end")
+	if stun.stacks != 3:
+		_fail("FLOW_DIAG: partial stun persists")
 	BattleTurnPhaseService.resolve_start(controller, unit)
-	if unit.current_ap != maxi(0, unit.get_max_ap(controller.config) - 5) or unit.has_status("stun"):
-		_fail("FLOW_DIAG: turn start must consume all stun after AP refill")
-	var excess := StunStatus.new()
-	excess.stacks = 99
-	unit.add_status(excess)
-	BattleTurnPhaseService.resolve_start(controller, unit)
-	if unit.current_ap != 0 or unit.has_status("stun"):
-		_fail("FLOW_DIAG: excess stun must clamp AP to zero and clear")
+	if unit.current_ap != unit.get_max_ap(controller.config) or StunStatus.progress(unit) != "3/4":
+		_fail("FLOW_DIAG: partial stun must not consume AP")
+	unit.add_status(StunStatus.new())
+	unit.add_status(StunStatus.new())
+	if stun.stacks != 0 or StunStatus.consume_skip(unit):
+		_fail("FLOW_DIAG: skip must not be retroactive or accumulate")
+	unit.start_turn(controller.config)
+	if not StunStatus.consume_skip(unit) or StunStatus.consume_skip(unit):
+		_fail("FLOW_DIAG: skip exactly one action phase")
 
 
 func _create_proxy_unit(display_name: String) -> BattleUnitState:

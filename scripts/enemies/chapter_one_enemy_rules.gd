@@ -7,6 +7,8 @@ static func on_battle_started(controller: BattleController) -> void:
 	for unit in controller.enemy_units:
 		if _id(unit) == &"high_priest":
 			SoulLinkStatus.cast(controller, unit, controller.enemy_units)
+		if _id(unit) == &"phalanx":
+			PhalanxAttackEffect.install(unit)
 		if _id(unit) == &"fish_guard":
 			unit.add_status(GuardStatus.new())
 		if _id(unit) == &"hungry_fish":
@@ -20,11 +22,7 @@ static func on_turn_started(controller: BattleController, unit: BattleUnitState)
 		return
 	match _id(unit):
 		&"fish_priest", &"high_priest":
-			if _id(unit) == &"high_priest":
-				OpportunityStatus.expire_from(controller, unit)
 			controller.apply_base_surface_element(unit.cell, BattleSurfaceState.Element.WATER)
-		&"fish_champion":
-			FishChampionRules.on_turn_started(controller, unit)
 		&"kraken":
 			KrakenAbility.recycle_excess(controller, unit)
 
@@ -35,6 +33,10 @@ static func on_turn_ended(controller: BattleController, unit: BattleUnitState) -
 		return
 	if _id(unit) == &"kraken":
 		KrakenAbility.spawn_arms(controller, unit, 1, unit.cell, 4)
+	if _id(unit) == &"phalanx":
+		PhalanxAttackEffect.malfunction(controller, unit)
+	if _id(unit) == SunkenHuntCoordination.HUNTER and unit.enemy_state.last_move_id == &"hunter_extract":
+		SunkenHuntCoordination.clear_marks(controller, unit)
 	if _id(unit) == &"abyss_scale":
 		controller.lose_life(unit, unit, 3, "深渊衰竭", {"environmental": true})
 
@@ -66,8 +68,10 @@ static func on_armor_changed(_controller: BattleController, _unit: BattleUnitSta
 static func on_death(controller: BattleController, target: BattleUnitState, context: Dictionary) -> void:
 	if controller == null or target == null or target.enemy_state == null:
 		return
-	if _id(target) == &"high_priest":
-		OpportunityStatus.expire_from(controller, target)
+	if _id(target) in [&"high_priest", &"fish_priest"]:
+		TideBlessingStatus.expire_from(controller, target)
+	if _id(target) in [SunkenHuntCoordination.ANCHOR, SunkenHuntCoordination.HUNTER]:
+		SunkenHuntCoordination.on_death(controller, target)
 	SoulLinkStatus.on_confirmed_death(controller, target, context.get("source"))
 
 
@@ -95,10 +99,16 @@ static func collect_turn_started(c: BattleController, unit: BattleUnitState) -> 
 		return
 	match _id(unit):
 		&"fish_priest", &"high_priest":
-			if _id(unit) == &"high_priest":
-				c.enqueue_trigger(Callable(OpportunityStatus, "expire_from"), [c, unit], BattleEffectPriority.BENEFIT, "大潮退去")
 			c.enqueue_trigger(Callable(c, "apply_base_surface_element"), [unit.cell, BattleSurfaceState.Element.WATER], BattleEffectPriority.SURFACE, "引潮地表")
-		&"fish_champion":
-			c.enqueue_trigger(Callable(FishChampionRules, "on_turn_started"), [c, unit], BattleEffectPriority.BENEFIT, "潮痕大剑")
+		&"phalanx":
+			c.enqueue_trigger(PhalanxAttackEffect.retrieve, [c, unit], BattleEffectPriority.PENALTY, "槌头回收")
 		&"kraken":
 			c.enqueue_trigger(Callable(KrakenAbility, "recycle_excess"), [c, unit], BattleEffectPriority.BENEFIT, "腕足回收")
+
+
+static func move_for(u: BattleUnitState, id: StringName) -> EnemyMoveDefinition:
+	for move in u.enemy_state.enemy_data.moves:
+		if move.move_id == id:
+			return move
+	push_error("缺失招式 %s %s" % [_id(u), id])
+	return null

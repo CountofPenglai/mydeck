@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EnemyMoveDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_move_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+move_id = &"siege_breach"
+label = "破阵横扫"
+description = "对正面范围3扇形内所有敌人造成武器伤害，向预告路线定向击退2格。"
+action_ids = PackedStringArray("enemy_300")
+base_caps = PackedInt32Array(2)
+inherit_from = PackedInt32Array(-1)
+stand_after = true

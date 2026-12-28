@@ -50,14 +50,18 @@ func notify_object_attacked(attacker: BattleUnitState, target: BattleObjectState
 	if controller == null or target == null or not target.is_trap or target.definition.kind != BattleObjectDefinition.Kind.ELEMENTAL_TRAP or target.destroyed or target.trap_explosion_queued \
 			or bool(metadata.get("environmental", false)) or not (bool(metadata.get("strike", false)) or bool(metadata.get("attack", false))):
 		return
-	queue_explosion(target)
+	queue_explosion(target, int(metadata.get("attack_scope_id", 0)))
 
 
-func queue_explosion(trap: BattleObjectState) -> void:
+func queue_explosion(trap: BattleObjectState, attack_scope := 0) -> void:
 	if controller == null or trap == null or trap.trap_explosion_queued:
 		return
 	trap.trap_explosion_queued = true
-	controller.enqueue_after_current_attack(Callable(self, "_resolve_explosion"), [trap], "元素陷阱爆炸")
+	# 冲锋分步入栈，其攻击批次在调度时已经封口。爆炸等待整段及派生效果收束。
+	if attack_scope > 0:
+		controller.resolution_runner.after_trigger_subtree(attack_scope, _resolve_explosion, [trap], "元素陷阱爆炸")
+	else:
+		controller.enqueue_after_current_attack(_resolve_explosion, [trap], "元素陷阱爆炸")
 
 
 func _resolve_explosion(trap: BattleObjectState) -> void:
@@ -106,6 +110,8 @@ func place_movement_trap(owner: BattleUnitState, cell: Vector2i, endpoint: Vecto
 func on_unit_moved(unit: BattleUnitState, from_cell: Vector2i, to_cell: Vector2i, crossed_path: bool = true) -> bool:
 	if controller == null or unit == null or from_cell == to_cell:
 		return false
+	if controller.cathedral != null:
+		controller.cathedral.enter_chalice(controller, unit, to_cell)
 	var interrupted := false
 	for trap: BattleObjectState in controller.battle_objects.duplicate():
 		if trap == null or not trap.is_active() or not trap.is_trap or trap.owner_faction == unit.faction:
@@ -168,7 +174,7 @@ func _area_damage(trap: BattleObjectState, label: String, base: int, stacks: int
 
 func _hit(trap: BattleObjectState, enemy: BattleUnitState, label: String, base: int) -> void:
 	var owner := trap.owner
-	var context := {"controller": controller, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "trap_damage": true}
+	var context := {"controller": controller, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "trap_damage": true, "explosion": trap.definition.kind != BattleObjectDefinition.Kind.TRIPWIRE_TRAP}
 	var bonus := owner.get_damage_bonus(context) if owner != null else 0
 	if BattleTalentRules.has(owner, "trap_master"):
 		bonus += CharacterAttributeRules.get_damage_bonus(owner.get_intelligence())
