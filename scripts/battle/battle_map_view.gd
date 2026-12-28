@@ -300,7 +300,7 @@ func _draw() -> void:
 	var warnings: Array[Dictionary] = []
 	if controller.phase == BattleController.Phase.BATTLE:
 		warnings = EnemyIntentPresentation.area_warnings(controller)
-		if effect_player != null and controller.cathedral != null and not observing:
+		if effect_player != null and not observing:
 			# 出招时收起该单位的预演，包括按当前位置重算的第二条冲锋影子。
 			for i in range(warnings.size() - 1, -1, -1):
 				if effect_player.performing(warnings[i].get("owner")):
@@ -321,6 +321,9 @@ func _draw() -> void:
 	if performing:
 		_draw_battle_objects() # 近柱擒杀时不让廊柱的耐久条盖住手臂和被抛起的人。
 		CathedralDraw.behind(self, effect_player.cathedral)
+	if effect_player != null:
+		for m in effect_player.actions.values():
+			EnemyActionDraw.ground(self, m)
 	_draw_screen_space_units()
 	_draw_deployment_preview()
 	if not performing:
@@ -1288,7 +1291,7 @@ func _display_token_radius(unit: BattleUnitState) -> float:
 func _in_transit(unit: BattleUnitState) -> bool:
 	if observing or effect_player == null:
 		return false
-	if effect_player.cathedral.focus(unit):
+	if effect_player.cathedral.focus(unit) or (effect_player.actions.has(unit) and effect_player.performing(unit)):
 		return true
 	var track := effect_player.figures.tracks.get(unit) as BattleFigureMotion.Track
 	return track != null and track.walking() and track.path[-1].is_equal_approx(unit.position)

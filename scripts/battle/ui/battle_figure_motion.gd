@@ -89,7 +89,7 @@ func _track(unit: BattleUnitState) -> Track:
 	return tracks[unit]
 
 
-func _face(unit: BattleUnitState, axis: Vector2) -> void:
+func face(unit: BattleUnitState, axis: Vector2) -> void:
 	if absf(axis.x) > 0.01:
 		_facing_right[unit.get_instance_id()] = axis.x > 0.0
 
@@ -118,7 +118,7 @@ func step(unit: BattleUnitState, previous: Vector2, forced: bool) -> void:
 	var extra := track.path.size() - 2
 	track.travel_time = minf(0.46, 0.19 + 0.078 * extra)
 	if not forced:
-		_face(unit, unit.position - track.path[0])
+		face(unit, unit.position - track.path[0])
 	if track.pressing:
 		track.travel_time = 0.22 + 0.12 * extra
 	elif forced:
@@ -178,9 +178,9 @@ func _act(unit: BattleUnitState, action: Action, aim: Vector2, duration: float, 
 	track.aim = aim
 	track.aim_unit = attack.target_ref.get_ref() as BattleUnitState if attack != null and attack.target_ref != null else null
 	if action == Action.GUARD:
-		_face(unit, aim - unit.position)
+		face(unit, aim - unit.position)
 	elif action == Action.ATTACK:
-		_face(unit, aim - unit.position)
+		face(unit, aim - unit.position)
 		if track.walking():
 			# 冲锋或快速接牌时仍从此刻的画面位置跑到出手点。
 			if track.travel_time - track.travel_age > duration * WINDUP:

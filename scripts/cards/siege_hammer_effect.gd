@@ -36,12 +36,15 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 	var u := context.user as BattleUnitState
 	var card := context.card as CardData
 	if card.card_id == CardIds.ENEMY_SIEGE_SLAM:
-		BattleHexCharge.area_strike(context, get_target_declaration(context), 3, card.card_name)
+		var group := get_target_declaration(context)
+		EnemyActionCue.show(c, u, card.card_id, u.cell, EnemyActionCue.positions(group))
+		BattleHexCharge.area_strike(context, group, 3, card.card_name)
 		return
 	var line := _route(c, u, card.card_id)
 	if card.card_id == CardIds.ENEMY_SIEGE_CHASE:
 		var extra := func(t: BattleUnitState, _lost: int):
 			if u.is_alive() and t.is_alive() and not c.is_hostile_action_cancelled(u, t) and EnemyTendencyRules.health_ratio(t) <= 0.5:
+				EnemyActionCue.show(c, u, EnemyActionCue.FOLLOW, t.cell)
 				c.perform_strike(u, t, card, "追斩")
 		line.options.after_hit = extra
 	BattleHexCharge.resolve(context, line)

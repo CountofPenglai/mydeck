@@ -30,6 +30,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			BattleHexCharge.resolve(context, line)
 			SpectralRelics.after_attack(c, u)
 		CardIds.ENEMY_RELIC_BOLT:
+			EnemyActionCue.show(c, u, card.card_id, targets[0].cell)
 			c.perform_strike_with_modifier(u, targets[0], card, 1, card.card_name, "weapon")
 			SpectralRelics.after_attack(c, u)
 
@@ -37,6 +38,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 func _watch(u: BattleUnitState) -> void:
 	if u.is_alive() and u.is_deployed:
 		OpportunityStatus.grant_until_turn(u, u)
+		EnemyActionCue.show(u.battle_controller, u, CardIds.ENEMY_RELIC_SWORD, u.cell)
 
 
 func _guard_path(c: BattleController, u: BattleUnitState) -> Array[Vector2i]:

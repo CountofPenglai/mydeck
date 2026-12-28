@@ -127,6 +127,7 @@ static func wake(c: BattleController, knight: BattleUnitState, plan: EnemyIntent
 				c.battle_objects.append(previous)
 				continue
 			slots[index] = child
+			EnemyActionCue.show(c, child, EnemyActionCue.WAKE, cell)
 			if role == &"lance":
 				state.runtime_state.sleeping_lances.erase(index)
 		if child == null or not child.is_alive():

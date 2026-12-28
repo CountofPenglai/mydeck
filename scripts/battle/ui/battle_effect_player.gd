@@ -22,6 +22,7 @@ var _active: Array[Visual] = []
 var _pool: Array[Visual] = []
 var figures := BattleFigureMotion.new()
 var cathedral := CathedralMotion.new()
+var actions: Dictionary[BattleUnitState, EnemyActionMotion] = {}
 var peak_active := 0
 var dropped_secondary := 0
 # 仅属于本场景的装饰随机源，用户要求的方向变化不消费／保存到六条玩法随机序列。
@@ -36,6 +37,7 @@ func bind(controller: BattleController, map_view: BattleMapView) -> void:
 		_pool.append(Visual.new())
 	controller.effect_presented.connect(play)
 	controller.cathedral_presented.connect(_on_cathedral)
+	controller.enemy_action_presented.connect(_on_enemy_action)
 	controller.step_presented.connect(_on_step)
 	controller.walk_finished.connect(_on_walk_finished)
 	controller.resolution_runner.effect_settled.connect(_on_effect_settled)
@@ -55,6 +57,13 @@ func advance(delta: float) -> void:
 		return
 	var elapsed := maxf(0.0, delta) * timing.speed
 	var changed := cathedral.advance(elapsed)
+	if not actions.is_empty():
+		changed = true
+		for unit in actions.keys():
+			var m := actions[unit]
+			m.age += elapsed
+			if m.age >= m.length or FolioMotion.speed == 2:
+				actions.erase(unit)
 	changed = figures.advance(elapsed) or changed or not _active.is_empty()
 	for index in range(_active.size() - 1, -1, -1):
 		var visual := _active[index]
@@ -73,9 +82,29 @@ func _on_cathedral(action: StringName, source: BattleUnitState, target: BattleUn
 	_map.queue_redraw()
 
 
+func _on_enemy_action(id: StringName, unit: BattleUnitState, aim: Vector2i, cells: Array[Vector2i]) -> void:
+	if FolioMotion.speed == 2:
+		return
+	if id == EnemyActionCue.LANDED or id == EnemyActionCue.FOLLOW:
+		if not actions.has(unit):
+			return
+		var current := actions[unit]
+		if id == EnemyActionCue.LANDED:
+			current.land(_controller.resolution_runner.timing, figures.tracks.get(unit))
+		else:
+			current.follow = true
+			current.aim = _controller.map_data.cell_to_map(aim)
+		return
+	var m := EnemyActionMotion.new()
+	m.begin(_controller, figures, id, unit, aim, cells)
+	actions[unit] = m
+	figures.face(unit, Vector2.RIGHT if m.right else Vector2.LEFT)
+	_map.queue_redraw()
+
+
 ## 移动中的迫阵与出手后的招式共用同一段预演隐藏期，其他单位的预警仍然有效。
 func performing(unit: BattleUnitState) -> bool:
-	if cathedral.performing(unit):
+	if cathedral.performing(unit) or (actions.has(unit) and actions[unit].action != EnemyActionCue.WAKE):
 		return true
 	var track := figures.tracks.get(unit) as BattleFigureMotion.Track
 	return track != null and track.pressing and track.walking()
@@ -84,6 +113,8 @@ func performing(unit: BattleUnitState) -> bool:
 func _on_step(unit: BattleUnitState, previous: Vector2i, forced: bool) -> void:
 	if FolioMotion.speed != 2:
 		figures.step(unit, _controller.map_data.cell_to_map(previous), forced)
+		if actions.has(unit):
+			actions[unit].step(figures.tracks.get(unit))
 		if cathedral.caster != null:
 			cathedral.step(unit, figures.tracks.get(unit))
 		_map.queue_redraw()
@@ -101,11 +132,17 @@ func _on_walk_finished(unit: BattleUnitState) -> void:
 
 func play(event: BattleEffectEvent) -> void:
 	var contact := 0.0
+	var hint := -1.0
 	if FolioMotion.speed != 2:
-		var hint := cathedral.hit_delay(event)
+		hint = cathedral.hit_delay(event)
+		var source := event.source_ref.get_ref() as BattleUnitState if event.source_ref != null else null
+		if source != null and event.starts_attack and source.combat_tags.has("spectral_relic") and source.enemy_state.runtime_state.role == &"sword":
+			_on_enemy_action(EnemyActionCue.RIPOSTE, source, _controller.map_data.map_to_cell(event.target_position), [])
+		if source != null and actions.has(source):
+			hint = actions[source].hit_delay(event)
 		contact = figures.play(event, hint)
 		if hint >= 0.0 and event.kind == BattleEffectEvent.Kind.STRIKE:
-			# 重剑和奇迹已经有方向明确的轨迹，保留实际受击和格挡反馈。
+			# 专属招式已有武器轨迹，保留实际受击和格挡反馈。
 			return
 		if event.kind == BattleEffectEvent.Kind.HEAL:
 			_map.queue_redraw()
@@ -141,7 +178,7 @@ func play(event: BattleEffectEvent) -> void:
 	visual.duration = [0.28, 0.34, 0.18, 0.22][event.kind]
 	if event.is_trigger:
 		visual.duration *= 0.65
-	if contact > 0.0 and cathedral.caster != null:
+	if contact > 0.0 and hint >= 0.0:
 		visual.duration += contact
 	_active.append(visual)
 	peak_active = maxi(peak_active, _active.size())
@@ -150,6 +187,8 @@ func play(event: BattleEffectEvent) -> void:
 
 func draw_effects(canvas: BattleMapView) -> void:
 	CathedralDraw.in_front(canvas, cathedral)
+	for m in actions.values():
+		EnemyActionDraw.in_front(canvas, m)
 	for visual in _active:
 		var event := visual.event
 		if cathedral.action == CardIds.ENEMY_GOD_FALL and not cathedral.landed and event.kind == BattleEffectEvent.Kind.HIT \
@@ -235,6 +274,7 @@ func _release(index: int) -> void:
 func clear() -> void:
 	figures.clear()
 	cathedral.clear()
+	actions.clear()
 	while not _active.is_empty():
 		_release(_active.size() - 1)
 	if is_instance_valid(_map):
@@ -246,7 +286,9 @@ func _exit_tree() -> void:
 	if _controller != null:
 		_controller.effect_presented.disconnect(play)
 		_controller.cathedral_presented.disconnect(_on_cathedral)
+		_controller.enemy_action_presented.disconnect(_on_enemy_action)
 		_controller.step_presented.disconnect(_on_step)
+		_controller.walk_finished.disconnect(_on_walk_finished)
 		_controller.resolution_runner.effect_settled.disconnect(_on_effect_settled)
 	if is_instance_valid(_map):
 		_map.effect_player = null

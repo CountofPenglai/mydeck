@@ -83,9 +83,24 @@ func _check_art() -> void:
 	for i in frames:
 		var opaque := img.get_region(Rect2i(Art.region(i))).get_used_rect()
 		expect(opaque.has_area() and opaque.position.x >= 4 and opaque.position.y >= 4 and opaque.end.x <= 252 and opaque.end.y == 200, "feet and gutters %d" % i)
-	for old in [&"siege_shield", &"siege_hammer", &"holy_bastion_commander"]:
-		var state := ChapterTwoEnemyCatalog.create_enemy(old, 4)
-		expect(not Art._profiles.has(state.enemy_data.battle_sprite.resource_path), "unpainted square " + str(old))
+	for chapter in [1, 2]:
+		var roster := EnemyMoveCatalog.CHAPTER_ONE if chapter == 1 else EnemyMoveCatalog.CHAPTER_TWO
+		for id in roster:
+			var enemy := EnemyCatalogRouter.create_enemy(chapter, id, 17)
+			var path := enemy.enemy_data.battle_sprite.resource_path
+			expect(Art._profiles.has(path), "campaign enemy animation " + id)
+	var team := SiegePose.ATLAS.get_image()
+	expect(team.get_size() == Vector2i(SiegePose.SIZE * Vector2(8, 4)), "siege atlas")
+	for id in [SiegeOrders.K, SiegeOrders.H, SiegeOrders.S, SiegeOrders.B]:
+		var data := ChapterTwoEnemyCatalog.create_enemy(id, 4).enemy_data
+		expect(data.portrait.resource_path.ends_with("/%s_portrait.png" % id), "portrait " + id)
+		expect(data.battle_sprite.resource_path.ends_with("/%s_battle.png" % id), "standing " + id)
+		var profile: Art.Profile = Art._profiles[data.battle_sprite.resource_path]
+		expect(SiegePose.ROW.has(profile.style), "mapped squad member " + id)
+	for i in 32:
+		var image := team.get_region(Rect2i(SiegePose.region(i)))
+		var opaque := image.get_used_rect()
+		expect(opaque.has_area() and opaque.position.x >= 3 and opaque.position.y >= 3 and opaque.end.x <= SiegePose.SIZE.x - 3 and absf(opaque.end.y - SiegePose.FOOT.y) <= 6, "siege feet and gutters %d" % i)
 
 
 func _check_picking(alan: BattleUnitState) -> void:

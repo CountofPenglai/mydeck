@@ -36,7 +36,7 @@ const ENEMY_ART := {
 		&"bloom": {"portrait": "res://assets/art/portraits/chapter_two/holy_spearman_bloom_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/holy_spearman_bloom_battle.png"},
 	},
 	&"fortress_crossbow": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/fortress_crossbow_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/fortress_crossbow_battle.png"}},
-	&"siege_bomber": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/fortress_crossbow_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/fortress_crossbow_battle.png"}},
+	&"siege_bomber": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/mural/siege_bomber_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/mural/siege_bomber_battle.png"}},
 	&"field_priest": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/field_priest_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/field_priest_battle.png"}},
 	&"punishment_knight": {
 		&"base": {"portrait": "res://assets/art/portraits/chapter_two/mural/punishment_knight_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/mural/punishment_knight_battle.png"},
@@ -47,10 +47,9 @@ const ENEMY_ART := {
 		&"base": {"portrait": "res://assets/art/portraits/chapter_two/standard_bearer_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/standard_bearer_battle.png"},
 		&"sword": {"portrait": "res://assets/art/portraits/chapter_two/standard_bearer_sword_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/standard_bearer_sword_battle.png"},
 	},
-	&"holy_bastion_commander": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/holy_bastion_commander_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/holy_bastion_commander_battle.png"}},
-	# 随员暂用同类士兵立绘。
-	&"siege_shield": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/gray_shield_guard_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/gray_shield_guard_battle.png"}},
-	&"siege_hammer": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/punishment_knight_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/punishment_knight_battle.png"}},
+	&"holy_bastion_commander": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/mural/holy_bastion_commander_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/mural/holy_bastion_commander_battle.png"}},
+	&"siege_shield": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/mural/siege_shield_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/mural/siege_shield_battle.png"}},
+	&"siege_hammer": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/mural/siege_hammer_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/mural/siege_hammer_battle.png"}},
 	&"creation_shard": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/creation_shard_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/creation_shard_battle.png"}},
 	&"blood_construct": {
 		&"base": {"portrait": "res://assets/art/portraits/chapter_two/blood_construct_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/blood_construct_battle.png"},

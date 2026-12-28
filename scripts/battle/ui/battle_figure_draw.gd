@@ -61,6 +61,10 @@ static func draw_all(view: BattleMapView) -> void:
 		for unit in motion.tracks:
 			if motion.tracks[unit].dying and not unit.is_alive():
 				ordered.append(unit)
+		# 遗兵出手后规则上立即沉睡，保留飞行中的残像到这次动作收尾。
+		for unit in view.effect_player.actions:
+			if not unit.is_alive() and unit.combat_tags.has("spectral_relic") and not ordered.has(unit):
+				ordered.append(unit)
 	ordered.sort_custom(func(a: BattleUnitState, b: BattleUnitState): return a.position.y < b.position.y)
 	var ritual := view.effect_player.cathedral if view.effect_player != null else null
 	if ritual != null and ritual.target != null and ritual.lifting(ritual.target) and ordered.has(ritual.target):
@@ -81,7 +85,7 @@ static func draw_all(view: BattleMapView) -> void:
 		var extent := side(view, unit, art)
 		var position := unit.position
 		if track != null:
-			position = track.impact_position if not unit.is_alive() else track.location(position)
+			position = track.impact_position if track.dying else track.location(position)
 		var foot := view.map_to_screen(position)
 		var rising := ritual != null and ritual.active(unit) and ritual.action == CathedralBattle.AWAKENED and ritual.age < CathedralMotion.RISE
 		if unit.is_alive() and not rising and not (ritual != null and ritual.lifting(unit)):
@@ -90,7 +94,7 @@ static func draw_all(view: BattleMapView) -> void:
 				var landing := view.map_to_screen(unit.position)
 				if track.pressing:
 					CathedralDraw.drag(view, foot, extent, _flipped(view, unit, art), track.stride())
-				else:
+				elif not view.effect_player.actions.has(unit):
 					_draw_stride(view, track, foot, extent, team)
 				if not view.observing:
 					var meter := Rect2((foot + Vector2(-14, extent * 0.19)).round(), Vector2(28, 3))
@@ -175,13 +179,37 @@ static func frame_for(art: Art.Profile, track: Motion.Track) -> int:
 static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, track: Motion.Track, foot: Vector2, extent: float) -> void:
 	var ritual := view.effect_player.cathedral if view.effect_player != null else null
 	var special := art.style in [Art.Style.PALADIN, Art.Style.REMAINS]
+	var squad := SiegePose.ROW.has(art.style)
+	var move: EnemyActionMotion = view.effect_player.actions.get(unit) if view.effect_player != null else null
 	var acting := special and ritual != null and ritual.active(unit)
 	var flip := ritual.right if acting else _flipped(view, unit, art)
+	if move != null:
+		acting = true
+		flip = move.right
+	elif art.style == Art.Style.BOMBER and track != null and track.walking() and not track.forced:
+		flip = not flip
 	var sign_x := -1.0 if flip else 1.0
 	var tint := Color(1.10, 1.08, 1.04)
 	var offset := Vector2.ZERO
 	var frame := frame_for(art, track)
-	if special:
+	if squad:
+		frame = SiegePose.frame(unit, art.style, track, move)
+		if move != null:
+			offset = SiegePose.offset(move)
+	elif art.style == Art.Style.RIDER and move != null:
+		match move.action:
+			CardIds.ENEMY_SPECTRAL_CHARGE, CardIds.ENEMY_SPECTRAL_VOLLEY:
+				frame = art.first + int(move.age >= EnemyActionMotion.WIND)
+			CardIds.ENEMY_SPECTRAL_DANCE:
+				frame = art.first + 1
+				var t := smoothstep(0, move.length * 0.76, move.age)
+				foot = view.map_to_screen(move.aim).lerp(foot, t)
+				tint = Color.WHITE.lerp(Color("7afedc"), sin(t * PI))
+				tint.a = 1.0 - 0.48 * sin(t * PI)
+			_:
+				frame = art.first
+				offset.y = -sin(PI * move.age / move.length) * 0.046
+	elif special:
 		frame = CathedralPose.frame(unit, art.style == Art.Style.REMAINS, track, ritual)
 		if acting:
 			if ritual.action == CathedralBattle.AWAKENED and frame == CathedralPose.Pose.ASLEEP:
@@ -225,7 +253,7 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 				if not unit.is_alive():
 					tint.a = 1.0 - smoothstep(0.28, 1.0, t)
 					offset.y += t * 0.12
-		elif not unit.is_alive() and track.hit_age >= Motion.IMPACT_TIME:
+		elif not unit.is_alive() and track.hit_age >= Motion.IMPACT_TIME and move == null:
 			return
 	var texture := unit.get_battle_texture()
 	var src := Rect2(Vector2.ZERO, texture.get_size())
@@ -236,12 +264,20 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 		dst.position *= extent / CathedralPose.HEIGHT
 		dst.size *= extent / CathedralPose.HEIGHT
 		src = CathedralPose.region(frame)
+	elif squad:
+		var factor := extent / Art.UNIT
+		texture = SiegePose.ATLAS
+		dst = Rect2(-SiegePose.FOOT * factor, SiegePose.SIZE * factor)
+		src = SiegePose.region(frame)
 	elif frame >= 0:
 		var factor := extent / Art.UNIT
 		texture = Art.POSES
 		dst = Rect2(-Art.ANCHOR * factor, Art.SIZE * factor)
 		src = Art.region(frame)
 	var angle := 0.0
+	if art.style == Art.Style.RELIC and move != null:
+		EnemyActionDraw.relic(view, move, foot + offset * extent, extent, tint)
+		return
 	if ritual != null and ritual.lifting(unit):
 		var pose := CathedralPose.airborne(view, ritual, extent, view.map_to_screen(unit.position))
 		foot = pose.origin

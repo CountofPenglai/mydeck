@@ -1,5 +1,18 @@
 # Art Asset Manifest
 
+## 灰垒军士长小队 · 2026-12-28
+
+[战场动作](../../docs/art/twilight-unit-motion.md) · [四人对照](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/crew.png) · [逐格预览](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/poses.png) · [原稿与导出记录](../../../art_source_archive/2026-12-28/vanguard/绘制记录.md)
+
+| 小队 | 512 × 768 | 512 × 512 |
+| --- | --- | --- |
+| 军士长 | [肖像](portraits/chapter_two/mural/holy_bastion_commander_portrait.png) | [透明站姿](battle_units/chapter_two/mural/holy_bastion_commander_battle.png) |
+| 重锤兵 | [肖像](portraits/chapter_two/mural/siege_hammer_portrait.png) | [透明站姿](battle_units/chapter_two/mural/siege_hammer_battle.png) |
+| 精英卫士 | [肖像](portraits/chapter_two/mural/siege_shield_portrait.png) | [透明站姿](battle_units/chapter_two/mural/siege_shield_battle.png) |
+| 爆破手 | [肖像](portraits/chapter_two/mural/siege_bomber_portrait.png) | [透明站姿](battle_units/chapter_two/mural/siege_bomber_battle.png) |
+
+[四人动作图集](battle_units/siege_poses.webp)为 2688 × 864，按表格顺序由上至下排四行，每行八格。单格 336 × 216，脚点 (168, 194)，站姿画布折合 172 像素。上述九张图共 1,707,841 字节，未计引擎导入缓存。鬼灵骑士与遗兵复用现有贴图。战戟、锤击、盾扫、爆弹和遗兵的特效由战斗界面绘制。
+
 ## 灰垒大教堂 · 2026-12-28
 
 [两阶段动作](../../docs/art/twilight-unit-motion.md) · [原稿与打包记录](../../../art_source_archive/2026-12-28/cathedral/绘制记录.md) · [战斗全景](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/cathedral.png) · [实机选段](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/cathedral-actions.mp4)
@@ -20,7 +33,7 @@
 
 [正式战斗动作与取景](../../docs/art/twilight-unit-motion.md) · [三位主角](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/party.png) · [礁岸与深湖](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/reef-actions.png) · [灰垒内外](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/bastion-actions.png)
 
-[动作图集](battle_units/unit_poses.webp)共 64 格，2048 × 1664，含透明通道。每格 256 × 208。原图和导出说明见[绘制记录](../../../art_source_archive/2026-12-26/unit-motion/绘制记录.md)。[动作与贴图对应表](../../scripts/battle/ui/battle_figure_art.gd)只登记已经完成的透明小人。四种遗兵使用原图和共用的移动、受力表现。
+[动作图集](battle_units/unit_poses.webp)共 64 格，2048 × 1664，含透明通道。每格 256 × 208。原图和导出说明见[绘制记录](../../../art_source_archive/2026-12-26/unit-motion/绘制记录.md)。[动作与贴图对应表](../../scripts/battle/ui/battle_figure_art.gd)只登记已经完成的透明小人。三种在场遗兵沿用原图，按号令唤醒和出手。
 
 三人站姿沿用角色数据的原路径。[阿兰](battle_units/warrior_alan_battle.png)持剑盾，[莉娜](battle_units/ranger_lina_battle.png)保留 88% 的原版轮廓，[米拉](battle_units/druid_mira_battle.png)采用风过披肩版。
 
@@ -43,9 +56,9 @@
 | 刑罚骑士 · 失控 | [半身像](portraits/chapter_two/mural/punishment_knight_broken_portrait.png) | [透明小人](battle_units/chapter_two/mural/punishment_knight_broken_battle.png) | [临阵变化](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/changes.png) |
 | 执旗官 · 拔剑 | [半身像](portraits/chapter_two/standard_bearer_sword_portrait.png) | [透明小人](battle_units/chapter_two/standard_bearer_sword_battle.png) | [临阵变化](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/changes.png) |
 
-[第一章](../../scripts/enemies/chapter_one_enemy_catalog.gd)两位首领沿用原路径。[第二章](../../scripts/enemies/chapter_two_enemy_catalog.gd)的鬼灵骑士有了独立图。新版灰垒盾卫与刑罚骑士的图放在 `chapter_two/mural/`。上层同名旧图仍由架盾兵和攻城手使用，军士长小队重做前保留。
+[第一章](../../scripts/enemies/chapter_one_enemy_catalog.gd)两位首领沿用原路径。[第二章](../../scripts/enemies/chapter_two_enemy_catalog.gd)的鬼灵骑士有了独立图。新版灰垒盾卫与刑罚骑士的图放在 `chapter_two/mural/`。军士长小队同样使用该目录，旧版架盾兵和攻城手不再随队出场。
 
-[鬼灵骑士唤醒的遗兵](../../scripts/enemies/spectral_relic_behavior.gd)各自使用一张 192 × 192 透明小图。战场、详情和行动条共用。[残剑](battle_units/chapter_two/spectral_relic_sword.png) · [断枪](battle_units/chapter_two/spectral_relic_lance.png) · [朽弩](battle_units/chapter_two/spectral_relic_bolt.png) · [法典](battle_units/chapter_two/spectral_relic_codex.png) · [缩图对照](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/relics.png)
+[鬼灵骑士的三种在场遗兵](../../scripts/enemies/spectral_relic_behavior.gd)各自使用一张 192 × 192 透明小图。战场、详情和行动条共用。[残剑](battle_units/chapter_two/spectral_relic_sword.png) · [断枪](battle_units/chapter_two/spectral_relic_lance.png) · [朽弩](battle_units/chapter_two/spectral_relic_bolt.png) · [旧稿 · 法典](battle_units/chapter_two/spectral_relic_codex.png) · [缩图对照](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/relics.png)
 
 ## 礁岸异闻 · 2026-12-26
 

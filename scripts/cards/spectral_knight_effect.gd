@@ -32,12 +32,15 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	match card.card_id:
 		CardIds.ENEMY_SPECTRAL_DANCE:
 			u.gain_armor(8, context)
-			c.apply_transfer_to_cell(u, SpectralKnightRules.destination(c, u), card.card_name)
+			var start := u.cell
+			if c.apply_transfer_to_cell(u, SpectralKnightRules.destination(c, u), card.card_name):
+				EnemyActionCue.show(c, u, card.card_id, start)
 		CardIds.ENEMY_SPECTRAL_CHARGE:
 			BattleHexCharge.resolve(context, SpectralKnightRules.charge(c, u, targets[0]))
 		CardIds.ENEMY_SPECTRAL_VOLLEY:
 			var origin := u.cell
 			var point: Vector2i = targets[0].cell
+			EnemyActionCue.show(c, u, card.card_id, point)
 			c.perform_strike_with_modifier(u, targets[0], card, 2, card.card_name, "paired")
 			c.enqueue_effect(SpectralRelics.throw_lance, [c, u, origin, point], 0, "投枪落地")
 		CardIds.ENEMY_SPECTRAL_RANK:
@@ -52,16 +55,25 @@ func _place(c: BattleController, u: BattleUnitState, index: int, cell: Vector2i,
 	if not u.is_alive() or not SpectralRelics._free(c, cell):
 		return
 	var relic: Variant = u.enemy_state.runtime_state.relics[index]
+	var from: Vector2i
 	if relic is BattleObjectState and relic.is_active():
+		from = relic.cell
 		relic.cell = cell
-		moved.append(cell)
-	elif relic is BattleUnitState and relic.is_alive() and c.apply_transfer_to_cell(relic, cell, "亡魂列阵", false):
-		moved.append(cell)
+	elif relic is BattleUnitState and relic.is_alive():
+		from = relic.cell
+		if not c.apply_transfer_to_cell(relic, cell, "亡魂列阵", false):
+			return
+	else:
+		return
+	moved.append(cell)
+	EnemyActionCue.show(c, u, EnemyActionCue.PLACE, cell, [from])
 
 
 func _strike_formation(c: BattleController, knight: BattleUnitState, card: CardData, moved: Array[Vector2i]) -> void:
 	if not knight.is_alive():
 		return
+	if not moved.is_empty():
+		EnemyActionCue.show(c, knight, card.card_id, moved[0], moved)
 	for center in moved:
 		for target in BattleHexLines.opponents(c, knight, c.map_data.get_cells_in_range(center, 1)):
 			c.apply_damage(knight, target, 5, card.card_name, {"source_card": card, "area": true, "attack": true, "intelligence_damage": true})

@@ -87,17 +87,27 @@ static func direction(c: BattleController, u: BattleUnitState, origin: Vector2i,
 
 
 ## 预警、响应与实际命中共用这套扇形。预警跟随当前站位，第一刀出手后才固定第二刀的基准方向。
-static func sector(c: BattleController, u: BattleUnitState, o: SiegeOrder, card_id: StringName) -> Array[Vector2i]:
+static func sector_direction(c: BattleController, u: BattleUnitState, o: SiegeOrder, card_id: StringName) -> int:
 	if card_id == CardIds.ENEMY_SIEGE_EARTH:
-		return BattleHexLines.sector(c, u.cell, o.direction, 4)
+		return o.direction
 	var d := direction(c, u, u.cell, o)
 	if card_id in [CardIds.ENEMY_SIEGE_BREACH, CardIds.ENEMY_SIEGE_HAND]:
-		return BattleHexLines.sector(c, u.cell, d, 3)
+		return d
 	if o.sweep_direction >= 0:
 		d = o.sweep_direction
 	if card_id in [CardIds.ENEMY_SIEGE_RIGHT, CardIds.ENEMY_SIEGE_BLADE]:
 		d = (d + 1) % 6
-	return BattleHexLines.sector(c, u.cell, d, 2)
+	return d
+
+
+static func sector(c: BattleController, u: BattleUnitState, o: SiegeOrder, card_id: StringName) -> Array[Vector2i]:
+	var d := sector_direction(c, u, o, card_id)
+	var reach := 2
+	if card_id == CardIds.ENEMY_SIEGE_EARTH:
+		reach = 4
+	elif card_id in [CardIds.ENEMY_SIEGE_BREACH, CardIds.ENEMY_SIEGE_HAND]:
+		reach = 3
+	return BattleHexLines.sector(c, u.cell, d, reach)
 
 
 static func position_score(c: BattleController, u: BattleUnitState, cell: Vector2i, id: StringName, o: SiegeOrder) -> float:

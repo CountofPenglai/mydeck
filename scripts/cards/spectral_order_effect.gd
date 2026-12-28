@@ -10,5 +10,8 @@ func can_pay_play_cost(context: Dictionary = {}) -> bool:
 
 
 func play(context: Dictionary = {}, _targets: Array = []) -> void:
-	for unit in SpectralRelics.recipients(context.controller, context.user):
+	var recipients := SpectralRelics.recipients(context.controller, context.user)
+	if not recipients.is_empty():
+		EnemyActionCue.show(context.controller, context.user, CardIds.ENEMY_SPECTRAL_ORDER, recipients[0].cell, EnemyActionCue.positions(recipients))
+	for unit in recipients:
 		unit.enemy_state.runtime_state.ordered = true

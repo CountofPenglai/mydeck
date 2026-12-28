@@ -14,7 +14,7 @@
 - 马头甲的窄金线一路落到鼻梁。眼、鬃、尾和鼻息带着同一种青火。马身保持深重的蓝黑色，只有火焰的形状脱离重力。
 - 沿用[翼盔肖像](../../../art_source_archive/2026-12-26/bastion/spectral_knight/portrait.png)。俯看小人时也要读得出[正握的方向](../../../art_source_archive/2026-12-26/bastion/spectral_knight/unit.png)。前臂向前伸，剑向上举。拇指与食指靠近护手，柄尾露在小指下方，与手腕和马耳分开。[空甲旧稿](../../../art_source_archive/2026-12-26/bastion/spectral_knight/alternate.png)只作比较。
 
-[四件遗兵](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/relics.png)沿用骑士的青焰。残剑向右上挑，断枪向左上刺，红旗挑出枪头。朽弩横向展开，法典敞开书页。放在深色圆底上，用浅色金属、短粗的柄和大片浅纸面保住轮廓。每件唤醒时共用一张图显示在行动条、战场和详情中。沉睡遗兵仍是原本的场地物件。
+[旧版四件遗兵](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/relics.png)沿用骑士的青焰。现役为残剑、断枪和朽弩，法典留作旧稿。残剑向右上挑，断枪以红旗挑出枪头，朽弩横向展开。唤醒后行动条、战场和详情共用一张小图。[战斗慢放](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/relics.gif)可见三者出手方向。
 
 ## 两位湖上首领
 
@@ -61,6 +61,17 @@
 
 ## 使用范围
 
-现在[正式战场](twilight-unit-motion.md)使用透明全身小人。[六组历史对照](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/in-play.png)保留旧圆头像与全身试排。查看[灰垒实机](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/formation.png)、[三组临阵变化](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/states.png)及[鬼灵骑士与遗兵](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/spectral.png)。九套常态、三套变化及四个遗兵图标见[资源清单](../../assets/art/asset_manifest.md)。大幅动作研究、三视图与叙事插图保存在项目外。
+现在[正式战场](twilight-unit-motion.md)使用透明全身小人。[六组历史对照](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/in-play.png)保留旧圆头像与全身试排。查看[灰垒实机](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/formation.png)、[三组临阵变化](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/states.png)及[鬼灵骑士与遗兵](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/spectral.png)。灰垒守军、临阵变化和遗兵图标见[资源清单](../../assets/art/asset_manifest.md)。大幅动作研究、三视图与叙事插图保存在项目外。
 
-军士长、架盾兵、攻城手等待小队重做，三人沿用旧图。灰垒盾卫、刑罚骑士分别使用新目录中的同名图，鬼灵骑士使用独立的骑乘图。
+## 军士长小队
+
+[肖像](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/portraits.png) · [四人对照](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/crew.png) · [动作与实机](twilight-unit-motion.md) · [原图和改稿记录](../../../art_source_archive/2026-12-28/vanguard/绘制记录.md)
+
+小队沿用灰垒的灰钢甲。军士长的礼仪装饰最密，士兵靠武器和各自的一处亮色区分。
+
+| 人物 | 棋格大小下的识别点 | 动作与造型 |
+| --- | --- | --- |
+| 军士长 | 黑日面甲、金十字盔顶、象牙白破披风 | 恢复原案的金链和红蜡封缄。胸甲与战戟重复黑日。拔戟往后拉时披风随身体掀起 |
+| 重锤兵 | 方锤、宽肩和肩甲三道橙红裂痕 | 从端帽、双拳到锤头保持一条直线。抡锤靠双肩转动，急停竖锤撑地 |
+| 精英卫士 | 封闭钢盔、蓝金日轮盾 | 肩胸厚，腿甲宽，去掉头巾。盾扫时剑向后让，剑扫时盾贴身 |
+| 爆破手 | 浅沿铁盔、黄口巾、带火星的黑弹 | 身形最轻。投掷时看勺口与黑弹分离，退避时看肩后飘起的口巾 |

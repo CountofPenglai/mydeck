@@ -44,6 +44,9 @@ func start(context: Dictionary, line: Dictionary, on_finish: Callable) -> void:
 
 func _schedule(steps: Array, on_finish: Callable) -> void:
 	path.append(u.cell)
+	if card != null and card.card_id in EnemyActionCue.CHARGES:
+		var aim := BattleForcedMovement.next_cell(u.cell, BattleHexGrid.AXIAL_DIRECTIONS[direction])
+		EnemyActionCue.show(c, u, card.card_id, aim)
 	c.resolution_runner.begin_attack_scope()
 	strike.attack_scope = c.resolution_runner.attack_after_scopes.back()
 	for i in steps.size():
@@ -176,3 +179,5 @@ func _land() -> void:
 				break
 		c._complete_card_movement(u, path[0], label, path.size() - 1, &"charge")
 	c.strike_resolver.finish_area(strike)
+	if card != null and card.card_id in EnemyActionCue.CHARGES and u.is_alive() and u.is_deployed:
+		EnemyActionCue.show(c, u, EnemyActionCue.LANDED, u.cell)

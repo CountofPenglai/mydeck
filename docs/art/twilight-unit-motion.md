@@ -2,6 +2,26 @@
 
 2026-12-26　[战斗原速](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/battle.webp) · [慢放](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/battle-slow.gif) · [敌人自动回合](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/enemy-turn.png) · [绘制记录](../../../art_source_archive/2026-12-26/unit-motion/绘制记录.md)
 
+## 灰垒关口与鬼灵骑士 · 2026-12-28
+
+[四人组定稿](../enemies/PLAN.md#sergeant-rework) · [小队画稿](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/crew.png) · [32 个姿势](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/poses.png) · [战场全景](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/formation.png) · [战场近景](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/vanguard.png) · [实机选段](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/vanguard.mp4) · [原图与提示词](../../../art_source_archive/2026-12-28/vanguard/绘制记录.md)
+
+### 军士长小队
+
+每人八个姿势。军士长的战戟先交代方向，协攻者接手，最后看目标实际落点。16 种招式共用一张[动作图集](../../assets/art/battle_units/siege_poses.webp)。
+
+- **摧城**。战戟横扫推人，重锤兵压肩、起步、平推，到落点后竖锤撑地。冲锋沿已经走过的格子播放，若被挡住就提前收势。常规肩撞和震地重砸见[重锤慢放](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/hammer.gif)。
+- **[合围处决](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/execution.gif)**。军士长钩人，精英卫士先盾扫再剑扫，两个扇面相差 60°。贯喉出手前再次看原目标的距离。卫士单独防守时保持收盾姿势，反击随实际命中播放。
+- **[焦土](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/scorched.gif)**。军士长踏地后铺土。爆破手投出三枚黑弹，前两枚飞向锁定格，第三枚按点名目标复核落点。每次落地才结算对应伤害与元素反应。
+
+### 鬼灵骑士与遗兵
+
+[三种遗兵慢放](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/relics.gif)沿用原画。青焰标出受令的武器，残剑回旋、断枪冲刺、朽弩射击。唤醒与意图同时出现。断枪被撞离出发格时留在原地待命，不再播出冲锋。骑士本人的四种招式使用原有骑乘姿势，另绘制武器轨迹与号令。
+
+### 录制与复核
+
+14 段选取固定站位在战斗场景内录制，每秒 24 帧，各段首尾稍停。慢放供核对武器与落点。[选姿势](../../scripts/battle/ui/siege_pose.gd)、[时间与路线](../../scripts/battle/ui/enemy_action_motion.gd)和[绘制](../../scripts/battle/ui/enemy_action_draw.gd)共用战斗时钟，触发反击不追加结算等待。[专项场景](../../tools/diagnostics/siege_motion_check.tscn)在即时、正常、双倍速度与减少动效下对照 18 种情况。另让小队按正常规则自行行动到第三轮，核对行动顺序、生命、护甲、行动点与随机状态。
+
 ## 灰垒大教堂 · 2026-12-28
 
 [战斗全景](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/cathedral.png) · [实机选段](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/cathedral-actions.mp4) · [重剑慢放](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/oathblade.gif) · [复起慢放](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/awakening.gif) · [肖像](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/portraits.png) · [绘制记录](../../../art_source_archive/2026-12-28/cathedral/绘制记录.md)
@@ -49,9 +69,9 @@
 | [三位主角](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/party.png) | 阿兰剑斩与盾撞，莉娜放箭与近身使刀，米拉引术与挥杖。三人另有防守或祈愈、迈步的姿势。 |
 | [礁岸与深湖](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/reef-actions.png) | 十二名敌人各有起手与出手。鱼人冠军用大剑横扫，破浪突刺换枪。 |
 | [灰垒内外](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/bastion-actions.png) | 七名敌人各有起手与出手。圣枪兵血绽、刑罚骑士破封和执旗官拔剑三种变化另绘。 |
-| [鬼灵骑士与遗兵](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/spectral.png) | 骑士连人带马向前扑出。四种遗兵保留原图，共用位移和受击反馈。 |
+| [鬼灵骑士与遗兵](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/spectral.png) | 骑士连人带马向前扑出。残剑、断枪、朽弩复用原图，另有独立的唤醒和出手动作。法典留作旧稿。 |
 
-小人使用各自的标志性武器。阿兰按打击类型切换，莉娜与米拉按本击的近战或远程类型切换。背包中每件武器没有单独的换装图。军士长、架盾兵、攻城手等还没有透明全身画稿的单位暂用圆形肖像。
+小人使用各自的标志性武器。阿兰按打击类型切换，莉娜与米拉按本击的近战或远程类型切换。背包中每件武器没有单独的换装图。两章现役的 25 种敌人均已接入战场小人动作。
 
 ## 动作与结算
 

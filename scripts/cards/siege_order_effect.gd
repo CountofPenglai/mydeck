@@ -28,42 +28,57 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 	var u := context.user as BattleUnitState
 	var card := context.card as CardData
 	var o := u.enemy_state.intent_plan.order
-	match card.card_id:
+	var id := card.card_id
+	if id == CardIds.ENEMY_SIEGE_THROAT:
+		var target := SiegeGeometry.target(c, o.target)
+		if target == null:
+			return
+		EnemyActionCue.show(c, u, id, target.cell)
+		c.perform_strike_with_modifier(u, target, card, 5, card.card_name)
+		return
+	var direction := SiegeGeometry.sector_direction(c, u, o, id)
+	var aim := BattleForcedMovement.next_cell(u.cell, BattleHexGrid.AXIAL_DIRECTIONS[direction])
+	if id == CardIds.ENEMY_SIEGE_DEFENSE:
+		EnemyActionCue.show(c, u, id, aim)
+		u.gain_armor(8, context)
+		u.add_status(OpportunityStatus.new())
+		u.add_status(SiegeCounterStatus.new())
+		return
+	var cells := SiegeGeometry.sector(c, u, o, id)
+	if id == CardIds.ENEMY_SIEGE_EARTH:
+		EnemyActionCue.show(c, u, id, aim, cells)
+		c.enqueue_effect(_stomp, [c, u, card, cells], 0, card.card_name, context)
+		return
+	var group := BattleHexLines.opponents(c, u, cells)
+	EnemyActionCue.show(c, u, id, aim, EnemyActionCue.positions(group))
+	match id:
 		CardIds.ENEMY_SIEGE_BREACH:
-			var group := get_target_declaration(context)
 			BattleHexCharge.area_strike(context, group, 0, card.card_name)
 			for t in group:
 				c.enqueue_effect(_push, [c, u, t, o.push_direction], 0, "破阵击退", context)
 		CardIds.ENEMY_SIEGE_HAND:
-			var group := get_target_declaration(context)
 			group.sort_custom(func(a: BattleUnitState, b: BattleUnitState):
 				if a.unit_id == o.target or b.unit_id == o.target:
 					return a.unit_id == o.target and b.unit_id != o.target
 				return u.cell_distance_to(a) < u.cell_distance_to(b))
 			for t in group:
 				c.enqueue_effect(c.force_move_toward, [t, u.cell, 2, u], 0, card.card_name, context)
-		CardIds.ENEMY_SIEGE_THROAT:
-			c.perform_strike_with_modifier(u, SiegeGeometry.target(c, o.target), card, 5, card.card_name)
-		CardIds.ENEMY_SIEGE_EARTH:
-			var cells := SiegeGeometry.sector(c, u, o, card.card_id)
-			for t in BattleHexLines.opponents(c, u, cells):
-				var bonus := u.get_damage_bonus({"controller": c, "target": t, "card": card, "resolved_damage_type": CardEnums.DamageType.STRENGTH})
-				c.apply_damage(u, t, 5 + bonus, card.card_name, {"source_card": card, "attack": true, "area": true})
-			for cell in cells:
-				c.apply_base_surface_element(cell, BattleSurfaceState.Element.EARTH, {"source": u, "source_cell": u.cell})
-		CardIds.ENEMY_SIEGE_DEFENSE:
-			u.gain_armor(8, context)
-			u.add_status(OpportunityStatus.new())
-			u.add_status(SiegeCounterStatus.new())
 		_:
 			# 第一刀定朝向，第二刀严格偏转 60°。普攻连舞共用扇形但不带强化。
 			if o.sweep_direction < 0:
 				o.sweep_direction = SiegeGeometry.direction(c, u, u.cell, o)
-			var group := get_target_declaration(context)
 			BattleHexCharge.area_strike(context, group, 2 if card.card_id == CardIds.ENEMY_SIEGE_RIGHT else 0, card.card_name)
 			if card.card_id == CardIds.ENEMY_SIEGE_LEFT:
 				for t in group:
 					c.enqueue_effect(_slow, [c, u, t], 0, "盾扫缓慢", context)
+
+
+func _stomp(c: BattleController, u: BattleUnitState, card: CardData, cells: Array[Vector2i]) -> void:
+	for t in BattleHexLines.opponents(c, u, cells):
+		var bonus := u.get_damage_bonus({"controller": c, "target": t, "card": card, "resolved_damage_type": CardEnums.DamageType.STRENGTH})
+		c.apply_damage(u, t, 5 + bonus, card.card_name, {"source_card": card, "attack": true, "area": true})
+	for cell in cells:
+		c.apply_base_surface_element(cell, BattleSurfaceState.Element.EARTH, {"source": u, "source_cell": u.cell})
 
 
 func _slow(c: BattleController, u: BattleUnitState, t: BattleUnitState) -> void:

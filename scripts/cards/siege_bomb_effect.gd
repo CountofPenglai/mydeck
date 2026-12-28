@@ -29,6 +29,11 @@ func get_target_declaration(context: Dictionary = {}, _targets: Array = []) -> A
 	return BattleHexLines.opponents(c, u, cells)
 
 
+func uses_queued_resolution_steps(context: Dictionary = {}, _targets: Array = []) -> bool:
+	var card := context.get("card") as CardData
+	return card != null and card.card_id in [CardIds.ENEMY_SIEGE_FIRE, CardIds.ENEMY_SIEGE_FRAGMENT]
+
+
 func play(context: Dictionary = {}, _targets: Array = []) -> void:
 	var c := context.controller as BattleController
 	var u := context.user as BattleUnitState
@@ -36,11 +41,12 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 	match context.card.card_id:
 		CardIds.ENEMY_SIEGE_FIRE:
 			for site in o.centers:
-				c.enqueue_effect(_explode, [context, site], 0, "火焰爆弹", context)
-			c.enqueue_effect(_track, [context, o.target], 0, "追踪爆弹", context)
+				c.enqueue_effect(_explode, [context, site], 0, "火焰爆弹", context, 0.0)
+			c.enqueue_effect(_track, [context, o.target], 0, "追踪爆弹", context, 0.0)
 		CardIds.ENEMY_SIEGE_FRAGMENT:
 			_track(context, o.target)
 		CardIds.ENEMY_SIEGE_ESCAPE:
+			EnemyActionCue.show(c, u, context.card.card_id, u.cell)
 			for t in BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(u.cell, 1)):
 				c.apply_damage(u, t, 4, "爆破脱身", {"source_card": context.card, "fixed_damage": true, "area": true, "explosion": true, "attack": true})
 				c.enqueue_effect(c.force_move_away, [t, u.cell, 1, u], 0, "脱身击退", context)
@@ -59,6 +65,15 @@ func _explode(context: Dictionary, cell: Vector2i) -> void:
 	var card := context.card as CardData
 	if not AttackComponentRules.can_aim(c, u, u.cell, cell, 6, CardEnums.AttackMode.THROWN):
 		return
+	EnemyActionCue.show(c, u, card.card_id, cell)
+	# 直到弹体落地才刷新火场、伤害和爆燃。下一颗仍由原队列依次复核。
+	c.enqueue_effect(_detonate, [context, cell], 0, card.card_name, context)
+
+
+func _detonate(context: Dictionary, cell: Vector2i) -> void:
+	var c := context.controller as BattleController
+	var u := context.user as BattleUnitState
+	var card := context.card as CardData
 	var fire := card.card_id == CardIds.ENEMY_SIEGE_FIRE
 	for hit in c.map_data.get_cells_in_range(cell, 1):
 		var t := c.get_unit_at_cell(hit)

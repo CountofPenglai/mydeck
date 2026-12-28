@@ -43,8 +43,8 @@
 | 四 | 奖励、背包、商店与图鉴 | 真实卡牌二级选择、装备与药剂图标、分页与职业＋稀有度筛选。检查全屏底边和长清单 | [实机对照](../../../mydeck-artifacts/screenshots/2026-12-17-inspection/index.html) · 药剂图标待画 |
 | 五 | 灰垒盾卫、圣枪兵、要塞弩手 | 制式钢甲共用冷灰色。青围巾、日食和苔绿兜帽分别标出盾、枪、弩。见[配色对照](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/palette.png) | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-guard-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-guard-units.png) |
 | 五 | 马丁弟兄、刑罚骑士、执旗官 | 编制外的马丁弟兄保留暖色修士袍。刑罚骑士保留深红披风，执旗官放下群青军旗后拔剑。见[三组变化](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/changes.png) | [刑罚骑士与弟兄](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-penance-live.png) · [执旗官与守军](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-gate-live.png) |
-| 五 | 鬼灵骑士 | 编制外，保留紫披风与青焰。翼盔悬空，正握举剑，黑马扬蹄，另画残剑、断枪、朽弩、法典 | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-mist-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-mist-units.png) |
-| 五 | 军士长、架盾兵、攻城手 | 保留现有三套原图，等小队重做方案明确后一起画 | 暂缓 |
+| 五 | 鬼灵骑士 | 编制外，保留紫披风与青焰。翼盔悬空，正握举剑，黑马扬蹄，残剑、断枪、朽弩按号令行动，法典存档 | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-mist-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-mist-units.png) |
+| 五 | 军士长、重锤兵、精英卫士、爆破手 | 黑日战戟、方头重锤、蓝金日轮盾与黑弹。每人八个姿势，三套号令合击 | [实机](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/vanguard.mp4) · [动作](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/poses.png) |
 | 五 | 灰垒圣骑、军神圣骸 | 十字面甲和红里白披风串联两阶段。人形拖剑，圣骸四臂，披风逆向展翼 | [肖像](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/portraits.png) · [圣骑](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/paladin.png) · [圣骸](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/remains.png) · [实机选段](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/cathedral-actions.mp4) |
 | 五 | 全局收尾 | 标题、选人、大地图格正反面、事件、祭坛、卡牌详情与敌人详情、战斗提示及特效。逐页核对材质、文本边界与状态 | 待试排 |
 
