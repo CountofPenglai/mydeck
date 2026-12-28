@@ -5,6 +5,7 @@ var exit_code := 0
 
 func _ready() -> void:
 	_test_required_48_cell_contract()
+	_test_spawn_boundaries()
 	_test_validator_rejects_invalid_shape_positions_and_content()
 	if exit_code != 0:
 		print("ADVENTURE_HEX_MAP_CHECK: FAIL")
@@ -46,7 +47,7 @@ func _test_generated_maps_are_valid_for_all_sizes_and_chapters() -> void:
 				_expect(floor.rooms.size() == target_size, "%d-cell floor %d seed %d has an exact room count" % [target_size, floor_index, seed_offset])
 				_expect(AdventureMapValidator.validate(floor).is_empty(), "%d-cell floor %d seed %d validates" % [target_size, floor_index, seed_offset])
 				_expect(_has_unique_ids_and_cells(floor), "%d-cell floor %d seed %d has unique IDs and cells" % [target_size, floor_index, seed_offset])
-				_expect(_is_fully_connected(floor), "%d-cell floor %d seed %d is fully connected" % [target_size, floor_index, seed_offset])
+				_expect(_valid_walks(floor), "%d-cell floor %d seed %d is connected and respects spawn limits" % [target_size, floor_index, seed_offset])
 				_expect(_count_actual_shops(floor) == 2, "%d-cell floor %d seed %d has two shops" % [target_size, floor_index, seed_offset])
 				_expect(_count_chests(floor) == 3, "%d-cell floor %d seed %d has three hidden chests" % [target_size, floor_index, seed_offset])
 
@@ -101,14 +102,52 @@ func _has_unique_ids_and_cells(floor: AdventureFloorState) -> bool:
 	return true
 
 
-func _is_fully_connected(floor: AdventureFloorState) -> bool:
-	if floor.rooms.is_empty():
-		return false
-	var first_id := floor.rooms[0].room_id
+## 从出生点逐层走到所有实际房间，独立检查分配完成（含织妇换位）后的结果。
+func _valid_walks(floor: AdventureFloorState) -> bool:
+	var start := floor.get_current_room()
+	var boss := _room_with_back(floor, AdventureEnums.BackType.BOSS)
+	var seen := {start.room_id: true}
+	var layer: Array[AdventureRoomState] = [start]
+	var steps := 0
+	var boss_camps := 0
+	while not layer.is_empty():
+		var next: Array[AdventureRoomState] = []
+		for room in layer:
+			if room.room_type == AdventureEnums.RoomType.ELITE_BATTLE and steps <= 4:
+				return false
+			if room.room_type == AdventureEnums.RoomType.SHELTER:
+				if steps <= 1:
+					return false
+				if floor.are_connected(room.room_id, boss.room_id):
+					boss_camps += 1
+			for neighbor in floor.get_adjacent_rooms(room.room_id):
+				if not seen.has(neighbor.room_id):
+					seen[neighbor.room_id] = true
+					next.append(neighbor)
+		layer = next
+		steps += 1
+	return seen.size() == floor.rooms.size() and boss_camps == 1
+
+
+func _test_spawn_boundaries() -> void:
+	var floor := AdventureMapGenerator.new().generate(20260921, 0)
+	var steps := floor.graph_distances(floor.current_room_id)
+	var elite := _room_with_back(floor, AdventureEnums.BackType.ELITE)
+	var boss := _room_with_back(floor, AdventureEnums.BackType.BOSS)
+	var camps := floor.get_adjacent_rooms(boss.room_id).filter(func(room): return room.back_type == AdventureEnums.BackType.CAMP)
+	_expect(camps.size() == 1, "boss needs exactly one adjacent camp")
+	if camps.size() != 1:
+		return
+	var camp: AdventureRoomState = camps[0]
 	for room in floor.rooms:
-		if floor.graph_distance(first_id, room.room_id) < 0:
-			return false
-	return true
+		if steps[room.room_id] in [4, 5]:
+			_swap_cells(elite, room)
+			var too_near := AdventureMapValidator.validate(floor).has("elite too close to start")
+			_swap_cells(elite, room)
+			_expect(too_near == (steps[room.room_id] == 4), "step four is protected, step five permits elites")
+	_swap_cells(camp, floor.get_adjacent_rooms()[0])
+	var errors := AdventureMapValidator.validate(floor)
+	_expect(errors.has("camp too close to start") and errors.has("expected exactly one camp next to boss"), "swapped camp violates both limits")
 
 
 func _count_actual_shops(floor: AdventureFloorState) -> int:

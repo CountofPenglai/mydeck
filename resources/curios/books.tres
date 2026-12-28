@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"books"
+quality = 2
+price = 110
+power = &"hand"
+amount = 2
+item_name = "千页残卷"
+description = "全队起始手牌 +2。"

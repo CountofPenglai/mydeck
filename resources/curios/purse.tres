@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"purse"
+quality = 1
+price = 59
+power = &""
+amount = 0
+item_name = "行军出纳的钱袋"
+description = "只剩一张字迹模糊的收据。（占位奇物，暂无效果）"

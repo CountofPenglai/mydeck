@@ -13,9 +13,7 @@ static func describe(run: PartyRunState, room: AdventureRoomState) -> Dictionary
 			"enemies": [], "danger_snapshot": {}, "current_danger": run.floor_state.danger, "predicted_danger": predicted_danger,
 			"damage_bonus_percent": AdventureDangerService.bonus_percent(predicted_danger), "locked": false, "encounter_pending": true}
 	if not locked:
-		var dangerous_event := room.room_type == AdventureEnums.RoomType.EVENT \
-			and bool(AdventureEventVariantService.resolve(room.content_id, predicted_danger).get("auto_battle", false))
-		var fixed := AdventureEncounterContent.get_encounter(room, dangerous_event)
+		var fixed := AdventureEncounterContent.get_encounter(room)
 		if fixed.is_empty():
 			return {}
 		payload = _preview_payload(run, fixed, predicted_danger)

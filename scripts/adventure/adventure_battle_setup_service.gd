@@ -9,9 +9,8 @@ static func _create_legacy_payload(run: PartyRunState, room: AdventureRoomState,
 		tier = AdventureEnums.EncounterTier.ELITE
 	elif room.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
 		tier = AdventureEnums.EncounterTier.BOSS
-	var cards_only := str(extra.get("reward_mode", "")) == "cards_only"
-	var fixed := AdventureEncounterContent.get_encounter(room, cards_only)
-	if not fixed.is_empty() and (room.is_combat_room() or cards_only):
+	var fixed := AdventureEncounterContent.get_encounter(room)
+	if not fixed.is_empty() and (room.is_combat_room() or room.content_id in ["supper", "nail"]):
 		tier = int(fixed.get("tier", tier))
 	else:
 		fixed = {}
@@ -31,9 +30,18 @@ static func _create_legacy_payload(run: PartyRunState, room: AdventureRoomState,
 	if chapter == 1 and tier == AdventureEnums.EncounterTier.ELITE:
 		encounter["tier"] = tier
 		encounter["seed"] = seed
-		room.runtime_data["danger_encounter" if cards_only else "encounter"] = encounter.duplicate(true)
+		room.runtime_data["encounter"] = encounter.duplicate(true)
 		room.runtime_data.erase("encounter_pending")
+	# 锁定奇物和下一场整备，重开同一场战斗时继续读取该快照。
+	var effects := {"event": str(extra.get("event_id", "")), "powers": AdventureCurios.powers(run)}
+	for key in ["camp_armor", "shadow_guard", "wage_debt", "cracked_pillar"]:
+		if key == "cracked_pillar" and (chapter != 2 or tier != AdventureEnums.EncounterTier.BOSS):
+			continue
+		if run.adventure_flags.has(key):
+			effects[key] = run.adventure_flags[key]
+			run.adventure_flags.erase(key)
 	payload.merge({
+		"adventure_effects": effects,
 		"room_id": room.room_id,
 		"encounter_tier": tier,
 		"battle_seed": seed,

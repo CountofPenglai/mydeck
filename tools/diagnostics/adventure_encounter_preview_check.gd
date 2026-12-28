@@ -1,6 +1,5 @@
 extends Node
 
-const CARD_ONLY_EVENTS := ["hermit_house", "nature_blessing"]
 
 var failures := 0
 
@@ -47,20 +46,23 @@ func _test_normal_threshold_previews_match_session_entry() -> void:
 
 
 func _test_danger_event_previews_match_session_entry() -> void:
-	for event_id in CARD_ONLY_EVENTS:
-		var session := _new_session(902000 + event_id.hash(), "event_%s" % event_id)
-		var room := _configure_adjacent_room(session, AdventureEnums.RoomType.EVENT, event_id, 17)
-		if room == null:
-			_release_session(session)
-			continue
-		var preview := AdventureEncounterPreviewService.describe(session.current_run, room)
-		var result := session.request_move(room.room_id, "preview_event_%s" % event_id)
-		_check(bool(result.get("ok", false)), "%s danger 17 to 18 session entry succeeds" % event_id)
-		_check(not preview.is_empty(), "%s danger 17 to 18 must expose its fixed battle preview" % event_id)
-		_check(int(preview.get("predicted_danger", -1)) == 18, "%s preview uses danger 18" % event_id)
-		_check(str(session.current_run.pending_transaction.payload.get("reward_mode", "")) == "cards_only", "%s entry locks cards-only danger battle" % event_id)
-		_assert_preview_matches_pending_payload(preview, session.current_run.pending_transaction, "%s danger 17 to 18" % event_id)
-		_release_session(session)
+	var session := _new_session(902000, "relic")
+	var run := session.current_run
+	run.floor_index = 1
+	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 1, null, run.random_streams)
+	var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and r.content_id != "ward")[0]
+	room.content_id = "nail"
+	room.runtime_data.clear()
+	AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
+	room.visited = true
+	room.content_revealed = true
+	run.floor_state.danger = 18
+	run.floor_state.current_room_id = room.room_id
+	session._activate_current_room(room)
+	var preview := AdventureEncounterPreviewService.describe(run, room)
+	_check(not preview.is_empty() and session.resolve_current_event("fight").ok, "optional relic encounter")
+	_assert_preview_matches_pending_payload(preview, run.pending_transaction, "relic")
+	_release_session(session)
 
 
 func _test_locked_payload_stays_authoritative_after_floor_changes() -> void:
@@ -84,7 +86,7 @@ func _test_locked_payload_stays_authoritative_after_floor_changes() -> void:
 
 func _new_session(seed: int, suffix: String) -> AdventureSessionService:
 	var session := AdventureSessionService.new()
-	session.save_store = AdventureSaveStore.new("encounter_preview_%s" % suffix)
+	session.save_store = DiagnosticArtifacts.chapter_store("encounter_preview_%s" % suffix)
 	session.save_store.delete_save()
 	session.start_new_demo(seed)
 	return session

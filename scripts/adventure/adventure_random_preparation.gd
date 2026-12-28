@@ -5,16 +5,9 @@ class_name AdventureRandomPreparation
 static func prepare(run: PartyRunState) -> void:
 	if run == null or run.random_streams == null:
 		return
-	var rng := run.random_streams.get_stream(&"map_events")
 	var room := run.floor_state.get_current_room() if run.floor_state != null else null
 	if room == null or room.completed or room.room_type != AdventureEnums.RoomType.EVENT:
 		return
-	var event := AdventureEventVariantService.describe(room.content_id, run.floor_state.danger)
-	var rewards := AdventureRewardService.new()
-	for option in event.get("options", []):
-		var id := str(option.get("id", ""))
-		if id != "take_supply":
-			continue
-		var key := "event_consumables_%s" % id
-		if not room.runtime_data.has(key):
-			room.runtime_data[key] = rewards.get_consumable_candidates(run.run_seed, 0, 3, rng)
+	ChapterEvents.prepare(run, room)
+	if room.content_id == "market":
+		ChapterEvents.refresh_market(run, room)

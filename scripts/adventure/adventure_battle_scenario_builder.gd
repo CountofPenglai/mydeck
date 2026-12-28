@@ -33,6 +33,7 @@ static func build(run: PartyRunState, payload: Dictionary) -> BattleScenario:
 	scenario.battle_rng_start = (payload.get("battle_rng_start", {}) as Dictionary).duplicate(true)
 	if payload.has("battle_rng_start") and not BattleRandomContext.is_valid_snapshot(scenario.battle_rng_start):
 		return null
+	scenario.adventure_effects = (payload.get("adventure_effects", {}) as Dictionary).duplicate(true)
 	scenario.danger_snapshot = (payload.get("danger_snapshot", {}) as Dictionary).duplicate(true)
 	scenario.generate_battlefield_features = bool(payload.get("generate_battlefield_features", true))
 	scenario.feature_chapter = enemy_chapter

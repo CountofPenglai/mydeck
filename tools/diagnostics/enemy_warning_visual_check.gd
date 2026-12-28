@@ -36,10 +36,35 @@ func _ready() -> void:
 	ok = ok and a.enemy_state.last_move_id == &"phalanx_hammer" and b.enemy_state.last_move_id == &"phalanx_echo"
 	ok = ok and warnings[0].tracking and not warnings[1].tracking and warnings[0].cells.has(t.cell) and warnings[1].cells.has(t.cell)
 	ok = ok and not view._unit_label_text(a).contains("牌") and view._unit_label_text(t).contains("牌")
+	ok = await _press_warning(view, viewport) and ok
 	ok = await _ship_warnings(view, viewport) and ok
 	ok = await _cathedral_warnings(view, viewport) and ok
 	print("ENEMY_WARNING_VISUAL: %s" % ("PASS" if ok else "FAIL"))
 	get_tree().quit(0 if ok else 1)
+
+
+## 点名目标斜向移位后，从真实地图视图读取蓝格，再与实际突进落点、命中结果核对。
+func _press_warning(view: BattleMapView, viewport: SubViewport) -> bool:
+	var c := EnemyReworkFixture.create([&"phalanx"])
+	var u := c.current_unit
+	var t := c.player_units[0]
+	c.units.assign([u, t])
+	c.player_units.assign([t])
+	c._lock_enemy_intent(u)
+	view.setup(null, c)
+	var before := view.warning_zones.tracking.amounts.duplicate()
+	t.set_hex_cell(Vector2i(8, 2), c.map_data)
+	view.invalidate_preview_cache()
+	for i in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var blue := view.warning_zones.tracking.amounts.duplicate()
+	var path := DiagnosticArtifacts.path("screenshots/press-map/phalanx-press.png")
+	if viewport.get_texture().get_image().save_png(path) != OK or before == blue or not blue.has(t.cell):
+		return false
+	var action := TacticalEnemyBehavior.new().choose_action({"controller": c}, u)
+	var actual := BattleHexLines.sector_toward(c.map_data, u.cell, t.cell, 3)
+	return action.action_started and t.has_status("stun") and blue.keys() == actual
 
 
 ## 狂澜显示各段落点、转向与次序。另留一张固定锁区和中心伤害的对照图。

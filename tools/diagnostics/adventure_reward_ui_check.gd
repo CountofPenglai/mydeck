@@ -5,7 +5,7 @@ var session: AdventureSessionService
 
 func _ready() -> void:
 	session = AdventureSessionService.new()
-	session.save_store = AdventureSaveStore.new("reward_ui_diagnostic")
+	session.save_store = DiagnosticArtifacts.chapter_store("reward_ui_diagnostic")
 	session.start_new_demo(20261004)
 	if not session.has_method("claim_reward_resource"):
 		_check(false, "resource reward claim entry point missing")
@@ -35,7 +35,6 @@ func _test_resources() -> void:
 	_check(run.gold == gold_before, "resource reward credited before being clicked")
 	var reward := run.adventure_flags.pending_reward as Dictionary
 	_check(int(reward.gold) > 0, "gold missing from reward list")
-	reward.camp_supplies = 3
 	_check(session.call("claim_reward_resource", "gold"), "gold cannot be claimed")
 	_check(run.gold == gold_before + int(reward.gold), "wrong gold grant")
 	_check(not session.call("claim_reward_resource", "gold"), "double click duplicates gold")
@@ -46,10 +45,7 @@ func _test_resources() -> void:
 		session.current_run = restored
 		_check(not session.call("claim_reward_resource", "gold"), "reload duplicates claimed gold")
 		_check(not session.call("claim_reward_resource", "ritual_points"), "retired ritual points")
-		var supplies_before := restored.camp_supplies
 		session.settle_pending_reward()
-		_check(restored.camp_supplies == supplies_before, "skipped supplies were granted")
-		_check(not session.call("claim_reward_resource", "camp_supplies"), "settled reward remains claimable")
 
 func _check(ok: bool, message: String) -> void:
 	if not ok:
@@ -74,7 +70,6 @@ func _make_reward() -> Dictionary:
 			break
 	var reward := session.reward_service.create_battle_reward(session.current_run, room, AdventureEnums.EncounterTier.STRONG)
 	reward.gold = 42
-	reward.camp_supplies = 2
 	_check(not reward.has("gospel_offer"), "archived gospel must not be offered")
 	reward.equipment = []
 	for item in ["lion_greatsword", "sealed_reliquary", "arcane_pendant"]:
@@ -103,7 +98,7 @@ func _test_ui() -> void:
 		await _settle()
 		screen.open(session)
 		await _settle()
-		_check(screen.resource_buttons.size() == 2 and screen.resource_buttons.has("camp_supplies"), "overview omits actual resource rewards")
+		_check(screen.resource_buttons.size() == 1 and screen.resource_buttons.has("gold"), "overview omits actual resource rewards")
 		_check(screen.continue_button.text.contains("放弃"), "unclaimed rewards have no explicit skip warning")
 		_check_layout(screen, target)
 		await _capture("overview_%d" % target.x)
@@ -181,9 +176,6 @@ func _test_ui() -> void:
 	_check(session.current_run.gold == gold_before + 42 and screen.resource_buttons.gold.disabled, "gold row does not claim and disable")
 	screen.resource_buttons.gold.pressed.emit()
 	_check(session.current_run.gold == gold_before + 42, "gold row double click grants twice")
-	var supplies_before := session.current_run.camp_supplies
-	screen.resource_buttons.camp_supplies.pressed.emit()
-	_check(session.current_run.camp_supplies == supplies_before + 2, "camp supply click does not grant")
 	var entry: Dictionary = reward.cards[0]
 	var hero_id := str(entry.hero_id)
 	var hero: CharacterState
@@ -261,31 +253,6 @@ func _test_events(screen: AdventureRewardScreen) -> void:
 	_check(restored != null and (restored.adventure_flags.pending_event_reward.claimed_cards as Dictionary).has(str(candidate.hero_id)), "event claim lost on save")
 	screen._continue()
 	_check(not session.has_pending_event_reward(), "event completion not settled")
-	# Mixed event choices require both equipment and every hero's card.
-	pending = {"kind": "chaos", "title": "混乱之门", "room_id": reward.room_id, "equipment": reward.equipment, "claimed_equipment": "", "required_equipment": 1, "cards": [candidate], "claimed_cards": {}, "required_card_hero_ids": [candidate.hero_id], "starts_battle": true}
-	session.current_run.adventure_flags.pending_event_reward = pending
-	screen.open(session, true)
-	screen.show_equipment()
-	_check(screen.receiver_buttons.is_empty(), "equipment still asks for recipient")
-	screen.take_equipment.pressed.emit()
-	_check(screen.continue_button.disabled, "mixed event skips required card after equipment")
-	screen.show_cards(str(candidate.hero_id))
-	screen.candidate_buttons[str(candidate.id)].pressed.emit()
-	_check(not screen.continue_button.disabled and screen.continue_button.text.contains("战斗"), "mixed event never becomes ready for forced battle")
-	for kind in ["sealed_reliquary", "arcanist"]:
-		session.current_run.adventure_flags.pending_event_reward = {"kind": kind, "title": kind, "room_id": reward.room_id, "complete_room": false, "instructions": "选择一名冒险者。"}
-		screen.open(session, true)
-		_check(screen.continue_button.disabled, "special event can be skipped: " + kind)
-		screen._continue()
-		_check(session.has_pending_event_reward(), "special event skipped: " + kind)
-		var action: String = "arcanist_pendant" if kind == "arcanist" else kind
-		screen._show_special(action)
-		await _settle()
-		_check_layout(screen, Vector2i(1280,720))
-		await _capture(kind + "_1280")
-		_check(screen.receiver_buttons.is_empty() and screen.take_equipment != null, "no direct shared item claim")
-		screen.take_equipment.pressed.emit()
-		_check(not session.has_pending_event_reward(), "special event did not complete: " + kind)
 	var floor := session.current_run.floor_state
 	var outpost := floor.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.SHELTER)[0] as AdventureRoomState
 	floor.current_room_id = outpost.room_id

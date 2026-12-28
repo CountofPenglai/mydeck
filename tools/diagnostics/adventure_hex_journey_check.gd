@@ -9,7 +9,7 @@ func _ready() -> void:
 
 func _run_journey(seed: int) -> void:
 	var session := AdventureSessionService.new()
-	session.save_store = AdventureSaveStore.new("hex_diagnostic_journey_v7")
+	session.save_store = DiagnosticArtifacts.chapter_store("hex_diagnostic_journey_v7")
 	session.start_new_demo(seed)
 	for chapter_index in range(2):
 		var run := session.current_run
@@ -44,10 +44,8 @@ func _run_journey(seed: int) -> void:
 			if room.room_type == AdventureEnums.RoomType.ALTAR:
 				altar_id = room.room_id
 			if room.room_type == AdventureEnums.RoomType.SHELTER and not saw_scout:
-				var candidates := session.get_scout_candidates()
-				if not candidates.is_empty():
-					var selected: Array[String] = [candidates[0]]
-					_check(session.request_scout(selected).get("ok", false), "camp scouts")
+				if not AdventureRevealService.targets(run.floor_state).is_empty():
+					_check(session.use_camp_activity("scout"), "camp scouts")
 					saw_scout = true
 			if room.room_type == AdventureEnums.RoomType.SHOP and not restocked:
 				var shop_id := room.room_id
@@ -70,7 +68,7 @@ func _run_journey(seed: int) -> void:
 		if chapter_index == 0:
 			_learn(session, altar_id)
 		_check(run.floor_state.danger >= 24, "journey reaches final danger tier")
-		_check(run.floor_state.triggered_thresholds.has(6) and run.floor_state.triggered_thresholds.has(12), "both chest reveals triggered")
+		_check(AdventureRevealService.chest_count(run.floor_state) == 3, "all three chests opened")
 		_check(saw_scout and restocked, "journey includes camp and shop")
 		_check(run.random_streams.get_stream(&"shop").state != initial_shop_rng, "shop stream progresses")
 		var boss: AdventureRoomState
@@ -126,7 +124,7 @@ func _settle(session: AdventureSessionService) -> void:
 		_check(session.resolve_pending_battle_result(result), "battle victory processed")
 	elif run.pending_transaction.transaction_type == AdventureEnums.TransactionType.EVENT:
 		var room := run.floor_state.get_current_room()
-		var option := "nature_resolve" if room.content_id == "nature_blessing" else "leave"
+		var option: String = {"volley": "bypass", "armory": "withdraw"}.get(room.content_id, "leave")
 		_check(session.resolve_current_event(option).get("ok", false), "declared event choice resolved before travel")
 
 	if session.has_pending_event_reward():

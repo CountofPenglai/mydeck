@@ -63,7 +63,7 @@ func check_throwing() -> void:
 
 func check_camp_and_loot() -> void:
 	var session := AdventureSessionService.new()
-	session.save_store = AdventureSaveStore.new("ranger_supply_diagnostic")
+	session.save_store = DiagnosticArtifacts.chapter_store("ranger_supply_diagnostic")
 	var run := session.start_new_demo(64037)
 	var ranger: CharacterState
 	for hero in run.party:
@@ -71,9 +71,8 @@ func check_camp_and_loot() -> void:
 	var holder := run.party[0]
 	run.adventure_flags["interfloor_camp"] = true
 	ranger.ranger_element_inventory[BattleSurfaceState.Element.EARTH] = 3
-	var points := run.camp_points
 	check(session.brew_potion(ranger.adventure_character_id, &"stone"), "营地药剂制作")
-	check(points == run.camp_points and ranger.ranger_element_inventory[BattleSurfaceState.Element.EARTH] == 1, "免费调制保留余料")
+	check(ranger.ranger_element_inventory[BattleSurfaceState.Element.EARTH] == 1, "免费调制保留余料")
 	var stored := holder.inventory.back() as InventoryStack
 	check(holder.inventory_capacity == 14 and is_same(holder.inventory,ranger.inventory), "队伍共享14格")
 	check(session.change_potion_slot(holder.adventure_character_id, 0, stored.stack_id), "队友装配")
@@ -93,8 +92,6 @@ func check_camp_and_loot() -> void:
 	var reward := service.create_battle_reward(run,room,AdventureEnums.EncounterTier.WEAK)
 	check(reward.get("consumables", []).size() == 1 and int(run.adventure_flags.potion_attempt) == 1, "第七战必掉且生成时重置")
 	var before := run.random_streams.get_stream(&"map_events").state
-	service.create_cards_only_reward(run,room,AdventureEnums.EncounterTier.WEAK)
-	check(run.random_streams.get_stream(&"map_events").state == before and int(run.adventure_flags.potion_attempt) == 1, "仅掉牌战跳过材料随机")
 	room.room_type = AdventureEnums.RoomType.BOSS_BATTLE
 	reward = service.create_battle_reward(run,room,AdventureEnums.EncounterTier.BOSS)
 	var kinds := {}

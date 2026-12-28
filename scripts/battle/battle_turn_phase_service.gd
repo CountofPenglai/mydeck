@@ -11,6 +11,7 @@ static func collect_opening(c: BattleController) -> void:
 		BattleTalentRules.collect(unit, ["revelation", "protection", "muster", "war_god", "initiative", "trap_master", "moon_favor", "world_tree"])
 		unit.notify_equipment_battle_started({"controller": c, "phase": "battle_start"})
 		unit.notify_curse_battle_started({"controller": c, "phase": "battle_start"})
+	c.adventure_effects.opening(c)
 	EnemyRuleDispatcher.on_battle_started(c)
 	c.resolution_runner.end_trigger_event()
 	c.push_action_frame(BattleActionFrame.create(
@@ -30,6 +31,13 @@ static func draw_opening(c: BattleController, starters: Array) -> void:
 	c.push_action_frame(BattleActionFrame.create(
 		Callable(c, "_finish_battle_start_action"), [], 0, "起始抽牌结算后指定意图"
 	).after_settlement())
+
+
+static func end_round(c: BattleController) -> void:
+	c.resolution_runner.begin_trigger_event(&"round_end")
+	c.adventure_effects.collect_end(c)
+	c.enqueue_trigger(BattleSurfaceService.end_round, [c], BattleEffectPriority.SURFACE, "轮末地表")
+	c.resolution_runner.end_trigger_event()
 
 
 static func begin_turn(controller: BattleController, unit: BattleUnitState) -> bool:

@@ -384,6 +384,12 @@ func _draw_map_space() -> void:
 	_draw_firefly_projections()
 	_draw_static_zones()
 	_draw_template_structures()
+	for cell in controller.adventure_effects.marks:
+		var supper := controller.adventure_effects.event == "supper"
+		var color := Color("#fcdb83") if supper else Color("#f16c89")
+		_draw_hex_cell(cell, Color(color, 0.34), color)
+		var center := controller.map_data.cell_to_map(cell)
+		draw_string(get_theme_default_font(), center + Vector2(-40, 24), "领餐 +8" if supper else "钉影 −8", HORIZONTAL_ALIGNMENT_CENTER, 80, 15, color)
 	warning_zones.draw_ground(self)
 	_draw_target_preview()
 	_draw_units()

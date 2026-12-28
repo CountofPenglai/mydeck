@@ -20,10 +20,9 @@ func _refresh(feedback: String = "") -> void:
 	if smith == null:
 		_label("需要可行动的战士。")
 		return
-	_label("队伍废料 %d　　扎营物资 %d　　加工不消耗扎营点" % [run.scrap, run.camp_supplies])
+	_label("队伍废料 %d　　加工不消耗扎营行动" % run.scrap)
 	if not feedback.is_empty():
 		_label(feedback)
-	_button("整理物资　3 废料换 1 份扎营物资", _submit.bind(&"supply", ""), run.scrap < AdventureSalvageService.SUPPLY_COST)
 	_label("共享背包　·　回收会永久销毁该件装备")
 	var count := 0
 	for index in smith.inventory.size():

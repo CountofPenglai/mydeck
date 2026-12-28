@@ -4,7 +4,7 @@ class_name AdventureSaveSchema
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
 # 旧地图已固化撤下的事件、任务物品和待领奖励，不能在加载时重新抽选。
-const VERSION := 20
+const VERSION := 21
 
 enum LoadStatus {
 	NONE,
@@ -36,6 +36,8 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 	for key in ["party", "equipment_reward_drawn_paths", "shared_inventory"]:
 		if not (payload.get(key, null) is Array):
 			return PayloadStatus.CORRUPT
+	if not AdventureCurios.valid_inventory(payload.adventure_flags.get("curios_found", []), payload.shared_inventory):
+		return PayloadStatus.CORRUPT
 	var reward: Variant = payload.adventure_flags.get("pending_reward", {})
 	if not reward is Dictionary:
 		return PayloadStatus.CORRUPT
@@ -109,7 +111,7 @@ static func _is_valid_floor(value: Variant) -> bool:
 	if not (value is Dictionary):
 		return false
 	var floor := value as Dictionary
-	for key in ["floor_index", "floor_seed", "grid_size", "rooms", "current_room_id", "danger", "triggered_thresholds", "normal_battle_victories"]:
+	for key in ["floor_index", "floor_seed", "grid_size", "rooms", "current_room_id", "danger", "normal_battle_victories"]:
 		if not floor.has(key):
 			return false
 	if not _is_integer(floor["floor_index"]) or not _is_integer(floor["floor_seed"]) or not _is_integer(floor["danger"]):
@@ -130,7 +132,7 @@ static func _is_valid_floor(value: Variant) -> bool:
 	for coordinate in floor["grid_size"] as Array:
 		if not _is_integer(coordinate):
 			return false
-	if not (floor["triggered_thresholds"] is Array) or not (floor["rooms"] is Array) or (floor["rooms"] as Array).is_empty():
+	if not (floor["rooms"] is Array) or (floor["rooms"] as Array).is_empty():
 		return false
 	if not (floor["current_room_id"] is String) or (floor["current_room_id"] as String).is_empty():
 		return false
@@ -167,12 +169,19 @@ static func _is_valid_floor(value: Variant) -> bool:
 		if int(room_value.type) in [AdventureEnums.RoomType.NORMAL_BATTLE, AdventureEnums.RoomType.ELITE_BATTLE, AdventureEnums.RoomType.BOSS_BATTLE] \
 				and not room_value.runtime_data.has("encounter") and not pending_elite:
 			return false
-		# 危险事件的遭遇同样在地图生成时冻结，不能因尚未达到危险 18 就允许缺失。
-		if int(room_value.type) == AdventureEnums.RoomType.EVENT \
-				and AdventureEventVariantService.CARD_ONLY_EVENTS.has(room_value.content_id) \
-				and not room_value.runtime_data.has("danger_encounter"):
-			return false
-		for key in ["encounter", "danger_encounter"]:
+		if room_value.rest_used:
+			var actions: Variant = room_value.runtime_data.get("actions")
+			if int(room_value.type) != AdventureEnums.RoomType.SHELTER or not actions is Array or actions.size() > 3:
+				return false
+			for action in actions:
+				if not action is String or actions.count(action) != 1:
+					return false
+		if int(room_value.type) == AdventureEnums.RoomType.EVENT:
+			if not AdventureContentCatalog.EVENT_DEFINITIONS.has(room_value.content_id):
+				return false
+			if room_value.content_id in ["supper", "nail"] and not room_value.runtime_data.has("encounter"):
+				return false
+		for key in ["encounter"]:
 			if not room_value.runtime_data.has(key):
 				continue
 			var encounter: Variant = room_value.runtime_data[key]
@@ -187,7 +196,7 @@ static func _is_valid_room(value: Variant, room_ids: Dictionary, cells: Dictiona
 	if not (value is Dictionary):
 		return false
 	var room := value as Dictionary
-	for key in ["id", "cell", "back_type", "type", "content_id", "visited", "completed", "content_revealed", "scouted", "danger_variant_id", "shop_stock", "shop_initialized", "shop_restock_count", "camp_visit_closed", "shelter_type", "rest_used", "local_event_resolved", "runtime_data"]:
+	for key in ["id", "cell", "back_type", "type", "content_id", "visited", "completed", "content_revealed", "scouted", "shop_stock", "shop_initialized", "shop_restock_count", "camp_visit_closed", "shelter_type", "rest_used", "runtime_data"]:
 		if not room.has(key):
 			return false
 	if not (room["id"] is String) or (room["id"] as String).is_empty() or room_ids.has(room["id"]):
@@ -202,9 +211,9 @@ static func _is_valid_room(value: Variant, room_ids: Dictionary, cells: Dictiona
 		return false
 	if not _is_integer(room["back_type"]) or not _is_integer(room["type"]) or not _is_integer(room["shop_restock_count"]) or not _is_integer(room["shelter_type"]):
 		return false
-	if not (room["content_id"] is String) or (room["content_id"] as String).is_empty() or not (room["danger_variant_id"] is String):
+	if not (room["content_id"] is String) or (room["content_id"] as String).is_empty():
 		return false
-	for key in ["visited", "completed", "content_revealed", "scouted", "shop_initialized", "camp_visit_closed", "rest_used", "local_event_resolved"]:
+	for key in ["visited", "completed", "content_revealed", "scouted", "shop_initialized", "camp_visit_closed", "rest_used"]:
 		if not (room[key] is bool):
 			return false
 	if not (room["shop_stock"] is Array) or not (room["runtime_data"] is Dictionary):
@@ -226,7 +235,7 @@ static func _is_valid_shop_stock_entry(value: Variant) -> bool:
 	for key in ["kind", "name", "price", "hero_id", "sold"]:
 		if not entry.has(key):
 			return false
-	if str(entry["kind"]) not in ["card", "equipment", "consumable", "camp_supply"]:
+	if str(entry["kind"]) not in ["card", "equipment", "consumable", "relic"]:
 		return false
 	var reference := "card_id" if entry["kind"] == "card" else "path"
 	return entry["kind"] is String and (entry.get(reference) is String or entry.get(reference) is StringName) and entry["name"] is String \

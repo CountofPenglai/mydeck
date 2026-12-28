@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"flint"
+quality = 0
+price = 29
+power = &"rest"
+amount = 8
+item_name = "灶台下的火石"
+description = "营地休息额外恢复全队各自最大生命的 8%。"

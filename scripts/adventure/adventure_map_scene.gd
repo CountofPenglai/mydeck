@@ -43,8 +43,6 @@ const REWARD_SCREEN := preload("res://scripts/adventure/adventure_reward_screen.
 const DECK_VIEW := preload("res://scripts/adventure/adventure_deck_view.gd")
 var curse_hero_id: String = ""
 var syncing_enemy_health_control: bool = false
-var event_card_controls: Dictionary = {}
-var event_nature_controls: Dictionary = {}
 var event_modal_feedback: Label
 
 
@@ -341,7 +339,7 @@ func _refresh() -> void:
 	AdventureChapterArt.set_chapter(scene_strip, run_state.floor_index + 1)
 	floor_label.text = "Ⅰ   新月河岸" if run_state.floor_index == 0 else "Ⅱ   失落圣垒"
 	gold_label.text = "金币 %d" % run_state.gold
-	camp_label.text = "扎营 %d  ·  物资 %d" % [run_state.camp_points, run_state.camp_supplies]
+	camp_label.text = "宝箱 %d / 3" % AdventureRevealService.chest_count(run_state.floor_state)
 	danger_label.text = "危险 %d" % run_state.floor_state.danger
 	var countdown := AdventureDangerService.countdown_text(run_state.floor_state)
 	if not countdown.is_empty():
@@ -378,14 +376,28 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 	if steps > 0:
 		lines.append("[color=#edc276]行程  %d 格[/color]" % steps)
 	if presentation.current and room.room_type == AdventureEnums.RoomType.START:
-		lines.append("沿河岸前进，寻找穿过隘口的路。" if run_state.floor_index == 0 else "穿过旷野，进入失落圣垒。")
+		lines.append("沿河岸前进，寻找穿过隘口的路。" if run_state.floor_index == 0 else "「最后一名伤员撤出前，灰垒不得撤防。」\n城门上仍贴着联军的最后一道军令。")
 		lines.append("\n[color=#edc276]首次探索[/color]　危险 +1\n沿原路折返不增加危险。")
-	if not room.content_revealed:
-		lines.append("\n抵达或侦察后揭示。")
+	if room.room_type == AdventureEnums.RoomType.SHELTER:
+		lines.append(AdventureCamp.BENEFITS[room.shelter_type])
+		if room.camp_visit_closed:
+			lines.append("营地已关闭。")
+		elif room.rest_used:
+			lines.append("全队已休息 · 还可行动 %d 次。" % AdventureCamp.remaining(room))
+			if room.runtime_data.has("received"):
+				lines.append("已领取 " + ChapterChoices.describe(room.runtime_data.received))
+		else:
+			lines.append("全队休息恢复 %d%% 最大生命，领取一次专属奖励，共用三次行动。" % (30 + int(AdventureCurios.powers(run_state).get("rest", 0))))
+		lines.append("包扎、侦查、战术推演、整理行装、加固防具或自然灌注。调药和加工不消耗行动。离开后剩余次数作废。")
+	elif not room.content_revealed:
+		lines.append("\n抵达后揭示。侦查可标记隐藏宝箱和特殊情报。")
 	elif room.is_combat_room():
 		_append_encounter_preview(lines, room)
 	elif room.room_type == AdventureEnums.RoomType.CHEST:
-		lines.append("宝箱已开启。" if room.completed else "进入即开箱，获得本章随机装备 1 件和 %d 金币。" % AdventureRewardService.CHEST_GOLD)
+		var prize := "本章装备一件"
+		if AdventureRevealService.chest_count(run_state.floor_state) == 2:
+			prize = "史诗装备一件" if run_state.floor_index == 0 else "史诗装备二选一"
+		lines.append("宝箱已开启。" if room.completed else "打开宝箱，获得%s和 %d 金币。" % [prize, AdventureRewardService.CHEST_GOLD + int(AdventureCurios.powers(run_state).get("chest", 0))])
 	elif room.room_type == AdventureEnums.RoomType.ALTAR:
 		if room.completed:
 			lines.append("祭坛已摧毁。")
@@ -396,35 +408,22 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 			lines.append("本图替代净化还可使用 %d 次。" % AdventureAltarService.alternatives_left(run_state, room))
 			if number == 1:
 				lines.append("首次净化前可以摧毁祭坛，让一名队员获得两张随机诅咒。")
-	elif room.room_type == AdventureEnums.RoomType.SHELTER:
-		lines.append("\n[color=#d7c797]扎营活动[/color]")
-		for activity_id in ["bandage", "tactics", "scout", "workbench", "brew", "druid_infusion"]:
-			lines.append("• %s" % _camp_activity_description(activity_id))
-		if room.camp_visit_closed:
-			lines.append("[color=#b9aa83]已离开，休整关闭。[/color]")
 	elif room.room_type == AdventureEnums.RoomType.EVENT:
 		var event := session.get_event_definition(room)
 		lines.append("[color=#b9aa83]风险[/color]  %s" % str(event.get("risk", "未知")))
 		lines.append("[color=#b9aa83]回报[/color]  %s" % str(event.get("reward", "未知")))
-		if not event.get("auto_battle", false):
-			lines.append("\n%s" % str(event.get("summary", "")))
-		var rules := str(event.get("danger_text", "")) if event.get("auto_battle", false) else str(event.get("rules", ""))
+		lines.append("\n%s" % str(event.get("summary", "")))
+		var rules := str(event.get("rules", ""))
 		if not rules.is_empty():
 			lines.append("\n[color=#e3cc9b]%s[/color]" % rules)
 		_append_encounter_preview(lines, room)
-		# Actions already carry the cost and preview. Keep scouted consequences visible.
-		for option in session.get_current_event_options(room):
-			if room.scouted and option.get("id") != "leave":
-				var consequence := AdventureEventCurses.preview(room, str(option.get("id", "")))
-				if not consequence.is_empty():
-					lines.append("\n" + consequence)
-			if presentation.current and not bool(option.get("available", true)):
-				lines.append("[color=#eaac83]%s[/color]" % str(option.get("reason", "条件不足")))
+		if presentation.current and room.runtime_data.has("outcome"):
+			lines.append("[color=#e7c786]守军已被击败。[/color]")
 	if displayed_room_id != selected_room_id:
 		lines.append("\n点击房间后可确认移动。")
 	elif room.room_id != run_state.floor_state.current_room_id:
 		if steps > 0:
-			lines.append("\n首次探索时危险 +1。")
+			lines.append("\n沿原路返回，危险不变。" if room.visited else "\n首次探索时危险 +1。")
 			_add_action("前往此处", _move_to_selected)
 		else:
 			lines.append("\n该房间当前不可直接到达。")
@@ -432,6 +431,12 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		_build_current_room_actions(room)
 	elif room.content_revealed and room.room_type in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.SHOP]:
 		_build_current_room_actions(room)
+	if presentation.current:
+		var waiting: Array = room.runtime_data.get("waiting", [])
+		for path in waiting:
+			var name := (load(path) as ItemData).item_name
+			_add_action("领取 " + name, _collect.bind(path, false), not session.has_bag_space(), ChapterChoices.describe(path))
+			_add_action("放弃 " + name, _collect.bind(path, true))
 	if lines.is_empty() and presentation.current:
 		if room.room_type == AdventureEnums.RoomType.SHOP:
 			lines.append("卡牌归队员，装备和药剂收入共享背包。")
@@ -454,32 +459,31 @@ func _build_current_room_actions(room: AdventureRoomState) -> void:
 		AdventureEnums.RoomType.SHELTER:
 			if room.camp_visit_closed:
 				return
-			_add_action("免费休息", _rest, room.rest_used)
 			for stack in session.deliverable_items():
 				_add_action("交付%s · 选择装备" % stack.item_data.item_name, _begin_item_delivery.bind(stack.stack_id), false, stack.item_data.description)
-			_add_action("包扎队员  ·  2 点", _choose_bandage, run_state.camp_points < 2, _camp_activity_description("bandage"))
-			_add_action("战术推演 (2)", _camp_action.bind("tactics"), false, _camp_activity_description("tactics"))
-			_add_action("侦察 (1)", _show_scout_picker, false, _camp_activity_description("scout"))
-			_add_action("战士 · 废料加工（%d）" % run_state.scrap, _show_workbench, AdventureSalvageService.warrior(run_state) == null, _camp_activity_description("workbench"))
-			_add_action("游侠：调制药水", _show_brewing, _first_hero_id_for_class(CardEnums.CardClass.RANGER).is_empty())
-			_add_action(
-				"德鲁伊：自然灌注 (3)",
-				_show_infusion_cards,
-				_first_hero_id_for_class(CardEnums.CardClass.DRUID).is_empty() or run_state.camp_points < 3,
-				_camp_activity_description("druid_infusion")
-			)
-			_add_action("兑换扎营物资", _exchange_supply, run_state.camp_supplies <= 0)
+			_offer_buttons(room)
+			if not _first_hero_id_for_class(CardEnums.CardClass.DRUID).is_empty():
+				_add_action("德鲁伊 · 自然灌注", _show_infusion_cards, AdventureCamp.remaining(room) == 0 or AdventureCamp.used(room, "infusion"))
+			if AdventureSalvageService.warrior(run_state) != null:
+				_add_action("战士 · 废料加工（%d）" % run_state.scrap, _show_workbench)
+			if not _first_hero_id_for_class(CardEnums.CardClass.RANGER).is_empty():
+				_add_action("游侠 · 调制药水", _show_brewing)
 		AdventureEnums.RoomType.SHOP:
 			_build_shop_actions()
 		AdventureEnums.RoomType.EVENT:
-			for option_data in session.get_current_event_options(room):
-				var option_id := str(option_data.get("id", "leave"))
-				var tooltip := str(option_data.get("preview", ""))
-				if not bool(option_data.get("available", true)):
-					tooltip = "%s\n不可用：%s" % [tooltip, str(option_data.get("reason", "条件不足"))]
-				_add_action(str(option_data.get("label", "选择")), _begin_event_option.bind(option_id), not bool(option_data.get("available", true)), tooltip)
-			if room.content_id == "wilderness_merchant":
-				_build_shop_actions()
+			_offer_buttons(room)
+
+
+func _offer_buttons(room: AdventureRoomState) -> void:
+	for offer in session.get_current_event_options(room):
+		_add_action(offer.label, _begin_event_option.bind(offer.id), not offer.available, offer.preview + "\n" + offer.reason)
+
+
+func _collect(path: String, abandon: bool) -> void:
+	if session.take_waiting(path, abandon):
+		_refresh()
+	else:
+		_show_status("请先整理背包。")
 
 
 func _open_altar(destroy: bool) -> void:
@@ -507,9 +511,6 @@ func _build_shop_actions() -> void:
 			label = "%s  [售罄]" % str(entry.get("name", "物品"))
 		_add_action(label, _open_market.bind(index), bool(entry.get("sold", false)), "查看详情后购买")
 	var room := run_state.floor_state.get_current_room()
-	if room != null and room.content_id == "wilderness_merchant":
-		return
-	_add_action("购买扎营物资  15 金", _buy_camp_supply)
 	var may_restock := room != null \
 		and room.shop_restock_count < 2 \
 		and bool(room.runtime_data.get("shop_revisit_available", false))
@@ -745,11 +746,11 @@ func _show_pending_state() -> void:
 	elif session.has_pending_event_reward():
 		_show_event_battle_reward_modal()
 	elif run_state.run_complete:
-		_show_simple_modal("远征告捷", "失落圣垒的首领已经倒下。你们活着走过了这段路。", "关闭", _hide_modal)
+		_show_simple_modal("远征告捷", "大教堂里终于安静了。山间的救护道通往边境的净化据点，旧军道却一直伸向战场深处。\n\n本次远征到此结束。", "关闭", _hide_modal)
 	elif run_state.pending_transaction != null and run_state.pending_transaction.transaction_type == AdventureEnums.TransactionType.BATTLE:
 		_show_simple_modal("战斗待处理", "遭遇已经锁定，继续后不会重新生成敌群。", "进入战斗", session.resume_pending_battle)
 	elif bool(run_state.adventure_flags.get("interfloor_camp", false)):
-		_show_simple_modal("层间营地", "队伍将在离开时休息并获得 4 点扎营点。", "进入下一层", _enter_next_floor)
+		_show_simple_modal("层间营地", "队伍将在离开时恢复 25% 最大生命。", "进入下一层", _enter_next_floor)
 		if AdventureSalvageService.warrior(run_state) != null:
 			var bench := Button.new()
 			bench.text = "废料加工（%d）" % run_state.scrap
@@ -904,41 +905,12 @@ func _move_to_selected() -> void:
 			session.start_current_battle()
 		else:
 			_show_pending_state()
+	else:
+		_show_status(str(result.get("message", "当前无法前往该地点。")))
 
 
 func _start_battle() -> void:
 	session.start_current_battle()
-
-
-func _rest() -> void:
-	session.rest_at_current_shelter()
-
-
-func _show_scout_picker() -> void:
-	var candidate_ids: Array[String] = session.get_scout_candidates()
-	if candidate_ids.is_empty():
-		_show_status("范围 3 内没有可侦察的未揭示图格。")
-		return
-	_open_modal()
-	modal_title.text = "侦察图格 · 最多选择 2 个"
-	_clear_children(modal_body)
-	var picker := AdventureScoutPicker.new()
-	picker.configure(run_state.floor_state, candidate_ids)
-	picker.confirmed.connect(_submit_scout)
-	modal_body.add_child(picker)
-	_add_modal_close_button()
-
-
-func _submit_scout(selected_ids: Array[String]) -> void:
-	if selected_ids.is_empty() or selected_ids.size() > 2:
-		_show_status("请选择一至两个图格。")
-		return
-	var result := session.request_scout(selected_ids)
-	if not bool(result.get("ok", false)):
-		_show_status(str(result.get("message", "侦察未完成。")))
-		return
-	_hide_modal()
-	_refresh()
 
 
 func _request_shop_restock() -> void:
@@ -968,64 +940,6 @@ func _append_encounter_preview(lines: PackedStringArray, room: AdventureRoomStat
 		lines.append("• %s %s  HP %d%s%s" % [enemy.rank, enemy.name, enemy.max_health, boost, suffix])
 
 
-func _choose_bandage() -> void:
-	_open_modal(true)
-	modal_title.text = "包扎  ·  剩余 %d 点" % run_state.camp_points
-	_clear_children(modal_body)
-	modal_body.add_child(AdventureChapterArt.skyline(0, 126))
-	modal_body.add_child(MenuTheme.label(_camp_activity_description("bandage"), 17))
-	var room := run_state.floor_state.get_current_room()
-	for hero in run_state.get_active_party():
-		var button := MenuTheme.button("%s    %d / %d" % [hero.get_character_name(), hero.current_health, hero.get_max_health()])
-		var used: Array = room.runtime_data.get("bandaged_hero_ids", [])
-		if used.has(hero.adventure_character_id):
-			button.text += "    已包扎"
-			button.disabled = true
-		elif hero.current_health >= hero.get_max_health():
-			button.text += "    生命已满"
-			button.disabled = true
-		button.pressed.connect(_bandage.bind(hero.adventure_character_id))
-		modal_body.add_child(button)
-
-
-func _bandage(hero_id: String) -> void:
-	if session.use_camp_activity("bandage", hero_id):
-		_hide_modal()
-		_refresh()
-	else:
-		menu_return_feedback.text = "本次无法包扎这名队员。"
-
-
-func _camp_action(activity_id: String) -> void:
-	var hero_id := run_state.party[0].adventure_character_id if not run_state.party.is_empty() else ""
-	if not session.use_camp_activity(activity_id, hero_id):
-		_show_status("当前无法执行该扎营活动：请检查扎营点、次数限制与目标条件。")
-	_refresh()
-	if session.has_pending_event_reward():
-		_show_event_battle_reward_modal()
-
-
-func _camp_activity_description(activity_id: String) -> String:
-	match activity_id:
-		"bandage":
-			return "包扎（2）：所选角色恢复 20% 最大生命；每座避难所每名角色一次。"
-		"tactics":
-			return "战术推演（2）：全队下一场战斗起始手牌 +1。"
-		"scout":
-			return "侦察（1）：选择距离 3 内至多两个尚未揭示的图格。"
-		"workbench":
-			return "废料加工（免费）　回收武器与饰品。3 废料整理物资，4 废料打磨一件武器。"
-		"brew":
-			return "调制药水：游侠消耗2份元素，将成品收入共享背包。"
-		"druid_infusion":
-			return "自然灌注（3）：为一张非诅咒牌附加基础元素；本次冒险首次打出时施加该元素。"
-	return "未知扎营活动。"
-
-
-func _exchange_supply() -> void:
-	session.exchange_camp_supply()
-
-
 func _begin_item_delivery(stack_id: String) -> void:
 	var result := session.begin_item_delivery(stack_id)
 	if not bool(result.get("ok", false)):
@@ -1043,10 +957,6 @@ func _open_market(index: int) -> void:
 	market.open(session, index)
 
 
-func _buy_camp_supply() -> void:
-	session.buy_camp_supply()
-
-
 func _remove_shop_card(hero_id: String, stack_id: String) -> void:
 	if session.remove_shop_card(hero_id, stack_id):
 		_hide_modal()
@@ -1059,34 +969,58 @@ func _apply_infusion(druid_id: String, target_id: String, stack_id: String, elem
 		_refresh()
 		return
 	_hide_modal()
-	_show_status("自然灌注未完成：请检查扎营点、目标牌和该牌是否已被元素灌注。")
+	_show_status("自然灌注未完成：请检查剩余行动、目标牌和该牌是否已被元素灌注。")
 	_refresh()
 
 
-func _begin_event_option(option_id: String) -> void:
-	if option_id == "leave":
-		_resolve_event_selection(option_id, {})
+func _begin_event_option(id: String, picks: Array = []) -> void:
+	var room := run_state.floor_state.get_current_room()
+	var menu := ChapterChoices.new(run_state, room)
+	var option := menu.find(id)
+	if option.is_empty() or not option.available:
+		_show_status("该选择已不可用。")
 		return
-	var selection := session.get_event_selection(option_id)
-	match str(selection.get("kind", "none")):
-		"hero":
-			_show_event_hero_choice(option_id, selection)
-		"item":
-			_show_event_item_choice(option_id, selection)
-		"cards":
-			_show_event_card_choice(option_id, selection)
-		"nature":
-			_show_event_nature_choice(option_id, selection)
-		_:
-			_resolve_event_selection(option_id, {})
+	var intro := str(option.preview)
+	if id in ["stitch", "receive"] and room.scouted:
+		intro += "\n" + AdventureEventCurses.preview(room, id)
+	for i in picks.size():
+		var found := false
+		for entry in menu.entries(option.steps[i], picks.slice(0, i), id):
+			if entry.id == picks[i]:
+				intro += "\n已选　" + str(entry.label)
+				found = true
+				break
+		if not found:
+			_hide_modal()
+			return
+	_prepare_event_modal(option.label, intro, true)
+	if picks.size() < option.steps.size():
+		var step := str(option.steps[picks.size()])
+		var rows := menu.entries(step, picks, id)
+		var prompts := {"hero": "选择队员", "check": "选择出手者", "basic": "选择要交出的消耗品", "gear": "选择要交出的装备", "curio": "选择要交出的奇物", "card": "选择要移除的牌", "basic_card": "选择要换掉的牌", "rare": "选择替代牌"}
+		modal_body.add_child(MenuTheme.label("当前没有符合条件的目标。" if rows.is_empty() else prompts.get(step, "选择一项"), 18))
+		for entry in rows:
+			var button := MenuTheme.button(entry.label)
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.custom_minimum_size.y = 50
+			button.pressed.connect(_begin_event_option.bind(id, picks + [entry.id]))
+			modal_body.add_child(button)
+	else:
+		var confirm := MenuTheme.button("确认 · " + str(option.label))
+		FolioTrim.emphasize(confirm)
+		confirm.pressed.connect(_resolve_event_selection.bind(id, picks))
+		modal_body.add_child(confirm)
+	if not picks.is_empty():
+		var back := MenuTheme.button("重新选择")
+		back.pressed.connect(_begin_event_option.bind(id, picks.slice(0, -1)))
+		modal_body.add_child(back)
 
 
 func _prepare_event_modal(title: String, intro: String, wide := false) -> void:
 	_open_modal(wide, wide)
 	modal_title.text = title
 	_clear_children(modal_body)
-	event_card_controls.clear()
-	event_nature_controls.clear()
 	var intro_label := Label.new()
 	intro_label.visible = not intro.is_empty()
 	intro_label.text = intro
@@ -1099,152 +1033,26 @@ func _prepare_event_modal(title: String, intro: String, wide := false) -> void:
 	modal_body.add_child(event_modal_feedback)
 
 
-func _show_event_hero_choice(option_id: String, selection: Dictionary) -> void:
-	var preview := AdventureEventCurses.preview(run_state.floor_state.get_current_room(), option_id)
-	_prepare_event_modal(str(selection.get("title", "选择角色")), "选定队员后立即生效。\n" + preview)
-	for hero_data in selection.get("heroes", []):
-		if not (hero_data is Dictionary):
-			continue
-		var entry := hero_data as Dictionary
-		var button := Button.new()
-		button.text = "%s · 生命 %d/%d · 诅咒区 %d" % [str(entry.get("name", "角色")), int(entry.get("health", 0)), int(entry.get("max_health", 0)), int(entry.get("reports", 0))]
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.disabled = not bool(entry.get("available", true))
-		button.pressed.connect(_resolve_event_selection.bind(option_id, {"hero_id": str(entry.get("id", ""))}))
-		modal_body.add_child(button)
-	_add_modal_close_button()
-
-
-func _show_event_item_choice(option_id: String, selection: Dictionary) -> void:
-	_prepare_event_modal(selection.title, session.bag_summary() + "　·　选中一件后直接入包。")
-	for item in selection.items:
-		var row := HBoxContainer.new()
-		row.add_child(FolioTrim.seal("flask", 42))
-		var text := VBoxContainer.new()
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(text)
-		text.add_child(MenuTheme.label(str(item.name), 20))
-		var effect := MenuTheme.label(str(item.get("description", "")), 16)
-		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text.add_child(effect)
-		var take := MenuTheme.button("收入共享背包")
-		take.disabled = not session.has_bag_space()
-		take.pressed.connect(_resolve_event_selection.bind(option_id, {"item_path": item.path}))
-		row.add_child(take)
-		modal_body.add_child(row)
-	_add_modal_close_button()
-
-
-func _show_event_card_choice(option_id: String, selection: Dictionary) -> void:
-	var preview := AdventureEventCurses.preview(run_state.floor_state.get_current_room(), option_id)
-	_prepare_event_modal("选择同一名队员的 1 至 2 张牌", "", true)
-	var cards := ACTION_LIST.new()
-	cards.explain(preview)
-	modal_body.add_child(cards)
-	for entry: Dictionary in selection.get("heroes", []):
-		var hero := _get_hero_state(entry.id)
-		if hero == null:
-			continue
-		cards.heading("%s · 最多选择 %d 张" % [entry.name, entry.max_count])
-		var controls: Array[Dictionary] = []
-		var by_id := {}
-		for stack in hero.deck:
-			if stack != null:
-				by_id[stack.stack_id] = stack
-		for option: Dictionary in entry.cards:
-			var stack := by_id.get(option.id) as CardStack
-			if stack == null or stack.card_data == null:
-				continue
-			var check := CheckBox.new()
-			controls.append({"button": check, "stack_id": stack.stack_id})
-			cards.add_entry(check, stack.card_data, AdventureDeckView.infusion_note(hero, stack))
-		event_card_controls[entry.id] = controls
-	cards.finish()
-	var confirm := MenuTheme.button("确认焚毁所选牌")
-	FolioTrim.emphasize(confirm)
-	confirm.pressed.connect(_confirm_event_cards.bind(option_id))
-	modal_body.add_child(confirm)
-
-
-func _confirm_event_cards(option_id: String) -> void:
-	var selected_hero_id := ""
-	var selected_stack_ids: Array[String] = []
-	for hero_id in event_card_controls:
-		var hero_selected: Array[String] = []
-		for control_data in event_card_controls[hero_id]:
-			var button := control_data.get("button") as CheckBox
-			if button != null and button.button_pressed:
-				hero_selected.append(str(control_data.get("stack_id", "")))
-		if hero_selected.is_empty():
-			continue
-		if not selected_hero_id.is_empty():
-			_set_event_feedback("只能选择同一名角色的牌。")
-			return
-		selected_hero_id = str(hero_id)
-		selected_stack_ids = hero_selected
-	if selected_stack_ids.size() < 1 or selected_stack_ids.size() > 2:
-		_set_event_feedback("请选择 1 至 2 张牌。")
-		return
-	_resolve_event_selection(option_id, {"hero_id": selected_hero_id, "stack_ids": selected_stack_ids})
-
-
-func _show_event_nature_choice(option_id: String, selection: Dictionary) -> void:
-	_prepare_event_modal(str(selection.get("title", "大自然的恩惠")), "全队恢复 10% 生命。")
-	for hero_data in selection.get("heroes", []):
-		if not (hero_data is Dictionary):
-			continue
-		var hero := hero_data as Dictionary
-		var row := HBoxContainer.new()
-		var label := Label.new()
-		label.text = str(hero.get("name", "角色"))
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
-		var options := OptionButton.new()
-		for choice_data in hero.get("choices", []):
-			if choice_data is Dictionary:
-				options.add_item(str(choice_data.get("label", "处理诅咒")))
-				options.set_item_metadata(options.item_count - 1, str(choice_data.get("id", "")))
-		if options.item_count == 0:
-			options.add_item("没有可处理的业或报")
-			options.set_item_metadata(0, "")
-			options.disabled = true
-		row.add_child(options)
-		event_nature_controls[str(hero.get("id", ""))] = options
-		modal_body.add_child(row)
-	var confirm := Button.new()
-	confirm.text = "确认接受恩惠"
-	confirm.pressed.connect(_confirm_event_nature.bind(option_id))
-	modal_body.add_child(confirm)
-	_add_modal_close_button()
-
-
-func _confirm_event_nature(option_id: String) -> void:
-	var actions := {}
-	for hero_id in event_nature_controls:
-		var options := event_nature_controls[hero_id] as OptionButton
-		actions[hero_id] = str(options.get_item_metadata(options.selected)) if options != null and options.item_count > 0 else ""
-	_resolve_event_selection(option_id, {"curse_actions": actions})
-
-
-func _resolve_event_selection(option_id: String, selection: Dictionary) -> void:
+func _resolve_event_selection(id: String, picks: Array) -> void:
 	var room := run_state.floor_state.get_current_room()
-	var event_title := str(session.get_event_definition(room).get("title", "事件"))
-	var result := session.resolve_current_event(option_id, selection)
-	if bool(result.get("battle", false)):
+	var title := AdventureMapPresentation.for_room(run_state.floor_state, room, selected_room_id).title as String
+	var result := session.resolve_current_event(id, picks)
+	if not result.ok:
+		_set_event_feedback(result.message)
 		return
-	if not bool(result.get("ok", false)):
-		_set_event_feedback(str(result.get("message", "当前无法执行该选择。")))
+	if result.get("battle", false):
 		return
 	_refresh()
-	if bool(result.get("pending_event_reward", false)):
-		_show_event_battle_reward_modal()
+	if session.has_pending_reward():
+		_hide_modal()
+		_show_reward_modal()
 		return
-	_show_event_result(event_title, str(result.get("message", "事件完成结算。")), bool(result.get("completed", false)))
+	_show_event_result(title, result.message, result.completed)
 
 
 func _show_event_result(event_title: String, message: String, completed: bool) -> void:
-	_open_modal()
-	modal_title.text = "%s · %s" % [event_title, "结算完成" if completed else "暂缓处理"]
+	_open_modal(true)
+	modal_title.text = "%s · %s" % [event_title, "结算完成" if completed else "行动结果"]
 	_clear_children(modal_body)
 	modal_body.add_child(AdventureChapterArt.skyline(run_state.floor_index + 1, 156))
 	var label := Label.new()

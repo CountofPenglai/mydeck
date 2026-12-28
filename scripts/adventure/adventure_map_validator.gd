@@ -51,20 +51,14 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 			errors.append("back-type quota mismatch")
 	if actual_shops != 2 or hidden_shops != 1:
 		errors.append("expected one visible and one hidden actual shop")
-	if curse_count != AdventureEventCurses.LAYOUT.size() or not near_curse:
-		errors.append("expected %d curse events including one near start" % AdventureEventCurses.LAYOUT.size())
+	if curse_count != 1 or (floor.floor_index == 0 and not near_curse):
+		errors.append("expected one curse event, with the weaver near the start")
 	if chest_count != AdventureContentAllocator.CHEST_COUNT:
 		errors.append("expected exactly three hidden chests")
 	var start := _single_room(floor, AdventureEnums.BackType.START)
 	var boss := _single_room(floor, AdventureEnums.BackType.BOSS)
 	var visible_shop := _single_room(floor, AdventureEnums.BackType.SHOP)
 	_validate_role_positions(floor, start, boss, visible_shop, errors)
-	if start != null and boss != null:
-		var route_distance := floor.graph_distance(start.room_id, boss.room_id)
-		if route_distance < 8 or route_distance > 12:
-			errors.append("start-to-boss distance outside 8-12")
-		if not _is_connected(floor, start.room_id):
-			errors.append("map is not fully connected")
 	if start != null and floor.current_room_id != start.room_id:
 		errors.append("current room must start at start")
 	return errors
@@ -109,6 +103,24 @@ static func _validate_role_positions(floor: AdventureFloorState, start: Adventur
 	if start == null or boss == null or visible_shop == null:
 		errors.append("missing start, boss, or visible shop")
 		return
+	var steps := floor.graph_distances(start.room_id)
+	if steps.size() != floor.rooms.size():
+		errors.append("map is not fully connected")
+		return
+	var route_distance := int(steps[boss.room_id])
+	if route_distance < 8 or route_distance > 12:
+		errors.append("start-to-boss distance outside 8-12")
+	var boss_camps := 0
+	for room in floor.rooms:
+		if room.back_type == AdventureEnums.BackType.ELITE and steps[room.room_id] < AdventureContentAllocator.MIN_ELITE_STEPS:
+			errors.append("elite too close to start")
+		if room.back_type == AdventureEnums.BackType.CAMP:
+			if steps[room.room_id] < AdventureContentAllocator.MIN_CAMP_STEPS:
+				errors.append("camp too close to start")
+			if AdventureHexGeometry.distance(room.cell, boss.cell) == 1:
+				boss_camps += 1
+	if boss_camps != 1:
+		errors.append("expected exactly one camp next to boss")
 	if start.cell != Vector2i.ZERO:
 		errors.append("start must occupy cell 0,0")
 	var far_corner := Terrain.boss_anchor(floor)
@@ -150,7 +162,7 @@ static func _validate_back_and_content(room: AdventureRoomState, errors: PackedS
 				if room.content_id != "chest":
 					errors.append("mystery chest has invalid content")
 			elif room.room_type == AdventureEnums.RoomType.EVENT:
-				if not AdventureContentAllocator.EVENT_CONTENT_IDS.has(room.content_id):
+				if not AdventureContentCatalog.EVENT_DEFINITIONS.has(room.content_id):
 					errors.append("mystery event content is invalid")
 			elif room.room_type != AdventureEnums.RoomType.NORMAL_BATTLE or not room.content_id.begins_with("normal_chapter_"):
 				errors.append("mystery back has incompatible actual type")
@@ -163,15 +175,3 @@ static func _single_room(floor: AdventureFloorState, back_type: int) -> Adventur
 		if room != null and room.back_type == back_type:
 			return room
 	return null
-
-
-static func _is_connected(floor: AdventureFloorState, source_id: String) -> bool:
-	var visited := {source_id: true}
-	var pending: Array[String] = [source_id]
-	while not pending.is_empty():
-		var current_id: String = pending.pop_front()
-		for neighbor in floor.get_adjacent_rooms(current_id):
-			if not visited.has(neighbor.room_id):
-				visited[neighbor.room_id] = true
-				pending.append(neighbor.room_id)
-	return visited.size() == floor.rooms.size()

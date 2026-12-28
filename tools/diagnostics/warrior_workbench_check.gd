@@ -47,10 +47,10 @@ func _ready() -> void:
 	_check(not session.use_workbench(&"salvage", ids[2]), "cannot salvage equipped")
 	run.scrap = 5
 	_check(not session.use_workbench(&"polish", ids[2]), "cannot polish twice")
-	var supplies := run.camp_supplies
-	_check(session.use_workbench(&"supply") and run.scrap == 2 and run.camp_supplies == supplies + 1, "craft supplies")
+	_check(not session.use_workbench(&"supply") and run.scrap == 5, "retired supply crafting unavailable")
+	_check(session._save_only(), "save scrap")
 	var restored := store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
-	_check(restored.scrap == 2, "restore scrap")
+	_check(restored.scrap == 5, "restore scrap")
 	var saved := AdventureSalvageService.warrior(restored)
 	var unit := BattleController.new()._create_runtime_character_state(saved)
 	var profile := unit.build_strike_profile_object()
@@ -61,8 +61,8 @@ func _ready() -> void:
 	var panel := both.with_adventure_modifiers({"polished": true})
 	_check(panel.back_face.base_damage == 4 and both.back_face.base_damage == 3, "both faces isolated")
 	_check(session.unequip_item(hero.adventure_character_id, "weapon").ok, "unequip polished")
-	_check(session.use_workbench(&"salvage", ids[2]) and run.scrap == 4 and not hero.equipment_adventure_modifiers.has(ids[2]), "salvage clears modifiers")
-	_check(session.use_workbench(&"polish", ids[3]) and run.scrap == 0, "can polish equipped reserve")
+	_check(session.use_workbench(&"salvage", ids[2]) and run.scrap == 7 and not hero.equipment_adventure_modifiers.has(ids[2]), "salvage clears modifiers")
+	_check(session.use_workbench(&"polish", ids[3]) and run.scrap == 3, "can polish equipped reserve")
 	session.free()
 	if failures == 0:
 		print("warrior_workbench_check PASS")

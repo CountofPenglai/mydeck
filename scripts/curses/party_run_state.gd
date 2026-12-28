@@ -10,8 +10,6 @@ var random_streams: RunRandomStreams
 @export var floor_index: int = 0
 @export var floor_count: int = 2
 @export var gold: int = 40
-@export var camp_points: int = 0
-@export var camp_supplies: int = 0
 @export var scrap: int = 0
 @export var card_removals_used: int = 0
 @export_range(1, 1000, 1) var enemy_health_percent: int = 100
@@ -35,8 +33,6 @@ func initialize_adventure(seed_value: int, heroes: Array[CharacterState], defini
 	floor_index = 0
 	floor_count = resolved_definition.floor_count
 	gold = economy.starting_gold
-	camp_points = 0
-	camp_supplies = 0
 	scrap = 0
 	card_removals_used = 0
 	enemy_health_percent = 100
@@ -95,19 +91,6 @@ func spend_gold(amount: int) -> bool:
 	if amount < 0 or gold < amount:
 		return false
 	gold -= amount
-	return true
-
-
-func add_camp_points(amount: int, cap: int = 12) -> int:
-	var before := camp_points
-	camp_points = clampi(camp_points + maxi(0, amount), 0, cap)
-	return camp_points - before
-
-
-func spend_camp_points(amount: int) -> bool:
-	if amount < 0 or camp_points < amount:
-		return false
-	camp_points -= amount
 	return true
 
 

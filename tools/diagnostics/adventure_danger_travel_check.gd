@@ -38,14 +38,14 @@ func _test_danger() -> void:
 	var floor = _floor()
 	floor.danger = 5
 	danger_service.advance(floor, "b")
-	_check(floor.danger == 6 and _visible_chests(floor) == 1, "first threshold grants one")
+	_check(floor.danger == 6 and _visible_chests(floor) == 0, "first threshold does not reveal")
 	_check(floor.get_room("a").content_revealed and not floor.get_room("b").content_revealed, "exclude revealed and entering tiles")
 	for i in range(6):
 		danger_service.advance(floor, "b")
-	_check(floor.danger == 12 and _visible_chests(floor) == 3, "second threshold adds two")
+	_check(floor.danger == 12 and _visible_chests(floor) == 0, "second threshold does not reveal")
 	var restored = AdventureFloorState.from_dict(floor.to_dict())
 	danger_service.advance(restored, "b")
-	_check(_visible_chests(restored) == 3, "restore never repeats reveals")
+	_check(_visible_chests(restored) == 0, "restore never repeats reveals")
 	var scarce = _floor()
 	for room in scarce.rooms:
 		room.room_type = AdventureEnums.RoomType.EVENT
@@ -56,14 +56,14 @@ func _test_danger() -> void:
 	_check(_visible_chests(scarce) == 0, "no deferred compensation")
 
 func _test_reveal() -> void:
-	var floor = _floor()
-	_check(reveal_service.get_candidates(floor, "a", 3).size() == 3, "radius3 independent of explored paths")
-	for ids in [["b","b"], ["b","c","d"], ["b","missing"], ["e"], ["a"], []]:
-		_check(not reveal_service.reveal(floor, _strings(ids)), "invalid scout selection rejected atomically")
-		_check(not floor.get_room("b").content_revealed, "invalid batch no partial reveal")
-	_check(reveal_service.reveal(floor, _strings(["b","d"])), "valid up to two")
-	_check(floor.danger == 0 and floor.current_room_id == "a", "scout no danger/movement")
-	_check(not floor.get_room("d").visited, "scout not exploration")
+	var run := PartyRunState.new()
+	run.floor_state = _floor()
+	_check(reveal_service.targets(run.floor_state) == ["b"], "nearest first")
+	_check(reveal_service.scout(run) == ["b"], "reveal")
+	_check(reveal_service.scout(run, 2) == ["c", "d"], "two scans")
+	_check(reveal_service.scout(run) == ["e"], "beyond radius")
+	_check(run.floor_state.current_room_id == "a" and run.floor_state.danger == 0, "no movement")
+
 
 func _test_travel() -> void:
 	var floor = _floor()

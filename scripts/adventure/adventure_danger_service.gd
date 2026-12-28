@@ -12,33 +12,22 @@ static func bonus_percent(danger: int) -> int:
 	return 0
 
 ## Caller persists this mutation together with the triggering travel/restock.
-static func advance(floor: AdventureFloorState, excluded_tile_id: String, rng: RandomNumberGenerator = null, amount := 1) -> Dictionary:
+static func advance(floor: AdventureFloorState, _excluded_tile_id: String, _rng: RandomNumberGenerator = null, amount := 1) -> Dictionary:
 	var before: int = floor.danger
 	floor.danger += maxi(0, amount)
 	for threshold in THRESHOLDS:
 		if before < threshold and threshold <= floor.danger:
 			floor.curse_countdowns.append(2)
-	var revealed: Array[String] = []
-	for threshold in [6, 12]:
-		if floor.danger < threshold or floor.triggered_thresholds.has(threshold):
-			continue
-		floor.triggered_thresholds.append(threshold)
-		var candidates: Array[AdventureRoomState] = []
+	if floor.floor_index == 0 and before < 18 and floor.danger >= 18:
+		var harbor: AdventureRoomState
 		for room in floor.rooms:
-			if room == null or room.room_id == excluded_tile_id or room.content_revealed or room.visited:
+			if room.visited or room.content_revealed or not room.runtime_data.has("harbor_order"):
 				continue
-			if room.room_type == AdventureEnums.RoomType.CHEST:
-				candidates.append(room)
-		candidates.sort_custom(func(a: AdventureRoomState, b: AdventureRoomState): return a.room_id < b.room_id)
-		if rng == null:
-			rng = RunRandomStreams.create(floor.floor_seed).get_stream(&"map_events")
-		var count := 1 if threshold == 6 else 2
-		for i in range(mini(count, candidates.size())):
-			var chosen: AdventureRoomState = candidates.pop_at(rng.randi_range(0, candidates.size() - 1))
-			# 只展示宝箱。进入该格后才消耗装备序列并锁定物品。
-			chosen.content_revealed = true
-			revealed.append(chosen.room_id)
-	return {"before": before, "after": floor.danger, "revealed_chests": revealed}
+			if harbor == null or int(room.runtime_data.harbor_order) < int(harbor.runtime_data.harbor_order):
+				harbor = room
+		if harbor != null:
+			harbor.content_id = "harbor"
+	return {"before": before, "after": floor.danger, "revealed_chests": []}
 
 
 ## 预测时只读首个到期项。升档新增的记录初值为 2，不会强化刚进格的这一战。

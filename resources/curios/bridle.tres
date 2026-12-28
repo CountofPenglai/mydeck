@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"bridle"
+quality = 2
+price = 86
+power = &"move"
+amount = 3
+item_name = "风暴缰绳"
+description = "全队首回合移动距离 +3。"

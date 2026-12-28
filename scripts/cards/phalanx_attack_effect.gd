@@ -8,6 +8,8 @@ const PARTS := ["制动装置", "槌轨", "机架", "钟体"]
 const PRESS := [CardIds.ENEMY_PHALANX_PRESS, CardIds.ENEMY_PHALANX_BRAKE]
 const HAMMER := [CardIds.ENEMY_PHALANX_HAMMER, CardIds.ENEMY_PHALANX_DERAIL]
 const BELL := [CardIds.ENEMY_PHALANX_ECHO, CardIds.ENEMY_PHALANX_CRACK]
+const PRESS_STEPS := 3
+const PRESS_RADIUS := 3
 const BRAKE_CENTER := 11
 const BRAKE_SIDE := 8
 const HAMMER_REACH := 6
@@ -151,7 +153,10 @@ static func publish(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 		d.warning_origin = targets[0]
 		var zone := forecast_at(c, u, targets[0], d.card_id)
 		d.warning_cells = zone.area
-		if d.card_id == CardIds.ENEMY_PHALANX_BRAKE:
+		if d.card_id == CardIds.ENEMY_PHALANX_PRESS:
+			# 没有点名时，红区和扇形顶点一起锁定。执行时只重验到达顶点的路径。
+			d.warning_origin = zone.path.back()
+		elif d.card_id == CardIds.ENEMY_PHALANX_BRAKE:
 			d.warning_path = zone.inner
 	else:
 		var t := EnemyTargetSelectionService.select(c, u, targets) as BattleUnitState
@@ -177,16 +182,16 @@ static func _shatter_cells(map: BattleMapData, center: Vector2i, rng: RandomNumb
 static func press_path(c: BattleController, u: BattleUnitState, goal: Vector2i) -> Array[Vector2i]:
 	var best: Array[Vector2i] = [u.cell]
 	var distance := c.map_data.get_distance(u.cell, goal)
-	var can_hit := distance <= 3 and BattleHexLines.clear_ray(c.map_data, u.cell, goal)
-	for cell in c.map_data.get_cells_in_range(u.cell, 3):
+	var can_hit := distance <= PRESS_RADIUS and BattleHexLines.clear_ray(c.map_data, u.cell, goal)
+	for cell in c.map_data.get_cells_in_range(u.cell, PRESS_STEPS):
 		var next := c.map_data.get_distance(cell, goal)
 		if next == 0 or cell == u.cell:
 			continue
 		# 先选挥击能触及目标的落点，再比较距离和移动步数，避免贴墙挥空。
-		var visible := next <= 3 and BattleHexLines.clear_ray(c.map_data, cell, goal)
+		var visible := next <= PRESS_RADIUS and BattleHexLines.clear_ray(c.map_data, cell, goal)
 		if (can_hit and not visible) or (visible == can_hit and next > distance):
 			continue
-		var path := BattleCardPathMovement.query_path(c, u, u.cell, cell, 3)
+		var path := BattleCardPathMovement.query_path(c, u, u.cell, cell, PRESS_STEPS)
 		if not path.is_empty() and (visible != can_hit or next < distance or path.size() < best.size()):
 			distance = next
 			can_hit = visible
@@ -218,8 +223,8 @@ static func hammer_zone(c: BattleController, u: BattleUnitState, d: EnemyIntentD
 
 static func forecast_at(c: BattleController, u: BattleUnitState, goal: Vector2i, id: StringName) -> Dictionary:
 	if id == CardIds.ENEMY_PHALANX_PRESS:
-		var end: Vector2i = press_path(c, u, goal).back()
-		return {"area": BattleHexLines.sector_toward(c.map_data, end, goal, 3)}
+		var path := press_path(c, u, goal)
+		return {"path": path, "area": BattleHexLines.sector_toward(c.map_data, path.back(), goal, PRESS_RADIUS)}
 	if id == CardIds.ENEMY_PHALANX_BRAKE:
 		var line := brake(c, u, goal)
 		return {"area": line.cells, "inner": BattleHexCharge.center_hits(line)}
@@ -339,11 +344,18 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		CardIds.ENEMY_PHALANX_BRAKE:
 			BattleHexCharge.resolve(context, brake(c, u, goal))
 		CardIds.ENEMY_PHALANX_PRESS:
-			var motion := BattleCardPathMovement.execute(c, u, press_path(c, u, goal), card.card_name)
+			var motion: Dictionary
+			if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
+				motion = BattleCardPathMovement.move_to_committed_cell(c, u, d.warning_origin, PRESS_STEPS, card.card_name)
+			else:
+				# 蓝区跟踪到起手为止。逐格突进时不能从中间格重新预演一次完整突进。
+				var zone := forecast_at(c, u, goal, card.card_id)
+				d.warning_origin = zone.path.back()
+				d.warning_cells = zone.area
+				motion = BattleCardPathMovement.execute(c, u, zone.path, card.card_name)
 			c.enqueue_effect(func():
-				if motion.reached and u.is_alive():
-					var cells := BattleHexLines.sector_toward(c.map_data, u.cell, goal, 3)
-					strike_area(context, cells, 9, 2), [], 0, "压舷挥击", context)
+				if motion.reached and u.is_alive() and u.cell == d.warning_origin:
+					strike_area(context, d.warning_cells, 9, 2), [], 0, "压舷挥击", context)
 		CardIds.ENEMY_PHALANX_HAMMER, CardIds.ENEMY_PHALANX_DERAIL:
 			var zone := hammer_zone(c, u, d, goal)
 			if card.card_id == CardIds.ENEMY_PHALANX_DERAIL:

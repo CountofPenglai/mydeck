@@ -188,6 +188,8 @@ func _item(stack: InventoryStack) -> void:
 	body.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(body)
 	var name_text := stack.item_data.item_name + (" ×%d" % stack.count if stack.count > 1 else "")
+	if stack.item_data is CurioData:
+		name_text = (stack.item_data as CurioData).caption()
 	var mods := _hero.equipment_adventure_modifiers.get(stack.stack_id, {}) as Dictionary
 	var summary := RulesTextFormatter.format_equipment_summary(gear.with_adventure_modifiers(mods)) if gear != null else RulesTextFormatter.format_item(stack.item_data)
 	if mods.get("polished", false):

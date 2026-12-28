@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"feather"
+quality = 0
+price = 36
+power = &"bread"
+amount = 1
+item_name = "苍鹭尾羽"
+description = "前三轮轮末，生命比例最低的队员恢复 1 点生命。"

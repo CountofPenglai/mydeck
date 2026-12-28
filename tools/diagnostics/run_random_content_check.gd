@@ -57,18 +57,17 @@ func _ready() -> void:
 			value.runtime_data.erase("encounter")
 			break
 	_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing entire combat encounter rejected")
-	# 所有危险事件在低危险时也必须持有快照；加载不得补抽缺失内容。
-	for event_id in AdventureEventVariantService.CARD_ONLY_EVENTS:
+	# 两件圣物在低危险时也必须持有快照；加载不得补抽缺失内容。
+	for event_id in ["supper", "nail"]:
 		for danger in [0, 18]:
 			broken = encoded.duplicate(true)
 			broken.floor.danger = danger
 			for value in broken.floor.rooms:
 				if int(value.type) == AdventureEnums.RoomType.EVENT:
-					# A generated floor need not contain either of the two card-only events.
 					value.content_id = event_id
-					value.runtime_data.erase("danger_encounter")
+					value.runtime_data.erase("encounter")
 					break
-			_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing danger encounter rejected: %s/%d" % [event_id, danger])
+			_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "missing relic encounter rejected: %s/%d" % [event_id, danger])
 	broken = encoded.duplicate(true)
 	for value in broken.floor.rooms:
 		if value.runtime_data.has("encounter"):
@@ -136,7 +135,7 @@ func _test_rarity_progress() -> void:
 	var room := AdventureRoomState.new()
 	room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
 	var start := run.random_streams.to_dict()
-	var reward := service.create_cards_only_reward(run, room, AdventureEnums.EncounterTier.STRONG)
+	var reward := service.create_battle_reward(run, room, AdventureEnums.EncounterTier.STRONG)
 	_check(reward.cards.size() == 9, "ordinary candidate count")
 	for player in run.party:
 		var offered := {}
@@ -147,7 +146,7 @@ func _test_rarity_progress() -> void:
 				offered[card.card_id] = true
 		_check(offered.size() == 3, "three distinct cards for each member")
 	run.random_streams = RunRandomStreams.from_dict(start)
-	_check(reward.cards == service.create_battle_reward(run, room, AdventureEnums.EncounterTier.STRONG).cards, "danger event and battle use same curve")
+	_check(reward.cards == service.create_battle_reward(run, room, AdventureEnums.EncounterTier.STRONG).cards, "same state reproduces the same curve")
 	room.room_type = AdventureEnums.RoomType.BOSS_BATTLE
 	run.floor_index = 1
 	var boss := service.create_battle_reward(run, room, AdventureEnums.EncounterTier.BOSS)

@@ -212,8 +212,6 @@ func _serialize_run(run_state: PartyRunState) -> Dictionary:
 		"floor_index": run_state.floor_index,
 		"floor_count": run_state.floor_count,
 		"gold": run_state.gold,
-		"camp_points": run_state.camp_points,
-		"camp_supplies": run_state.camp_supplies,
 		"scrap": run_state.scrap,
 		"card_removals_used": run_state.card_removals_used,
 		"enemy_health_percent": run_state.enemy_health_percent,
@@ -248,8 +246,6 @@ func _deserialize_run(data: Dictionary) -> PartyRunState:
 	result.floor_index = int(data.get("floor_index", 0))
 	result.floor_count = int(data.get("floor_count", 2))
 	result.gold = int(data.get("gold", 40))
-	result.camp_points = int(data.get("camp_points", 0))
-	result.camp_supplies = int(data.get("camp_supplies", 0))
 	result.scrap = int(data.get("scrap", 0))
 	if result.scrap < 0:
 		return null

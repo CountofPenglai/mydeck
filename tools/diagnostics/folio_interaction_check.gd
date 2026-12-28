@@ -10,7 +10,7 @@ var _snap := false
 
 
 func _ready() -> void:
-	_session.save_store = AdventureSaveStore.new("folio_interaction_diagnostic")
+	_session.save_store = DiagnosticArtifacts.chapter_store("folio_interaction_diagnostic")
 	_session.save_store.delete_save()
 	_navigation.session = _session
 	_navigation.scene_switcher = func(_path: String) -> Error: return OK
@@ -149,9 +149,15 @@ func _map() -> void:
 	await _capture("gear-back")
 	_check(weapon.item_name == front and inspector.title.text == weapon.back_face.item_name and inspector._art.texture == weapon.back_face.icon, "read alternate weapon without changing equipped face")
 	map._hide_modal()
-	map._show_event_card_choice("remove_card", {"heroes": _session._event_card_entries()})
-	await _capture("burn")
-	_check(map.event_card_controls.has(id) and not map.event_card_controls[id][0].button.button_pressed, "reading does not commit an event choice")
+	var sentry: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and not r.runtime_data.has("event_curses"))[0]
+	sentry.content_id = "sentry"
+	sentry.runtime_data.clear()
+	run.floor_state.current_room_id = sentry.room_id
+	ChapterEvents.prepare(run, sentry)
+	var cards_before := run.party[0].deck.size()
+	map._begin_event_option("drill", [run.party[0].adventure_character_id])
+	await _capture("drill")
+	_check(cards_before == run.party[0].deck.size(), "reading does not commit an event choice")
 	map._hide_modal()
 	for kind in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.ALTAR, AdventureEnums.RoomType.SHOP]:
 		for room in run.floor_state.rooms:
@@ -164,11 +170,13 @@ func _map() -> void:
 			map._refresh()
 			match kind:
 				AdventureEnums.RoomType.SHELTER:
-					run.camp_points = 4
+					room.rest_used = true
+					room.runtime_data.actions = []
+					room.runtime_data.supplies = ChapterEvents.supplies(run, 3)
 					run.party[1].current_health -= 4
 					map._refresh()
 					await _capture("camp")
-					map._choose_bandage()
+					map._begin_event_option("bandage")
 					await _capture("bandage")
 					map._show_infusion_cards()
 					await _capture("infusion")

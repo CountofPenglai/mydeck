@@ -10,6 +10,7 @@ class_name BattleScenario
 @export var players: Array[Resource] = []
 @export var enemies: Array[Resource] = []
 @export var authored_enemy_spawn_cells: Array[Vector2i] = []
+@export var adventure_effects: Dictionary = {}
 @export var danger_snapshot: Dictionary = {}
 @export_group("Battlefield Features")
 @export var generate_battlefield_features: bool = false

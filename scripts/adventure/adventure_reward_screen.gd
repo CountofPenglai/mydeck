@@ -9,8 +9,7 @@ const CARD_FACE := preload("res://scripts/battle/ui/card_face.gd")
 const CARD_DETAIL := preload("res://scripts/battle/ui/card_inspection_content.gd")
 const EQUIPMENT_FACE := preload("res://scripts/adventure/equipment_card_face.gd")
 const SYMBOLS := {"金币":"gold", "扎营":"camp", "卡牌":"cards", "装备":"weapon", "诅咒":"curse", "背包":"bag"}
-const RESOURCE_LABELS := {"gold": "金币", "camp_supplies": "扎营物资"}
-const SPECIAL_KINDS := ["sealed_reliquary", "arcanist"]
+const RESOURCE_LABELS := {"gold": "金币"}
 const CARD_SIZE := Vector2(180, 240)
 
 var session: AdventureSessionService
@@ -150,8 +149,6 @@ func show_overview() -> void:
 		feedback.text = ""
 	_reset("overview")
 	title.text = str(_reward.get("title", "战斗胜利")) + " · 奖励"
-	if str(_reward.get("reward_mode", "")) == "cards_only":
-		title.text = "卡牌奖励"
 	hint.text = str(_reward.get("instructions", "点击领取，离开后放弃剩余奖励。"))
 	var chapter := 1 if session.current_run == null else clampi(session.current_run.floor_index + 1, 1, 2)
 	var plate := TextureRect.new()
@@ -193,31 +190,28 @@ func show_overview() -> void:
 			var button := _overview_row(rows, "%s  ×%d" % [RESOURCE_LABELS[key], amount], "已领取  ✓" if claimed else "单击领取", claimed)
 			button.pressed.connect(_claim_resource.bind(key))
 			resource_buttons[key] = button
-	if event_mode and str(_reward.get("kind", "")) in SPECIAL_KINDS:
-		_special_overview(rows)
+	if event_mode:
+		for hero_id in _reward.get("required_card_hero_ids", []):
+			var done: bool = (_reward.get("claimed_cards", {}) as Dictionary).has(str(hero_id))
+			var button := _overview_row(rows, "%s · 卡牌" % _hero_name(str(hero_id)), "已选择  ✓" if done else "选择 1 张  ›", done)
+			button.pressed.connect(show_cards.bind(str(hero_id)))
 	else:
-		if event_mode:
-			for hero_id in _reward.get("required_card_hero_ids", []):
-				var done: bool = (_reward.get("claimed_cards", {}) as Dictionary).has(str(hero_id))
-				var button := _overview_row(rows, "%s · 卡牌" % _hero_name(str(hero_id)), "已选择  ✓" if done else "选择 1 张  ›", done)
-				button.pressed.connect(show_cards.bind(str(hero_id)))
-		else:
-			var shown := {}
-			for entry: Dictionary in _reward.get("cards", []):
-				var hero_id := str(entry.hero_id)
-				if shown.has(hero_id):
-					continue
-				shown[hero_id] = true
-				var done := AdventureRewardService.has_chosen_card(_reward, hero_id)
-				var button := _overview_row(rows, "%s · 卡牌" % _hero_name(hero_id), "已选择  ✓" if done else "三选一  ›", done)
-				button.pressed.connect(show_cards.bind(hero_id))
-		if not (_reward.get("equipment", []) as Array).is_empty():
-			var equipment_left := _equipment_left()
-			var button := _overview_row(rows, "装备奖励", "已完成  ✓" if equipment_left == 0 else "还可选 %d 件  ›" % equipment_left, equipment_left == 0)
-			button.pressed.connect(show_equipment)
+		var shown := {}
+		for entry: Dictionary in _reward.get("cards", []):
+			var hero_id := str(entry.hero_id)
+			if shown.has(hero_id):
+				continue
+			shown[hero_id] = true
+			var done := AdventureRewardService.has_chosen_card(_reward, hero_id)
+			var button := _overview_row(rows, "%s · 卡牌" % _hero_name(hero_id), "已选择  ✓" if done else "三选一  ›", done)
+			button.pressed.connect(show_cards.bind(hero_id))
+	if not (_reward.get("equipment", []) as Array).is_empty():
+		var equipment_left := _equipment_left()
+		var button := _overview_row(rows, "装备奖励", "已完成  ✓" if equipment_left == 0 else "还可选 %d 件  ›" % equipment_left, equipment_left == 0)
+		button.pressed.connect(show_equipment)
 	if event_mode:
 		continue_button.disabled = not _event_ready()
-		continue_button.text = "确认并进入战斗" if bool(_reward.get("starts_battle", false)) else "继续冒险"
+		continue_button.text = "继续冒险"
 	else:
 		continue_button.disabled = false
 		continue_button.text = "放弃剩余奖励并继续" if _has_unclaimed() else "继续冒险"
@@ -466,31 +460,10 @@ func _build_receivers(parent: Control, action: String) -> void:
 		receiver_buttons[hero.adventure_character_id] = button
 
 
-func _special_overview(rows: Control) -> void:
-	match str(_reward.get("kind", "")):
-		"sealed_reliquary":
-			_overview_row(rows, "封印圣匣", "查看饰品  ›").pressed.connect(_show_special.bind("sealed_reliquary"))
-		"arcanist":
-			_overview_row(rows, "奥能坠饰", "查看饰品  ›").pressed.connect(_show_special.bind("arcanist_pendant"))
-
-
 func _show_special(action: String) -> void:
 	_reset("recipient")
-	var labels := {"sealed_reliquary": "封印圣匣", "arcanist_pendant": "奥能坠饰"}
-	title.text = str(labels.get(action, "选择奖励"))
+	title.text = "选择受咒者"
 	hint.text = "选择一名冒险者承受诅咒。返回列表可稍后决定。"
-	if action in ["sealed_reliquary", "arcanist_pendant"]:
-		var equipment := load("res://resources/items/%s.tres" % ("sealed_reliquary" if action == "sealed_reliquary" else "arcane_pendant")) as EquipmentData
-		title.text = equipment.item_name
-		hint.text = "全队共享，可在背包中穿戴。"
-		_build_candidates(1)
-		var face := EQUIPMENT_FACE.new()
-		face.bind_equipment(equipment)
-		candidate_grid.add_child(face)
-		_build_equipment_detail(action)
-		_equipment = equipment
-		_refresh_equipment_detail()
-		return
 	var papers := ScrollContainer.new()
 	papers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	papers.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -585,8 +558,6 @@ func _continue() -> void:
 
 
 func _event_ready() -> bool:
-	if str(_reward.get("kind", "")) in SPECIAL_KINDS:
-		return false
 	if int(_reward.get("required_equipment", 0)) > 0 and str(_reward.get("claimed_equipment", "")).is_empty():
 		return false
 	for hero_id in _reward.get("required_card_hero_ids", []):

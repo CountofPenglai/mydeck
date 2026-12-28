@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"lantern"
+quality = 1
+price = 69
+power = &""
+amount = 0
+item_name = "巡夜人的提灯"
+description = "灯芯早已燃尽。（占位奇物，暂无效果）"

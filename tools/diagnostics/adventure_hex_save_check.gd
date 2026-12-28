@@ -28,13 +28,13 @@ func _ready() -> void:
 func _check_default_slot_and_legacy_isolation() -> void:
 	var default_store := AdventureSaveStore.new()
 	_check(default_store.save_path == "user://adventure_hex_run.json", "new save slot must be adventure_hex_run")
-	var legacy_store := AdventureSaveStore.new(LEGACY_DIAGNOSTIC_SLOT)
+	var legacy_store := DiagnosticArtifacts.chapter_store(LEGACY_DIAGNOSTIC_SLOT)
 	legacy_store.delete_save()
 	_write_text(legacy_store.save_path, '{"version":6,"legacy":"primary"}')
 	_write_text(legacy_store.backup_path, '{"version":6,"legacy":"backup"}')
 	var primary_before := _read_text(legacy_store.save_path)
 	var backup_before := _read_text(legacy_store.backup_path)
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	store.delete_save()
 	var loaded := store.load_run()
 	_check(loaded == null, "legacy slot must not deserialize into the new run")
@@ -47,7 +47,7 @@ func _check_default_slot_and_legacy_isolation() -> void:
 
 
 func _check_unsupported_schema_is_rejected() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	store.delete_save()
 	for version in [AdventureSaveSchema.VERSION - 1, AdventureSaveSchema.VERSION + 1]:
 		var unknown_payload := JSON.stringify({"version": version, "floor": "must-not-deserialize"})
@@ -60,7 +60,7 @@ func _check_unsupported_schema_is_rejected() -> void:
 
 
 func _check_unsupported_random_protocol_is_preserved() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT)
 	store.delete_save()
 	var run := _make_complete_run(331)
 	var payload := store._serialize_run(run)
@@ -73,7 +73,7 @@ func _check_unsupported_random_protocol_is_preserved() -> void:
 
 
 func _check_current_schema_round_trip_preserves_rng_strings() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	store.delete_save()
 	var run := _make_complete_run(1234)
 	run.random_streams.get_stream(&"shop").state = int(LARGE_RNG_VALUE)
@@ -96,7 +96,7 @@ func _check_current_schema_round_trip_preserves_rng_strings() -> void:
 
 
 func _check_unknown_backup_is_not_overwritten() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	for version in [AdventureSaveSchema.VERSION - 1, AdventureSaveSchema.VERSION + 1]:
 		store.delete_save()
 		var unknown_backup := JSON.stringify({"version": version, "floor": "unknown-backup"})
@@ -108,7 +108,7 @@ func _check_unknown_backup_is_not_overwritten() -> void:
 
 
 func _check_only_backup_is_preserved_when_saving() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	store.delete_save()
 	var backup_run := _make_complete_run(3456)
 	backup_run.gold = 71
@@ -124,7 +124,7 @@ func _check_only_backup_is_preserved_when_saving() -> void:
 
 
 func _check_numeric_rng_fields_are_rejected() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	for rng_key in ["seed", "state"]:
 		store.delete_save()
 		var run := PartyRunState.new()
@@ -148,7 +148,7 @@ func _check_numeric_rng_fields_are_rejected() -> void:
 
 
 func _check_corrupt_current_primary_restores_compatible_backup() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	for malformed_kind in ["wrong_floor_type", "empty_floor", "malformed_rooms", "invalid_current_room"]:
 		store.delete_save()
 		var backup_run := _make_complete_run(5678)
@@ -173,7 +173,7 @@ func _check_corrupt_current_primary_restores_compatible_backup() -> void:
 
 
 func _check_invalid_initialized_shop_stock_restores_compatible_backup() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	for malformed_kind in ["empty_stock", "missing_kind", "wrong_price_type", "unknown_kind"]:
 		store.delete_save()
 		var backup_run := _make_complete_run(5681)
@@ -198,7 +198,7 @@ func _check_invalid_initialized_shop_stock_restores_compatible_backup() -> void:
 
 
 func _check_invalid_pending_move_or_shop_restores_compatible_backup() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	for transaction_type in [AdventureEnums.TransactionType.MOVE, AdventureEnums.TransactionType.SHOP]:
 		for malformed_kind in ["empty_payload", "bad_result"]:
 			store.delete_save()
@@ -222,7 +222,7 @@ func _check_invalid_pending_move_or_shop_restores_compatible_backup() -> void:
 
 
 func _check_recovered_backup_is_preserved_when_saving() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	store.delete_save()
 	var backup_run := _make_complete_run(5680)
 	backup_run.gold = 78
@@ -242,7 +242,7 @@ func _check_recovered_backup_is_preserved_when_saving() -> void:
 
 
 func _check_missing_primary_restores_compatible_backup() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	store.delete_save()
 	var backup_run := _make_complete_run(6789)
 	backup_run.gold = 88
@@ -254,7 +254,7 @@ func _check_missing_primary_restores_compatible_backup() -> void:
 
 
 func _check_unreadable_primary_restores_compatible_backup() -> void:
-	var store := AdventureSaveStore.new(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
+	var store := DiagnosticArtifacts.chapter_store(DIAGNOSTIC_SLOT, LEGACY_DIAGNOSTIC_SLOT)
 	store.delete_save()
 	var backup_run := _make_complete_run(7890)
 	backup_run.gold = 99
@@ -279,7 +279,6 @@ func _make_complete_run(seed: int) -> PartyRunState:
 	floor.floor_seed = 9001
 	floor.grid_size = Vector2i(5, 1)
 	floor.danger = 12
-	floor.triggered_thresholds = PackedInt32Array([6, 12])
 	var room := AdventureRoomState.new()
 	room.room_id = "runtime_shop"
 	room.cell = Vector2i(1, 0)
@@ -288,7 +287,6 @@ func _make_complete_run(seed: int) -> PartyRunState:
 	room.content_id = "shop_hidden"
 	room.visited = true
 	room.content_revealed = true
-	room.danger_variant_id = "danger_18"
 	room.shop_stock = [{
 		"kind": "consumable",
 		"path": "res://resources/items/healing_potion.tres",

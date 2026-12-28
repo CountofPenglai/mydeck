@@ -8,17 +8,23 @@ static func initialize_map(run: PartyRunState) -> bool:
 		return false
 	var shops: Array[AdventureRoomState] = []
 	for room in run.floor_state.rooms:
-		if room != null and (room.room_type == AdventureEnums.RoomType.SHOP or room.content_id == "wilderness_merchant") and not room.shop_initialized:
+		if room != null and room.room_type == AdventureEnums.RoomType.SHOP and not room.shop_initialized:
 			shops.append(room)
 	shops.sort_custom(func(a: AdventureRoomState, b: AdventureRoomState): return a.room_id < b.room_id)
 	var random_after := RunRandomStreams.from_dict(run.random_streams.to_dict())
 	var rng := random_after.get_stream(&"shop")
 	var generated := {}
+	var reserved := []
 	for room in shops:
 		var stock := AdventureShopStockFactory.initial_stock(run, rng)
 		if stock.is_empty():
 			push_error("AdventureShopService: initial shop stock has no valid candidates")
 			return false
+		var curios := AdventureCurios.select(run, rng, 1, -1, reserved)
+		for path in curios:
+			var item := load(path) as CurioData
+			stock.append({"kind": "relic", "path": path, "price": item.price, "name": item.caption(), "sold": false, "hero_id": ""})
+			reserved.append(path)
 		generated[room.room_id] = stock
 	for room in shops:
 		room.shop_stock = (generated[room.room_id] as Array).duplicate(true)

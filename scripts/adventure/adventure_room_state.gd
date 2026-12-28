@@ -10,16 +10,13 @@ class_name AdventureRoomState
 @export var completed: bool = false
 @export var content_revealed: bool = false
 @export var scouted := false
-@export var danger_variant_id: String = ""
 @export var shop_stock: Array[Dictionary] = []
 @export var shop_initialized: bool = false
 @export var shop_restock_count: int = 0
 @export var camp_visit_closed: bool = false
 
-# Transitional fields retained until the session/UI migration consumes the new fields.
 @export var shelter_type: int = AdventureEnums.ShelterType.OUTPOST
 @export var rest_used: bool = false
-@export var local_event_resolved: bool = false
 @export var runtime_data: Dictionary = {}
 
 
@@ -46,14 +43,12 @@ func to_dict() -> Dictionary:
 		"completed": completed,
 		"content_revealed": content_revealed,
 		"scouted": scouted,
-		"danger_variant_id": danger_variant_id,
 		"shop_stock": shop_stock.duplicate(true),
 		"shop_initialized": shop_initialized,
 		"shop_restock_count": shop_restock_count,
 		"camp_visit_closed": camp_visit_closed,
 		"shelter_type": shelter_type,
 		"rest_used": rest_used,
-		"local_event_resolved": local_event_resolved,
 		"runtime_data": runtime_data.duplicate(true),
 	}
 
@@ -71,7 +66,6 @@ static func from_dict(data: Dictionary) -> AdventureRoomState:
 	result.completed = bool(data.get("completed", false))
 	result.content_revealed = bool(data.get("content_revealed", false))
 	result.scouted = bool(data.get("scouted", false))
-	result.danger_variant_id = str(data.get("danger_variant_id", ""))
 	for stock_entry in data.get("shop_stock", []):
 		if stock_entry is Dictionary:
 			result.shop_stock.append((stock_entry as Dictionary).duplicate(true))
@@ -80,7 +74,6 @@ static func from_dict(data: Dictionary) -> AdventureRoomState:
 	result.camp_visit_closed = bool(data.get("camp_visit_closed", false))
 	result.shelter_type = int(data.get("shelter_type", AdventureEnums.ShelterType.OUTPOST))
 	result.rest_used = bool(data.get("rest_used", false))
-	result.local_event_resolved = bool(data.get("local_event_resolved", false))
 	result.runtime_data = (data.get("runtime_data", {}) as Dictionary).duplicate(true)
 	return result
 

@@ -12,9 +12,8 @@ class MemoryStore extends AdventureSaveStore:
 var failures := 0
 
 func _ready() -> void:
-	for key in ["the_fall", "creation_ascetic"]:
+	for key in ["weaver", "ward"]:
 		_check(_trade(key, true) == _trade(key, false), "same seed across scout and entry")
-	_single_and_order()
 	_test_quest_delivery()
 	print("ADVENTURE_EVENT_CURSES: %d failures" % failures)
 	get_tree().quit(failures)
@@ -33,8 +32,12 @@ func _trade(key: String, scout: bool) -> Array:
 	var run := AdventureRunLifecycle.build_run(98932, AdventureDefinition.new())
 	session.current_run = run
 	var floor := run.floor_state
+	if key == "ward":
+		run.floor_index = 1
+		floor = AdventureMapGenerator.new().generate(run.run_seed, 1, null, run.random_streams)
+		run.floor_state = floor
 	var rooms := floor.rooms.filter(func(room): return room.content_id == key)
-	_check(rooms.size() == 2, "two sites of each curse trade")
+	_check(rooms.size() == 1, "one curse event")
 	var target := rooms[0] as AdventureRoomState
 	var option := str(AdventureEventCurses.OFFERS[key].option)
 	var frozen: Array = target.runtime_data.event_curses[option].duplicate()
@@ -43,10 +46,10 @@ func _trade(key: String, scout: bool) -> Array:
 	origin.content_revealed = true
 	origin.completed = true
 	floor.current_room_id = origin.room_id
-	var cursor := run.random_streams.get_stream(&"map_events").state
 	if scout:
-		_check(AdventureRevealService.reveal(floor, [target.room_id, rooms[1].room_id], 50), "scout")
-		_check(session.get_current_event_options(target)[0].preview.contains(CurseCatalog.find(frozen[1]).report_description), "second effect in scout preview")
+		_check(AdventureRevealService.scout(run).has(target.room_id), "scout")
+		_check(session.get_event_definition(target).rules.contains(CurseCatalog.find(frozen[0]).report_description), "curse scout preview")
+	var cursor := run.random_streams.get_stream(&"map_events").state
 	var move := session.request_move(target.room_id)
 	_check(move.ok, "enter " + key + str(move.get("message", "")))
 	if not move.ok:
@@ -58,21 +61,19 @@ func _trade(key: String, scout: bool) -> Array:
 	session.current_run = run
 	target = run.floor_state.get_current_room()
 	var before := session.get_current_event_options()
-	var preview := str(before[0].preview)
+	var preview := str(session.get_event_definition(target).rules)
 	_check(target.scouted == scout and target.content_revealed, "separate stored scout flag")
 	for id in frozen:
 		var definition := CurseCatalog.find(id)
 		_check(preview.contains(definition.display_name + "之业") == scout and preview.contains(definition.report_description) == scout, "no leaks")
 	_check(session.get_current_event_options() == before, "read-only display")
 	var hero := run.party[0]
-	var request := {"hero_id":hero.adventure_character_id}
-	if key == "creation_ascetic":
-		request.stack_ids = [hero.deck[0].stack_id, hero.deck[1].stack_id]
+	var request := [hero.adventure_character_id]
 	store.reject = true
 	_check(not session.resolve_current_event(option, request).ok and hero.curse_instances.is_empty(), "rejected save")
 	store.reject = false
 	var result := session.resolve_current_event(option, request)
-	_check(result.ok and hero.curse_instances.size() == 2, "two curse transaction " + key)
+	_check(result.ok and hero.curse_instances.size() == 1, "one curse transaction " + key)
 	var ids := []
 	for curse in hero.curse_instances:
 		ids.append(curse.get_curse_id())
@@ -82,28 +83,6 @@ func _trade(key: String, scout: bool) -> Array:
 	_check(run.random_streams.get_stream(&"map_events").state == cursor, "no extra map draws")
 	session.free()
 	return ids
-
-
-func _single_and_order() -> void:
-	var session := AdventureSessionService.new()
-	var store := MemoryStore.new("order")
-	session.save_store = store
-	var run := AdventureRunLifecycle.build_run(88765, AdventureDefinition.new())
-	session.current_run = run
-	var a := run.floor_state
-	var b := AdventureFloorState.from_dict(a.to_dict())
-	var rooms := a.rooms.filter(func(r): return r.content_id == "creation_ascetic")
-	var first := rooms[0] as AdventureRoomState
-	var second := rooms[1] as AdventureRoomState
-	_check(AdventureRevealService.reveal(a, [first.room_id, second.room_id], 50), "forward")
-	_check(AdventureRevealService.reveal(b, [second.room_id, first.room_id], 50), "reverse")
-	_check(a.to_dict() == b.to_dict(), "scouting order does not affect offers")
-	first.visited = true
-	a.current_room_id = first.room_id
-	var hero := run.party[0]
-	var result := session.resolve_current_event("remove_card", {"hero_id": hero.adventure_character_id, "stack_ids": [hero.deck[0].stack_id]})
-	_check(result.ok and hero.curse_instances.size() == 1 and hero.curse_instances[0].get_curse_id() == first.runtime_data.event_curses.remove_card[0], "first offer only")
-	session.free()
 
 
 func _test_quest_delivery() -> void:

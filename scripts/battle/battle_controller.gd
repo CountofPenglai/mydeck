@@ -66,6 +66,7 @@ enum TurnFlowState {
 	END_PENDING,
 }
 
+var adventure_effects := BattleAdventureEffects.new()
 var scenario: BattleScenario
 var config: BattleConfig
 var map_data: BattleMapData
@@ -119,6 +120,7 @@ var cathedral: CathedralBattle
 func setup(new_scenario: BattleScenario) -> void:
 	cathedral = null
 	scenario = new_scenario
+	adventure_effects = BattleAdventureEffects.new(scenario.adventure_effects if scenario != null else {})
 	if scenario == null:
 		config = BattleConfig.new()
 		scene_prototype = null
@@ -420,11 +422,12 @@ func advance_turn() -> void:
 		if battle_round > 0:
 			# 轮末破坏及其后续爆炸先结清，再恢复空地上的永久来源。
 			push_action_frame(BattleActionFrame.create(
-				BattleSurfaceService.end_round, [self], 0, "轮末地表", null,
+				BattleTurnPhaseService.end_round, [self], 0, "轮末地表与圣物", null,
 				_start_next_round).after_settlement())
 			return
 		battle_round += 1
 		_rebuild_turn_order()
+		adventure_effects.mark_round(self)
 		current_turn_index = 0
 	else:
 		current_turn_index += 1
@@ -460,6 +463,7 @@ func _continue_next_round() -> void:
 	if phase != Phase.BATTLE or _check_battle_end():
 		return
 	_rebuild_turn_order()
+	adventure_effects.mark_round(self)
 	current_turn_index = 0
 	for unit in turn_order:
 		current_unit = unit

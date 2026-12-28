@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"shell"
+quality = 0
+price = 28
+power = &"armor"
+amount = 3
+item_name = "背潮贝"
+description = "战斗开始时全队各获得 3 点护甲。"

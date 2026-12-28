@@ -54,12 +54,13 @@ func _target_room_count(definition: AdventureDefinition, rng: RandomNumberGenera
 
 func _choose_boss(floor: AdventureFloorState, start: AdventureRoomState, rng: RandomNumberGenerator) -> AdventureRoomState:
 	var far_corner := Terrain.boss_anchor(floor)
+	var steps := floor.graph_distances(start.room_id)
 	var candidates: Array[AdventureRoomState] = []
 	for room in floor.rooms:
 		if AdventureHexGeometry.distance(room.cell, far_corner) > 1:
 			continue
 		# 曲折河道、要塞外空地都不能通行。以实际最短路筛选，避免把水面算成捷径。
-		var route_distance := floor.graph_distance(start.room_id, room.room_id)
+		var route_distance := int(steps.get(room.room_id, -1))
 		if route_distance >= 8 and route_distance <= 12:
 			candidates.append(room)
 	if candidates.is_empty():

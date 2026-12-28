@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"net"
+quality = 0
+price = 37
+power = &"chest"
+amount = 16
+item_name = "拾光渔网"
+description = "每次开地图宝箱，多获得 16 金币。"

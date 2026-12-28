@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"charter"
+quality = 0
+price = 32
+power = &"gold"
+amount = 3
+item_name = "免税船契"
+description = "每赢得一场战斗，额外获得 3 金币。"

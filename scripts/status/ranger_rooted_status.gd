@@ -19,9 +19,9 @@ func on_turn_end(unit: BattleUnitState, _context: Dictionary = {}) -> void:
 
 
 ## 陷阱与诅咒共用持续时间。重复定身只刷新至更晚的到期回合。
-static func apply(controller: BattleController, target: BattleUnitState) -> void:
+static func apply(controller: BattleController, target: BattleUnitState, through_next_turn := false) -> void:
 	var rooted := RangerRootedStatus.new()
-	rooted.expires_on_turn_serial = target.turn_serial if controller.current_unit == target else target.turn_serial + 1
+	rooted.expires_on_turn_serial = target.turn_serial if not through_next_turn and controller.current_unit == target else target.turn_serial + 1
 	var existing := target.get_status(rooted.status_id) as RangerRootedStatus
 	if existing != null:
 		rooted.expires_on_turn_serial = maxi(rooted.expires_on_turn_serial, existing.expires_on_turn_serial)

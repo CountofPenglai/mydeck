@@ -9,7 +9,6 @@ class_name AdventureFloorState
 @export var danger: int = 0
 ## 按升档先后保存离强化还差几场，0 表示已到期、排队等待下一场。
 @export var curse_countdowns: PackedInt32Array = []
-@export var triggered_thresholds: PackedInt32Array = []
 
 @export var normal_battle_victories: int = 0
 ## 本章全部胜场用于卡牌品质。普通遭遇的分档仍只读普通胜场。
@@ -52,24 +51,31 @@ func are_connected(first_id: String, second_id: String) -> bool:
 	return first != null and second != null and AdventureHexGeometry.distance(first.cell, second.cell) == 1
 
 
-func graph_distance(first_id: String, second_id: String) -> int:
-	if get_room(first_id) == null or get_room(second_id) == null:
-		return -1
-	if first_id == second_id:
-		return 0
+## 从一个房间沿可走的相邻格扩展。河岸和要塞缺口不能当成捷径。
+func graph_distances(first_id: String) -> Dictionary:
+	var first := get_room(first_id)
+	if first == null:
+		return {}
+	var by_cell := {}
+	for room in rooms:
+		if room != null:
+			by_cell[room.cell] = room
 	var distances := {first_id: 0}
-	var pending: Array[String] = [first_id]
+	var pending: Array[AdventureRoomState] = [first]
 	while not pending.is_empty():
-		var current_id: String = pending.pop_front()
-		var next_distance := int(distances[current_id]) + 1
-		for neighbor in get_adjacent_rooms(current_id):
-			if distances.has(neighbor.room_id):
+		var current: AdventureRoomState = pending.pop_front()
+		var next_distance := int(distances[current.room_id]) + 1
+		for cell in AdventureHexGeometry.neighbors(current.cell):
+			var neighbor := by_cell.get(cell) as AdventureRoomState
+			if neighbor == null or distances.has(neighbor.room_id):
 				continue
-			if neighbor.room_id == second_id:
-				return next_distance
 			distances[neighbor.room_id] = next_distance
-			pending.append(neighbor.room_id)
-	return -1
+			pending.append(neighbor)
+	return distances
+
+
+func graph_distance(first_id: String, second_id: String) -> int:
+	return graph_distances(first_id).get(second_id, -1)
 
 
 func to_dict() -> Dictionary:
@@ -84,7 +90,6 @@ func to_dict() -> Dictionary:
 		"rooms": room_data,
 		"current_room_id": current_room_id,
 		"danger": danger,
-		"triggered_thresholds": Array(triggered_thresholds),
 		"curse_countdowns": Array(curse_countdowns),
 		"normal_battle_victories": normal_battle_victories,
 		"battle_victories": battle_victories,
@@ -104,7 +109,6 @@ static func from_dict(data: Dictionary) -> AdventureFloorState:
 	result.current_room_id = str(data.get("current_room_id", ""))
 	result.danger = int(data.get("danger", 0))
 	result.curse_countdowns = PackedInt32Array(data.get("curse_countdowns", []))
-	result.triggered_thresholds = PackedInt32Array(data.get("triggered_thresholds", []))
 	result.normal_battle_victories = int(data.get("normal_battle_victories", 0))
 	result.battle_victories = int(data.get("battle_victories", 0))
 	return result

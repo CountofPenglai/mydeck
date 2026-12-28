@@ -41,7 +41,7 @@ static func begin(run: PartyRunState, bag: CharacterState, room: AdventureRoomSt
 		"event_id": EVENT_ID, "room_id": room.room_id,
 		"delivery_stack_id": stack_id, "kind": "equipment",
 		"title": "交付" + item.item_name, "instructions": "选 1 件装备，确认后交付道具。",
-		"starts_battle": false, "complete_room": false,
+		"complete_room": false,
 		"completion_message": "道具已交付，装备已收入共享背包。",
 		"required_equipment": 1, "equipment": choices, "claimed_equipment": "",
 		"cards": [], "required_card_hero_ids": [], "claimed_cards": {},

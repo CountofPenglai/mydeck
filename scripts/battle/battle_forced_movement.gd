@@ -13,7 +13,7 @@ static func start(c: BattleController, unit: BattleUnitState, reference: Vector2
 	steps = distance(c, unit, steps)
 	if steps <= 0:
 		return 0
-	var state := {"unit": unit, "source": source, "direction": direction, "remaining": steps, "moved": 0, "start": unit.cell, "bonus": collision_bonus, "slides": 0, "sliding": 0}
+	var state := {"push_or_pull": true, "unit": unit, "source": source, "direction": direction, "remaining": steps, "moved": 0, "start": unit.cell, "bonus": collision_bonus, "slides": 0, "sliding": 0}
 	var run := func(): _step(c, state)
 	if c.resolution_runner.action_active:
 		run.call()
@@ -210,6 +210,8 @@ static func _finish(c: BattleController, state: Dictionary) -> void:
 		return
 	if unit == null or int(state.moved) <= 0:
 		return
+	if state.get("push_or_pull", false):
+		c.adventure_effects.displaced(c, state.source, unit)
 	c._notify_opponents_movement_completed(unit)
 	unit.notify_movement_completed({"controller": c, "start_cell": state.start, "end_cell": unit.cell, "distance": state.moved, "forced": true})
 	c._emit_log("%s 被强制移动 %d 格。" % [unit.get_display_name(), int(state.moved)])

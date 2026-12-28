@@ -43,16 +43,16 @@ func _ready() -> void:
 	floor.danger = 17
 	floor.curse_countdowns = PackedInt32Array([1])
 	for room in floor.rooms:
-		if room.room_type == AdventureEnums.RoomType.EVENT and AdventureEventVariantService.CARD_ONLY_EVENTS.has(room.content_id):
+		if room.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:
 			room.content_revealed = true
 			scene.selected_room_id = room.room_id
 			break
 	scene._refresh()
-	_check(scene.detail_body.text.contains("预计进入时危险 18") and scene.detail_body.text.contains("HP"), "scouted danger18 event exposes its battle forecast")
+	_check(scene.detail_body.text.contains("预计进入时危险 18") and scene.detail_body.text.contains("HP"), "danger18 battle exposes its battle forecast")
 	_check(scene.danger_label.text.contains("下一场战斗受到诅咒强化"), "public countdown")
 	_check(scene.detail_body.text.contains("受咒"), "preview names empowered enemy")
 	await _capture("map_chapter2_scout.png", Vector2i(1280, 720), scene)
-	_check(not scene.detail_body.text.contains("可选行动"), "danger battle replaces event choices")
+	_check(not scene.detail_body.text.contains("可选行动"), "normal battles have no event choices")
 	floor.danger = 11
 	for room in floor.rooms:
 		if room.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:

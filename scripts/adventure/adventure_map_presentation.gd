@@ -18,6 +18,7 @@ static func for_room(floor: AdventureFloorState, room: AdventureRoomState, selec
 		symbol = "res://assets/art/adventure/hex_tiles/symbols/event.svg"
 	return {
 		"room_id": room.room_id,
+		"camp_badge": AdventureCamp.badge(room) if room.room_type == AdventureEnums.RoomType.SHELTER else "",
 		"back_type": back_type,
 		"face_type": face_type,
 		"revealed": revealed,
@@ -56,6 +57,10 @@ static func _front_symbol_type(room: AdventureRoomState) -> int:
 
 
 static func _title(room: AdventureRoomState, revealed: bool) -> String:
+	if room.room_type == AdventureEnums.RoomType.SHELTER:
+		return AdventureContentCatalog.get_shelter_name(room.shelter_type)
+	if revealed and room.room_type == AdventureEnums.RoomType.EVENT:
+		return AdventureContentCatalog.get_event_definition(room.content_id).title
 	if not revealed:
 		return AdventureEnums.back_type_label(room.back_type)
 	return room.get_display_name()

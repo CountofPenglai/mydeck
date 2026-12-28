@@ -45,6 +45,7 @@ static func prepare(c: BattleController, u: BattleUnitState) -> void:
 	var battle := CathedralBattle.new()
 	c.cathedral = battle
 	battle.holder_id = u.unit_id
+	c._emit_log("圣龛上刻着圣者的姓名。你看了两遍卒年，他在决战前就已去世。")
 	u.add_status(OracleStatus.new())
 	var authored := c.map_data.theme_id == &"gray_cathedral"
 	battle.altar = c.get_battle_object_at_cell(ALTAR) if authored else place(c, ALTAR, BattleObjectDefinition.Kind.SLEEPING_REMAINS)
@@ -53,6 +54,8 @@ static func prepare(c: BattleController, u: BattleUnitState) -> void:
 		if p == null:
 			push_error("找不到圣徽柱格位 " + NAMES[i])
 			return
+		if c.adventure_effects.durability_badge() == BADGES[i]:
+			p.current_health = 4
 		p.definition.display_name = NAMES[i] + "廊柱"
 		p.definition.description = DESCRIPTIONS[i] + p.definition.description
 		battle.pillars.append(p)
@@ -152,6 +155,7 @@ func revive(c: BattleController, fallen: BattleUnitState) -> void:
 		return
 	state.runtime_state.revived_remains = true
 	holder_id = u.unit_id
+	c._emit_log("一块铜牌从裹尸布里掉了出来。还是墓志上的名字，落款却是决战后第三天。『零号伤员。不得宣告死亡。』")
 	c.cathedral_presented.emit(AWAKENED, u, fallen, null)
 	for other in c.units.duplicate():
 		if other != u and other.is_alive() and other.is_deployed and u.cell_distance_to(other) == 1:

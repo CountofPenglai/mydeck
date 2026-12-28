@@ -14,6 +14,8 @@ func _ready() -> void:
 	_fixed()
 	_shatter()
 	_mobility()
+	_press_tracking()
+	_press_fixed()
 	_stealth()
 	_cycle()
 	_without_name()
@@ -305,6 +307,59 @@ func _mobility() -> void:
 	c.player_units[1].set_hex_cell(Vector2i(9, 3), c.map_data)
 	_declare(c, &"phalanx_press")
 	_check(_next(c) and u.voluntary_steps == 3 and u.permits_steps(1), "press without old three-step limit")
+
+
+## 蓝区先随点名目标移动，起手后包含逐格动画在内，挥击始终使用最后一次预告。
+func _press_tracking() -> void:
+	var c := _fixture()
+	var u := c.current_unit
+	var t := c.player_units[0]
+	var b := c.player_units[1]
+	var d := _declare(c, &"phalanx_press").declarations[0]
+	var zones := BattleWarningZones.new()
+	var before := c.rng.state
+	zones.refresh(c)
+	var original := zones.tracking.amounts.duplicate()
+	b.set_hex_cell(Vector2i(5, 3), c.map_data)
+	t.set_hex_cell(Vector2i(9, 4), c.map_data)
+	zones.refresh(c)
+	var expected := zones.tracking.amounts.duplicate()
+	_check(expected != original and expected.has(t.cell) and not expected.has(b.cell), "press blue tracks the named unit")
+	_check(d.warning_cells.is_empty() and before == c.rng.state, "reading press before launch cannot commit it")
+	var steps: Array[Vector2i] = []
+	c.step_presented.connect(func(mover, _from, _forced):
+		if mover == u:
+			steps.append(u.cell)
+			var during := EnemyMoveWarning.cells(c, u, d)
+			_check(during.cells == expected.keys(), "no second lunge in mid-step preview")
+	)
+	_check(_next(c) and steps.size() == 3 and u.cell == Vector2i(6, 4), "press advances to predicted apex")
+	_check(t.get_current_health() == 100 - expected[t.cell] and b.get_current_health() == 100, "blue press damage matches map")
+	_check(d.warning_cells == expected.keys(), "press consumes exactly the displayed fan")
+
+
+## 射程外压舷先锁红区。把施术者推近一格，不能把伤害也向前延伸一格。
+func _press_fixed() -> void:
+	for blocked in [false, true]:
+		var c := _fixture()
+		var u := c.current_unit
+		var t := c.player_units[0]
+		var b := c.player_units[1]
+		t.set_hex_cell(Vector2i(11, 4), c.map_data)
+		b.is_deployed = false
+		var d := _declare(c, &"phalanx_press").declarations[0]
+		var zone := EnemyMoveWarning.cells(c, u, d)
+		_check(not zone.tracking and zone.cells.has(Vector2i(8, 4)) and not zone.cells.has(Vector2i(10, 4)), "fixed press reach")
+		u.set_hex_cell(Vector2i(4, 4), c.map_data)
+		b.is_deployed = true
+		b.set_hex_cell(Vector2i(8, 4), c.map_data)
+		t.set_hex_cell(Vector2i(6 if blocked else 10, 4), c.map_data)
+		_check(EnemyMoveWarning.cells(c, u, d).cells == zone.cells, "fixed press stays fixed")
+		_check(_next(c) and t.get_current_health() == 100, "no hit outside red after displacement")
+		if blocked:
+			_check(u.cell == Vector2i(4, 4) and b.get_current_health() == 100, "occupied apex cancels the swing")
+		else:
+			_check(u.cell == Vector2i(6, 4) and b.get_current_health() == 88, "reach original apex and strike red")
 
 
 func _stealth() -> void:

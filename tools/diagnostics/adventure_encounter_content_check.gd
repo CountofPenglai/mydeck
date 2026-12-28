@@ -22,7 +22,7 @@ func _ready() -> void:
 	event.room_id = "event"
 	event.cell = Vector2i(2,1)
 	event.room_type = AdventureEnums.RoomType.EVENT
-	event.content_id = "hermit_house"
+	event.content_id = "case"
 	floor.rooms.append(event)
 	content.populate(floor)
 	for i in range(1,7):
@@ -30,8 +30,7 @@ func _ready() -> void:
 		_check(not encounter.get("id","").is_empty() and not encounter.get("enemies",[]).is_empty(), "fixed real encounter")
 		var expected_tier := AdventureEnums.EncounterTier.WEAK if i <= 2 else (AdventureEnums.EncounterTier.MIXED if i <= 4 else AdventureEnums.EncounterTier.STRONG)
 		_check(encounter.get("tier", -1) == expected_tier, "preserve weak/mixed/strong progression in stable map order")
-	var danger_encounter: Dictionary = event.runtime_data.get("danger_encounter",{})
-	_check(not danger_encounter.is_empty() and danger_encounter.get("tier",-1) in [0,1,2], "placeholder ordinary encounter fixed early")
+	_check(not event.runtime_data.has("encounter"), "peaceful events do not freeze an enemy lineup")
 	var before := floor.to_dict()
 	floor.danger = 24
 	floor.rooms[1].content_revealed = true

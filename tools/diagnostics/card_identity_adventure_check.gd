@@ -21,7 +21,7 @@ func _ready() -> void:
 
 func _test_shop_and_rewards() -> void:
 	var session := AdventureSessionService.new()
-	session.save_store = AdventureSaveStore.new("id_adventure_test", "id_adventure_legacy_test")
+	session.save_store = DiagnosticArtifacts.chapter_store("id_adventure_test", "id_adventure_legacy_test")
 	session.save_store.delete_save()
 	session.current_run = AdventureRunLifecycle.build_run(2468, AdventureDefinition.new())
 	var run := session.current_run
@@ -86,37 +86,33 @@ func _test_shop_and_rewards() -> void:
 	session.free()
 
 func _test_event_roundtrips(session: AdventureSessionService) -> void:
-	for event_kind in ["chaos_gate", "single_card"]:
-		var run := session.current_run
-		var hero := run.party[0]
-		var room := run.floor_state.get_current_room()
-		if event_kind == "chaos_gate":
-			session._create_pending_event_reward(room, event_kind, true)
-		else:
-			session._create_pending_card_event_reward(room, hero, CardEnums.Rarity.COMMON, "测试事件", "选择卡牌", false)
-		var pending := session.get_pending_event_reward()
-		_check(not pending.cards.is_empty(), "real event generates card candidates")
-		if pending.cards.is_empty(): continue
-		var candidate: Dictionary = pending.cards[0]
-		var rng_before := run.random_streams.get_stream(&"shop").state
-		_check(session.save_store.save_run(run) == OK, "real nested event saves")
-		session.current_run = session.save_store.load_run()
-		_check(session.current_run != null, "real nested event loads")
-		if session.current_run == null: return
-		var loaded := session.get_pending_event_reward()
-		# Normalize the expected JSON numbers/containers before comparing the whole payload.
-		var expected: Dictionary = JSON.parse_string(JSON.stringify(pending))
-		_check(loaded.cards == expected.cards and loaded.equipment == expected.equipment, "event candidate identities and equipment survive reload")
-		_check(session.claim_pending_event_reward("card", candidate.hero_id, candidate.id).ok, "loaded event card can be claimed")
-		_check(session.save_store.save_run(session.current_run) == OK, "event claim saves")
-		session.current_run = session.save_store.load_run()
-		_check(session.current_run != null, "claimed event reloads")
-		if session.current_run == null: return
-		_check(not session.claim_pending_event_reward("card", candidate.hero_id, candidate.id).ok, "event claim cannot repeat across reload")
-		_check(session.current_run.random_streams.get_stream(&"shop").state == rng_before, "event reload and claim preserve shop RNG")
-		var payload := session.save_store._serialize_run(session.current_run)
-		payload.adventure_flags.pending_event_reward.cards[0].card_id = "unknown_999"
-		_check(session.save_store._deserialize_run(payload) == null, "unknown nested event card rejects whole load")
+	var run := session.current_run
+	var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and not r.runtime_data.has("event_curses"))[0]
+	run.floor_state.current_room_id = room.room_id
+	room.content_id = "arrows"
+	room.visited = true
+	room.content_revealed = true
+	room.runtime_data.clear()
+	run.adventure_flags.erase("pending_reward")
+	session._activate_current_room(room)
+	_check(session.resolve_current_event("pluck").ok, "teaching arrows")
+	var pending := session.get_pending_reward()
+	var candidate: Dictionary = pending.cards[0]
+	var rng_before := run.random_streams.get_stream(&"shop").state
+	session.current_run = session.save_store.load_run()
+	_check(session.current_run != null, "event loads")
+	if session.current_run == null:
+		return
+	var loaded := session.get_pending_reward()
+	_check(loaded.cards == JSON.parse_string(JSON.stringify(pending.cards)), "locked candidates")
+	_check(session.claim_reward_candidate(candidate.id), "claim after reload")
+	session.current_run = session.save_store.load_run()
+	_check(not session.claim_reward_candidate(candidate.id), "no double claim")
+	_check(session.current_run.random_streams.get_stream(&"shop").state == rng_before, "shop randomness unchanged")
+	var payload := session.save_store._serialize_run(session.current_run)
+	payload.adventure_flags.pending_reward.cards[0].card_id = "unknown_999"
+	_check(session.save_store._deserialize_run(payload) == null, "unknown card rejects load")
+
 
 func _check(value: bool, message: String) -> void:
 	if not value:

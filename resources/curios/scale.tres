@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"scale"
+quality = 0
+price = 34
+power = &"gold"
+amount = 4
+item_name = "鲛人的零钱秤"
+description = "每赢得一场战斗，额外获得 4 金币。"

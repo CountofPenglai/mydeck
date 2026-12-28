@@ -42,10 +42,8 @@ func _ready() -> void:
 	for id in RunRandomStreams.IDS:
 		_check(restored.random_streams.get_stream(id).randi() == original.random_streams.get_stream(id).randi(), "reload resumes " + str(id))
 	# 使用真实可领取的补给事件检查准备阶段写入与回滚。
-	# 使用正式生成的危险事件，保留地图阶段冻结的遭遇快照。
-	var event_room: AdventureRoomState = original.floor_state.rooms.filter(func(r): return r.runtime_data.has("danger_encounter"))[0]
-	event_room.content_id = "hermit_house"
-	event_room.runtime_data.erase("event_curses")
+	var event_room: AdventureRoomState = original.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and not r.runtime_data.has("event_curses"))[0]
+	event_room.content_id = "case"
 	original.floor_state.current_room_id = event_room.room_id
 	event_room.completed = false
 	store.reject = true
@@ -54,23 +52,21 @@ func _ready() -> void:
 	store.reject = false
 	_check(session._save_only(), "event candidates prepared and saved")
 	before = store._serialize_run(original)
-	var choices := session._get_locked_event_consumables(event_room, "take_supply")
+	var choices: Array = event_room.runtime_data.supplies
 	_check(choices.size() == mini(3, AdventureRewardService.REWARD_CATALOG.consumables.size()), "event locks available consumable choices without inventing items")
 	for i in range(3):
-		_check(session._get_locked_event_consumables(event_room, "take_supply") == choices, "event query reads locked choices")
+		_check(event_room.runtime_data.supplies == choices, "event query reads locked choices")
 	_check(store._serialize_run(original) == before, "event getters preserve all state")
 	restored = store._deserialize_run(JSON.parse_string(JSON.stringify(before)))
-	_check(restored.floor_state.get_current_room().runtime_data.event_consumables_take_supply == choices, "event candidates survive reload")
-	var supply := session.get_event_selection("take_supply")
-	_check(supply.kind == "item" and supply.items == choices and not supply.has("heroes"), "hermit asks for an item only")
+	_check(restored.floor_state.get_current_room().runtime_data.supplies == choices, "event candidates survive reload")
 	if not choices.is_empty():
-		var choice := {"item_path": choices[0].path}
+		var choice := [choices[0]]
 		var count := hero.get_inventory_item_count()
 		store.reject = true
-		_check(not session.resolve_current_event("take_supply", choice).ok and store._serialize_run(original) == before, "failed shared claim is rolled back")
+		_check(not session.resolve_current_event("single", choice).ok and store._serialize_run(original) == before, "failed shared claim is rolled back")
 		store.reject = false
-		_check(session.resolve_current_event("take_supply", choice).ok, "hermit supply goes directly to shared bag")
-		_check(not session.resolve_current_event("take_supply", choice).ok, "supply cannot be claimed twice")
+		_check(session.resolve_current_event("single", choice).ok, "smuggler supply goes directly to shared bag")
+		_check(not session.resolve_current_event("single", choice).ok, "supply cannot be claimed twice")
 		var saved := store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
 		for member in saved.party:
 			_check(member.get_inventory_item_count() == count + 1 and is_same(member.inventory, saved.party[0].inventory), "shared item survives reload")
@@ -90,12 +86,14 @@ func _check_scout_and_equipment() -> void:
 		if room.room_type == AdventureEnums.RoomType.SHELTER:
 			run.floor_state.current_room_id = room.room_id
 			break
-	run.camp_points = 2
-	var selected: Array[String] = [session.get_scout_candidates()[0]]
+	var camp := run.floor_state.get_current_room()
+	camp.rest_used = true
+	camp.runtime_data.actions = []
+	camp.runtime_data.supplies = ChapterEvents.supplies(run, 3)
 	var before := store._serialize_run(run)
-	_check(not session.request_scout(selected).ok and before == store._serialize_run(run), "failed scout restores map and camp points")
+	_check(not session.use_camp_activity("scout") and before == store._serialize_run(run), "failed scout restores map and actions")
 	store.reject = false
-	_check(session.request_scout(selected).ok and run.camp_points == 1 and not session.get_scout_candidates().has(selected[0]), "retry spends one point")
+	_check(session.use_camp_activity("scout") and AdventureCamp.remaining(camp) == 2 and AdventureRevealService.chest_count(run.floor_state, true) == 2, "retry spends one action")
 	var service := session.reward_service
 	service._ensure_catalog()
 	for equipment in service._equipment_pool:
@@ -103,16 +101,21 @@ func _check_scout_and_equipment() -> void:
 	var choices := service.get_equipment_candidates(run, 73, 3, 1, true)
 	before = store._serialize_run(run)
 	_check(not choices.is_empty() and service.get_equipment_candidates(run, 73, 3, 1, true) == choices and before == store._serialize_run(run), "required equipment remains available and locked")
-	var gate: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.runtime_data.has("danger_encounter"))[0]
-	gate.content_id = "chaos_gate"
-	gate.runtime_data.erase("event_curses")
+	run.floor_index = 1
+	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 1, null, run.random_streams)
+	var gate: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and not r.runtime_data.has("event_curses"))[0]
+	gate.content_id = "nail"
+	gate.runtime_data.clear()
+	AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
 	run.floor_state.current_room_id = gate.room_id
-	run.adventure_flags.pending_event_reward = {"room_id": gate.room_id, "event_id": gate.content_id, "kind": "chaos", "starts_battle": true}
+	gate.visited = true
+	gate.content_revealed = true
+	session._activate_current_room(gate)
 	before = store._serialize_run(run)
 	store.reject = true
-	_check(not session.settle_pending_event_reward().ok and session.pending_battle_scenario == null and before == store._serialize_run(run), "failed fight transition retains reward and RNG")
+	_check(not session.resolve_current_event("fight").ok and session.pending_battle_scenario == null and before == store._serialize_run(run), "failed fight transition keeps decision and RNG")
 	store.reject = false
-	_check(session.settle_pending_event_reward().ok and session.has_pending_battle() and not session.has_pending_event_reward(), "retry commits encounter and clears lock")
+	_check(session.resolve_current_event("fight").ok and session.has_pending_battle(), "retry commits encounter")
 	session.free()
 
 

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"lace"
+quality = 0
+price = 38
+power = &"move"
+amount = 1
+item_name = "结伴鞋带"
+description = "全队首回合移动距离 +1。"

@@ -1,15 +1,17 @@
 extends RefCounted
 class_name AdventureEventCurses
 
-## 两种诅咒交易各放两格，其余事件由普通事件池填充。
-const LAYOUT := ["the_fall", "the_fall", "creation_ascetic", "creation_ascetic"]
+## 每章保留一次主动受咒的选择。
 const OFFERS := {
-	"the_fall": {"option": "accept_fall", "count": 2},
-	"creation_ascetic": {"option": "remove_card", "count": 2},
+	"weaver": {"option": "stitch", "count": 1},
+	"ward": {"option": "receive", "count": 1},
 }
 
 
-## 在写入遭遇和营地数据之前保证起点三格内有事件。必要时只交换两个格的类型，保留全图配额。
+const Terrain := preload("res://scripts/adventure/adventure_map_terrain.gd")
+
+
+## 织妇住在起点三格内，圣杯病房优先选在堡垒内。两章都保留地图配额。
 static func reserve(floor: AdventureFloorState, start: AdventureRoomState, rng: RandomNumberGenerator) -> Array[AdventureRoomState]:
 	var events: Array[AdventureRoomState] = []
 	var near_events: Array[AdventureRoomState] = []
@@ -20,8 +22,17 @@ static func reserve(floor: AdventureFloorState, start: AdventureRoomState, rng: 
 			events.append(room)
 			if near:
 				near_events.append(room)
-		elif near and room.back_type in [AdventureEnums.BackType.BATTLE, AdventureEnums.BackType.MYSTERY, AdventureEnums.BackType.CAMP, AdventureEnums.BackType.ELITE]:
+		elif near and room.back_type in [AdventureEnums.BackType.BATTLE, AdventureEnums.BackType.MYSTERY]:
+			# 调换织妇位置时保留精英和营地的距离限制。
 			neighbors.append(room)
+	if floor.floor_index == 1:
+		var wards := events.filter(func(r): return Terrain.region_at(floor, r.cell) == Terrain.Region.STRONGHOLD)
+		if wards.is_empty():
+			wards = events
+		var ward: AdventureRoomState = wards[rng.randi_range(0, wards.size() - 1)]
+		ward.content_id = "ward"
+		freeze(ward, 2, rng)
+		return [ward]
 	if near_events.is_empty():
 		var location := neighbors[rng.randi_range(0, neighbors.size() - 1)]
 		var swap := events.pop_back() as AdventureRoomState
@@ -32,17 +43,10 @@ static func reserve(floor: AdventureFloorState, start: AdventureRoomState, rng: 
 		near_events.append(location)
 		events.append(location)
 	var first := near_events[rng.randi_range(0, near_events.size() - 1)]
-	events.erase(first)
-	AdventureContentAllocator._shuffle(events, rng)
-	events.resize(LAYOUT.size() - 1)
-	events.push_front(first)
-	var ids := LAYOUT.duplicate()
-	AdventureContentAllocator._shuffle(ids, rng)
 	var chapter := EnemyCatalogRouter.chapter_for_floor(floor.floor_index)
-	for i in events.size():
-		events[i].content_id = ids[i]
-		freeze(events[i], chapter, rng)
-	return events
+	first.content_id = "weaver"
+	freeze(first, chapter, rng)
+	return [first]
 
 
 static func freeze(room: AdventureRoomState, chapter: int, rng: RandomNumberGenerator) -> void:
@@ -81,10 +85,7 @@ static func preview(room: AdventureRoomState, option: String) -> String:
 	if ids.is_empty() or not room.content_revealed:
 		return ""
 	var text := PackedStringArray()
-	if option == "remove_card":
-		text.append("每移除一张牌，按顺序获得一张诅咒，最多两张。")
-	else:
-		text.append("接受后获得两张诅咒。")
+	text.append("接受后获得一张普通诅咒。")
 	if room.scouted:
 		for i in ids.size():
 			var curse := CurseCatalog.find(ids[i])
@@ -92,7 +93,7 @@ static func preview(room: AdventureRoomState, option: String) -> String:
 	return "\n".join(text)
 
 
-## 只在冒险草稿内应用交易。苦修移除一张时只取第一份，允许两份同名。
+## 只在冒险草稿内向选定角色发放已锁定的诅咒。
 static func grant(room: AdventureRoomState, option: String, hero: CharacterState, amount: int) -> String:
 	var ids := _ids(room, option)
 	if amount < 1 or amount > ids.size() or room.completed:

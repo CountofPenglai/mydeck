@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"plate"
+quality = 2
+price = 88
+power = &"armor"
+amount = 10
+item_name = "巨人的护心镜"
+description = "战斗开始时全队各获得 10 点护甲。"

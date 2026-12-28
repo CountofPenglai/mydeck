@@ -55,9 +55,7 @@ func _test_order_and_independence() -> void:
 	for shop in shops:
 		_check(shop.shop_stock == second.floor_state.get_room(shop.room_id).shop_stock, "same initial stock by stable id")
 	var before := first.random_streams.get_stream(&"shop").state
-	var candidates := AdventureRevealService.get_candidates(first.floor_state, first.floor_state.current_room_id, 3)
-	var selected: Array[String] = [candidates[0]]
-	AdventureRevealService.reveal(first.floor_state, selected)
+	AdventureRevealService.scout(first)
 	for room in first.floor_state.rooms:
 		if room.is_combat_room():
 			AdventureBattleSetupService.create_payload(first, room, AdventureEnums.EncounterTier.WEAK)
@@ -86,7 +84,7 @@ func _test_restock_recovery_and_limit() -> void:
 	var before_danger := run.floor_state.danger
 	_check(AdventureShopService.prepare_restock(run, id, "recover").ok, "prepare restock")
 	_check(run.random_streams.get_stream(&"shop").state == before_rng and shop.shop_stock == original, "prepare has no effect")
-	var store := AdventureSaveStore.new("hex_diagnostic_shop_recovery")
+	var store := DiagnosticArtifacts.chapter_store("hex_diagnostic_shop_recovery")
 	_check(store.save_run(run) == OK, "prepared restock saved")
 	var restored := store.load_run()
 	_check(restored != null, "prepared restock restored")
@@ -114,7 +112,7 @@ func _test_cross_map_stream() -> void:
 	AdventureShopService.initialize_map(run)
 	var seed := run.random_streams.get_stream(&"shop").seed
 	var prior_state := run.random_streams.get_stream(&"shop").state
-	var store := AdventureSaveStore.new("unused_shop_serialization")
+	var store := DiagnosticArtifacts.chapter_store("unused_shop_serialization")
 	var restored := store._deserialize_run(JSON.parse_string(JSON.stringify(store._serialize_run(run))))
 	run.floor_index = 1
 	restored.floor_index = 1

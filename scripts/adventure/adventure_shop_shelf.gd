@@ -113,7 +113,7 @@ func _select(index: int) -> void:
 	var entry := _stock[index]
 	_caption.text = "货架　　%d 金　·　%s" % [_session.current_run.gold, _session.bag_summary()]
 	_feedback.text = "购买后放入共享背包"
-	var bag_full: bool = entry.kind in ["equipment", "consumable"] and not _session.has_bag_space()
+	var bag_full: bool = entry.kind in ["equipment", "consumable", "relic"] and not _session.has_bag_space()
 	if entry.kind == "card":
 		var card := CardRegistry.get_card(StringName(entry.card_id))
 		if card != null:
@@ -140,7 +140,7 @@ func _select(index: int) -> void:
 		var label := MenuTheme.label(entry.name, 23)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stack.add_child(label)
-		var text := MenuTheme.label("扎营时可以兑换为扎营点。", 16)
+		var text := MenuTheme.label((load(entry.path) as ItemData).description, 16)
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if entry.kind == "consumable":

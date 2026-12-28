@@ -11,7 +11,7 @@ func _ready() -> void:
 		return
 	var map_scene := scene.instantiate() as AdventureMapScene
 	var diagnostic_session := AdventureSessionService.new()
-	diagnostic_session.save_store = AdventureSaveStore.new("hex_diagnostic_inventory_ui")
+	diagnostic_session.save_store = DiagnosticArtifacts.chapter_store("hex_diagnostic_inventory_ui")
 	diagnostic_session.start_new_demo(20260921)
 	map_scene.session = diagnostic_session
 	add_child(map_scene)
@@ -39,9 +39,7 @@ func _ready() -> void:
 				or not _labels_contain(map_scene.modal_body, "基础伤害"):
 			_fail("INVENTORY_UI_DIAG: equipment detail view omitted combat fields")
 	await _test_warrior_reserve_inventory_ui(map_scene)
-	if not map_scene._camp_activity_description("brew").contains("共享背包"):
-		_fail("INVENTORY_UI_DIAG: camp activity description is incomplete")
-	await _test_repeatable_infusion_ui(map_scene)
+	await _test_single_infusion_ui(map_scene)
 	if map_scene.enemy_health_spin_box == null:
 		_fail("INVENTORY_UI_DIAG: enemy health test control missing")
 	elif int(map_scene.enemy_health_spin_box.value) != map_scene.run_state.enemy_health_percent \
@@ -55,7 +53,7 @@ func _ready() -> void:
 	get_tree().quit(exit_code)
 
 
-func _test_repeatable_infusion_ui(map_scene: AdventureMapScene) -> void:
+func _test_single_infusion_ui(map_scene: AdventureMapScene) -> void:
 	var shelter: AdventureRoomState
 	for room in map_scene.run_state.floor_state.rooms:
 		if room != null and room.room_type == AdventureEnums.RoomType.SHELTER:
@@ -77,9 +75,10 @@ func _test_repeatable_infusion_ui(map_scene: AdventureMapScene) -> void:
 		_fail("INVENTORY_UI_DIAG: infusion UI setup is incomplete")
 		return
 	map_scene.run_state.floor_state.current_room_id = shelter.room_id
-	map_scene.run_state.camp_points = 10
+	shelter.rest_used = true
+	shelter.runtime_data.actions = []
+	shelter.runtime_data.supplies = ChapterEvents.supplies(map_scene.run_state, 3)
 	var first_stack := first_target.deck[0]
-	var second_stack := second_target.deck[0]
 	map_scene._show_infusion_cards()
 	await get_tree().process_frame
 	if not map_scene.modal_layer.visible or _find_button(map_scene.modal_body, first_stack.card_data.card_name) == null:
@@ -91,10 +90,8 @@ func _test_repeatable_infusion_ui(map_scene: AdventureMapScene) -> void:
 		BattleSurfaceState.Element.FIRE
 	)
 	await get_tree().process_frame
-	map_scene._show_infusion_cards()
-	await get_tree().process_frame
-	if not map_scene.modal_layer.visible or _find_button(map_scene.modal_body, second_stack.card_data.card_name) == null:
-		_fail("INVENTORY_UI_DIAG: infusion chooser became unusable after a successful infusion")
+	if not AdventureCamp.used(shelter, "infusion") or AdventureCamp.remaining(shelter) != 2:
+		_fail("INVENTORY_UI_DIAG: infusion should use one action")
 	map_scene._hide_modal()
 
 

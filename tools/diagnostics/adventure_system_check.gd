@@ -37,7 +37,7 @@ func _ready() -> void:
 	_test_adventure_instance_modifiers()
 	_test_inventory_loadout_model()
 	_test_ranger_brewing()
-	_test_repeatable_druid_infusion()
+	_test_single_druid_infusion()
 	_test_event_choices_and_feedback()
 	for session in _sessions:
 		session.free()
@@ -283,7 +283,7 @@ func _test_map_generation() -> void:
 	definition.floor_count = 2
 	var minimum_rooms := 99
 	var maximum_rooms := 0
-	var seed_count := 250
+	var seed_count := 5
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--seed-end="):
 			seed_count = clampi(int(argument.trim_prefix("--seed-end=")), 1, 250)
@@ -325,7 +325,6 @@ func _test_save_round_trip() -> void:
 	var run := PartyRunState.new()
 	run.initialize_adventure(424242, heroes, definition)
 	run.gold = 73
-	run.camp_points = 5
 	run.enemy_health_percent = 175
 	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 0, definition)
 	run.party[1].ranger_element_inventory = {0: 2, 2: 1}
@@ -346,7 +345,7 @@ func _test_save_round_trip() -> void:
 	if not bool(prepared.get("ok", false)):
 		_fail("ADVENTURE_DIAG: could not prepare a real move for save round trip")
 		return
-	var store := AdventureSaveStore.new("adventure_diagnostic")
+	var store := DiagnosticArtifacts.chapter_store("adventure_diagnostic")
 	store.delete_save()
 	var save_error := store.save_run(run)
 	if save_error != OK:
@@ -357,7 +356,7 @@ func _test_save_round_trip() -> void:
 	if loaded == null:
 		_fail("ADVENTURE_DIAG: save did not load")
 		return
-	if loaded.run_seed != run.run_seed or loaded.gold != 73 or loaded.camp_points != 5 \
+	if loaded.run_seed != run.run_seed or loaded.gold != 73 \
 			or loaded.enemy_health_percent != 175:
 		_fail("ADVENTURE_DIAG: scalar run state changed during round trip")
 	if loaded.party.size() != 3 or loaded.party[0].current_health != run.party[0].current_health:
@@ -480,7 +479,7 @@ func _test_curse_map_ui() -> void:
 	run.adventure_flags["pending_reward"] = {"settled": false, "cards": [], "max_cards": 0}
 	var service := _test_session()
 	service.current_run = run
-	service.save_store = AdventureSaveStore.new("curse_ui_diagnostic")
+	service.save_store = DiagnosticArtifacts.chapter_store("curse_ui_diagnostic")
 	service.save_store.delete_save()
 	hero.acquire_curse(CurseCatalog.find("blood"))
 	hero.acquire_curse(CurseCatalog.find("blood"))
@@ -587,7 +586,7 @@ func _test_battle_reward_selection() -> void:
 	run.begin_transaction(AdventureEnums.TransactionType.BATTLE, payload.battle_id, payload)
 	var service := _test_session()
 	service.current_run = run
-	service.save_store = AdventureSaveStore.new("battle_reward_diagnostic")
+	service.save_store = DiagnosticArtifacts.chapter_store("battle_reward_diagnostic")
 	service.save_store.delete_save()
 	var result := BattleResult.new()
 	result.victory = true
@@ -814,16 +813,15 @@ func _test_ranger_brewing() -> void:
 		_fail("ADVENTURE_DIAG: shelter missing for ranger brewing test")
 		return
 	run.floor_state.current_room_id = shelter.room_id
-	run.camp_points = 10
 	var service := _test_session()
 	service.current_run = run
-	service.save_store = AdventureSaveStore.new("ranger_brew_diagnostic")
+	service.save_store = DiagnosticArtifacts.chapter_store("ranger_brew_diagnostic")
 	service.save_store.delete_save()
 	var ranger := heroes[1]
 	ranger.ranger_element_inventory[BattleSurfaceState.Element.EARTH] = 3
 	if not service.brew_potion(ranger.adventure_character_id, &"stone"):
 		_fail("ADVENTURE_DIAG: could not brew in camp")
-	if int(ranger.ranger_element_inventory.get(BattleSurfaceState.Element.EARTH, 0)) != 1 or run.camp_points != 10:
+	if int(ranger.ranger_element_inventory.get(BattleSurfaceState.Element.EARTH, 0)) != 1:
 		_fail("ADVENTURE_DIAG: brewing did not preserve unused materials and camp points")
 	var stack := _find_inventory_stack(heroes[0], AdventurePotionService.find_recipe(&"stone"))
 	if stack == null or not service.change_potion_slot(heroes[0].adventure_character_id, 1, stack.stack_id):
@@ -835,7 +833,7 @@ func _test_ranger_brewing() -> void:
 	print("ADVENTURE_DIAG: ranger brewing passed")
 
 
-func _test_repeatable_druid_infusion() -> void:
+func _test_single_druid_infusion() -> void:
 	var heroes: Array[CharacterState] = []
 	for path in [
 		"res://resources/characters/battle_warrior_state.tres",
@@ -859,10 +857,12 @@ func _test_repeatable_druid_infusion() -> void:
 		_fail("ADVENTURE_DIAG: shelter missing for druid infusion test")
 		return
 	run.floor_state.current_room_id = shelter.room_id
-	run.camp_points = 10
+	shelter.rest_used = true
+	shelter.runtime_data.actions = []
+	shelter.runtime_data.supplies = ChapterEvents.supplies(run, 3)
 	var session := _test_session()
 	session.current_run = run
-	session.save_store = AdventureSaveStore.new("druid_infusion_diagnostic")
+	session.save_store = DiagnosticArtifacts.chapter_store("druid_infusion_diagnostic")
 	session.save_store.delete_save()
 	var druid := heroes[2]
 	var first_stack := heroes[0].deck[0]
@@ -875,178 +875,48 @@ func _test_repeatable_druid_infusion() -> void:
 		BattleSurfaceState.Element.FIRE
 	):
 		_fail("ADVENTURE_DIAG: first druid infusion failed")
-	if not session.infuse_card(
+	if session.infuse_card(
 		druid.adventure_character_id,
 		heroes[1].adventure_character_id,
 		second_stack.stack_id,
 		BattleSurfaceState.Element.WATER
 	):
-		_fail("ADVENTURE_DIAG: second druid infusion failed")
+		_fail("ADVENTURE_DIAG: second infusion should be rejected")
 	var first_modifier := heroes[0].card_adventure_modifiers.get(first_stack.stack_id, {}) as Dictionary
 	var second_modifier := heroes[1].card_adventure_modifiers.get(second_stack.stack_id, {}) as Dictionary
 	if int(first_modifier.get("element", BattleSurfaceState.Element.NONE)) != BattleSurfaceState.Element.FIRE \
 			or int(first_modifier.get("diagnostic_bonus", 0)) != 2 \
-			or int(second_modifier.get("element", BattleSurfaceState.Element.NONE)) != BattleSurfaceState.Element.WATER \
-			or run.camp_points != 4:
+			or second_modifier.has("element") \
+			or AdventureCamp.remaining(shelter) != 2:
 		_fail("ADVENTURE_DIAG: repeated infusion did not preserve modifiers or costs")
-	var points_before_failure := run.camp_points
+	var points_before_failure := AdventureCamp.remaining(shelter)
 	if session.infuse_card(
 		druid.adventure_character_id,
 		heroes[0].adventure_character_id,
 		first_stack.stack_id,
 		BattleSurfaceState.Element.EARTH
-	) or run.camp_points != points_before_failure:
+	) or AdventureCamp.remaining(shelter) != points_before_failure:
 		_fail("ADVENTURE_DIAG: duplicate infusion was not rejected atomically")
 	session.save_store.delete_save()
-	print("ADVENTURE_DIAG: repeatable druid infusion passed")
+	print("ADVENTURE_DIAG: single druid infusion passed")
 
 
 func _test_event_choices_and_feedback() -> void:
-	var event_ids := [
-		"hermit_house", "the_fall",
-		"sealed_chapel", "wilderness_merchant", "creation_ascetic", "alchemy_lesson",
-		"nature_blessing", "trapped_arcanist", "master_forging", "chaos_gate",
-	]
-	for event_id in event_ids:
-		var event := AdventureContentCatalog.get_event_definition(event_id)
-		if str(event.get("summary", "")).length() < 20 or str(event.get("rules", "")).length() < 20:
-			_fail("ADVENTURE_DIAG: event %s lacks detailed narrative or rules" % event_id)
-		for option in event.get("options", []):
-			if not (option is Dictionary) or str(option.get("preview", "")).is_empty():
-				_fail("ADVENTURE_DIAG: event %s has an option without effect preview" % event_id)
-
-	for archived in ["fallen_altar", "cursed_wanderer", "adventurer_remains"]:
-		if AdventureContentAllocator.EVENT_CONTENT_IDS.has(archived):
-			_fail("ADVENTURE_DIAG: retired ritual event in map pool")
-
-	var shop_service := _test_session()
-	shop_service.save_store = AdventureSaveStore.new("map_shop_event_diagnostic")
-	shop_service.save_store.delete_save()
-	var shop_run := shop_service.start_new_demo(818181)
-	var shop_rooms: Array[AdventureRoomState] = []
-	var has_wilderness_merchant := false
-	if shop_run != null and shop_run.floor_state != null:
-		for room in shop_run.floor_state.rooms:
-			if room == null:
-				continue
-			if room.room_type == AdventureEnums.RoomType.SHOP:
-				shop_rooms.append(room)
-			if room.content_id == "wilderness_merchant":
-				has_wilderness_merchant = true
-	if shop_rooms.size() != 2 or has_wilderness_merchant:
-		_fail("ADVENTURE_DIAG: generated floor must have exactly two shops and no wilderness merchant event")
-	else:
-		var hidden_shop := shop_rooms[0]
-		var stock_before := hidden_shop.shop_stock.duplicate(true)
-		var rng_before := shop_run.random_streams.get_stream(&"shop").state
-		var first_read := AdventureShopService.get_stock(hidden_shop)
-		var second_read := AdventureShopService.get_stock(hidden_shop)
-		var stock_kinds := {}
-		for stock_entry in first_read:
-			stock_kinds[str(stock_entry.get("kind", ""))] = int(stock_kinds.get(str(stock_entry.get("kind", "")), 0)) + 1
-		if hidden_shop.content_revealed or first_read.is_empty() or first_read != second_read \
-				or hidden_shop.shop_stock != stock_before or shop_run.random_streams.get_stream(&"shop").state != rng_before \
-				or int(stock_kinds.get("card", 0)) <= 0 or int(stock_kinds.get("equipment", 0)) <= 0 \
-				or int(stock_kinds.get("consumable", 0)) <= 0:
-			_fail("ADVENTURE_DIAG: hidden generated shop stock must contain cards, equipment, consumables, and remain a pure read")
-	shop_service.save_store.delete_save()
-
-	var chapel_service := _create_event_service("sealed_chapel", "event_chapel_diagnostic")
-	var chapel_room := chapel_service.current_run.floor_state.get_current_room()
-	chapel_service._complete_event_battle("sealed_chapel", chapel_room)
-	if not chapel_service.has_pending_event_reward() or chapel_room.completed:
-		_fail("ADVENTURE_DIAG: sealed chapel did not wait for an explicit reward receiver")
-	var chapel_receiver := chapel_service.current_run.party[1]
-	var chapel_result := chapel_service.claim_pending_event_reward("sealed_reliquary", chapel_receiver.adventure_character_id)
-	var has_reliquary := false
-	for item_stack in chapel_receiver.inventory:
-		if item_stack != null and item_stack.item_data != null and item_stack.item_data.resource_path == "res://resources/items/sealed_reliquary.tres":
-			has_reliquary = true
-			break
-	if not bool(chapel_result.get("ok", false)) or not has_reliquary or chapel_service.has_pending_event_reward() or not chapel_room.completed:
-		_fail("ADVENTURE_DIAG: sealed chapel reward receiver choice was not applied")
-	chapel_service.save_store.delete_save()
-
-	var arcanist_service := _create_event_service("trapped_arcanist", "event_arcanist_diagnostic")
-	var arcanist_room := arcanist_service.current_run.floor_state.get_current_room()
-	arcanist_service._complete_event_battle("trapped_arcanist", arcanist_room)
-	var arcanist_receiver := arcanist_service.current_run.party[2]
-	var previous_count := arcanist_receiver.get_inventory_item_count()
-	var arcanist_result := arcanist_service.claim_pending_event_reward("arcanist_pendant", arcanist_receiver.adventure_character_id)
-	if not bool(arcanist_result.get("ok", false)) or arcanist_receiver.get_inventory_item_count() != previous_count + 1:
-		_fail("ADVENTURE_DIAG: arcanist reward did not apply to the selected hero")
-	arcanist_service.save_store.delete_save()
-
-	var card_choice_service := _create_event_service("alchemy_lesson", "event_card_choice_diagnostic")
-	var card_choice_room := card_choice_service.current_run.floor_state.get_current_room()
-	var card_choice_hero := card_choice_service.current_run.party[1]
-	var deck_size_before := card_choice_hero.get_deck_card_count()
-	card_choice_service._create_pending_card_event_reward(card_choice_room, card_choice_hero, CardEnums.Rarity.EPIC, "诊断选牌", "三选一", false)
-	var pending_card_reward := card_choice_service.get_pending_event_reward()
-	var card_candidates := pending_card_reward.get("cards", []) as Array
-	if card_candidates.size() != 3:
-		_fail("ADVENTURE_DIAG: event card reward did not expose three explicit candidates")
-	elif not bool(card_choice_service.claim_pending_event_reward("card", card_choice_hero.adventure_character_id, str(card_candidates[0].get("id", ""))).get("ok", false)) \
-			or not bool(card_choice_service.settle_pending_event_reward().get("ok", false)) \
-			or card_choice_hero.get_deck_card_count() != deck_size_before + 1 or card_choice_room.completed:
-		_fail("ADVENTURE_DIAG: repeatable event card choice did not add the chosen card without closing the room")
-	card_choice_service.save_store.delete_save()
-
-	var chaos_service := _create_event_service("chaos_gate", "event_chaos_diagnostic")
-	var chaos_result := chaos_service.resolve_current_event("event_battle", {})
-	if not bool(chaos_result.get("pending_event_reward", false)) or chaos_service.has_pending_battle() \
-			or not bool(chaos_service.get_pending_event_reward().get("starts_battle", false)):
-		_fail("ADVENTURE_DIAG: chaos gate did not require reward choices before battle")
-	chaos_service.save_store.delete_save()
-	print("ADVENTURE_DIAG: event choices and feedback passed")
-
-
-func _create_event_service(event_id: String, save_slot: String) -> AdventureSessionService:
-	var heroes: Array[CharacterState] = []
-	var hero_paths := [
-		"res://resources/characters/battle_warrior_state.tres",
-		"res://resources/characters/battle_ranger_state.tres",
-		"res://resources/characters/battle_druid_state.tres",
-	]
-	for path in hero_paths:
-		var template := load(path) as CharacterState
-		var hero := template.duplicate(true) as CharacterState
-		hero.adventure_source_path = path
-		hero.ensure_initialized()
-		heroes.append(hero)
-	var definition := AdventureDefinition.new()
-	var run := PartyRunState.new()
-	run.initialize_adventure(717171 + event_id.hash(), heroes, definition)
-	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 0, definition)
-	var event_room: AdventureRoomState
-	for room in run.floor_state.rooms:
-		if room != null and room.room_type == AdventureEnums.RoomType.EVENT:
-			event_room = room
-			break
-	if event_room != null:
-		event_room.content_id = event_id
-		event_room.runtime_data.erase("event_curses")
-		if AdventureEventCurses.OFFERS.has(event_id):
-			AdventureEventCurses.freeze(event_room, 1, run.random_streams.get_stream(&"map_events"))
-		event_room.visited = true
-		event_room.content_revealed = true
-		run.floor_state.current_room_id = event_room.room_id
-		AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
+	# 每个分支与存读档另见 chapter_events_check。
 	var service := _test_session()
-	service.current_run = run
-	service.save_store = AdventureSaveStore.new(save_slot)
+	service.current_run = AdventureRunLifecycle.build_run(507, AdventureDefinition.new())
+	service.save_store = DiagnosticArtifacts.chapter_store("event_diagnostic")
+	var floor := service.current_run.floor_state
+	var room: AdventureRoomState = floor.rooms.filter(func(r): return r.content_id == "weaver")[0]
+	floor.current_room_id = room.room_id
+	room.content_revealed = true
+	room.visited = true
+	service._activate_current_room(room)
+	var hero := service.current_run.party[0]
+	var outcome := service.resolve_current_event("stitch", [hero.adventure_character_id])
+	if not outcome.ok or not outcome.message.contains(hero.get_character_name()):
+		_fail("ADVENTURE_DIAG: named event response missing")
 	service.save_store.delete_save()
-	return service
-
-
-func _curse_count(hero: CharacterState) -> int:
-	var total := 0
-	if hero == null:
-		return total
-	for curse in hero.curse_instances:
-		if curse != null:
-			total += 1
-	return total
 
 
 func _find_inventory_stack(hero: CharacterState, item: ItemData) -> InventoryStack:

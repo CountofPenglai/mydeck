@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"pin"
+quality = 2
+price = 0
+power = &"pin"
+amount = 6
+item_name = "守誓长钉"
+description = "每轮全队首次击退或牵引敌人至少 1 格后，目标受到 6 点固定伤害并定身至下个自身回合结束。"

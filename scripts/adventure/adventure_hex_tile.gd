@@ -117,6 +117,9 @@ func _draw() -> void:
 		draw_texture_rect(symbol_texture, Rect2(offset, Vector2.ONE * extent), false, shade)
 	if not presentation.current:
 		_draw_status()
+	if not str(presentation.get("camp_badge", "")).is_empty():
+		draw_circle(Vector2(16, 12), 11, Color("#392520"))
+		draw_string(ThemeDB.fallback_font, Vector2(5, 17), presentation.camp_badge, HORIZONTAL_ALIGNMENT_CENTER, 22, 14, Color("#ffdf94"))
 
 
 func _pigment(boss: bool) -> Color:

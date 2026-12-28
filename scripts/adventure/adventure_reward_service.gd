@@ -11,18 +11,21 @@ var _consumable_pool: Array[ConsumableData] = []
 var _catalog_initialized: bool = false
 
 
-## 进入时只抽本章一件，重开界面读取已存奖励。装备全部领过才允许宝箱重复。
+## 地图宝箱按首次实际打开计数，事件容器不计。第三箱提升品质，第二章暂用史诗二选一。
 func create_chest_reward(run: PartyRunState, room: AdventureRoomState) -> Dictionary:
 	_ensure_catalog()
 	var source := "chest:%d:%s" % [run.floor_index, room.room_id]
-	var equipment := _equipment_candidates(run, run.random_streams.get_stream(&"equipment_rewards"), 1, run.floor_index, source, true)
-	if equipment.size() != 1:
+	var number := AdventureRevealService.chest_count(run.floor_state) + 1
+	var count := 2 if number == 3 and run.floor_index == 1 else 1
+	var level := 1 if number == 3 else run.floor_index
+	var equipment := _equipment_candidates(run, run.random_streams.get_stream(&"equipment_rewards"), count, level, source, true)
+	if equipment.size() != count:
 		push_error("宝箱缺少本章装备候选 " + source)
 		return {}
 	return {
-		"room_id": room.room_id, "title": "探索宝箱", "reward_mode": "chest",
-		"instructions": "分别领取金币和装备。离开后，未领取的奖励将被放弃。",
-		"gold": CHEST_GOLD, "claimed_resources": [], "equipment": equipment,
+		"room_id": room.room_id, "title": "探索宝箱  %d/3" % number, "reward_mode": "chest",
+		"instructions": ("已开启 2/3，下一箱必有高品质装备。 " if number == 2 else "") + ("史诗装备二选一。" if count == 2 else "金币和装备分别领取。"),
+		"gold": CHEST_GOLD + int(AdventureCurios.powers(run).get("chest", 0)), "claimed_resources": [], "equipment": equipment,
 		"max_equipment": 1, "claimed_equipment": [], "settled": false,
 	}
 
@@ -40,7 +43,6 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 		"max_cards": 0,
 		"max_equipment": 0,
 		"gold": 0,
-		"camp_supplies": 0,
 		"settled": false,
 	}
 	if room.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:
@@ -62,7 +64,6 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 				"battle:%d:%s" % [run_state.floor_index, room.room_id]
 			)
 			reward["max_equipment"] = 1
-			reward["camp_supplies"] = 1
 	# 判定与种类使用地图事件序列；已生成的具体结果进入奖励事务。
 	var loot_rng := run_state.random_streams.get_stream(&"map_events")
 	var count := 0
@@ -78,25 +79,6 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 		reward["consumables"] = get_consumable_candidates(run_state.run_seed, 0, count, loot_rng)
 	return reward
 
-
-
-## Constructs only the ordinary card choice. No event callback or fixed loot.
-func create_cards_only_reward(run_state: PartyRunState, room: AdventureRoomState, encounter_tier: int) -> Dictionary:
-	_ensure_catalog()
-	var rng := run_state.random_streams.get_stream(&"card_rewards")
-	var reward := {
-		"room_id": room.room_id,
-		"reward_mode": "cards_only",
-		"cards": [],
-		"equipment": [],
-		"claimed_cards": [],
-		"claimed_equipment": [],
-		"max_cards": 0,
-		"max_equipment": 0,
-		"settled": false,
-	}
-	_add_battle_cards(reward, run_state, encounter_tier, rng)
-	return reward
 
 
 func get_shop_stock(run_state: PartyRunState, room: AdventureRoomState) -> Array[Dictionary]:
@@ -121,10 +103,6 @@ func generate_shop_stock(run_state: PartyRunState, rng: RandomNumberGenerator) -
 		var consumable: ConsumableData = consumables[index]
 		stock.append(_stock_entry("consumable", consumable.resource_path, consumable.item_name, 12))
 	return stock
-
-
-func get_wilderness_merchant_stock(run_state: PartyRunState, room: AdventureRoomState) -> Array[Dictionary]:
-	return room.shop_stock.duplicate(true) if room != null else []
 
 
 func create_card_stack(card_id: StringName, stack_id: String, card_class: int = -1) -> CardStack:
@@ -315,7 +293,7 @@ func _equipment_candidates(
 		var cached = run_state.equipment_reward_offers.get(resolved_source, [])
 		return _equipment_candidate_entries(cached as Array, resolved_source) if cached is Array else []
 	var equipment := _pick_reward_equipment(run_state, rng, count, floor_override)
-	if repeat_when_empty and equipment.is_empty():
+	if repeat_when_empty and equipment.size() < count:
 		equipment = _pick_reward_equipment(run_state, rng, count, floor_override, true)
 	var offer_records: Array[Dictionary] = []
 	for entry in equipment:

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"watch"
+quality = 0
+price = 0
+power = &"move"
+amount = 1
+item_name = "失去指针的怀表"
+description = "每场战斗首回合全队移动距离 +1。「等你回来，我们就去南方。」"

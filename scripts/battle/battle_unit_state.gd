@@ -1068,7 +1068,8 @@ func get_starting_hand_size(config: BattleConfig) -> int:
 	if config == null:
 		return 0
 
-	return config.hand_size(get_intelligence(), true)
+	var delta := battle_controller.adventure_effects.hand_delta(self) if battle_controller != null else 0
+	return maxi(0, config.hand_size(get_intelligence(), true) + delta)
 
 
 func get_hand_limit(config: BattleConfig) -> int:
@@ -1267,6 +1268,8 @@ func get_max_ap(config: BattleConfig) -> int:
 func get_move_distance(config: BattleConfig, agility_modifier: int = 0, next_turn: bool = false) -> int:
 	var effective_agility := maxi(0, get_agility() + agility_modifier)
 	var distance := config.base_movement + BattleReportRules.count(self, "ascension") + BattleReportRules.wings(self)
+	if battle_controller != null:
+		distance += battle_controller.adventure_effects.movement_delta(self, next_turn)
 	if config.agility_per_move_cell > 0:
 		distance += floori(float(effective_agility) / float(config.agility_per_move_cell))
 	var context := {
@@ -1479,6 +1482,8 @@ func uses_enemy_moves() -> bool:
 func draw_cards_detailed(count: int, rng: RandomNumberGenerator, context: Dictionary = {}) -> Array[CardData]:
 	if uses_enemy_moves():
 		return []
+	if count > 0 and battle_controller != null:
+		battle_controller.adventure_effects.card_draw(battle_controller)
 	var drawn_cards: Array[CardData] = []
 	for _i in range(maxi(0, count)):
 		if draw_pile.is_empty() and not discard_pile.is_empty():

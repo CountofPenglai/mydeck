@@ -158,7 +158,12 @@ static func cells(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclara
 			warning.cells = line.area
 		CardIds.ENEMY_CHAMPION_CHARGE:
 			warning.cells = FishChampionRules.route(c, u, target).cells
-		CardIds.ENEMY_PHALANX_HAMMER, CardIds.ENEMY_PHALANX_DERAIL, CardIds.ENEMY_PHALANX_PRESS, CardIds.ENEMY_PHALANX_BRAKE:
+		CardIds.ENEMY_PHALANX_PRESS:
+			if d.warning_origin == BattleHexGrid.INVALID_CELL:
+				warning.cells = PhalanxAttackEffect.forecast(c, u, target, d.card_id).area
+			else:
+				warning.cells = d.warning_cells
+		CardIds.ENEMY_PHALANX_HAMMER, CardIds.ENEMY_PHALANX_DERAIL, CardIds.ENEMY_PHALANX_BRAKE:
 			var zone := PhalanxAttackEffect.forecast(c, u, target, d.card_id)
 			warning.cells = zone.area
 			if zone.has("inner"):

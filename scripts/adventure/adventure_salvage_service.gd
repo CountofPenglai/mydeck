@@ -6,7 +6,6 @@ const YIELDS := {
 	CardEnums.Rarity.COMMON: 1, CardEnums.Rarity.RARE: 2,
 	CardEnums.Rarity.EPIC: 4, CardEnums.Rarity.LEGENDARY: 6,
 }
-const SUPPLY_COST := 3
 const POLISH_COST := 4
 
 
@@ -45,12 +44,6 @@ static func perform(run: PartyRunState, operation: StringName, instance_id: Stri
 				smith.equipment_adventure_modifiers.erase(instance_id)
 				run.scrap += value
 				return true
-		&"supply":
-			if run.scrap < SUPPLY_COST:
-				return false
-			run.scrap -= SUPPLY_COST
-			run.camp_supplies += 1
-			return true
 		&"polish":
 			if run.scrap < POLISH_COST or instance_id.is_empty():
 				return false

@@ -29,8 +29,8 @@ static func populate(floor: AdventureFloorState, source_rng: RandomNumberGenerat
 			tier = AdventureEnums.EncounterTier.ELITE
 		elif room.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
 			tier = AdventureEnums.EncounterTier.BOSS
-		elif room.room_type == AdventureEnums.RoomType.EVENT and AdventureEventVariantService.CARD_ONLY_EVENTS.has(room.content_id):
-			key = "danger_encounter"
+		elif room.content_id in ["supper", "nail"]:
+			tier = AdventureEnums.EncounterTier.MIXED if room.content_id == "supper" else AdventureEnums.EncounterTier.STRONG
 		else:
 			continue
 		if room.runtime_data.has(key):
@@ -40,7 +40,18 @@ static func populate(floor: AdventureFloorState, source_rng: RandomNumberGenerat
 		if chapter == 1 and tier == AdventureEnums.EncounterTier.ELITE:
 			room.runtime_data["encounter_pending"] = true
 			continue
-		var encounter := EnemyCatalogRouter.pick_with_rng(chapter, tier, rng)
+		var encounter: Dictionary
+		if room.content_id in ["supper", "nail"]:
+			var wanted := "chaplain_line" if room.content_id == "supper" else "punishment_banner"
+			for entry in ChapterTwoEnemyCatalog.MIXED_ENCOUNTERS + ChapterTwoEnemyCatalog.STRONG_ENCOUNTERS:
+				if entry.id == wanted:
+					encounter = entry
+					break
+			if encounter.is_empty():
+				push_error("圣物守军缺失 " + wanted)
+				return
+		else:
+			encounter = EnemyCatalogRouter.pick_with_rng(chapter, tier, rng)
 		var fixed := encounter.duplicate(true)
 		fixed["enemy_configs"] = AdventureEnemySnapshot.generate(chapter, fixed.get("enemies", []))
 		fixed["tier"] = tier
@@ -54,5 +65,5 @@ static func ordinary_tier(index: int) -> int:
 		return AdventureEnums.EncounterTier.MIXED
 	return AdventureEnums.EncounterTier.STRONG
 
-static func get_encounter(room: AdventureRoomState, dangerous_event: bool = false) -> Dictionary:
-	return (room.runtime_data.get("danger_encounter" if dangerous_event else "encounter", {}) as Dictionary).duplicate(true)
+static func get_encounter(room: AdventureRoomState) -> Dictionary:
+	return (room.runtime_data.get("encounter", {}) as Dictionary).duplicate(true)

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CurioData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/curio_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+curio_id = &"hand"
+quality = 1
+price = 0
+power = &"sharing"
+amount = 3
+item_name = "分饼圣手"
+description = "前三轮轮末，存活队员中生命比例最低的 1 人恢复 3 点生命。"
