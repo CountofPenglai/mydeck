@@ -84,11 +84,12 @@ func _cast(key: String) -> void:
 		"blood":
 			_expect(damage == 12 and u.get_current_health() == before + 7, "blood payment and healing")
 		"cripple":
-			_expect(damage == 10 and t.has_status("ranger_rooted"), "pull and root")
+			# 此处与施咒者相邻，牵引第一步就会触发双方各 4 点的角色碰撞。
+			_expect(damage == 14 and u.get_current_health() == before - 4 and t.has_status("ranger_rooted"), "adjacent pull collides and roots")
 		"possession":
 			_expect(damage == t.get_attack() + 6, "possession self")
 		"unrest":
-			_expect(u.get_current_health() == floori(before * 0.5) and u.get_status("tenacity").stacks == 2 and damage == 0, "unrest")
+			_expect(u.get_current_health() == before - floori(before * 0.5) and u.get_status("tenacity").stacks == 2 and damage == 0, "unrest")
 		"drowning":
 			_expect(t.has_status("stun") and t.get_status("stun").stacks == 2, "stun")
 		"isolation":

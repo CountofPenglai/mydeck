@@ -10,7 +10,7 @@ const EDGE := Color("a18d65")
 const MOVE := Color("a2d0e5")
 const DANGER := Color("d18470")
 const SELECTED := Color("edc276")
-const DETAIL_WIDTH := 346.0
+const DETAIL_WIDTH := 308.0
 
 static func panel(fill: Color = SLATE, edge: Color = EDGE, width: int = 1) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

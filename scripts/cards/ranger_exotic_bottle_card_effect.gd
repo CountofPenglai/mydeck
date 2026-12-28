@@ -89,7 +89,7 @@ func _bonus(c: BattleController, u: BattleUnitState, card: CardData) -> int:
 
 
 func _amount(base: int, bonus: int, multiplier: float) -> int:
-	return maxi(0, ceili(float(base + bonus) * multiplier))
+	return maxi(0, floori(float(base + bonus) * multiplier))
 
 
 func preview_area_hits(context: Dictionary, center: Vector2i) -> Array[DamageContext]:

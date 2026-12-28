@@ -9,6 +9,7 @@ func _ready() -> void:
 	_link()
 	_heal()
 	_water()
+	_overlapping_waves()
 	_wave()
 	_sight()
 	print("CHAPTER_ONE_BOSS: %d failures" % failures)
@@ -105,6 +106,32 @@ func _water() -> void:
 	hp = t.get_current_health()
 	_expect(EnemyIntentPresentation.area_warnings(c).size() == 1, "wet companion projects warning")
 	_expect(_step(c) and hp - t.get_current_health() == 6 and a.get_armor_stacks() == 0, "resonance pulse")
+
+
+## 两个同伴各触发一段共鸣。合计与正常 AI 执行对照，移动后只保留仍在水上的同伴。
+func _overlapping_waves() -> void:
+	var c := _new()
+	var t := c.player_units[0]
+	var a := c.enemy_units[1]
+	var b := c.enemy_units[2]
+	a.set_hex_cell(Vector2i(6, 5), c.map_data)
+	b.set_hex_cell(Vector2i(5, 4), c.map_data)
+	c.surface_state.set_base_element(a.cell, BattleSurfaceState.Element.WATER)
+	c.surface_state.set_base_element(b.cell, BattleSurfaceState.Element.WATER)
+	_declare(c, &"lake_bless")
+	var zones := BattleWarningZones.new()
+	var seed_before := c.rng.state
+	zones.refresh(c)
+	var full: int = zones.total.get(t.cell, 0)
+	_expect(full == 12 and zones.tracking.sources.size() == 1, "two wet allies must deal two hits from one tracking intent")
+	b.set_hex_cell(Vector2i(3, 6), c.map_data)
+	zones.refresh(c)
+	_expect(zones.total.get(t.cell) == 6, "dry ally should stop projecting damage")
+	b.set_hex_cell(Vector2i(5, 4), c.map_data)
+	zones.refresh(c)
+	_expect(c.rng.state == seed_before and zones.total.get(t.cell) == full, "tracking preview must be repeatable")
+	var hp := t.get_current_health()
+	_expect(_step(c) and hp - t.get_current_health() == full, "resonance tracking forecast disagrees with actual hits")
 
 
 func _wave() -> void:

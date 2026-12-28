@@ -1,6 +1,7 @@
 extends Node
 
 ## 只用专项场景。验证公开信息、真实输入和只读性，--capture 另存三档实画。
+const Filter = BattleWarningZones.Filter
 var failures := 0
 var viewport: SubViewport
 var battle: BattleScene
@@ -47,13 +48,34 @@ func _ready() -> void:
 	for id in ["battle_slam", "ranger_cross_hunt_step", "defensive_stance", "battle_slam"]:
 		c.current_unit.hand.append(load("res://resources/cards/%s.tres" % id).duplicate(true))
 	c.current_unit.gain_armor(8)
+	_test_direct_damage()
 	await _observe()
 	await _preview_camera()
 	await _aim()
+	await _red_zones()
+	await _multi_hit_zones()
 	viewport.queue_free()
 	await get_tree().process_frame
 	print("BATTLE_THREAT_CHECK: %d failures" % failures)
 	get_tree().quit(failures)
+
+
+func _test_direct_damage() -> void:
+	var hunter := c.enemy_units[2]
+	var target := c.current_unit
+	var before := c.rng.state
+	var attack := EnemyIntentDeclaration.new()
+	attack.mode = EnemyIntentDeclaration.Mode.CORE
+	attack.card_id = CardIds.ENEMY_HUNTER_SPEAR
+	var profile := hunter.build_strike_profile_object()
+	var raw := profile.primary_base_damage + profile.primary_damage_bonus
+	var value := BattleWarningDamage.intent(c, hunter, attack, target)
+	_expect(value == Vector2i(raw + 2, 0), "spear modifier missing or target armor deducted")
+	attack.card_id = CardIds.ENEMY_HUNTER_NET
+	_expect(BattleWarningDamage.intent(c, hunter, attack, target) == Vector2i.ZERO, "utility acquired fake weapon damage")
+	attack.mode = EnemyIntentDeclaration.Mode.NORMAL
+	_expect(BattleWarningDamage.intent(c, hunter, attack, target) == Vector2i(raw, 0), "undecided attack should use only weapon reference")
+	_expect(before == c.rng.state and target.get_armor_stacks() == 8, "intent read changed combat state")
 
 
 func _observe() -> void:
@@ -83,7 +105,12 @@ func _observe() -> void:
 	var second := BattleThreat.new(c, a)
 	_expect(second.locks == [named] and second.first == other, "changed aggro replaced a locked target")
 	_expect(second.steps[0].cap == 4 and second.steps[0].category == EnemyIntentCategory.Type.ATTACK, "disclosed action or budget lost")
-	_expect(BattleThreat.new(c, b).fixed_area, "fixed area missing")
+	var hammer_bonus := CharacterAttributeRules.get_damage_bonus(a.get_strength())
+	var center := PhalanxAttackEffect.HAMMER_CENTER_DAMAGE + hammer_bonus
+	var side := PhalanxAttackEffect.HAMMER_ARM_DAMAGE + hammer_bonus
+	_expect(second.steps[0].damage == Vector2i(center, side) and second.details().contains("次伤 %d" % side), "hammer lost main or side damage")
+	var verdict := BattleThreat.new(c, b)
+	_expect(verdict.fixed_area and verdict.steps[0].damage == Vector2i(16, 0), "single attack invented a second hit")
 	var concealed := BattleThreat.new(c, hidden)
 	_expect(concealed.hidden and concealed.first != null and concealed.steps.is_empty() and concealed.locks.is_empty() and not concealed.fixed_area, "stealth leaked on badge")
 	var info := EnemyInspectionModel.build(hidden, c)
@@ -112,7 +139,7 @@ func _observe() -> void:
 		_expect(view.observing and labels.legend.has_area(), "Shift did not show legend")
 		var bounds: Array[Rect2] = [labels.legend]
 		for entry in labels.labels:
-			_expect(view._get_fit_safe_rect().encloses(entry.rect), "badge clipped at %s" % extent)
+			_expect(view._get_label_safe_rect().encloses(entry.rect), "badge clipped at %s" % extent)
 			for prior in bounds:
 				_expect(not prior.intersects(entry.rect), "overlapping badges at %s" % extent)
 			bounds.append(entry.rect)
@@ -175,8 +202,15 @@ func _check_additional(a: BattleUnitState, named: BattleUnitState) -> void:
 
 func _preview_camera() -> void:
 	var hud := battle.battle_hud_root as BattleHudRoot
-	var point := view.map_to_screen(c.enemy_units[0].position)
+	var target := c.enemy_units[0]
+	target.set_hex_cell(Vector2i(11, 5), c.map_data)
+	# 以详情实际左边界定位遮挡样本，不依赖哪一列恰好被默认镜头遮住。
+	var original_offset := view.view_offset
+	view.view_offset.x += hud.detail_panel.position.x + 33 - view.map_to_screen(target.position).x
+	view._clamp_view_offset()
+	var point := view.map_to_screen(target.position)
 	var original := view.fit_safe_rect
+	_expect(hud.detail_panel.get_rect().has_point(point), "edge target is outside the panel footprint")
 	hud.detail_panel.preview_card(c.current_unit.hand[0], hud._card_context(c.current_unit.hand[0]))
 	hud._apply_responsive_layout()
 	await _settle()
@@ -186,9 +220,16 @@ func _preview_camera() -> void:
 	await _settle()
 	_expect(view.fit_safe_rect == original and view.map_to_screen(c.enemy_units[0].position).is_equal_approx(point), "move hover moved target")
 	hud.detail_panel.lock_current()
-	_expect(view.fit_safe_rect.end.x < original.end.x, "pinned details do not reserve space")
+	_expect(view._get_label_safe_rect().end.x < hud.detail_panel.position.x, "pinned details do not reserve label space")
+	_expect(view.fit_safe_rect == original and view.map_to_screen(target.position).is_equal_approx(point), "pinned movement details moved target")
+	var labels := BattleTokenLabels.new(view, view.get_theme_default_font())
+	for entry in labels.labels:
+		_expect(entry.unit != target and not entry.rect.intersects(hud.detail_panel.get_rect()), "badge protrudes from behind details")
 	hud.detail_panel.dismiss()
-	_expect(view.fit_safe_rect == original and view.map_to_screen(c.enemy_units[0].position).is_equal_approx(point), "dismissal did not restore camera")
+	labels = BattleTokenLabels.new(view, view.get_theme_default_font())
+	_expect(labels.labels.any(func(entry: Dictionary) -> bool: return entry.unit == target), "dismissal failed to restore the edge badge")
+	_expect(view._get_label_safe_rect() == original and view.map_to_screen(c.enemy_units[0].position).is_equal_approx(point), "dismissal failed to restore label space or moved target")
+	view.view_offset = original_offset
 
 
 func _aim() -> void:
@@ -235,6 +276,181 @@ func _aim() -> void:
 	var far := view.map_to_screen(c.map_data.cell_to_map(Vector2i(10, 4)))
 	_expect(not view.is_legal_target_at(far), "directional area reaches past range")
 	_expect(_snapshot() == before, "area preview changed gameplay or random state")
+
+
+func _red_zones() -> void:
+	battle._clear_input()
+	var a := c.enemy_units[0]
+	var b := c.enemy_units[1]
+	a.set_hex_cell(Vector2i(7, 4), c.map_data)
+	a.enemy_state.intent_plan = EnemyMovePlanner.commit(c, a, preload("res://resources/enemy_moves/phalanx_echo.tres"), 2)
+	b.enemy_state.intent_plan = EnemyMovePlanner.commit(c, b, preload("res://resources/enemy_moves/paladin_verdict.tres"), 2)
+	var echo := a.enemy_state.intent_plan.declarations[0]
+	var sword := b.enemy_state.intent_plan.declarations[0]
+	var shared := BattleHexGrid.INVALID_CELL
+	for cell in sword.warning_cells:
+		if echo.warning_cells.has(cell) and c.map_data.get_distance(a.cell, cell) > 1:
+			shared = cell
+			break
+	var state := _snapshot()
+	battle._refresh()
+	await _settle()
+	var zones := view.warning_zones
+	var picker := battle.battle_hud_root.warning_picker as BattleWarningPicker
+	_expect(zones.fixed.sources.keys() == [echo, sword] and picker.visible, "both public red declarations are visible")
+	_expect(picker.get_global_rect().end.x < battle.battle_hud_root.turn_order_bar.position.x, "selector covers turn order")
+	var echo_amount := 13 + CharacterAttributeRules.get_damage_bonus(a.get_strength())
+	_expect(shared != BattleHexGrid.INVALID_CELL and zones.total.get(shared) == echo_amount + 16, "overlap does not add two public hits")
+	var text := view._get_tooltip(view.map_to_screen(c.map_data.cell_to_map(shared)))
+	_expect(text.contains(echo.card_label) and text.contains(sword.card_label), "cell tooltip lost damage sources")
+	var offset := view.view_offset
+	await _capture("red-sum")
+	_click_at(view.map_to_screen(a.position))
+	_expect(zones.selected_owner == a and zones.total.get(shared) == echo_amount, "enemy click did not isolate the bell")
+	battle._refresh()
+	await _settle()
+	_expect(zones.selected_owner == a, "refresh changed the selected enemy")
+	await _capture("red-single")
+	_click_at(view.map_to_screen(a.position))
+	_expect(zones.selected_owner == null and zones.total.get(shared) == echo_amount + 16, "second click did not restore the total")
+	var bar := battle.battle_hud_root.turn_order_bar as BattleTurnOrderBar
+	for portrait in bar.order_list.get_children():
+		if portrait.get_meta("unit", null) == b:
+			_click_at(portrait.get_global_rect().get_center())
+			break
+	_expect(zones.selected_owner == b and zones.total.get(shared) == 16, "turn order portrait did not isolate the sword")
+	battle.battle_hud_root.detail_panel.dismiss()
+	_expect(zones.selected_owner == null and zones.total.get(shared) == echo_amount + 16, "closing inspection left a solo overlay")
+	if view._badge_rects.has(b):
+		_click_at(view._badge_rects[b].get_center())
+		_expect(zones.selected_owner == b, "enemy intent plaque did not isolate the sword")
+	_expect(view.view_offset == offset and _snapshot() == state, "area controls changed camera, RNG or gameplay")
+	await _mixed_zones(a, b, picker)
+	_click_at(view.map_to_screen(b.position))
+	b.enter_stealth()
+	battle._refresh()
+	_expect(zones.selected_owner == null and zones.total.get(shared) == echo_amount, "concealed source remains selectable")
+	_expect(not zones.tooltip(shared).contains(sword.card_label), "concealed warning leaked in the tooltip")
+	battle.battle_hud_root.clear_detail_inspection()
+
+
+func _mixed_zones(a: BattleUnitState, b: BattleUnitState, picker: BattleWarningPicker) -> void:
+	var zones := view.warning_zones
+	var echo := a.enemy_state.intent_plan
+	var verdict := b.enemy_state.intent_plan
+	var named := c.current_unit
+	a.enemy_state.intent_plan = EnemyMovePlanner.commit(c, a, preload("res://resources/enemy_moves/phalanx_hammer.tres"), 2)
+	b.enemy_state.intent_plan = EnemyMovePlanner.commit(c, b, preload("res://resources/enemy_moves/paladin_double.tres"), 2)
+	b.enemy_state.regular_plan = verdict
+	for source in [a, b]:
+		source.enemy_state.intent_plan.declarations[0].target_ids = PackedInt64Array([named.unit_id])
+	var before := _snapshot()
+	battle._refresh()
+	_click_filter(picker, Filter.ALL)
+	await _settle()
+	var cell := named.cell
+	var hammer := PhalanxAttackEffect.HAMMER_CENTER_DAMAGE + CharacterAttributeRules.get_damage_bonus(a.get_strength())
+	var profile := b.build_strike_profile_object()
+	var charge := profile.primary_base_damage + profile.primary_damage_bonus - 2
+	var red: int = 16 if verdict.declarations[0].warning_cells.has(cell) else 0
+	var sequence := BattleThreat.new(c, b, zones.intent_damage).steps
+	_expect(sequence.size() == 3 and sequence[0].damage == Vector2i(charge, 0) and sequence[1].damage == Vector2i(14, 0) and sequence[2].damage == Vector2i(16, 0), "separate attacks merged into subscript")
+	_expect(BattleThreat.new(c, a, zones.intent_damage).steps[0].damage.x == hammer, "ground and badge disagree on primary damage")
+	_expect(zones.selected_owner == null and zones.tracking.amounts.get(cell) == hammer + charge, "overlapping blue attacks lost a hit")
+	_expect(zones.total.get(cell) == red + hammer + charge, "mixed total lost fixed or tracking damage")
+	_expect(zones.tracking.sources.size() == 2 and zones.fixed.sources.size() == 1, "missing additional or regular intent")
+	var tip := zones.tooltip(cell)
+	_expect(tip.contains("蓝区") and tip.contains(a.get_display_name()) and tip.contains(b.get_display_name()), "blue tooltip lacks both sources")
+	_expect(BattleMapMarks.TRACKING.b > BattleMapMarks.TRACKING.r and BattleMapMarks.TRACKING.b > BattleMapMarks.TRACKING.g, "tracking edge must be blue")
+	for tint: Color in BattleWarningZones.BLUE_FILLS:
+		_expect(tint.b > tint.r and tint.b > tint.g, "all tracking damage tiers must be blue")
+	_expect(picker.buttons[Filter.BLUE].accessibility_name == "蓝区", "tracking filter label")
+	await _capture("zones-all")
+	_click_filter(picker, Filter.BLUE)
+	_expect(zones.fixed.amounts.is_empty() and zones.total.get(cell) == hammer + charge, "blue filter did not sum both attacks")
+	_expect(zones.fill(cell) == BattleWarningZones.BLUE_FILLS[BattleStrikeFeedback.damage_tier(hammer + charge)], "blue tier ignored damage")
+	_expect(not zones.tooltip(cell).contains("红区"), "red tooltip leaked through blue filter")
+	var font := view.get_theme_default_font()
+	var base_width := view._unit_label_rect(named, font).size.x
+	_shift(true)
+	_expect(view._warning_amount(named) == hammer + charge and view._unit_label_rect(named, font).size.x > base_width, "occupied tile forecast must fit the health bar")
+	await _capture("zones-blue-numbers")
+	_shift(false)
+	_expect(view._warning_amount(named) == 0, "release Shift left a forecast on the health bar")
+	await _capture("zones-blue")
+	_click_filter(picker, Filter.RED)
+	_expect(zones.tracking.amounts.is_empty() and zones.fixed.sources.size() == 1, "red filter leaked tracking attacks")
+	_expect(not zones.tooltip(cell).contains("蓝区"), "tracking tooltip leaked through red filter")
+	await _capture("zones-red")
+	_click_at(view.map_to_screen(b.position))
+	_expect(zones.selected_owner == b and zones.fixed.sources.size() == 1 and zones.tracking.sources.size() == 1, "solo must keep both intents from one enemy")
+	_expect(not zones.tooltip(cell).contains(a.get_display_name()), "solo tooltip leaked second enemy")
+	await _capture("zones-solo")
+	_click_filter(picker, Filter.BLUE)
+	_expect(zones.selected_owner == null and zones.total.get(cell) == hammer + charge, "switching from solo to a category failed")
+	battle._refresh()
+	_expect(zones.mode == Filter.BLUE and zones.fixed.amounts.is_empty(), "refresh cleared category")
+	_click_filter(picker, Filter.ALL)
+	_expect(_snapshot() == before, "viewing filters spent AP or changed random state")
+	a.enemy_state.intent_plan = echo
+	b.enemy_state.intent_plan = verdict
+	b.enemy_state.regular_plan = null
+	battle._refresh()
+	await _settle()
+
+
+func _multi_hit_zones() -> void:
+	var unit := c.enemy_units[0]
+	var plan := unit.enemy_state.intent_plan
+	var d := plan.declarations[0]
+	var wet := Vector2i(4, 4)
+	var dry := Vector2i(5, 4)
+	var zones := view.warning_zones
+	# 两道雨各自向下取整，11 + 11。若合并后再乘危险加成则会误报 23。
+	unit.enemy_state.danger_damage_bonus_percent = 15
+	d.card_id = CardIds.ENEMY_GOD_RAIN
+	d.warning_cells.clear()
+	d.target_cells.assign([wet, dry])
+	battle._refresh()
+	_expect(BattleThreat.new(c, unit, zones.intent_damage).steps[0].damage == Vector2i(11, 0), "badge must reflect danger per hit, not the overlap sum")
+	_expect(zones.fixed.sources.keys() == [d] and zones.total.get(wet) == 22, "rain must scale each hit before summing")
+	# 两枚固定爆弹与一枚追踪弹独立结算，水格每枚各减半。
+	plan.move = preload("res://resources/enemy_moves/siege_fire.tres")
+	plan.order = SiegeOrder.new()
+	plan.order.target = c.current_unit.unit_id
+	plan.order.centers.assign([wet, dry])
+	d.card_id = CardIds.ENEMY_SIEGE_FIRE
+	d.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
+	d.target_ids = PackedInt64Array([c.current_unit.unit_id])
+	c.surface_state.set_base_element(wet, BattleSurfaceState.Element.WATER)
+	battle._refresh()
+	_expect(zones.fixed.amounts.get(wet) == 4 and zones.fixed.amounts.get(dry) == 8, "fixed volleys lost water damage")
+	_expect(zones.tracking.amounts.get(wet) == 2 and zones.total.get(wet) == 6 and zones.total.get(dry) == 12, "tracking bomb missing or counted twice")
+	_expect(zones.fill(dry) == BattleWarningZones.RED_FILLS[3], "mixed intensity must use combined damage")
+	_expect(zones.tooltip(dry).contains("红区") and zones.tooltip(dry).contains("蓝区"), "one skill with two kinds of coverage lost its breakdown")
+	# 留下重合的红区，再将追踪弹引至另一片水面，检查低伤害蓝区与水格的区分。
+	var destination := Vector2i(2, 6)
+	for cell in c.map_data.get_cells_in_range(destination, 1):
+		if cell != destination:
+			c.surface_state.set_base_element(cell, BattleSurfaceState.Element.WATER)
+	c.current_unit.set_hex_cell(destination, c.map_data)
+	battle._refresh()
+	await _capture("zones-water")
+	_expect(zones.total.get(wet) == 4 and zones.tracking.amounts.get(c.current_unit.cell) == 4, "moving the target must only move blue damage")
+
+
+func _click_filter(picker: BattleWarningPicker, category: BattleWarningZones.Filter) -> void:
+	_click_at(picker.buttons[category].get_global_rect().get_center())
+
+
+func _click_at(point: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.global_position = point
+		event.pressed = pressed
+		viewport.push_input(event, true)
 
 
 func _shift(pressed: bool) -> void:

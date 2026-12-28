@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"phalanx_press"
 label = "压舷"
-description = "向点名方向突进至多 3 格，对正面半径 3 的 120° 扇形造成【9】点力量伤害，眩晕 2。"
+description = "向点名目标突进至多 3 格，对朝向目标、半径 3 格的 120° 扇形造成【9】点力量伤害，眩晕 2。"
 action_ids = PackedStringArray("enemy_060")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

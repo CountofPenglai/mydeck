@@ -8,6 +8,8 @@ const TRACK := "res://assets/audio/folio/wayfarers.wav"
 const CUES := {
 	&"armor": "res://assets/audio/folio/armor.wav",
 	&"hit": "res://assets/audio/folio/hit.wav",
+	&"heavy_hit": "res://assets/audio/folio/heavy_hit.wav",
+	&"draw_chord": "res://assets/audio/folio/draw_chord.wav",
 	&"heal": "res://assets/audio/folio/heal.wav",
 	&"lift": "res://assets/audio/folio/lift.wav",
 	&"deal": "res://assets/audio/folio/deal.wav",

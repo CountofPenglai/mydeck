@@ -15,7 +15,7 @@ script = ExtResource("2_effect")
 [sub_resource type="Resource" id="GearDisc"]
 script = ExtResource("1_equipment")
 item_name = "齿轮圆盘"
-description = "盾牌，提供1点伤害减免。"
+description = "【盾牌】护甲上限+5。提供1点伤害减免。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 0

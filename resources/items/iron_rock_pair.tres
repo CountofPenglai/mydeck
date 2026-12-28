@@ -15,7 +15,7 @@ script = ExtResource("2_effect")
 [sub_resource type="Resource" id="RockBreaker"]
 script = ExtResource("1_equipment")
 item_name = "断岩"
-description = "切入后前2次独立武器打击获得+3伤害加值，双持两段算1次。架势：额外伤害加值+1、敏捷+2。完成2次爆发后解锁启动：0 AP切换武器，每次切入限一次。"
+description = "切入后前2次武器攻击行动各获得+3伤害加值，同一行动的所有段共享加值。架势：额外伤害加值+1、敏捷+2。完成2次爆发后解锁启动：0 AP切换武器，每次切入限一次。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 3
@@ -30,7 +30,7 @@ subcategories = PackedStringArray("双持")
 [resource]
 script = ExtResource("1_equipment")
 item_name = "斩铁 / 断岩"
-description = "切入后前2次独立武器打击获得+3伤害加值，双持两段算1次。架势：额外伤害加值+1、敏捷+2。完成2次爆发后解锁启动：0 AP切换武器，每次切入限一次。"
+description = "切入后前2次武器攻击行动各获得+3伤害加值，同一行动的所有段共享加值。架势：额外伤害加值+1、敏捷+2。完成2次爆发后解锁启动：0 AP切换武器，每次切入限一次。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 3

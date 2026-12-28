@@ -19,6 +19,11 @@ static func push(c: BattleController, obj: BattleObjectState, reference: Vector2
 				or c.get_unit_at_cell(cell) != null or (obstacle != null and obstacle.blocks_movement()):
 			_destroy(c, obj, "碰撞")
 			break
+		var element := obj.definition.persistent_element
+		if element != BattleSurfaceState.Element.NONE:
+			var source := "object:%d" % obj.object_id
+			c.surface_state.remove_persistent_source(previous, source)
+			c.surface_state.add_persistent_source(cell, element, source, "battle_object")
 		obj.cell = cell
 		moved += 1
 		remaining -= 1
@@ -47,23 +52,10 @@ static func push_direction(c: BattleController, target: Variant, direction: int,
 	return c.force_move_away(target, behind, steps, source)
 
 
-## 推踢的动作入口，解锁由天赋提供。未配置此能力时不会开放。
+## 入口与其他第 0 层动作共用资格、支付与次数检查。
 static func can_kick(c: BattleController, u: BattleUnitState, obj: BattleObjectState) -> bool:
-	return u.battle_action_flags.get("kick_unlocked", false) and u.current_ap >= 1 \
-		and obj.is_active() and obj.definition.movable and c.battle_objects.has(obj) \
-		and c.map_data.get_distance(u.cell, obj.cell) == 1
+	return BattleTactics.ready(c, u, "kick") and BattleTactics.valid_target(c, u, "kick", obj)
 
 
 static func kick(c: BattleController, u: BattleUnitState, obj: BattleObjectState) -> bool:
-	if not c._can_submit_turn_action(u, "推踢", false) or not can_kick(c, u, obj):
-		return false
-	return c.push_action_frame(BattleActionFrame.create(_resolve_kick, [c, u, obj], 0, "推踢", {"unit": u, "ap_cost": 1}))
-
-
-static func _resolve_kick(c: BattleController, u: BattleUnitState, obj: BattleObjectState) -> void:
-	if not c._is_turn_action_execution_valid(u) or not can_kick(c, u, obj):
-		return
-	u.current_ap -= 1
-	c._record_action_ap_spent(u, 1)
-	c._close_ranger_combo_window(u)
-	push(c, obj, u.cell, 3, true)
+	return BattleTactics.perform(c, u, "kick", obj)

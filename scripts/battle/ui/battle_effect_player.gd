@@ -2,6 +2,7 @@ extends Node
 class_name BattleEffectPlayer
 
 # 一个场景时钟 + 有界复用实例，直接绘制到地图的单位与文字之间；不创建粒子节点、不拦截输入。
+const DamageNumbers = preload("res://scripts/battle/ui/battle_damage_numbers.gd")
 const MAX_ACTIVE := 48
 const BONE := Color("eee6cf")
 const BLUE := Color("91bdd1")
@@ -20,6 +21,7 @@ var _controller: BattleController
 var _map: BattleMapView
 var _active: Array[Visual] = []
 var _pool: Array[Visual] = []
+var numbers := DamageNumbers.new(MAX_ACTIVE)
 var figures := BattleFigureMotion.new()
 var cathedral := CathedralMotion.new()
 var actions: Dictionary[BattleUnitState, EnemyActionMotion] = {}
@@ -57,6 +59,7 @@ func advance(delta: float) -> void:
 		return
 	var elapsed := maxf(0.0, delta) * timing.speed
 	var changed := cathedral.advance(elapsed)
+	changed = numbers.advance(elapsed) or changed
 	if not actions.is_empty():
 		changed = true
 		for unit in actions.keys():
@@ -148,6 +151,8 @@ func play(event: BattleEffectEvent) -> void:
 			_map.queue_redraw()
 	if event.kind in [BattleEffectEvent.Kind.HEAL, BattleEffectEvent.Kind.DRAW]:
 		return
+	# 同帧相同伤害的闪光可以合并，每段实际伤害仍各跳一次。
+	numbers.add(event, contact)
 	# 只合并同来源、同动作、同单段伤害的短时反馈，不把多次小伤害累加成重击。
 	for visual in _active:
 		if _can_merge(visual, event):
@@ -272,6 +277,7 @@ func _release(index: int) -> void:
 
 
 func clear() -> void:
+	numbers.clear()
 	figures.clear()
 	cathedral.clear()
 	actions.clear()

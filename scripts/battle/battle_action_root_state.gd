@@ -3,6 +3,9 @@ class_name BattleActionRootState
 
 ## 外层行动及触发派生行动的共同完成边界。保留逐帧AP明细，直到整个根行动结算完。
 var action_id := 0
+var damaging_attacks: Dictionary = {}
+var attack_bonuses: Dictionary = {}
+var reductions: Dictionary = {}
 var finishers: Dictionary = {}
 var frames: Array[BattleActionFrame] = []
 var completions: Dictionary = {}

@@ -248,7 +248,7 @@ func on_consumable_drunk(owner: BattleUnitState, _root: EquipmentData, _componen
 		return
 	var controller := context.get("controller") as BattleController
 	if controller != null:
-		controller.heal_unit(owner, owner, 4, "圣树枝弓")
+		controller.heal_unit(owner, owner, 2, "圣树枝弓")
 	var block := BlockStatus.new()
 	block.stacks = 1
 	owner.add_status(block)

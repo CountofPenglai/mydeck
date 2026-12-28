@@ -41,7 +41,7 @@ const EVENT_DEFINITIONS := {
 	"nature_blessing": {
 		"title": "大自然的恩惠", "risk": "无", "reward": "全队恢复",
 		"summary": "一株老树在风中垂下枝条。柔软的嫩叶拂过每个人的伤口，血迹逐渐淡去。",
-		"rules": "每名存活队员恢复最大生命的 10%，向上取整。",
+		"rules": "每名存活队员恢复最大生命的 10%，向下取整。",
 		"options": [{"id": "nature_resolve", "label": "接受恩惠", "preview": "全队恢复 10% 生命。"}],
 	},
 	"trapped_arcanist": {

@@ -7,10 +7,10 @@
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"warrior_009"
+description = "切换武器，然后进入架势并获得8点一次性伤害减免。"
+card_text = "切换武器，然后进入架势并获得8点一次性伤害减免。"
+resolution_rules = "无法切换仍执行后两项。减免叠加数值，覆盖下一次攻击的所有非固定伤害段。"
 card_name = "防御架势"
-description = "切换武器，然后进入架势并获得1层抵挡。"
-card_text = "切换武器，然后进入架势并获得1层抵挡。"
-resolution_rules = "1 AP。依次完成切换及其派生、进入架势与抵挡；无法切换仍执行后两项。重复进入架势无效果。"
 artwork = ExtResource("2_scroll")
 rarity = 4
 card_class = 1

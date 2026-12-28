@@ -1,8 +1,7 @@
 extends CardEffect
 class_name WarriorDefensivePursuitCardEffect
 
-@export_range(1, 99, 1) var normal_armor: int = 2
-@export_range(1, 99, 1) var armor_cap: int = 5
+@export_range(1, 99, 1) var normal_armor: int = 5
 @export_range(1, 99, 1) var damage_per_armor: int = 2
 
 
@@ -29,19 +28,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		return
 	if targets.size() != 1 or not (targets[0] is BattleUnitState):
 		return
-	var spent := _spend_armor(user, armor_cap, context)
+	var spent := user.lose_armor(user.get_armor_stacks() - user.get_armor_limit(), context)
 	if spent <= 0:
 		return
 	controller.perform_strike_with_modifier(user, targets[0] as BattleUnitState, card, spent * damage_per_armor, "护势追击", str(context.get("equipment_slot", "")))
-
-
-func _spend_armor(user: BattleUnitState, maximum: int, context: Dictionary) -> int:
-	var armor := user.get_status("armor")
-	if armor == null:
-		return 0
-	var previous := armor.stacks
-	var spent := mini(maximum, previous)
-	armor.stacks -= spent
-	user.notify_armor_changed(previous, armor.stacks, context)
-	user.remove_expired_statuses()
-	return spent

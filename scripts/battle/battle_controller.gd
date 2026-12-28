@@ -62,6 +62,7 @@ enum TurnFlowState {
 	WARLOCK_PREP_PENDING,
 	MANIFEST_PENDING,
 	ACTIVE,
+	DISCARD_PENDING,
 	END_PENDING,
 }
 
@@ -491,6 +492,14 @@ func _request_turn_end(unit: BattleUnitState) -> void:
 		advance_turn()
 		return
 
+	if BattleTurnPhaseService.needs_discard(self, unit):
+		turn_flow_state = TurnFlowState.DISCARD_PENDING
+		BattleTurnPhaseService.discard_excess(self, unit)
+		return
+	begin_turn_end(unit)
+
+
+func begin_turn_end(unit: BattleUnitState) -> void:
 	turn_flow_state = TurnFlowState.END_PENDING
 	if not push_action_frame(BattleActionFrame.create(
 		Callable(self, "_resolve_turn_end_action"),
@@ -519,7 +528,7 @@ func _resolve_draw_phase(unit: BattleUnitState) -> void:
 		"draw_source": "draw_phase",
 		"phase": "draw_phase",
 	})
-	_emit_log("%s 在抽牌阶段抽取 %d 张牌。" % [unit.get_display_name(), drawn.size()])
+	_emit_log("%s抽取 %d 张牌。" % [unit.get_display_name(), drawn.size()])
 	unit.notify_draw_phase_completed(drawn)
 
 
@@ -669,7 +678,7 @@ func _activate_action_phase(unit: BattleUnitState) -> void:
 	if unit.is_mage_adventurer():
 		unit.mage_state.start_action_phase()
 	unit.notify_action_phase_started({"controller": self, "phase": "action_phase_start"})
-	_emit_log("轮到 %s，AP：%d。" % [unit.get_display_name(), unit.current_ap])
+	_emit_log("%s开始行动，当前有 %d AP。" % [unit.get_display_name(), unit.current_ap])
 	state_changed.emit()
 	if current_unit == unit and unit.faction == BattleUnitState.Faction.ENEMY:
 		_begin_enemy_turn(unit)
@@ -1148,7 +1157,7 @@ func _complete_card_play(frame: BattleCardFrame) -> void:
 		})
 		frame.user.ranger_state.combo_window_open = true
 		_resolve_ranger_no_place_recall(frame.user)
-	_emit_log("%s 打出 %s，消耗 %d AP。" % [frame.user.get_display_name(), frame.card.card_name, actual_ap_cost])
+	_emit_log("%s打出「%s」，消耗 %d AP。" % [frame.user.get_display_name(), frame.card.card_name, actual_ap_cost])
 	state_changed.emit()
 	_check_battle_end()
 
@@ -1940,7 +1949,9 @@ func _complete_card_movement(unit: BattleUnitState, start_cell: Vector2i, label:
 		"card_movement": true,
 		"movement_kind": movement_kind,
 	})
-	_emit_log("%s 移动到格 (%d, %d)（%s）。" % [unit.get_display_name(), unit.cell.x, unit.cell.y, label])
+	var steps := actual_steps if actual_steps >= 0 else BattleHexGrid.distance(start_cell, unit.cell)
+	var cause := "" if label in ["", "移动", "转移"] else "通过「%s」" % label
+	_emit_log("%s%s移动了 %d 格。" % [unit.get_display_name(), cause, steps])
 	state_changed.emit()
 
 
@@ -2620,12 +2631,7 @@ func _resolve_mage_active_infusion(unit: BattleUnitState, equipment_slot: String
 		return
 	unit.mage_state.active_infusion_used = true
 	place_mage_infusion(unit, target_cell, element, surface_direction)
-	_emit_log("%s 在格 (%d, %d) 灌注%s。" % [
-		unit.get_display_name(),
-		target_cell.x,
-		target_cell.y,
-		BattleSurfaceState.label(element),
-	])
+	_emit_log("%s灌注了%s。" % [unit.get_display_name(), BattleSurfaceState.label(element)])
 
 
 func place_mage_infusion(source: BattleUnitState, cell: Vector2i, element: int, surface_direction: int = -1) -> bool:
@@ -2770,13 +2776,7 @@ func apply_object_damage(
 	if actual <= 0:
 		return 0
 	BattleEffectEvent.publish_damage(self, source, target, actual, metadata)
-	var source_name := source.get_display_name() if source != null else "\u73af\u5883"
-	_emit_log("%s \u5bf9 %s \u9020\u6210 %d \u70b9%s\u3002" % [
-		source_name,
-		target.get_display_name(),
-		actual,
-		label,
-	])
+	_log_damage(source, target, actual, label)
 	if target.current_health <= 0 and not target.destruction_queued:
 		target.destruction_queued = true
 		target.destroyed = true
@@ -2816,7 +2816,7 @@ func _resolve_battle_object_destruction(
 	_emit_log("%s \u88ab\u6467\u6bc1\u3002" % target.get_display_name())
 	match target.definition.kind:
 		BattleObjectDefinition.Kind.EXPLOSIVE_BARREL:
-			if target.definition.movable:
+			if target.definition.military_barrel:
 				MilitaryBarrel.explode(self, target, action_id)
 			else:
 				_resolve_explosive_barrel(target.cell, action_id, target.object_id)
@@ -3003,8 +3003,8 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 		return 0
 	if is_hostile_action_cancelled(source, target):
 		return 0
-	if not bool(metadata.get("environmental", false)) and (bool(metadata.get("strike", false)) or bool(metadata.get("attack", false))):
-		target.notify_attacked(metadata.merged({"controller": self, "source": source, "target": target, "attack_action_id": metadata.get("attack_action_id", get_current_action_id())}))
+	if AttackDefenseStatus.is_attack(metadata):
+		target.notify_attacked(metadata.merged({"controller": self, "source": source, "target": target, "attack_action_id": metadata.get("attack_action_id", get_current_action_id())}, true))
 	if amount <= 0:
 		if not is_hostile_action_cancelled(source, target):
 			BattleEffectEvent.publish_damage(self, source, target, 0, metadata)
@@ -3034,6 +3034,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 				and metadata.get("attack", false) and not metadata.get("strike", false):
 			source.ranger_state.ranged_struck_this_turn = true
 		source.modify_outgoing_damage(damage_context)
+	AttackDefenseStatus.reserve(damage_context)
 	damage_context.apply_battle_modifiers()
 	target.modify_incoming_damage(damage_context)
 	if damage_context.prevented:
@@ -3065,6 +3066,10 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 	var health_floor := target.get_lethal_health_floor(lethal_context)
 	target.set_current_health(maxi(health_floor, health_before - damage_context.amount))
 	var actual := health_before - target.get_current_health()
+	if actual > 0 and source != null and AttackDefenseStatus.is_attack(metadata):
+		var root := resolution_runner.get_action_root()
+		if root != null:
+			root.damaging_attacks[AttackDefenseStatus.attack_key(source, target, damage_context.metadata)] = true
 	if not bool(metadata.get("environmental", false)):
 		BastionCrossfire.record(self, source, target, actual)
 	BattleEffectEvent.publish_damage(self, source, target, actual, metadata)
@@ -3074,10 +3079,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 				observer.notify_equipment_event("on_environmental_enemy_damaged", {"controller": self, "target": target})
 	if actual > 0 and target.is_curse_proxy and target.curse_proxy_mirrors_damage and target.curse_proxy_owner != null:
 		lose_life(target, target.curse_proxy_owner, actual, "活根伤害转移", {"curse_source": true})
-	var source_name := "效果"
-	if source != null:
-		source_name = source.get_display_name()
-	_emit_log("%s 对 %s 造成 %d 点%s。" % [source_name, target.get_display_name(), actual, label])
+	_log_damage(source, target, actual, label)
 	var event_context := {
 		"controller": self,
 		"source": source,
@@ -3180,10 +3182,13 @@ func heal_unit(source: BattleUnitState, target: BattleUnitState, amount: int, la
 		return 0
 
 	BattleEffectEvent.publish(self, BattleEffectEvent.Kind.HEAL, source, target, actual)
-	var source_name := "效果"
-	if source != null:
-		source_name = source.get_display_name()
-	_emit_log("%s 为 %s 恢复 %d 点%s。" % [source_name, target.get_display_name(), actual, label])
+	var healer := source.get_display_name() if source != null else ""
+	if label not in ["", "治疗", "生命"]:
+		healer += "以「%s」" % label if source != null else "「%s」" % label
+	if healer.is_empty() or source == target:
+		_emit_log("%s恢复了 %d 点生命。" % [target.get_display_name() if healer.is_empty() else healer, actual])
+	else:
+		_emit_log("%s为%s恢复 %d 点生命。" % [healer, target.get_display_name(), actual])
 	var event_context := {
 		"controller": self,
 		"source": source,
@@ -3942,6 +3947,19 @@ func _commit_battle_result(victory: bool) -> void:
 	BattleResultResolutionService.begin(self, victory)
 
 
+func _log_damage(source: BattleUnitState, target: Variant, actual: int, label: String) -> void:
+	var action := "" if label in ["", "伤害"] else "「%s」" % label
+	var receiver: String = target.get_display_name()
+	if actual <= 0:
+		return
+	if source == null or source == target:
+		var cause := "" if action.is_empty() else "因" + action
+		_emit_log("%s%s受到 %d 点伤害。" % [receiver, cause, actual])
+	else:
+		var cause := "" if action.is_empty() else "以" + action
+		_emit_log("%s%s对%s造成 %d 点伤害。" % [source.get_display_name(), cause, receiver, actual])
+
+
 func _emit_log(message: String) -> void:
 	log_message.emit(message)
 
@@ -4140,7 +4158,7 @@ func spawn_curse_root(owner: BattleUnitState, target_cell: Vector2i, max_health:
 	root.setup_curse_proxy(units.size() + 1000, owner, "友方活根" if friendly else "敌方活根", max_health, not friendly, mirrors_damage, depth)
 	root.set_hex_cell(target_cell, map_data)
 	units.append(root)
-	_emit_log("%s 在格 (%d, %d) 生成了%s。" % [owner.get_display_name(), target_cell.x, target_cell.y, root.get_display_name()])
+	_emit_log("%s召唤了%s。" % [owner.get_display_name(), root.get_display_name()])
 	state_changed.emit()
 	return root
 

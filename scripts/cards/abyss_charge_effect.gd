@@ -19,8 +19,11 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	if i == 0 and plan.abyss_turn == 0:
 		AbyssScaleRules.lock_turn(c, u, plan, targets[0])
 	step.warning_origin = u.cell
-	step.warning_direction = BattleHexGrid.direction_index(u.cell, targets[0].cell) if i == 0 else posmod(plan.declarations[i - 1].warning_direction + plan.abyss_turn, 6)
-	var line := BattleHexCharge.trace(c, u, step.warning_direction, 6, u.cell, {"bonus": 4})
+	if i == 0:
+		step.charge_heading = BattleHexGrid.offset_to_axial(targets[0].cell) - BattleHexGrid.offset_to_axial(u.cell)
+	else:
+		step.charge_heading = AbyssScaleRules.turn_heading(plan.declarations[i - 1].charge_heading, plan.abyss_turn)
+	var line := AbyssScaleRules.charge_line(c, u, u.cell, step.charge_heading)
 	c.consume_ranger_stealth_for_attack(u)
 	BattleHexCharge.resolve(context, line, func(cells: Array[Vector2i], reef: bool):
 		AbyssScaleRules.sink(c, u, cells)

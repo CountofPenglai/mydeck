@@ -28,6 +28,11 @@ func _test_model(model) -> void:
 	u.enemy_state.intent_plan = p
 	var m: Dictionary = model.build(u, c)
 	check(m.intent_rows.size() == p.move.action_ids.size(), "only real action rows")
+	var public_steps := BattleThreat.new(c, u).steps
+	check(m.intent_rows.size() == public_steps.size(), "pending steps match the map")
+	for i in mini(public_steps.size(), m.intent_rows.size()):
+		check(m.intent_rows[i].damage == public_steps[i].damage and m.intent_rows[i].estimate == public_steps[i].estimate,
+			"detail and map show the same primary and secondary damage")
 	for i in m.intent_rows.size():
 		check(not m.intent_rows[i].fallback and m.intent_rows[i].cap == p.move.base_caps[i], "actual step AP displayed")
 	var rng_state := c.rng.state

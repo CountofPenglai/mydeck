@@ -35,7 +35,7 @@ static func deploy(u: BattleUnitState, runtime: EquipmentRuntimeState) -> void:
 	var guard := DruidGuardian.new()
 	guard.battle_controller = c
 	guard.faction = u.faction
-	guard.maximum = ceili(u.get_max_health() * 0.5)
+	guard.maximum = floori(u.get_max_health() * 0.5)
 	guard.health = guard.maximum
 	guard.combat_tags.append("minion")
 	for unit in c.units:
@@ -58,17 +58,7 @@ static func exchange(u: BattleUnitState, runtime: EquipmentRuntimeState) -> void
 	var guard := runtime.get_data("guardian") as DruidGuardian
 	if guard == null or not guard.is_alive() or not u.is_alive():
 		return
-	var c := u.battle_controller
-	var start := u.cell
-	var end := guard.cell
-	# 双方先同时换位，再派发各自落地效果，避免短暂重叠影响目标查询。
-	u.set_hex_cell(end, c.map_data)
-	guard.set_hex_cell(start, c.map_data)
-	for mover: BattleUnitState in [u, guard]:
-		BattleCardPathMovement.reveal_adjacent(c, mover)
-		c.process_surface_entry(mover, mover.cell)
-		c.trap_controller.on_unit_moved(mover, start if mover == u else end, mover.cell, false)
-	c.state_changed.emit()
+	BattleTactics.exchange(u.battle_controller, u, guard)
 
 
 static func actions(u: BattleUnitState, runtime: EquipmentRuntimeState, ready: bool) -> Array[Dictionary]:

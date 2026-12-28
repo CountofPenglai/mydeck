@@ -30,10 +30,10 @@ func _ready() -> void:
 	var id := u.adventure_character_id
 	var size := u.deck.size()
 	var removed := u.deck[0].stack_id
-	u.learned_talents = PackedStringArray(["inspiration", "regrowth"])
+	u.learned_talents = PackedStringArray(["kick", "inspiration", "regrowth"])
 	u.curse_progress = 3
 	u.blessing_progress = 3
-	_check(AdventureTalentService.learn(s, id, 2, "cycle_ritual", "curse"), "unlock")
+	_check(AdventureTalentService.learn(s, id, 3, "cycle_ritual", "curse"), "unlock")
 	_check(u.ritual_choices == 1 and u.curse_progress == 0 and u.blessing_progress == 3, "clear single route")
 	var old := run.random_streams.to_dict()
 	store.reject = true

@@ -81,7 +81,7 @@ func _test_charge(controller: BattleController, warrior: BattleUnitState, enemy:
 	warrior.current_ap = 10
 	var start_cell := warrior.cell
 	var expected := warrior.build_strike_profile_object("weapon").primary_base_damage \
-		+ warrior.build_strike_profile_object("weapon").primary_damage_bonus + 3
+		+ warrior.build_strike_profile_object("weapon").primary_damage_bonus
 	var before := enemy.get_current_health()
 	var line: Dictionary = runtime_card.effect.preview_charge({"controller": controller, "user": warrior, "card": runtime_card}, enemy.cell)
 	if not controller.play_card(warrior, runtime_card, [enemy.cell], {"equipment_slot": "weapon"}):
@@ -93,7 +93,7 @@ func _test_charge(controller: BattleController, warrior: BattleUnitState, enemy:
 	if moved < 3:
 		_fail("CARD_ADJUST: charge diagnostic did not exercise long-distance movement")
 	if before - enemy.get_current_health() != expected:
-		_fail("CARD_ADJUST: long-distance charge did not gain +3 damage")
+		_fail("CARD_ADJUST: fourth cell should have no distance bonus")
 
 
 func _test_defensive_stance(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
@@ -168,8 +168,8 @@ func _test_defensive_stance(controller: BattleController, warrior: BattleUnitSta
 		"state_changed": 1,
 	}:
 		_fail("CARD_ADJUST: defensive stance did not pass once through the unified switch pipeline: %s" % switch_events)
-	if not warrior.has_status("block"):
-		_fail("CARD_ADJUST: defensive stance did not grant block")
+	if AttackDefenseStatus.amount(warrior, AttackDefenseStatus.REDUCTION) != 8 or warrior.has_status("block"):
+		_fail("CARD_ADJUST: defensive stance should grant 8 reduction instead of block")
 
 	if not warrior.has_status("warrior_stance"):
 		_fail("CARD_ADJUST: defensive stance did not enter stance")
@@ -206,10 +206,8 @@ func _test_tri_phase_dissection(ranger: BattleUnitState) -> void:
 
 
 func _find_charge_target_cell(controller: BattleController, warrior: BattleUnitState) -> Vector2i:
-	var max_range := warrior.get_move_distance(controller.config)
 	for cell: Vector2i in controller.map_data.get_all_cells():
-		if BattleHexGrid.distance(warrior.cell, cell) != CHARGE_TARGET_DISTANCE \
-				or CHARGE_TARGET_DISTANCE > max_range:
+		if BattleHexGrid.distance(warrior.cell, cell) != CHARGE_TARGET_DISTANCE:
 			continue
 		if not controller.targeting.has_line_of_sight(warrior.cell, cell):
 			continue

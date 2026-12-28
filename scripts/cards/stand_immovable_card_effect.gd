@@ -2,7 +2,14 @@ extends "res://scripts/cards/self_enchantment_card_effect.gd"
 class_name StandImmovableCardEffect
 
 @export_range(0, 99, 1) var initial_armor: int = 4
-@export_range(0, 99, 1) var damage_reduction: int = 2
+
+
+func can_play(context: Dictionary = {}) -> bool:
+	var user := context.user as BattleUnitState
+	for card in user.enchant_zone:
+		if card.effect is StandImmovableCardEffect:
+			return false
+	return true
 
 
 func play(context: Dictionary = {}, targets: Array = []) -> void:
@@ -19,7 +26,11 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 func get_zone_owner_damage_reduction(owner: BattleUnitState, _zone_card: CardData, context: Dictionary = {}) -> int:
 	if owner == null or str(context.get("zone_name", "")) != "enchant":
 		return 0
-	return damage_reduction if owner.get_armor_stacks() > 0 else 0
+	var damage := context.get("damage_context") as DamageContext
+	var armor := owner.get_armor_stacks()
+	if damage != null:
+		armor = int(damage.metadata.get("preview_armor", armor))
+	return floori(armor / 5.0)
 
 
 func on_zone_owner_armor_changed(owner: BattleUnitState, zone_card: CardData, _previous: int, current: int, context: Dictionary = {}) -> void:

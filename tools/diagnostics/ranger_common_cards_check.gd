@@ -58,11 +58,11 @@ func _test_resources() -> void:
 	if farthest != null:
 		_expect(farthest.card_name == "尽程一矢", "farthest arrow name")
 		_expect(farthest.rarity == CardEnums.Rarity.COMMON and farthest.ap_cost == 2, "farthest arrow common 2 AP")
-		_expect(farthest.card_text == "连击：目标与你的距离等于远程配件对该目标的实际射程。使用远程配件进行1次获得+X伤害加值的武器打击，X等于你与目标的距离-1，最高为+3。", "farthest arrow text")
+		_expect(farthest.card_text == "连击：目标与你的距离等于远程配件对该目标的实际射程。【远程】对目标敌人造成【X】＋武器伤害。X 为距离减 1，至多 3。", "farthest arrow text")
 	if pursuit != null:
 		_expect(pursuit.card_name == "踏境追刃", "surface pursuit name")
 		_expect(pursuit.rarity == CardEnums.Rarity.COMMON and pursuit.ap_cost == 1, "surface pursuit common 1 AP")
-		_expect(pursuit.card_text == "连击：你位于元素地表。近战。进行1次武器打击。若你本回合进行过远程攻击，本次打击获得+2伤害加值。", "surface pursuit text")
+		_expect(pursuit.card_text == "连击：你位于元素地表。【近战】对武器范围内的目标敌人造成武器伤害。若本回合进行过远程攻击，伤害 +2。", "surface pursuit text")
 
 
 func _test_stealth_preparation_resource() -> void:
@@ -89,7 +89,7 @@ func _test_stealth_preparation_resource() -> void:
 		var reward_card := load(path) as CardData
 		_expect(reward_card != null and reward_card.can_appear_in_rewards() and ranger_rewards.has(reward_card), "COMMON reward query exposes %s" % path)
 	var starter := load("res://resources/characters/battle_ranger_state.tres") as CharacterState
-	_expect(starter != null and starter.deck.size() == 3 and _starter_count(starter, "险步突袭") == 5 and _starter_count(starter, "衔尾射击") == 2 and _starter_count(starter, "猎影穿行") == 1, "ranger starter contains 3 melee + 2 ranged + 2 shadow + 1 overdrawn")
+	_expect(starter != null and starter.deck.size() == 4 and _starter_count(starter, "轻身") == 2 and _starter_count(starter, "险步突袭") == 5 and _starter_count(starter, "衔尾射击") == 2 and _starter_count(starter, "猎影穿行") == 1, "ranger starter contains 5 melee + 2 ranged + 1 shadow + 2 light step")
 
 
 func _test_stealth_preparation_actual_discards_and_next_turn_ap() -> void:
@@ -366,7 +366,7 @@ func _test_lethal_cistern_final_cell_evidence() -> void:
 	cistern.current_health = 1
 	var origin: Vector2i = fixture.r.cell
 	_expect(fixture.c.play_card(fixture.r, _hand_card(fixture.r, PURSUIT_PATH), [cistern]), "lethal cistern pursuit plays")
-	_expect(fixture.c.surface_state.get_air_effect(origin) == BattleSurfaceState.Element.STEAM and fixture.r.cell != origin and not fixture.c.surface_state.get_collectible_entries(origin, "unit:%d" % fixture.r.unit_id).is_empty() and fixture.c.surface_state.get_collectible_entries(fixture.r.cell, "unit:%d" % fixture.r.unit_id).is_empty() and fixture.r.ranger_state.get_element_total() == 0, "lethal cistern leaves original STEAM uncollected after forced movement makes the final Ranger cell empty")
+	_expect(not cistern.is_active() and fixture.c.surface_state.get_air_effect(origin) == BattleSurfaceState.Element.STEAM and fixture.r.cell == origin and fixture.r.ranger_state.get_element_total() == 0, "broken water cistern makes steam without displacing the attacker or harvesting")
 
 
 func _test_live_scene_combo_targeting() -> void:

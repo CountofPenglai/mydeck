@@ -61,8 +61,8 @@ func _test_defensive_pursuit(controller: BattleController, warrior: BattleUnitSt
 		_fail("WARRIOR_COMMON: defensive pursuit momentum mode did not request a weapon choice")
 	warrior.hand.append(normal)
 	warrior.current_ap = 10
-	if not controller.play_card(warrior, normal, [warrior]) or warrior.get_armor_stacks() != 2:
-		_fail("WARRIOR_COMMON: defensive pursuit normal did not grant exactly 2 armor")
+	if not controller.play_card(warrior, normal, [warrior]) or warrior.get_armor_stacks() != 5:
+		_fail("WARRIOR_COMMON: defensive pursuit normal did not grant exactly 5 armor")
 	_reset(warrior, enemy)
 	var unavailable := template.duplicate() as CardData
 	warrior.discard_pile.append(unavailable)
@@ -70,15 +70,15 @@ func _test_defensive_pursuit(controller: BattleController, warrior: BattleUnitSt
 	if controller.play_card(warrior, unavailable, [enemy], {}, CardEnums.CardPlayMode.MOMENTUM) or warrior.current_ap != 7:
 		_fail("WARRIOR_COMMON: defensive pursuit allowed momentum without armor")
 	_reset(warrior, enemy)
-	warrior.gain_armor(7, {"controller": controller})
+	warrior.gain_armor(warrior.get_armor_limit() + 6, {"controller": controller})
 	var momentum := template.duplicate() as CardData
 	warrior.discard_pile.append(momentum)
 	warrior.current_ap = 10
 	var health_before := enemy.get_current_health()
 	if not controller.play_card(warrior, momentum, [enemy], {}, CardEnums.CardPlayMode.MOMENTUM):
 		_fail("WARRIOR_COMMON: defensive pursuit momentum play failed")
-	elif warrior.get_armor_stacks() != 2 or enemy.get_current_health() > health_before - 10:
-		_fail("WARRIOR_COMMON: defensive pursuit did not consume capped armor for +10 strike")
+	elif warrior.get_armor_stacks() != warrior.get_armor_limit() or enemy.get_current_health() > health_before - 12:
+		_fail("WARRIOR_COMMON: defensive pursuit did not consume excess armor for +12 strike")
 
 
 func _test_unfinished_guard(controller: BattleController, warrior: BattleUnitState) -> void:
@@ -89,21 +89,21 @@ func _test_unfinished_guard(controller: BattleController, warrior: BattleUnitSta
 	var normal := template.duplicate() as CardData
 	warrior.hand.append(normal)
 	warrior.current_ap = 10
-	if not controller.play_card(warrior, normal, [warrior]) or warrior.get_armor_stacks() != 4:
-		_fail("WARRIOR_COMMON: unfinished guard normal did not grant 4 armor")
+	if not controller.play_card(warrior, normal, [warrior]) or warrior.get_armor_stacks() != 5:
+		_fail("WARRIOR_COMMON: unfinished guard normal did not grant 5 armor")
 	_reset(warrior)
 	var unavailable := template.duplicate() as CardData
 	warrior.discard_pile.append(unavailable)
 	warrior.current_ap = 7
 	if controller.play_card(warrior, unavailable, [warrior], {}, CardEnums.CardPlayMode.MOMENTUM) or warrior.current_ap != 7:
-		_fail("WARRIOR_COMMON: unfinished guard allowed momentum below 4 armor")
+		_fail("WARRIOR_COMMON: unfinished guard allowed momentum below armor limit")
 	_reset(warrior)
-	warrior.gain_armor(4, {"controller": controller})
+	warrior.gain_armor(warrior.get_armor_limit(), {"controller": controller})
 	var momentum := template.duplicate() as CardData
 	warrior.discard_pile.append(momentum)
 	warrior.current_ap = 10
-	if not controller.play_card(warrior, momentum, [warrior], {}, CardEnums.CardPlayMode.MOMENTUM) or not warrior.has_status("block"):
-		_fail("WARRIOR_COMMON: unfinished guard momentum did not grant block")
+	if not controller.play_card(warrior, momentum, [warrior], {}, CardEnums.CardPlayMode.MOMENTUM) or not warrior.has_status(AttackDefenseStatus.COUNTER):
+		_fail("WARRIOR_COMMON: unfinished guard momentum did not grant counter")
 
 
 func _test_turning_slash(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
@@ -163,8 +163,8 @@ func _test_advance_retreat(controller: BattleController, warrior: BattleUnitStat
 	warrior.current_ap = 10
 	if not controller.play_card(warrior, steady, [enemy]):
 		_fail("WARRIOR_COMMON: ordinary advance retreat failed")
-	if not WarriorStanceService.has_stance(warrior) or warrior.get_armor_stacks() != 2 or warrior.current_ap != 8:
-		_fail("WARRIOR_COMMON: ordinary mode must grant stance + 2 armor for 2 AP")
+	if not WarriorStanceService.has_stance(warrior) or warrior.get_armor_stacks() != 4 or warrior.current_ap != 8:
+		_fail("WARRIOR_COMMON: ordinary mode must grant stance + 4 armor for 2 AP")
 	_reset(warrior, enemy)
 	WarriorStanceService.enter_stance(controller, warrior)
 	var strong := template.duplicate() as CardData

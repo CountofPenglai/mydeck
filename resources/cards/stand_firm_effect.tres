@@ -6,6 +6,3 @@
 script = ExtResource("1_effect")
 effect_priority = 0
 uses_strike = false
-mill_count = 3
-topdeck_count = 3
-armor_per_banished_card = 2

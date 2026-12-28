@@ -3,7 +3,7 @@ class_name MilitaryBarrel
 
 ## 同一桶只有一个爆心。引火者只加成其直接选定的桶，连爆独立判定。
 static func configure(obj: BattleObjectState) -> void:
-	obj.definition.movable = true
+	obj.definition.military_barrel = true
 	obj.definition.display_name = "军用炸药桶"
 	obj.definition.description = "【可移动】摧毁、遇火或碰撞时引爆。距离1内造成10点环境伤害，距离2造成6点，向该范围施加火元素。"
 

@@ -6,6 +6,8 @@ const GUARD := &"spectral_dance"
 const VOLLEY := &"spectral_volley"
 const RANK := &"spectral_rank"
 const CHARGE := &"spectral_charge"
+const CHARGE_CENTER := 4
+const CHARGE_SIDE := 1
 const NEXT := {GUARD: VOLLEY, VOLLEY: RANK, RANK: CHARGE, CHARGE: GUARD}
 const OPENING := {GUARD: 35, VOLLEY: 25, RANK: 20, CHARGE: 20}
 
@@ -15,7 +17,7 @@ static func permits(u: BattleUnitState, move: EnemyMoveDefinition) -> bool:
 
 
 static func charge(c: BattleController, knight: BattleUnitState, target: BattleUnitState) -> Dictionary:
-	return BattleHexCharge.towards(c, knight, target, 5, knight.cell, {"width": 3, "bonus": 4, "push": 1})
+	return BattleHexCharge.towards(c, knight, target, 5, knight.cell, {"width": 3, "center_bonus": CHARGE_CENTER, "bonus": CHARGE_SIDE, "push": 1})
 
 
 static func predicted_landings(c: BattleController, knight: BattleUnitState, line: Dictionary) -> Array[Vector2i]:

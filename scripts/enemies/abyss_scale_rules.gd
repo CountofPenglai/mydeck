@@ -57,23 +57,34 @@ static func sink(c: BattleController, u: BattleUnitState, cells: Array[Vector2i]
 				c.apply_base_surface_element(cell, BattleSurfaceState.Element.WATER, {"source": u})
 
 
+## 六边格轴坐标旋转 120°。不取整到最近的六向，否则斜线首冲和折返会错开。
+static func turn_heading(heading: Vector2i, turn: int) -> Vector2i:
+	var third := -heading.x - heading.y
+	return Vector2i(heading.y, third) if turn > 0 else Vector2i(third, heading.x)
+
+
+static func charge_line(c: BattleController, u: BattleUnitState, origin: Vector2i, heading: Vector2i) -> Dictionary:
+	var aim := BattleHexGrid.axial_to_offset(BattleHexGrid.offset_to_axial(origin) + heading)
+	return BattleHexCharge.aim(c, u, aim, 6, origin, {"bonus": 4})
+
+
 ## 同等命中次数时取顺时针。权重按不同目标数计算，选边按总命中次数计算。
 static func route(c: BattleController, u: BattleUnitState, t: BattleUnitState, count: int) -> Dictionary:
 	var best := {"turn": -2, "hits": -1, "distinct": 0}
 	for side in [-2, 2]:
 		var origin := u.cell
-		var direction := BattleHexGrid.direction_index(origin, t.cell)
+		var heading := BattleHexGrid.offset_to_axial(t.cell) - BattleHexGrid.offset_to_axial(origin)
 		var seen := {}
 		var hits := 0
 		for i in count:
-			var line := BattleHexCharge.trace(c, u, direction, 6, origin, {"bonus": 4})
+			var line := charge_line(c, u, origin, heading)
 			for victim in BattleHexLines.opponents(c, u, line.cells):
 				seen[victim] = true
 				hits += 1
 			if line.reef:
 				break
 			origin = line.path.back()
-			direction = posmod(direction + side, 6)
+			heading = turn_heading(heading, side)
 		if hits > best.hits:
 			best = {"turn": side, "hits": hits, "distinct": seen.size()}
 	return best
@@ -94,23 +105,21 @@ static func charge_warning(c: BattleController, u: BattleUnitState, d: EnemyInte
 	if last < p.move_step or p.followup_cancelled or p.abyss_turn == 0:
 		return {}
 	var origin := u.cell
-	var direction := -1
-	if p.move_step == 0:
+	var heading := p.declarations[p.move_step].charge_heading
+	if heading != Vector2i.ZERO:
+		origin = p.declarations[p.move_step].warning_origin
+	elif p.move_step == 0:
 		var named := EnemyMoveWarning.locked_units(c, p.declarations[0])
 		if named.is_empty():
 			return {}
-		direction = BattleHexGrid.direction_index(origin, named[0].cell)
+		heading = BattleHexGrid.offset_to_axial(named[0].cell) - BattleHexGrid.offset_to_axial(origin)
 	else:
 		var previous := p.declarations[p.move_step - 1]
 		if previous.status != &"completed":
 			return {}
-		direction = posmod(previous.warning_direction + p.abyss_turn, 6)
+		heading = turn_heading(previous.charge_heading, p.abyss_turn)
 	for i in range(p.move_step, last + 1):
-		var step := p.declarations[i]
-		if step.status == &"executing" and step.warning_origin != BattleHexGrid.INVALID_CELL:
-			origin = step.warning_origin
-			direction = step.warning_direction
-		var line := BattleHexCharge.trace(c, u, direction, 6, origin, {"bonus": 4})
+		var line := charge_line(c, u, origin, heading)
 		if i == last:
 			return {"owner": u, "center": origin, "cells": line.cells, "tracking": true,
 				"label": d.card_label, "charge_index": i + 1, "origin": origin, "landing": line.path.back(),
@@ -118,7 +127,7 @@ static func charge_warning(c: BattleController, u: BattleUnitState, d: EnemyInte
 		if line.reef:
 			return {}
 		origin = line.path.back()
-		direction = posmod(direction + p.abyss_turn, 6)
+		heading = turn_heading(heading, p.abyss_turn)
 	return {}
 
 

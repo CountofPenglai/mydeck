@@ -37,7 +37,7 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 		"claimed_cards": [],
 		"claimed_equipment": [],
 		"claimed_resources": [],
-		"max_cards": 2,
+		"max_cards": 0,
 		"max_equipment": 0,
 		"gold": 0,
 		"camp_supplies": 0,
@@ -91,7 +91,7 @@ func create_cards_only_reward(run_state: PartyRunState, room: AdventureRoomState
 		"equipment": [],
 		"claimed_cards": [],
 		"claimed_equipment": [],
-		"max_cards": 2,
+		"max_cards": 0,
 		"max_equipment": 0,
 		"settled": false,
 	}
@@ -265,32 +265,33 @@ func _source_or_standalone(source: RandomNumberGenerator, seed_value: int, domai
 
 
 func _add_battle_cards(reward: Dictionary, run: PartyRunState, tier: int, rng: RandomNumberGenerator) -> void:
-	var party := run.get_active_party()
+	# 按队伍顺序一次生成全部三选一。界面只重读快照，领取顺序不影响后续掉落。
 	var chances := CardRewardRules.rates(run, tier)
-	var per_hero := 2 if tier == AdventureEnums.EncounterTier.BOSS else 1
-	for hero in party:
-		for i in per_hero:
-			_add_card_candidate(reward, hero, CardRewardRules.rarity(chances, rng.randi_range(0, 99)), rng)
-	if tier == AdventureEnums.EncounterTier.BOSS:
-		return
-	# 普通战、仅掉牌事件与精英仍有两个额外候选；首领每人两张。
-	var bonus_heroes := party.duplicate()
-	_shuffle(bonus_heroes, rng)
-	for i in mini(2, bonus_heroes.size()):
-		_add_card_candidate(reward, bonus_heroes[i], CardRewardRules.rarity(chances, rng.randi_range(0, 99)), rng)
+	reward.max_cards = run.party.size()
+	for hero in run.party:
+		var offered := {}
+		for slot in 3:
+			var rarity := CardRewardRules.rarity(chances, rng.randi_range(0, 99))
+			_add_card_candidate(reward, hero, rarity, rng, offered)
 
 
-func _add_card_candidate(reward: Dictionary, hero: CharacterState, rarity: int, rng: RandomNumberGenerator) -> void:
-	if hero == null or hero.character_data == null:
-		return
+static func has_chosen_card(reward: Dictionary, hero_id: String) -> bool:
+	for entry: Dictionary in reward.get("cards", []):
+		if entry.hero_id == hero_id and reward.claimed_cards.has(entry.id):
+			return true
+	return false
+
+
+func _add_card_candidate(reward: Dictionary, hero: CharacterState, rarity: int, rng: RandomNumberGenerator, offered: Dictionary) -> void:
 	var candidates: Array[CardData] = []
 	for card in _card_pool:
-		if card.can_appear_in_rewards() and card.rarity == rarity and card.is_available_to_class(hero.character_data.character_class):
+		if not offered.has(card.card_id) and card.can_appear_in_rewards() and card.rarity == rarity and card.is_available_to_class(hero.character_data.character_class):
 			candidates.append(card)
 	if candidates.is_empty():
 		push_error("战后奖励缺少职业 %d 品质 %d 的候选" % [hero.character_data.character_class, rarity])
 		return
 	var card := candidates[rng.randi_range(0, candidates.size() - 1)]
+	offered[card.card_id] = true
 	var cards := reward["cards"] as Array
 	cards.append({
 		"id": "card_%03d" % cards.size(),

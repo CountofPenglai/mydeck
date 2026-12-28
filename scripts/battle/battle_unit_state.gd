@@ -64,6 +64,8 @@ var voluntary_steps := 0
 var movement_spent := 0
 var wind_movement := 0
 var dash_distance := 0
+var bonus_movement := 0
+var battle_armor_limit_bonus := 0
 var _spent_before_dash := 0
 var opening_hand_pending := false
 var stealth_expires_turn_serial := -1
@@ -90,7 +92,7 @@ var trap_limit_modifier: int = 0
 
 
 func get_threat_level() -> int:
-	var modifier := threat_level_modifier + BattleReportRules.count(self, "martyrdom") + 2 * int(standard_mark_turn >= 0)
+	var modifier := threat_level_modifier + 2 * int(has_status("taunt")) + BattleReportRules.count(self, "martyrdom") + 2 * int(standard_mark_turn >= 0)
 	for entry in _get_equipment_effect_entries():
 		modifier += entry.effect.get_threat_level_bonus(self, entry.root, entry.component, entry.runtime)
 	if is_stealthed():
@@ -122,6 +124,7 @@ func setup_player(id: int, state: CharacterState, default_token_radius: float) -
 	pending_next_card_damage_bonus = 0
 	active_card_damage_bonuses.clear()
 	pending_next_attack_damage_bonus = 0
+	battle_armor_limit_bonus = 0
 	pending_next_strike_damage_bonus = 0
 	pending_weapon_action_bonus = 0
 	pending_turn_weapon_action_bonus = 0
@@ -166,6 +169,7 @@ func setup_enemy(id: int, state: EnemyState, default_token_radius: float) -> voi
 	pending_next_card_damage_bonus = 0
 	active_card_damage_bonuses.clear()
 	pending_next_attack_damage_bonus = 0
+	battle_armor_limit_bonus = 0
 	pending_next_strike_damage_bonus = 0
 	pending_weapon_action_bonus = 0
 	pending_turn_weapon_action_bonus = 0
@@ -226,6 +230,7 @@ func _reset_turn_movement() -> void:
 	wind_movement = 0
 	movement_spent = 0
 	dash_distance = 0
+	bonus_movement = 0
 	_spent_before_dash = 0
 
 
@@ -545,14 +550,6 @@ func get_equipment_effect_damage_reduction(context: Dictionary = {}) -> int:
 		if effect != null:
 			total += effect.get_damage_reduction(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, context)
 	return total
-
-
-func equipment_preserves_block(context: Dictionary = {}) -> bool:
-	for entry in _get_equipment_effect_entries():
-		var effect := entry.get("effect") as EquipmentEffect
-		if effect != null and effect.preserves_block_on_turn_start(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, context):
-			return true
-	return false
 
 
 func get_equipment_runtime_summary(context: Dictionary = {}) -> String:
@@ -1071,11 +1068,33 @@ func get_starting_hand_size(config: BattleConfig) -> int:
 	if config == null:
 		return 0
 
-	var hand_size := config.starting_hand_size
-	if config.intelligence_per_starting_hand_card > 0:
-		hand_size += floori(float(get_intelligence()) / float(config.intelligence_per_starting_hand_card))
+	return config.hand_size(get_intelligence(), true)
 
-	return maxi(0, hand_size)
+
+func get_hand_limit(config: BattleConfig) -> int:
+	return config.hand_size(get_intelligence(), false)
+
+
+func get_armor_limit() -> int:
+	var limit := get_strength() + battle_armor_limit_bonus
+	if BattleTalentRules.has(self, "protection"):
+		limit += 3
+	if character_state != null:
+		limit += _shield_limit(character_state.weapon_equipment)
+		if WarriorTalentRules.dual_passives(self):
+			limit += _shield_limit(character_state.reserve_weapon_equipment)
+	# 固定加值先合计；同名附魔只能翻倍一次。
+	for card in enchant_zone:
+		if card.effect is StandImmovableCardEffect:
+			limit *= 2
+			break
+	return maxi(0, limit)
+
+
+static func _shield_limit(weapon: EquipmentData) -> int:
+	if weapon == null or not weapon.subcategories.has("盾牌"):
+		return 0
+	return 3 + clampi(weapon.rarity, CardEnums.Rarity.COMMON, CardEnums.Rarity.EPIC)
 
 
 func get_attack_range(equipment_slot: String = "", context: Dictionary = {}) -> int:
@@ -1277,18 +1296,23 @@ func permits_steps(steps: int, next_turn: bool = false) -> bool:
 	return limit < 0 or (0 if next_turn else voluntary_steps) + steps <= limit
 
 
+## 疾跑按当前速度的一半结算，不复制顺风和卡牌赠送的额外步数。
+func dash_gain(config: BattleConfig, next_turn := false) -> int:
+	return floori(get_move_distance(config, 0, next_turn) * 0.5)
+
+
 func grant_dash(config: BattleConfig) -> void:
 	_spent_before_dash = movement_spent
-	dash_distance = get_move_distance(config)
+	dash_distance = dash_gain(config)
 
 
 ## 回合速度随敏捷及状态变化。减速不能让已走完的路倒欠距离，侵占新获得的疾跑。
-## 例如走了 4 点后速度降至 2，仍可疾跑再走 2 点，恢复到 4 时也不会多送 2 点。
+## 例如走了 4 点后速度降至 2，仍可疾跑再走 1 点，恢复到 4 时也不会多送 2 点。
 func remaining_movement(config: BattleConfig, next_turn := false) -> int:
 	var speed := get_move_distance(config, 0, next_turn)
 	if next_turn:
 		return speed + (2 if battle_controller != null and battle_controller.surface_state.has_base(cell, BattleSurfaceState.Element.AIR) else 0)
-	return maxi(0, maxi(speed + wind_movement, _spent_before_dash) + dash_distance - movement_spent)
+	return maxi(0, maxi(speed + wind_movement + bonus_movement, _spent_before_dash) + dash_distance - movement_spent)
 
 
 func walk_range(config: BattleConfig, next_turn := false) -> int:
@@ -1328,7 +1352,7 @@ func walk_budget(config: BattleConfig, next_turn := false) -> WalkBudget:
 	result.available = walk_range(config, next_turn)
 	result.after_dash = result.available
 	if next_turn or dash_distance == 0:
-		result.after_dash += get_move_distance(config, 0, next_turn)
+		result.after_dash += dash_gain(config, next_turn)
 	result.cost = dash_cost(config, next_turn)
 	return result
 
@@ -2374,6 +2398,7 @@ func notify_equipment_turn_start(context: Dictionary = {}) -> void:
 
 
 func notify_observed_unit_turn_start(started_unit: BattleUnitState, context: Dictionary = {}) -> void:
+	_notify_status_effects("on_observed_unit_turn_start", [started_unit], _with_unit_context(context))
 	_notify_equipment_effects("on_unit_turn_started", [started_unit], _with_unit_context(context))
 
 
@@ -2616,7 +2641,7 @@ func _resolve_distortion_stampede(context: Dictionary) -> void:
 	elif wave_before >= 5:
 		consume_curse_wave(wave_before, {"controller": battle_controller, "reason": "distortion_stampede"})
 		effect_range = 2
-		base_damage = ceili(float(wave_before) / 2.0)
+		base_damage = floori(float(wave_before) / 2.0)
 	var damage := maxi(0, base_damage + get_agility() + get_damage_bonus({
 		"controller": battle_controller,
 		"damage_type": CardEnums.DamageType.AGILITY,
@@ -2665,6 +2690,7 @@ func _is_negative_status(status: StatusEffect) -> bool:
 		"cripple",
 		"druid_anomaly",
 		"druid_weakness",
+		AttackDefenseStatus.WEAKEN,
 		"ranger_blind",
 		"poison",
 		"ranger_rooted",
@@ -3146,6 +3172,7 @@ func _publish_defense_gain(status: StatusEffect, amount: int) -> void:
 
 func notify_attacked(context: Dictionary = {}) -> void:
 	var event_context := _with_unit_context(context)
+	AttackDefenseStatus.observe(self, event_context)
 	BattleReforge.attacked(self, event_context)
 	if enemy_state != null and enemy_state.enemy_data.archetype_id == &"standard_bearer":
 		enemy_state.runtime_state.attacked = true
@@ -3185,7 +3212,8 @@ func reserve_weapon_strike(context: Dictionary, range_type: int) -> void:
 	var action_id := int(context.get("attack_action_id", 0))
 	var reserved: Dictionary = reserved_weapon_action_bonuses.get(action_id, {})
 	if not reserved.has("any"):
-		reserved["any"] = pending_weapon_action_bonus + pending_turn_weapon_action_bonus
+		reserved["any"] = pending_weapon_action_bonus + pending_turn_weapon_action_bonus + pending_next_strike_damage_bonus + AttackDefenseStatus.claim_bonus(self, action_id)
+		pending_next_strike_damage_bonus = 0
 		pending_weapon_action_bonus = 0
 		pending_turn_weapon_action_bonus = 0
 	var melee := range_type == EquipmentData.WeaponRangeType.MELEE
@@ -3195,8 +3223,7 @@ func reserve_weapon_strike(context: Dictionary, range_type: int) -> void:
 		pending_wolf_action_bonus = 0
 	reserved_weapon_action_bonuses[action_id] = reserved
 	context["weapon_action_damage_bonus"] = int(reserved.get("any", 0)) + (int(reserved.get("melee", 0)) if melee else 0)
-	context["next_strike_damage_bonus"] = pending_next_strike_damage_bonus
-	pending_next_strike_damage_bonus = 0
+	context["next_strike_damage_bonus"] = 0
 	for entry in _get_equipment_effect_entries():
 		if entry.root == context.get("strike_equipment") or WarriorTalentRules.dual_passives(self):
 			entry.effect.reserve_strike(self, entry.root, entry.component, entry.runtime, context)
@@ -3222,7 +3249,7 @@ func _apply_next_strike_bonus(profile: StrikeProfile, context: Dictionary) -> vo
 	if context.has("weapon_action_damage_bonus"):
 		bonus += int(context.weapon_action_damage_bonus)
 	else:
-		bonus += pending_weapon_action_bonus + pending_turn_weapon_action_bonus
+		bonus += pending_weapon_action_bonus + pending_turn_weapon_action_bonus + AttackDefenseStatus.amount(self, AttackDefenseStatus.BONUS)
 		if profile.primary_range_type == EquipmentData.WeaponRangeType.MELEE:
 			bonus += pending_melee_action_bonus + pending_wolf_action_bonus
 	profile.primary_damage_bonus += bonus

@@ -15,7 +15,7 @@ script = ExtResource("2_effect")
 [sub_resource type="Resource" id="KnightShield"]
 script = ExtResource("1_equipment")
 item_name = "骑士中盾"
-description = "切入时获得1层抵挡。抵挡实际防住伤害后进入架势。回合开始时保留抵挡。"
+description = "【盾牌】护甲上限+3。切入时获得5点护甲。受到攻击后，若该次攻击未使你失去生命，进入架势。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 0
@@ -28,7 +28,7 @@ subcategories = PackedStringArray("盾牌")
 [resource]
 script = ExtResource("1_equipment")
 item_name = "圣礼直剑 / 骑士中盾"
-description = "切入时获得1层抵挡。抵挡实际防住伤害后进入架势。回合开始时保留抵挡。"
+description = "【盾牌】护甲上限+3。切入时获得5点护甲。受到攻击后，若该次攻击未使你失去生命，进入架势。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 3

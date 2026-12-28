@@ -16,6 +16,7 @@ enum InputMode {
 	CURSE_CELL,
 	CONSUMABLE_CELL,
 	EQUIPMENT_CELL,
+	TACTIC_CELL,
 	SURFACE_DIRECTION,
 }
 
@@ -27,6 +28,8 @@ var controller := BattleController.new()
 var selected_deploy_unit: BattleUnitState
 var input_mode: int = InputMode.NONE
 var pending_equipment_choices := {}
+var tactic_targets := {}
+var pending_tactic := ""
 var pending_consumable_slot := -1
 var pending_card: CardData
 var pending_play_mode: int = CardEnums.CardPlayMode.NORMAL
@@ -104,8 +107,6 @@ var _pending_curse_action_id: String = ""
 var _adventure_result: BattleResult
 var _return_to_map_button: Button
 var _refresh_scheduled := false
-var inspected_enemy: BattleUnitState
-var _battle_log_lines := PackedStringArray()
 var _menu_return: BattleReturnMenu
 var _adventure_battle_bound := false
 
@@ -133,16 +134,14 @@ func _ready() -> void:
 	for panel in battle_menu.find_children("*", "PanelContainer", true, false):
 		FolioTrim.frame(panel as PanelContainer)
 	FolioTrim.emphasize(%ResumeBattleButton)
-	controller.log_message.connect(_append_log)
 	controller.state_changed.connect(_schedule_refresh)
 	controller.battle_finished.connect(_on_battle_finished)
 	map_view.setup(self, controller)
-	battle_hud_root.layout_changed.connect(map_view.set_fit_safe_rect)
+	battle_hud_root.layout_changed.connect(map_view.set_layout_rects)
 	hand_input = BattleHandInput.new()
 	add_child(hand_input)
 	hand_input.setup(self, battle_hud_root.bottom_hud)
 	battle_hud_root.bind_battle(self, controller)
-	map_view.set_fit_safe_rect(battle_hud_root.get_battle_safe_rect())
 	resume_battle_button.pressed.connect(_close_battle_menu)
 	restart_battle_button.pressed.connect(_request_battle_restart)
 	restart_confirmation.confirmed.connect(_restart_current_battle)
@@ -230,6 +229,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		defeat_all_enemies_confirmation.hide()
 	elif restart_confirmation.visible:
 		restart_confirmation.hide()
+	elif not battle_menu.visible and battle_hud_root.battle_log.dismiss():
+		pass
 	elif not battle_menu.visible and battle_hud_root.call("dismiss_detail"):
 		pass
 	elif not battle_menu.visible and input_mode != InputMode.NONE:
@@ -328,6 +329,7 @@ func _create_return_to_map_button() -> void:
 
 
 func _on_battle_finished(result: BattleResult) -> void:
+	battle_hud_root.battle_message_panel.hide()
 	_adventure_result = result
 	var adventure_session := get_node_or_null("/root/AdventureSession")
 	var has_pending_battle := adventure_session != null and adventure_session.has_method("has_pending_battle") \
@@ -366,17 +368,19 @@ func handle_map_click(position: Vector2, cancel_on_rejection := false) -> void:
 	var clicked_object := controller.get_battle_object_at_cell(cell)
 	if input_mode == InputMode.NONE:
 		if clicked_unit != null and clicked_unit.faction == BattleUnitState.Faction.ENEMY:
-			_inspect_enemy(clicked_unit)
+			battle_hud_root.inspect_unit(clicked_unit)
 			_refresh()
 			return
 		if clicked_unit == null and clicked_object == null:
 			battle_hud_root.call("clear_detail_inspection")
-			_clear_enemy_inspection()
 			_refresh()
 			return
 	if controller.current_unit == null or controller.current_unit.faction != BattleUnitState.Faction.PLAYER:
 		return
 	match input_mode:
+		InputMode.TACTIC_CELL:
+			if tactic_targets.has(cell) and BattleTactics.perform(controller, controller.current_unit, pending_tactic, tactic_targets[cell]):
+				_clear_input()
 		InputMode.EQUIPMENT_CELL:
 			if pending_equipment_choices.has(cell):
 				var action: Dictionary = pending_equipment_choices[cell]
@@ -410,7 +414,7 @@ func handle_map_click(position: Vector2, cancel_on_rejection := false) -> void:
 			if ConsumableBattleService.use(controller, controller.current_unit, pending_consumable_slot, cell):
 				_clear_input()
 		_:
-			_append_log("请选择移动、攻击或一张手牌。")
+			_show_action_hint("请选择移动、攻击或一张手牌。")
 	_refresh()
 
 
@@ -424,6 +428,7 @@ func get_map_preview_context() -> Dictionary:
 		"pending_extra_context": pending_extra_context.duplicate(),
 		"pending_unit_target": pending_unit_target,
 		"pending_target_type": _get_pending_card_target_type(),
+		"tactic_cells":tactic_targets.keys(),
 		"equipment_cells":pending_equipment_choices.keys(),
 	}
 
@@ -447,7 +452,7 @@ func _handle_basic_attack_target(
 		controller.basic_attack_object(controller.current_unit, clicked_object, pending_equipment_slot)
 		_clear_input()
 	else:
-		_append_log("请选择一个敌方目标或可破坏对象进行普通攻击。")
+		_show_action_hint("请选择一个敌方目标或可破坏对象进行普通攻击。")
 
 
 # 只在控制器接受并支付后开始出牌动画，不改变行动帧、选择暂停或效果计时。
@@ -460,7 +465,7 @@ func _submit_card(user: BattleUnitState, card: CardData, targets: Array, context
 		pending_extra_context = context.duplicate()
 		pending_surface_targets = targets.duplicate()
 		input_mode = InputMode.SURFACE_DIRECTION
-		_append_log("脚下触发烈焰。指向任意一格预览扩散范围，点击确认方向。")
+		_show_action_hint("脚下触发烈焰。指向任意一格预览扩散范围，点击确认方向。")
 		_refresh()
 		return false
 	var accepted := controller.play_card(user, card, targets, context, mode)
@@ -492,7 +497,7 @@ func _handle_card_target(
 				return false
 			if not play_context.has("selected_cell"):
 				pending_extra_context["selected_cell"] = cell
-				_append_log("再选择另一格元素地表。" if int(ctx.druid_orientation) == 1 else "选择第2格，或再次点击第1格只铺设1格。")
+				_show_action_hint("再选择另一格元素地表。" if int(ctx.druid_orientation) == 1 else "选择第2格，或再次点击第1格只铺设1格。")
 				_refresh()
 				return true
 			if int(ctx.druid_orientation) == 0:
@@ -530,7 +535,7 @@ func _handle_card_target(
 				return false
 			pending_unit_target = clicked_unit
 			input_mode = InputMode.CARD_LANDING
-			_append_log("选择合法落点。")
+			_show_action_hint("选择合法落点。")
 			_refresh()
 			return true
 		if pending_card.effect is RangerStealPlanCardEffect and not play_context.has("selected_enemy_card") and not clicked_unit.hand.is_empty():
@@ -551,7 +556,7 @@ func _handle_card_target(
 			pending_play_mode
 		)
 	else:
-		_append_log("请选择一个合法单位或战场对象打出卡牌。")
+		_show_action_hint("请选择一个合法单位或战场对象打出卡牌。")
 
 	if played:
 		_clear_input()
@@ -597,10 +602,11 @@ func _on_move_pressed() -> void:
 			or MovementActionCard.unavailable_reason(unit, controller, true) != "":
 		return
 	_clear_input()
+	battle_hud_root.dismiss_detail()
 	input_mode = InputMode.MOVE
 	_movement_action_unit = controller.current_unit
 	battle_hud_root.refresh_view()
-	_append_log("请选择移动位置。")
+	_show_action_hint("请选择移动位置。")
 	map_view.invalidate_preview_cache()
 	map_view.queue_redraw()
 
@@ -613,7 +619,7 @@ func _on_attack_pressed() -> void:
 		_show_weapon_choice(InputMode.BASIC_ATTACK_TARGET)
 	else:
 		input_mode = InputMode.BASIC_ATTACK_TARGET
-		_append_log("请选择普通攻击目标。")
+		_show_action_hint("请选择普通攻击目标。")
 	_refresh()
 
 
@@ -652,6 +658,20 @@ func _select_deploy_unit(unit: BattleUnitState) -> void:
 	_refresh()
 
 
+func _on_tactic_pressed(unit: BattleUnitState, key: String) -> void:
+	if _actions_locked() or not BattleTactics.ready(controller, unit, key):
+		return
+	_clear_input()
+	if key == "taunt":
+		BattleTactics.perform(controller, unit, key)
+	else:
+		pending_tactic = key
+		tactic_targets = BattleTactics.targets(controller, unit, key)
+		input_mode = InputMode.TACTIC_CELL
+		_show_action_hint(str(TalentCatalog.DETAILS[key].effect))
+	_refresh()
+
+
 func _on_equipment_action_pressed(unit: BattleUnitState, effect: EquipmentEffect, action_id: String = "default") -> void:
 	if _actions_locked():
 		return
@@ -661,7 +681,7 @@ func _on_equipment_action_pressed(unit: BattleUnitState, effect: EquipmentEffect
 			pending_equipment_choices[action.destination] = action
 	if not pending_equipment_choices.is_empty():
 		input_mode = InputMode.EQUIPMENT_CELL
-		_append_log("选择高亮的目标格。")
+		_show_action_hint("选择高亮的目标格。")
 	else:
 		controller.activate_equipment_action(unit, effect, action_id)
 	_refresh()
@@ -677,7 +697,7 @@ func _on_druid_prepare_transform_pressed(unit: BattleUnitState) -> void:
 	if not controller.can_use_druid_prepare_transform(unit):
 		return
 	_druid_prepare_hand_choice_active = true
-	_append_log("选择一张手牌逆置置入法力区。")
+	_show_action_hint("选择一张手牌逆置置入法力区。")
 	_refresh()
 
 
@@ -782,13 +802,16 @@ func _needs_mode_choice(card: CardData, modes: Array[int]) -> bool:
 func _select_card(card: CardData) -> void:
 	if _actions_locked():
 		return
+	# 与拖牌一致，选目标前让出整个战场。不可用的牌仍可点开看原因。
+	battle_hud_root.dismiss_detail()
 	if _druid_prepare_hand_choice_active:
 		_select_druid_prepare_card(card)
 		return
 	_clear_input()
 	var play_modes := _available_hand_play_modes(card)
 	if play_modes.is_empty():
-		_append_log("%s 当前无法打出。" % card.card_name)
+		battle_hud_root.inspect_card(card)
+		_show_action_hint("%s 当前无法打出。" % card.card_name)
 		_refresh()
 		return
 	if _needs_mode_choice(card, play_modes):
@@ -810,10 +833,10 @@ func _begin_card_targeting(card: CardData, play_mode: int = CardEnums.CardPlayMo
 	pending_play_mode = play_mode
 	input_mode = InputMode.CARD_TARGET
 	var target_type := _get_pending_card_target_type()
-	_append_log("选择%s：%s，请点击%s。" % [CardEnums.play_mode_label(play_mode), card.card_name, "位置" if target_type == CardEnums.TargetType.AREA else "目标"])
+	_show_action_hint("选择%s：%s，请点击%s。" % [CardEnums.play_mode_label(play_mode), card.card_name, "位置" if target_type == CardEnums.TargetType.AREA else "目标"])
 	if (card.effect is RangerExoticSamplingCardEffect or card.effect is RangerWaitingPreyCardEffect or card.effect is RangerHuntingGroundLockdownCardEffect) and controller.current_unit != null \
 			and controller.get_active_trap_count(controller.current_unit) >= controller.get_trap_limit(controller.current_unit):
-		_append_log("超限：放置后爆炸")
+		_show_action_hint("超限：放置后爆炸")
 
 
 func _on_consumable_pressed(unit: BattleUnitState, slot: int) -> void:
@@ -823,13 +846,15 @@ func _on_consumable_pressed(unit: BattleUnitState, slot: int) -> void:
 	if unit.character_state.consumable_slots[slot].is_thrown():
 		pending_consumable_slot = slot
 		input_mode = InputMode.CONSUMABLE_CELL
-		_append_log("爆裂瓶：选择范围3内的位置，对周围一圈所有角色造成6点固定伤害。")
+		_show_action_hint("爆裂瓶：选择范围3内的位置，对周围一圈所有角色造成6点固定伤害。")
 	else:
 		ConsumableBattleService.use(controller, unit, slot)
 	_refresh()
 
 
 func _clear_input() -> void:
+	tactic_targets.clear()
+	pending_tactic = ""
 	pending_equipment_choices.clear()
 	input_mode = InputMode.NONE
 	pending_consumable_slot = -1
@@ -844,6 +869,7 @@ func _clear_input() -> void:
 	_pending_curse = null
 	_pending_curse_action_id = ""
 	if is_instance_valid(battle_hud_root):
+		battle_hud_root.battle_message_panel.hide()
 		battle_hud_root.call("refresh_movement_action")
 
 
@@ -854,7 +880,7 @@ func _select_druid_prepare_card(card: CardData) -> void:
 		_refresh()
 		return
 	if not controller.use_druid_prepare_transform(unit, card):
-		_append_log("%s 无法作为准备动作置入法力区。" % card.card_name)
+		_show_action_hint("%s 无法作为准备动作置入法力区。" % card.card_name)
 		return
 
 	_clear_input()
@@ -901,8 +927,6 @@ func _refresh() -> void:
 	battle_hud_root.detail_panel.refresh_unit_inspection(controller)
 	_refresh_curse_popup()
 	_refresh_manifest_popup()
-	if inspected_enemy != null and not inspected_enemy.is_alive():
-		_clear_enemy_inspection()
 	map_view.invalidate_preview_cache()
 	map_view.queue_redraw()
 	hand_input.refresh()
@@ -911,20 +935,6 @@ func _refresh() -> void:
 			and current.ranger_state.pending_hand_discard_count > 0 \
 			and (_ordered_discard_popup == null or not _ordered_discard_popup.visible):
 		_show_ranger_pending_hand_discard(current)
-
-
-func _inspect_enemy(unit: BattleUnitState) -> void:
-	inspected_enemy = unit
-	battle_hud_root.call("preview_unit", unit, true)
-	map_view.inspected_enemy = unit
-	map_view.queue_redraw()
-
-
-func _clear_enemy_inspection() -> void:
-	inspected_enemy = null
-	if map_view != null:
-		map_view.inspected_enemy = null
-		map_view.queue_redraw()
 
 
 func _refresh_discard_popup() -> void:
@@ -1106,12 +1116,8 @@ func _play_direct_card(card: CardData, play_mode: int, extra_context: Dictionary
 	return played
 
 
-func _append_log(message: String) -> void:
-	_battle_log_lines.append(message)
-	while _battle_log_lines.size() > 100:
-		_battle_log_lines.remove_at(0)
-	if battle_hud_root != null and battle_hud_root.is_inside_tree():
-		battle_hud_root.call("append_log_message", message)
+func _show_action_hint(message: String) -> void:
+	battle_hud_root.show_action_hint(message)
 
 
 func _build_card_tooltip(card: CardData) -> String:
@@ -1495,7 +1501,7 @@ func _show_draw_pile_choice(card: CardData, play_mode: int) -> void:
 	if unit == null or card == null:
 		return
 	if unit.draw_pile.is_empty():
-		_append_log("牌库为空，无法打出 %s。" % card.card_name)
+		_show_action_hint("牌库为空，无法打出 %s。" % card.card_name)
 		return
 
 	_draw_choice_card = card
@@ -1804,9 +1810,9 @@ func _continue_card_with_extra_context(card: CardData, play_mode: int, extra_con
 		pending_extra_context["preplay_cell_pending"] = true
 		pending_equipment_slot = str(choice_context.get("equipment_slot", ""))
 		input_mode = InputMode.CARD_TARGET
-		_append_log("请先选择绊索的第一端点。" if card.effect is RangerWaitingPreyCardEffect else "请先选择第1个地格。")
+		_show_action_hint("请先选择绊索的第一端点。" if card.effect is RangerWaitingPreyCardEffect else "请先选择第1个地格。")
 		if card.effect is RangerWaitingPreyCardEffect and controller.get_active_trap_count(controller.current_unit) >= controller.get_trap_limit(controller.current_unit):
-			_append_log("超限：放置后爆炸")
+			_show_action_hint("超限：放置后爆炸")
 		_refresh()
 		return
 
@@ -2133,13 +2139,13 @@ func _on_curse_action_pressed(curse: CurseInstance, action_id: String, selection
 			_pending_curse_action_id = action_id
 			input_mode = InputMode.CURSE_TARGET
 			_curse_popup.hide()
-			_append_log("选择诅咒行动的敌方目标。")
+			_show_action_hint("选择诅咒行动的敌方目标。")
 		"cell":
 			_pending_curse = curse
 			_pending_curse_action_id = action_id
 			input_mode = InputMode.CURSE_CELL
 			_curse_popup.hide()
-			_append_log("选择诅咒行动的目标格。")
+			_show_action_hint("选择诅咒行动的目标格。")
 		"hand_disease":
 			var diseases: Array[CardData] = []
 			for card in unit.hand:
@@ -2269,7 +2275,7 @@ func _show_card_choice(card: CardData, play_mode: int, extra_context: Dictionary
 	var context := _build_card_choice_context(card, play_mode, extra_context)
 	var options := card.get_card_choice_options(context)
 	if options.is_empty():
-		_append_log("%s 没有可用的效果选择。" % card.card_name)
+		_show_action_hint("%s 没有可用的效果选择。" % card.card_name)
 		return
 	_card_choice_card = card
 	_card_choice_play_mode = play_mode
@@ -2472,7 +2478,7 @@ func _show_weapon_choice(next_mode: int, card: CardData = null, play_mode: int =
 		_on_weapon_choice_pressed(str(options[0].get("slot", "")))
 		return
 	if options.is_empty():
-		_append_log("当前没有可用的武器模式。")
+		_show_action_hint("当前没有可用的武器模式。")
 		return
 	for option in options:
 		var button := Button.new()
@@ -2493,7 +2499,7 @@ func _show_inventory_weapon_choice(
 	var context := _build_card_choice_context(card, play_mode, extra_context)
 	var options := card.get_inventory_weapon_choices(context)
 	if options.is_empty():
-		_append_log("背包中没有可供此牌切换的武器。")
+		_show_action_hint("背包中没有可供此牌切换的武器。")
 		return
 	if options.size() == 1:
 		_on_inventory_weapon_choice_pressed(options[0], card, play_mode, extra_context)
@@ -2547,7 +2553,7 @@ func _on_weapon_choice_pressed(slot: String) -> void:
 			valid_slot = true
 			break
 	if not valid_slot:
-		_append_log("该武器模式当前不可用。")
+		_show_action_hint("该武器模式当前不可用。")
 		return
 
 	var next_mode := _weapon_choice_next_mode
@@ -2563,7 +2569,7 @@ func _on_weapon_choice_pressed(slot: String) -> void:
 	_weapon_choice_popup.hide()
 	input_mode = next_mode
 	if input_mode == InputMode.BASIC_ATTACK_TARGET:
-		_append_log("请选择普通攻击目标。")
+		_show_action_hint("请选择普通攻击目标。")
 	elif input_mode == InputMode.CARD_TARGET and card != null:
 		_continue_card_with_extra_context(card, play_mode, context)
 	_refresh()

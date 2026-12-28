@@ -87,7 +87,7 @@ func get_max_health_with_danger(bonus_percent: int) -> int:
 		var level_growth := maxi(0, level - 1) * get_strength() * HEALTH_GROWTH_PER_STRENGTH_LEVEL
 		base_health = enemy_data.base_max_health + get_strength() * MAX_HEALTH_PER_STRENGTH + level_growth \
 			+ int(runtime_state.get("max_health_bonus", 0))
-	var scaled := ceili(float(base_health) * float(max_health_percent) * float(100 + bonus_percent) / 10000.0)
+	var scaled := floori(float(base_health) * float(max_health_percent) * float(100 + bonus_percent) / 10000.0)
 	var initial := maxi(1, scaled + enemy_data.unscaled_health_bonus + curse_health_bonus + int(runtime_state.get("danger_unscaled_health_bonus", 0)))
 	return initial * 2 if runtime_state.get("revived_remains", false) else initial
 

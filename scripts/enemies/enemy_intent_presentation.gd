@@ -93,34 +93,35 @@ static func area_warnings(c: BattleController) -> Array[Dictionary]:
 	for unit in c.enemy_units:
 		if not unit.is_deployed or not unit.is_alive() or not has_turn(unit):
 			continue
-		if unit.enemy_state.runtime_state.has("hammer_cell"):
+		if not unit.is_stealthed() and unit.enemy_state.runtime_state.has("hammer_cell"):
 			var hammer: Vector2i = unit.enemy_state.runtime_state.hammer_cell
 			result.append({"owner": unit, "center": hammer, "cells": PhalanxAttackEffect.return_lane(c.map_data, unit.cell, hammer), "label": "槌头回收", "tracking": true, "hammer": hammer})
 		for plan: EnemyIntentPlan in [unit.enemy_state.intent_plan, unit.enemy_state.regular_plan]:
-			if plan != null and not plan.is_finished() and plan.order != null:
-				result.append_array(SiegeOrders.warnings(c, unit, plan))
+			if plan != null and not plan.is_finished() and plan.order != null and not unit.is_stealthed():
+				for order_warning in SiegeOrders.warnings(c, unit, plan):
+					order_warning.declaration = plan.declarations[0]
+					result.append(order_warning)
 		for row in public_rows(unit, true):
 			var d := row.declaration as EnemyIntentDeclaration
 			if d != null and not d.high_risk_cells.is_empty():
 				result.append({"owner": unit, "center": d.high_risk_center, "cells": d.high_risk_cells.duplicate(),
-					"label": d.card_label + "·高危区域", "tracking": false, "high_risk": true})
+					"label": d.card_label + "·高危区域", "tracking": false, "high_risk": true, "declaration": d})
 			if d == null or d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 				continue
 			if d.card_id == CardIds.ENEMY_LAKE_BLESS:
 				for ally in HighPriestRules.wet_allies(c, unit):
-					result.append({"owner": unit, "center": ally.cell, "cells": c.map_data.get_cells_in_range(ally.cell, 2), "label": d.card_label, "tracking": true})
+					result.append({"owner": unit, "center": ally.cell, "cells": c.map_data.get_cells_in_range(ally.cell, LakeBlessEffect.RADIUS), "label": d.card_label, "tracking": true, "declaration": d})
 				continue
-			if d.card_id == CardIds.ENEMY_PHALANX_SHATTER and not d.warning_path.is_empty():
-				result.append({"owner": unit, "center": d.warning_origin, "cells": d.warning_path, "label": "齿轮", "tracking": false})
 			if d.card_id == CardIds.ENEMY_CHAMPION_CHARGE and WarriorStanceService.has_stance(unit):
 				var named := EnemyMoveWarning.locked_units(c, d)
 				if not named.is_empty():
 					var end: Vector2i = FishChampionRules.route(c, unit, named[0]).path.back()
-					result.append({"owner": unit, "center": end, "cells": c.map_data.get_cells_in_range(end, 2), "label": "回旋斩", "tracking": true, "conditional": true})
+					result.append({"owner": unit, "center": end, "cells": c.map_data.get_cells_in_range(end, 2), "label": "回旋斩", "tracking": true, "conditional": true, "card_id": CardIds.ENEMY_CHAMPION_THRUST})
 			var warning := EnemyMoveWarning.cells(c, unit, d)
 			if not warning.is_empty():
+				warning.declaration = d
 				result.append(warning)
 			elif d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
 				for center in d.target_cells:
-					result.append({"owner": unit, "center": center, "cells": c.map_data.get_cells_in_range(center, 1), "label": d.card_label})
+					result.append({"owner": unit, "center": center, "cells": c.map_data.get_cells_in_range(center, 1), "label": d.card_label, "declaration": d})
 	return result

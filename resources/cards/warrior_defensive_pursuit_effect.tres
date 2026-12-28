@@ -4,6 +4,4 @@
 
 [resource]
 script = ExtResource("1")
-normal_armor = 2
-armor_cap = 5
 damage_per_armor = 2

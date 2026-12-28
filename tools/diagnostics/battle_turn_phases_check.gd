@@ -120,8 +120,7 @@ func _check_opening() -> void:
 	f.c.push_action_frame(BattleActionFrame.create(func():
 		BattleTurnPhaseService.initialize_current_weapon(f.c, f.u)
 		BattleTurnPhaseService.initialize_current_weapon(f.c, f.u)))
-	var block: StatusEffect = f.u.get_status("block")
-	_expect(block != null and block.stacks == 1, "one formal battle entry even if requested twice")
+	_expect(f.u.get_armor_stacks() == 5, "one formal battle entry even if requested twice")
 
 func _expect(ok: bool, message: String) -> void:
 	if not ok:

@@ -191,15 +191,18 @@ func _test_ui() -> void:
 		if member.adventure_character_id == hero_id:
 			hero = member
 	var deck_before := hero.get_deck_card_count()
-	screen.show_cards()
+	_check(reward.cards.size() == 9, "three choices for each hero")
+	screen.show_cards(hero_id)
+	_check(screen.candidate_buttons.size() == 3, "separate three-card offer")
 	await _click(screen.candidate_buttons[str(entry.id)])
-	_check(screen.view == "overview" and hero.get_deck_card_count() == deck_before + 1, "card click does not grant to its hero and return")
+	_check(screen.view == "overview" and hero.get_deck_card_count() == deck_before + 1, "chosen card joins its owner")
 	_check(not session.claim_reward_candidate(str(entry.id)), "card can be claimed twice")
-	screen.show_cards()
-	entry = reward.cards[1]
-	screen.candidate_buttons[str(entry.id)].pressed.emit()
-	_check((session.get_pending_reward().claimed_cards as Array).size() == 2, "second card cannot be selected")
-	_check(not session.claim_reward_candidate(str(reward.cards[2].id)), "card choice limit bypassed")
+	_check(not session.claim_reward_candidate(str(reward.cards[1].id)), "cannot take two from one offer")
+	for i in [3, 6]:
+		entry = reward.cards[i]
+		screen.show_cards(str(entry.hero_id))
+		screen.candidate_buttons[str(entry.id)].pressed.emit()
+	_check((session.get_pending_reward().claimed_cards as Array).size() == 3, "one pick per party member")
 	# 背包已满时所有队员共享限制。腾出一格后才允许领取。
 	var full_hero := session.current_run.party[0]
 	full_hero.inventory.clear()
@@ -313,8 +316,14 @@ func _check_layout(screen: AdventureRewardScreen, target: Vector2i) -> void:
 			_check(screen.panel.get_global_rect().encloses(button.get_global_rect()), "footer outside panel in " + screen.view)
 			_check(screen.body.get_global_rect().end.y <= button.get_global_rect().position.y, "body overlaps fixed footer")
 	if screen.detail != null:
-		_check(is_equal_approx(screen.detail.size.x, 346), "detail width changes in " + screen.view)
+		_check(is_equal_approx(screen.detail.size.x, BattleTheme.DETAIL_WIDTH), "detail width changes in " + screen.view)
 		_check(screen.body.get_global_rect().encloses(screen.detail.get_global_rect()), "detail is clipped in " + screen.view)
+	if screen.detail is EquipmentInspection:
+		var equipment := screen.detail as EquipmentInspection
+		var dock := equipment.footer.get_global_rect()
+		_check(equipment.scroll.get_global_rect().end.y <= dock.position.y, "equipment rules cover the action buttons")
+		_check(equipment.get_global_rect().grow(-9).encloses(dock), "equipment actions touch the binding")
+		_check(equipment.title.get_rect().end.y <= equipment._art.position.y, "equipment heading crosses illustration")
 	if screen.candidate_grid != null:
 		_check(screen.candidate_grid.size.x <= screen.candidate_scroll.size.x, "candidate grid clips horizontally")
 

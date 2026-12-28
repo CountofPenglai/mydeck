@@ -86,7 +86,7 @@ func check_size(target: Vector2i) -> void:
 
 func check_labels(map: BattleMapView, state: String) -> void:
 	var labels := map._movement_label_layout(map.get_theme_default_font())
-	var safe := map._get_fit_safe_rect()
+	var safe := map._get_label_safe_rect()
 	var occupied: Array[Rect2] = []
 	var tokens := BattleTokenLabels.new(map, map.get_theme_default_font())
 	for label in labels:

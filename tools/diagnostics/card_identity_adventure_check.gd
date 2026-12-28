@@ -79,7 +79,7 @@ func _test_shop_and_rewards() -> void:
 	run = session.current_run
 	_check(run.adventure_flags.pending_reward.claimed_cards == ["a"], "claimed candidate ID survives reload")
 	_check(not session.claim_reward_candidate("a"), "cannot reclaim candidate after reload")
-	_check(session.claim_reward_candidate("b"), "claim second candidate")
+	_check(not session.claim_reward_candidate("b"), "same hero cannot choose a second card after reload")
 	_check(run.random_streams.get_stream(&"shop").state == before, "retrieving/claiming does not advance shop RNG")
 	_test_event_roundtrips(session)
 	session.save_store.delete_save()

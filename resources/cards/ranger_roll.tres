@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_cross_hunt_step.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/ranger_defense_effect.gd" id="3"]
+
+[ext_resource type="Script" path="res://scripts/cards/conditions/movement_spent_condition.gd" id="4"]
+
+[sub_resource type="Resource" id="Exhausted"]
+script = ExtResource("4")
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"ranger_026"
+card_name = "翻滚"
+description = "连击：你已耗尽本回合的移动距离。\n【转移】至2格内的空格。本回合下次攻击获得+2伤害加值。"
+card_text = "连击：你已耗尽本回合的移动距离。\n【转移】至2格内的空格。本回合下次攻击获得+2伤害加值。"
+resolution_rules = "转移只结算落点，攻击加值覆盖整次行动。"
+artwork = ExtResource("2")
+rarity = 0
+card_class = 3
+card_type = 1
+card_tags = 8
+target_type = 3
+ap_cost = 1
+effect = SubResource("Effect")
+override_range = true
+card_range = 2
+has_combo = true
+combo_conditions = [SubResource("Exhausted")]

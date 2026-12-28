@@ -59,7 +59,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			var victims := CathedralMoves.sharing(c, u, primary)
 			c.cathedral_presented.emit(id, u, primary, d)
 			for victim in victims:
-				_hit(context, victim, roundi(30.0 / victims.size()), label)
+				_hit(context, victim, floori(30.0 / victims.size()), label)
 			for victim in victims:
 				if victim.is_alive() and not c.is_hostile_action_cancelled(u, victim):
 					c.force_move_away(victim, u.cell, maxi(1, 4 - victims.size()), u)

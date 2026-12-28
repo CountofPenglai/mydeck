@@ -1,7 +1,7 @@
 extends CardPlayCondition
 class_name WarriorArmorMomentumCondition
 
-@export_range(1, 99, 1) var minimum_armor: int = 1
+@export var requires_excess := false
 
 
 func _init() -> void:
@@ -10,8 +10,8 @@ func _init() -> void:
 
 func can_pay(context: Dictionary = {}) -> bool:
 	var user := _get_user(context)
-	return user != null and user.get_armor_stacks() >= minimum_armor
+	return user != null and user.get_armor_stacks() >= user.get_armor_limit() + int(requires_excess)
 
 
 func get_description() -> String:
-	return "具有至少 %d 点护甲" % minimum_armor
+	return "你的护甲超过护甲上限" if requires_excess else "你的护甲达到护甲上限"

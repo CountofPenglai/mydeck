@@ -134,7 +134,8 @@ func _test_dash_then_strike() -> void:
 	var u := c.enemy_units[0]
 	var t := c.player_units[0]
 	c.config = c.config.duplicate() as BattleConfig
-	c.config.base_movement = 2
+	# 3＋⌊3/2⌋ 格，疾跑后恰好贴身，仍须为追斩保留 2 AP。
+	c.config.base_movement = 3
 	c.config.agility_per_move_cell = 0
 	t.set_hex_cell(Vector2i(8, 4), c.map_data)
 	var plan := _declare(c, &"blade_pursuit")
@@ -146,7 +147,7 @@ func _test_dash_then_strike() -> void:
 	c.current_turn_index = 0
 	c._begin_enemy_turn(u)
 	c.resolve_effect_queue()
-	_check(u.dash_distance == 2 and u.movement_spent == 4 and c.map_data.get_distance(u.cell, t.cell) == 1, "enemy pays for one dash and walks four cells")
+	_check(u.dash_distance == 1 and u.movement_spent == 4 and c.map_data.get_distance(u.cell, t.cell) == 1, "enemy pays for one dash and walks four cells")
 	_check(plan.is_finished() and t.get_current_health() < hp and c.current_unit == t, "opening dash settles before the reserved strike")
 
 
@@ -155,7 +156,8 @@ func _test_landing_surcharge() -> void:
 	var u := c.current_unit
 	var t := c.player_units[0]
 	c.config = c.config.duplicate() as BattleConfig
-	c.config.base_movement = 3
+	# 4＋2 格，走五步且首次入水多耗一格，刚好可以出刀。
+	c.config.base_movement = 4
 	c.config.agility_per_move_cell = 0
 	t.set_hex_cell(Vector2i(9, 4), c.map_data)
 	var plan := _declare(c, &"blade_pursuit")
@@ -171,7 +173,7 @@ func _test_landing_surcharge() -> void:
 	_check(EnemyMovePosition.opening(c, u, plan.move) == null, "one extra water step exceeds dash reach")
 	t.set_hex_cell(Vector2i(9, 4), c.map_data)
 	var hp := t.get_current_health()
-	_check(plan.sprint_followup and _next(c) and u.current_ap == 2 and u.dash_distance == 3, "dash paid before movement")
+	_check(plan.sprint_followup and _next(c) and u.current_ap == 2 and u.dash_distance == 2, "dash paid before movement")
 	_check(_next(c) and u.current_ap == 2 and c.surface_state.is_water(u.cell) and _next(c) and t.get_current_health() < hp, "wet landing leaves two AP to strike")
 	# 仅渊鳞存活时向敌方角色收取每回合首次非诅咒牌附加费。
 	var attack := CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)

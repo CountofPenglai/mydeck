@@ -80,7 +80,7 @@ func _check(target: Vector2i) -> void:
 	viewport.push_input(event, true)
 	await _settle()
 	var panel := hud.get_node("%BattleDetailPanel") as Control
-	_expect(panel.size.x == 346, "card detail must stay 346 px wide: %s" % panel.size.x)
+	_expect(panel.size.x == 308, "card detail must stay 308 px wide: %s" % panel.size.x)
 	_expect(panel.visible and panel.call("is_locked"), "right-click does not pin an unavailable card")
 	_expect(unit.current_ap == 0 and unit.hand == before_hand and battle.pending_card == before_pending and controller.rng.state == before_rng, "inspection mutates battle state")
 	_expect(panel.call("get_display_title") == first.card_name, "wrong inspected card")
@@ -112,6 +112,7 @@ func _check(target: Vector2i) -> void:
 			var long_card := first.duplicate() as CardData
 			long_card.card_name = "长标题与长效果的阅读边界检查"
 			long_card.card_text = "你对 1 名敌人进行 1 次武器打击，然后获得 3 点势。\n\n".repeat(25)
+			long_card.resolution_rules = "每次武器打击分别结算伤害。".repeat(15)
 			unit.hand.append(long_card)
 			hud.call("inspect_card", long_card)
 			await _settle()
@@ -127,6 +128,15 @@ func _check(target: Vector2i) -> void:
 			battle._refresh()
 			await _settle()
 			_expect(rules.scroll_vertical == scroll_position, "same-card refresh resets reading position")
+			_expect(page.rules_button.visible and not page.detailed_rules.visible, "ruling must start folded")
+			page.rules_button.pressed.emit()
+			await _settle()
+			_expect(page.detailed_rules.visible and page.detailed_rules.get_global_rect().position.y <= rules.get_global_rect().end.y - 40,
+				"opening a ruling leaves the first lines below the viewport")
+			_expect(rules.get_global_rect().encloses(page.rules_button.get_global_rect()), "collapse control is out of reach")
+			page.rules_button.pressed.emit()
+			await _settle()
+			_expect(not page.detailed_rules.visible, "ruling still visible after collapse")
 			panel.call("dismiss")
 			hud.call("preview_unit", unit, true)
 			await _settle()
@@ -241,7 +251,7 @@ func _check(target: Vector2i) -> void:
 		for width in range(1280, 1921, 64):
 			viewport.size = Vector2i(width, 720 + (width - 1280) * 9 / 16)
 			await _settle()
-			_expect(panel.size.x == 346, "resizing the viewport changes detail width: %s" % panel.size.x)
+			_expect(panel.size.x == BattleTheme.DETAIL_WIDTH, "resizing the viewport changes detail width: %s" % panel.size.x)
 			_expect(panel.get_global_rect().end.y + 12 <= (bottom as Control).get_global_rect().position.y + 1, "intermediate resize overlaps bottom HUD")
 			_expect((content.find_child("RulesScroll", true, false) as Control).size.y >= 144, "intermediate resize collapses rules")
 		viewport.size = target
@@ -296,10 +306,21 @@ func _check_detail_switching(viewport: SubViewport, hud: BattleHudRoot, controll
 		previews[state].call()
 		hud._apply_responsive_layout()
 		for frame in range(6):
-			_expect(panel.size.x == 346 and panel.position.x == target.x - 362,
+			_expect(panel.size.x == BattleTheme.DETAIL_WIDTH and panel.position.x == target.x - BattleTheme.DETAIL_WIDTH - 16,
 				"%s shifts detail boundaries on frame %d: %s" % [state, frame, panel.get_rect()])
 			await get_tree().process_frame
 		await _capture(viewport, target, state)
+		if state == "enemy_detail":
+			var reading := panel.get_node("Margin/Stack/Scroll") as ScrollContainer
+			panel.enemy_content.get_node("ToggleTraits").pressed.emit()
+			await _settle()
+			reading.scroll_vertical = int(reading.get_v_scroll_bar().max_value)
+			_expect(reading.scroll_vertical > 0, "trait scroll fixture too short")
+			panel.dismiss()
+			hud.preview_unit(controller.enemy_units[1], true)
+			await _settle()
+			_expect(reading.scroll_vertical == 0 and not panel.enemy_content.has_node("AttributeTable"),
+				"changing enemies carries the previous reading position or expanded stats")
 	enemy.enemy_state.intent_plan = previous_plan
 	panel.dismiss()
 

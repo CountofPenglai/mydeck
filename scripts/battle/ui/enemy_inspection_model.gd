@@ -2,13 +2,25 @@ extends RefCounted
 class_name EnemyInspectionModel
 
 # 将当前战斗事实转换为玩家可读数据；不选牌、不判失败、不访问随机数。
+static func vitals(u: BattleUnitState, c: BattleController) -> Array[Dictionary]:
+	var config := c.config if c != null else BattleConfig.new()
+	var hp := u.get_current_health()
+	var armor := u.get_armor_stacks()
+	var ap := u.current_ap
+	var max_hp := u.get_max_health()
+	var max_armor := u.get_armor_limit()
+	var max_ap := u.get_max_ap(config)
+	return [
+		{"band": "vital", "id": &"hp", "label": "生命", "value": "%d / %d" % [hp, max_hp], "current": hp, "limit": max_hp},
+		{"band": "vital", "id": &"armor", "label": "护甲", "value": "%d/%d" % [armor, max_armor], "current": armor, "limit": max_armor},
+		{"band": "vital", "id": &"ap", "label": "AP", "value": "%d / %d" % [ap, max_ap], "current": ap, "limit": max_ap},
+	]
+
+
 static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	var data := u.enemy_state.enemy_data
 	var config := c.config if c != null else BattleConfig.new()
-	var stats: Array[Dictionary] = []
-	stats.append({"band": "vital", "label": "生命", "value": "%d / %d" % [u.get_current_health(), u.get_max_health()]})
-	stats.append({"band": "vital", "label": "护甲", "value": str(u.get_armor_stacks())})
-	stats.append({"band": "vital", "label": "AP", "value": "%d / %d" % [u.current_ap, u.get_max_ap(config)]})
+	var stats := vitals(u, c)
 	stats.append({"label": "力量 / 敏捷 / 智力", "value": "%d / %d / %d" % [u.get_strength(), u.get_agility(), u.get_intelligence()]})
 	stats.append({"label": "眩晕", "value": StunStatus.progress(u)})
 	var weapon := u.get_active_weapon_equipment()
@@ -24,7 +36,7 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		stats.append({"band": "immediate", "label": EnemyCurseRules.label(u.enemy_state), "value": "生命+%d  伤害+%d" % [u.enemy_state.curse_health_bonus, u.enemy_state.curse_damage_bonus]})
 	var threat: Variant = EnemyTargetSelectionService.first_threat(c, u)
 	if threat != null and not u.is_stealthed():
-		stats.append({"band": "immediate", "label": "第一仇恨", "value": threat.get_display_name()})
+		stats.append({"band": "immediate", "id": &"target", "label": "第一仇恨", "value": threat.get_display_name()})
 	if u.combat_tags.has("spectral_relic"):
 		var runtime := u.enemy_state.runtime_state
 		var order := "紧随骑士" if runtime.get("immediate", false) else "本轮最后" if u.combat_tags.has("last_in_round") else "敏捷 8"
@@ -55,6 +67,7 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	if no_turn:
 		style = "不会主动行动。受到伤害会影响圣骑的圣徽。"
 	for row in intent_rows:
+		BattleThreat.add_damage(row, c, u, threat)
 		var d := row.declaration as EnemyIntentDeclaration
 		if d != null and not d.high_risk_cells.is_empty():
 			row.target = "高危区域 · %d 格，执行时索敌" % d.high_risk_cells.size()

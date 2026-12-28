@@ -57,7 +57,7 @@ static func _plow(c: BattleController, u: BattleUnitState, t: BattleUnitState) -
 	var route := PenitentRoutes.route(c, u, u.cell, t, d.berserk)
 	if route.is_empty():
 		return {}
-	return BattleHexCharge.trace(c, u, route.direction, 6, u.cell, route.options)
+	return BattleHexCharge.towards(c, u, t, 6, u.cell, route.options)
 
 
 static func _stampede(c: BattleController, u: BattleUnitState) -> Dictionary:

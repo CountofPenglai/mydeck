@@ -5,4 +5,4 @@
 [resource]
 script = ExtResource("1_condition")
 condition_name = "支付 AP"
-amount = 1
+amount = 2

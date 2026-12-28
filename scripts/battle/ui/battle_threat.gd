@@ -14,19 +14,20 @@ var headline := ""
 var steps: Array[Dictionary] = []
 
 
-func _init(controller: BattleController, enemy: BattleUnitState) -> void:
+func _init(controller: BattleController, enemy: BattleUnitState, damage_cache: Dictionary = {}) -> void:
 	source = enemy
 	first = EnemyTargetSelectionService.first_threat(controller, enemy)
-	hidden = enemy.is_stealthed() and EnemyIntentPresentation.public_rows(enemy, true).is_empty()
+	steps = EnemyIntentPresentation.public_rows(enemy, true)
+	hidden = enemy.is_stealthed() and steps.is_empty()
 	if hidden:
 		headline = "潜行中"
 		return
 	var plan := enemy.enemy_state.intent_plan
 	headline = EnemyIntentPresentation.compact(plan)
 	wandering = plan != null and not plan.is_finished() and plan.move != null and plan.move.move_id == &"sprint_close"
-	steps = EnemyIntentPresentation.public_rows(enemy, true)
 	for row in steps:
 		var d := row.declaration as EnemyIntentDeclaration
+		add_damage(row, controller, enemy, first, damage_cache)
 		if d != null and not d.high_risk_cells.is_empty():
 			high_risk = true
 			fixed_area = true
@@ -44,6 +45,21 @@ func _init(controller: BattleController, enemy: BattleUnitState) -> void:
 					locks.append(target)
 
 
+## 头顶、行动栏和详情页共用同一份已公开的攻击值，历史行动不按当前属性回算。
+static func add_damage(row: Dictionary, controller: BattleController, enemy: BattleUnitState, target: Variant, damage_cache: Dictionary = {}) -> void:
+	var d := row.declaration as EnemyIntentDeclaration
+	row.damage = Vector2i.ZERO
+	row.estimate = d == null or d.mode == EnemyIntentDeclaration.Mode.NORMAL
+	if controller == null or row.category not in [EnemyIntentCategory.Type.ATTACK, EnemyIntentCategory.Type.HARVEST]:
+		return
+	if d != null and (d.any_card or d.mode == EnemyIntentDeclaration.Mode.WAIT or d.status not in [&"pending", &"executing"]):
+		return
+	var key: Object = d if d != null else enemy
+	if not damage_cache.has(key):
+		damage_cache[key] = BattleWarningDamage.intent(controller, enemy, d, target)
+	row.damage = damage_cache[key]
+
+
 func details() -> String:
 	var lines := PackedStringArray(["%s · %s" % [source.get_display_name(), headline]])
 	if first != null:
@@ -58,5 +74,11 @@ func details() -> String:
 	if fixed_area:
 		lines.append("高危区域内命中时强化，执行时索敌" if high_risk else "已锁定区域")
 	for row in steps:
-		lines.append(EnemyIntentPresentation.slot_text(row))
+		var line := EnemyIntentPresentation.slot_text(row)
+		var damage: Vector2i = row.damage
+		if damage.x > 0:
+			line += " · 武器参考 %d" % damage.x if row.estimate else " · 伤害 %d" % damage.x
+			if damage.y > 0:
+				line += " · 次伤 %d" % damage.y
+		lines.append(line)
 	return "\n".join(lines)

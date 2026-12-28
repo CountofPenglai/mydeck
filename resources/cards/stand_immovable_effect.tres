@@ -7,4 +7,3 @@ script = ExtResource("1_effect")
 effect_priority = 0
 uses_strike = false
 initial_armor = 4
-damage_reduction = 2

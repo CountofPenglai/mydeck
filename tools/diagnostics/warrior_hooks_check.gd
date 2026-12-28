@@ -384,6 +384,7 @@ func _test_stand_immovable(controller: BattleController, warrior: BattleUnitStat
 		return
 
 	var health_before := warrior.get_current_health()
+	warrior.gain_armor(1)
 	var actual := controller.apply_damage(enemy, warrior, 4, "铁壁诊断")
 	if actual != 0 or warrior.get_current_health() != health_before:
 		_fail("WARRIOR_HOOK: stand immovable damage reached health")
@@ -445,8 +446,8 @@ func _test_playability_guards(controller: BattleController, warrior: BattleUnitS
 	warrior.current_ap = 10
 	warrior.clear_armor({"controller": controller})
 	warrior.discard_pile.assign([bulwark])
-	if controller.can_play_card_with_mode(warrior, bulwark, CardEnums.CardPlayMode.MOMENTUM):
-		_fail("WARRIOR_HOOK: bulwark momentum enabled without armor")
+	if not controller.can_play_card_with_mode(warrior, bulwark, CardEnums.CardPlayMode.MOMENTUM):
+		_fail("WARRIOR_HOOK: bulwark momentum should only require AP")
 	warrior.discard_pile.assign([rehearsal])
 	if controller.can_play_card_with_mode(warrior, rehearsal, CardEnums.CardPlayMode.MOMENTUM):
 		_fail("WARRIOR_HOOK: rehearsal momentum enabled without another discard card")

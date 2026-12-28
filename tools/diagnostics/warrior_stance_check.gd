@@ -107,16 +107,18 @@ func _check_cards() -> void:
 	f.u.character_state.reserve_weapon_equipment = null
 	f.u.hand.assign([card])
 	_expect(not card.has_momentum and f.c.play_card(f.u, card, [f.u]), "defensive stance playable without reserve or momentum")
-	_expect(f.u.current_ap == 9 and WarriorStanceService.has_stance(f.u) and f.u.get_status("block").stacks == 1, "defensive exact AP stance and block")
+	_expect(f.u.current_ap == 9 and WarriorStanceService.has_stance(f.u) and AttackDefenseStatus.amount(f.u, AttackDefenseStatus.REDUCTION) == 8, "defensive stance grants one action reduction")
 	f = WarriorWeaponTestFixture.create("heavy_greatsword")
 	card = CardRegistry.get_card(CardIds.BATTLE_CHARGE)
 	f.u.discard_pile.assign([card])
+	_expect(not card.has_momentum and not f.c.play_card(f.u, card, [f.e], {}, CardEnums.CardPlayMode.MOMENTUM), "charge has no momentum")
+	f.u.discard_pile.clear()
+	f.u.hand.assign([card])
+	WarriorStanceService.enter_stance(f.c, f.u)
+	var damage: int = f.u.build_strike_profile_object().primary_base_damage + f.u.build_strike_profile_object().primary_damage_bonus
 	var start: Vector2i = f.u.cell
-	var damage: int = (f.u.build_strike_profile_object().primary_base_damage + f.u.build_strike_profile_object().primary_damage_bonus)
-	_expect(not card.effect.requires_landing_choice({"play_mode": CardEnums.CardPlayMode.MOMENTUM}), "charge momentum omits landing")
-	_expect(f.c.play_card(f.u, card, [f.e], {"equipment_slot": "weapon"}, CardEnums.CardPlayMode.MOMENTUM), "charge momentum accepted")
-	_expect(f.u.cell == start and f.u.current_ap == 9 and f.u.exiled_pile.has(card), "charge momentum pays one AP and exiles without moving")
-	_expect(1000 - f.e.get_current_health() == damage, "charge momentum is one plain strike")
+	_expect(f.c.play_card(f.u, card, [f.e.cell]), "charge in stance")
+	_expect(f.u.cell == start + Vector2i(5, 0) and WarriorStanceService.has_stance(f.u) and 1000 - f.e.get_current_health() == damage + 3, "stance extends charge and empowers first contact")
 	f = WarriorWeaponTestFixture.create("iron_rock_pair")
 	card = CardRegistry.get_card(CardIds.GATHER_MOMENTUM_WHIRLWIND)
 	f.u.hand.assign([card])
@@ -133,7 +135,7 @@ func _check_cards() -> void:
 	card = CardRegistry.get_card(CardIds.WARRIOR_ADVANCE_RETREAT)
 	f.u.hand.assign([card])
 	_expect(f.c.play_card(f.u, card, [f.e], {"equipment_slot": "weapon"}), "advance with clockwork accepted")
-	_expect(f.u.get_armor_stacks() == 2 and WarriorStanceService.has_stance(f.u) and f.u.current_ap == 8, "mid-strike stance cannot change paid ordinary mode to finisher")
+	_expect(f.u.get_armor_stacks() == 4 and WarriorStanceService.has_stance(f.u) and f.u.current_ap == 8, "mid-strike stance cannot change paid ordinary mode to finisher")
 
 class FinisherProbe extends StatusEffect:
 	var after_strike := false

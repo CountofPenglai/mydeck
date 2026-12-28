@@ -15,7 +15,7 @@ script = ExtResource("2_effect")
 [sub_resource type="Resource" id="BlackstoneShield"]
 script = ExtResource("1_equipment")
 item_name = "沉船甲板"
-description = "伤害减免1。架势：仇恨等级+1、额外伤害减免1，回合开始保留抵挡。每次受到攻击获得1潮汐，至多3；同次攻击只触发一次。切出时消耗X潮汐，使接下来的武器获得+X伤害加值，持续X个自身回合结束；受益武器切出时失效。"
+description = "【盾牌】护甲上限+4。伤害减免1。架势：仇恨等级+1、额外伤害减免1。每次受到攻击获得1潮汐，至多3；同次攻击只触发一次。切出时消耗X潮汐，使接下来的武器获得+X伤害加值，持续X个自身回合结束；受益武器切出时失效。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 0
@@ -29,7 +29,7 @@ subcategories = PackedStringArray("盾牌")
 [resource]
 script = ExtResource("1_equipment")
 item_name = "猎潮叉 / 沉船甲板"
-description = "伤害减免1。架势：仇恨等级+1、额外伤害减免1，回合开始保留抵挡。每次受到攻击获得1潮汐，至多3；同次攻击只触发一次。切出时消耗X潮汐，使接下来的武器获得+X伤害加值，持续X个自身回合结束；受益武器切出时失效。"
+description = "【盾牌】护甲上限+4。伤害减免1。架势：仇恨等级+1、额外伤害减免1。每次受到攻击获得1潮汐，至多3；同次攻击只触发一次。切出时消耗X潮汐，使接下来的武器获得+X伤害加值，持续X个自身回合结束；受益武器切出时失效。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 4

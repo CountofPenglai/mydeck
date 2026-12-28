@@ -1,8 +1,7 @@
 extends CardEffect
 class_name WarriorUnfinishedGuardCardEffect
 
-@export_range(1, 99, 1) var normal_armor: int = 4
-@export_range(1, 99, 1) var block_stacks: int = 1
+@export_range(1, 99, 1) var normal_armor: int = 5
 
 
 func play(context: Dictionary = {}, _targets: Array = []) -> void:
@@ -12,6 +11,4 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 	if int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL)) != CardEnums.CardPlayMode.MOMENTUM:
 		user.gain_armor(normal_armor, context)
 		return
-	var block := BlockStatus.new()
-	block.stacks = block_stacks
-	user.add_status(block)
+	AttackDefenseStatus.grant(user, AttackDefenseStatus.COUNTER)

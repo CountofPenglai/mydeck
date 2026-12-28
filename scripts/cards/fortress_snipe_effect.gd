@@ -18,7 +18,7 @@ static func barrel(c: BattleController, u: BattleUnitState, origin: Vector2i, ca
 	var best_threat := -INF
 	var best_count := 0
 	for obj in c.battle_objects:
-		if not obj.is_active() or not obj.definition.movable or c.map_data.get_distance(origin, obj.cell) <= 2:
+		if not obj.is_active() or not obj.definition.military_barrel or c.map_data.get_distance(origin, obj.cell) <= 2:
 			continue
 		if not c._targets_are_valid(u, card, [obj], false, "", CardEnums.CardPlayMode.NORMAL, {"targeting_origin": origin}):
 			continue

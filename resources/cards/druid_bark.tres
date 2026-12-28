@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/druid_wild_pounce.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/druid_protection_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"druid_023"
+card_name = "树皮术"
+description = "范围3内的1名友方角色获得4点护甲。\n法力共鸣1：额外为其恢复2点生命。"
+card_text = "范围3内的1名友方角色获得4点护甲。\n法力共鸣1：额外为其恢复2点生命。"
+resolution_rules = "可选择自己。"
+artwork = ExtResource("2")
+rarity = 4
+card_class = 4
+card_type = 1
+card_tags = 2
+target_type = 1
+ap_cost = 2
+effect = SubResource("Effect")
+override_range = true
+card_range = 3
+resonance_cost = 1
+inverted_resonance_cost = 1
+is_druid_dual_card = true
+inverted_name = "厚皮"
+inverted_description = "获得7点护甲。\n法力共鸣1：额外恢复2点生命。"
+inverted_card_text = "获得7点护甲。\n法力共鸣1：额外恢复2点生命。"
+inverted_resolution_rules = "仅作用于自己。"
+inverted_ap_cost = 2
+inverted_target_type = 4

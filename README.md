@@ -62,10 +62,12 @@ mkdir -p "$out"
 
 ## 冒险、卡牌与敌人设计
 
-[冒险更新计划](docs/design/PLAN.md)记录营地、侦查、魔法物品和新月河岸事件的设计进度。章节背景与分支见[黄昏带世界观与冒险路线](docs/design/twilight_belt_world_and_routes.md)。
+章节背景与分支见[黄昏带世界观与冒险路线](docs/design/twilight_belt_world_and_routes.md)。
 
 | 主题 | 当前内容 | 已生效改动 | 后续工作 |
 | --- | --- | --- | --- |
+| 冒险 | [祭坛、诅咒与隐藏宝箱](docs/design/altars_and_druid_purification.md) | — | [冒险更新计划](docs/design/PLAN.md) |
+| 事件 | [现行受咒事件](docs/design/altars_and_druid_purification.md#scout-curses) | — | [新月河岸](docs/design/EVENT_PLAN.md#chapter-one) · [失落圣垒](docs/design/EVENT_PLAN.md#chapter-two) |
 | 卡牌 | [图鉴、牌组与裁定](docs/card_lists/README.md) | [卡牌日志](docs/card_lists/CHANGELOG.md) | [卡牌计划](docs/card_lists/PLAN.md) |
 | 敌人 | [两章编队、招式与预警](docs/enemies/README.md) | [敌人日志](docs/enemies/CHANGELOG.md) | [敌人计划](docs/enemies/PLAN.md) |
 

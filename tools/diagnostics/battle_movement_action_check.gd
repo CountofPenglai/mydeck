@@ -123,7 +123,7 @@ func _ready() -> void:
 		expect(not battle.begin_hand_drag(null) and u.current_ap == 4, "dragging never buys a sprint")
 		action.pressed.emit()
 		await settle()
-		expect(u.current_ap == 3 and u.dash_distance == speed and not action.is_dash, "single click pays discounted cost and restores walk")
+		expect(u.current_ap == 3 and u.dash_distance == floori(speed * 0.5) and not action.is_dash, "single click pays discounted cost and restores walk")
 		expect(battle.input_mode == BattleScene.InputMode.MOVE and not action.face.cost_label.visible, "sprint immediately offers landing cells")
 		action.pressed.emit()
 		expect(u.current_ap == 3 and u.hand.size() == 20, "walk never repeats payment or changes the deck")

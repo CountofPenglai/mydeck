@@ -162,6 +162,11 @@ func _forecasts() -> void:
 	_order(c, &"siege_earth")
 	var earth := EnemyIntentPresentation.area_warnings(c).filter(func(row): return row.owner == leader)
 	_expect(earth.size() == 1 and earth[0].cells.has(t.cell) and earth[0].tracking, "stomp forecast")
+	var sites := leader.enemy_state.intent_plan.order.centers.duplicate()
+	t.set_hex_cell(Vector2i(1, 3), c.map_data)
+	var updated := EnemyIntentPresentation.area_warnings(c).filter(func(row): return row.owner == leader)
+	_expect(updated[0].target == t and updated[0].cells.has(t.cell) and updated[0].cells != earth[0].cells, "stomp follows the named player")
+	_expect(leader.enemy_state.intent_plan.order.centers == sites, "fixed bombs stay fixed")
 
 
 func _solo() -> void:

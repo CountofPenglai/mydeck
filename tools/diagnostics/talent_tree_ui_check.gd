@@ -18,7 +18,7 @@ func _ready() -> void:
 	scene._show_talents(hero.adventure_character_id)
 	var panel := scene.modal_body.get_child(0) as AdventureTalentPanel
 	var key := panel.selected
-	_check(panel.find_children("*", "Button", true, false).size() == 17, "15 talents and two routes")
+	_check(panel.find_children("*", "Button", true, false).size() == 20, "18 talents and two routes")
 	if DisplayServer.get_name() != "headless":
 		await _capture("talents.png", Vector2i(1280, 720), scene)
 	panel._confirm("curse", 0, key)

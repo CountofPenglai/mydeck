@@ -4,7 +4,7 @@ var failures := 0
 
 func _ready() -> void:
 	var starter := load("res://resources/characters/battle_ranger_state.tres") as CharacterState
-	_check(starter.deck.size() == 3 and starter.get_deck_card_count() == 8, "starter deck has 8 cards in 3 stacks")
+	_check(starter.deck.size() == 4 and starter.get_deck_card_count() == 10, "starter deck has 10 cards in 4 stacks")
 	_check(starter.deck[0].count == 5 and starter.deck[1].count == 2 and starter.deck[2].count == 1, "starter counts are 5/2/1")
 	var state := RangerCombatState.new()
 	state.melee_struck_this_turn = true
@@ -68,7 +68,7 @@ func _test_live_cards() -> void:
 	var health := enemy.get_current_health()
 	_check(controller.play_card(ranger, card, [enemy.cell], {"bottle_payload": []}), "zero material bottle plays through controller")
 	_check(enemy.get_current_health() < health and ranger.ranger_state.combo_points == 1, "bottle deals damage and counts once")
-	_check(not ranger.ranger_state.ranged_struck_this_turn, "bottle is not a ranged weapon strike")
+	_check(ranger.ranger_state.ranged_struck_this_turn, "thrown attack counts as ranged")
 	card = (load("res://resources/cards/ranger_exotic_bottle.tres") as CardData).duplicate(true) as CardData
 	ranger.hand.append(card)
 	ranger.ranger_state.element_inventory[BattleSurfaceState.Element.FIRE] = 1

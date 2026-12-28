@@ -193,6 +193,15 @@ func _charge() -> void:
 	_expect(_step(c) and u.current_ap == 0 and u.cell == Vector2i(3,4), "intercept halts charge")
 	_expect(before - interceptor.get_current_health() == 15 and hp - t.get_current_health() == 4, "interceptor takes contact and both take collision " + str([before - interceptor.get_current_health(),hp - t.get_current_health()]))
 
+	c = _new([&"punishment_knight"], 2)
+	u = c.current_unit
+	t = c.player_units[0]
+	_declare(c, &"penitent_ride")
+	u.enemy_state.intent_plan.opening_movement_started = true
+	t.set_hex_cell(Vector2i(6, 2), c.map_data)
+	hp = t.get_current_health()
+	_expect(_step(c) and hp - t.get_current_health() == 11, "plow follows off-axis lock")
+	_expect(u.cell == Vector2i(7, 1) and t.cell_distance_to(u) == 1, "push follows each hex of diagonal route " + str([u.cell, t.cell]))
 	# 目标在六格外，必须先用两格常规移动校准，再支付全部 AP 冲锋。
 	c = _new([&"punishment_knight"], 8)
 	u = c.current_unit

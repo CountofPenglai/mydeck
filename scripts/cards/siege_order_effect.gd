@@ -3,11 +3,12 @@ class_name SiegeOrderEffect
 
 ## 点名随目标移动。贯喉只复核原目标，不允许换人或隔空追斩。
 func are_targets_valid(context: Dictionary = {}, _targets: Array = [], _write_log: bool = true) -> bool:
-	if context.card.card_id != CardIds.ENEMY_SIEGE_THROAT:
+	var id: StringName = context.card.card_id
+	if id != CardIds.ENEMY_SIEGE_THROAT and id not in SiegeGeometry.TRACKED_SECTORS:
 		return true
 	var u := context.user as BattleUnitState
 	var t := SiegeGeometry.target(context.controller, u.enemy_state.intent_plan.order.target)
-	return t != null and u.cell_distance_to(t) <= 2
+	return t != null and (id != CardIds.ENEMY_SIEGE_THROAT or u.cell_distance_to(t) <= 2)
 
 
 func get_target_declaration(context: Dictionary = {}, _targets: Array = []) -> Array[BattleUnitState]:
@@ -36,8 +37,9 @@ func play(context: Dictionary = {}, _targets: Array = []) -> void:
 		EnemyActionCue.show(c, u, id, target.cell)
 		c.perform_strike_with_modifier(u, target, card, 5, card.card_name)
 		return
-	var direction := SiegeGeometry.sector_direction(c, u, o, id)
-	var aim := BattleForcedMovement.next_cell(u.cell, BattleHexGrid.AXIAL_DIRECTIONS[direction])
+	var aim := SiegeGeometry.sector_aim(c, u, o, id)
+	if aim == BattleHexGrid.INVALID_CELL:
+		return
 	if id == CardIds.ENEMY_SIEGE_DEFENSE:
 		EnemyActionCue.show(c, u, id, aim)
 		u.gain_armor(8, context)

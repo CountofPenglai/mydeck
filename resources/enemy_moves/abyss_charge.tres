@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"abyss_charge"
 label = "狂澜冲锋"
-description = "原地起手。朝点名方向【六向】【贯穿】【冲锋】6 格，每段沿途造成【4】＋武器伤害并【击沉】甲板。按预告方向每次转 120°，第一阶段共两段，第二阶段共三段。撞礁受到 6 点固定伤害，取消后续冲锋。【收尾·驻足】"
+description = "原地起手。朝点名目标【贯穿】【冲锋】6 格，每段沿途造成【4】＋武器伤害并【击沉】甲板。后续每段按预告方向转 120°，第一阶段共两段，第二阶段共三段。撞礁受到 6 点固定伤害，取消后续冲锋。【收尾·驻足】"
 action_ids = PackedStringArray("enemy_079", "enemy_138")
 base_caps = PackedInt32Array(2, 1)
 inherit_from = PackedInt32Array(-1, -1)

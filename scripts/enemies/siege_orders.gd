@@ -65,7 +65,7 @@ static func assign(c: BattleController, u: BattleUnitState, order: SiegeOrder) -
 			step.target_kind = EnemyIntentDeclaration.TargetKind.AREA
 			step.warning_origin = order.origin
 			step.warning_cells.assign(order.route)
-		elif key in [&"siege_execution", &"siege_assist", &"siege_fragment", &"siege_fire"] and order.target >= 0:
+		elif key in [&"siege_breach", &"siege_earth", &"siege_execution", &"siege_assist", &"siege_fragment", &"siege_fire"] and order.target >= 0:
 			step.target_kind = EnemyIntentDeclaration.TargetKind.UNIT
 			step.target_ids = PackedInt64Array([order.target])
 		else:
@@ -88,10 +88,7 @@ static func arrange(c: BattleController) -> void:
 
 static func warnings(c: BattleController, unit: BattleUnitState, plan: EnemyIntentPlan) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if plan.move.move_id in [&"siege_breach", &"siege_earth"]:
-		var cells := SiegeGeometry.sector(c, unit, plan.order, plan.declarations[0].card_id)
-		result.append({"owner": unit, "cells": cells, "center": unit.cell, "label": plan.move.label, "tracking": true})
-	elif plan.move.move_id == &"siege_fire":
+	if plan.move.move_id == &"siege_fire":
 		for cell in plan.order.centers:
 			result.append({"owner": unit, "cells": c.map_data.get_cells_in_range(cell, 1), "center": cell, "label": "烈火齐投"})
 	return result

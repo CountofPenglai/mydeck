@@ -25,7 +25,12 @@ func _init() -> void:
 
 static func temporary_layer(unit: BattleUnitState) -> void:
 	var guard := unit.get_status("guard") as GuardStatus
-	guard.stacks += 1
+	if guard == null:
+		guard = GuardStatus.new()
+		guard.stacks = 1
+		unit.add_status(guard)
+	else:
+		guard.stacks += 1
 	guard.extra_layers += 1
 
 

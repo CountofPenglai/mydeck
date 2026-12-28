@@ -51,16 +51,19 @@ func _test_starter_deck_configuration() -> void:
 			"res://resources/cards/battle_slam.tres": 5,
 			"res://resources/cards/battle_charge.tres": 2,
 			"res://resources/cards/defensive_stance.tres": 1,
+			"res://resources/cards/warrior_block.tres": 2,
 		},
 		"res://resources/characters/battle_ranger_state.tres": {
 			"res://resources/cards/ranger_perilous_assault.tres": 5,
 			"res://resources/cards/ranger_followup_shot.tres": 2,
 			"res://resources/cards/ranger_shadow_passage.tres": 1,
+			"res://resources/cards/ranger_light_step.tres": 2,
 		},
 		"res://resources/characters/battle_druid_state.tres": {
 			"res://resources/cards/druid_verdant_strike.tres": 3,
 			"res://resources/cards/druid_moonlit_mend.tres": 3,
 			"res://resources/cards/druid_rooted_insight.tres": 2,
+			"res://resources/cards/druid_bark.tres": 2,
 		},
 	}
 	for character_path in expected_by_character:
@@ -69,8 +72,8 @@ func _test_starter_deck_configuration() -> void:
 			_fail("ADVENTURE_DIAG: missing starter character %s" % character_path)
 			continue
 		var expected: Dictionary = expected_by_character[character_path]
-		if character.deck.size() != expected.size() or character.get_deck_card_count() != 8:
-			_fail("ADVENTURE_DIAG: %s starter deck must contain only three stacks and eight cards" % character_path)
+		if character.deck.size() != expected.size() or character.get_deck_card_count() != 10:
+			_fail("ADVENTURE_DIAG: %s starter deck must contain only three stacks and ten cards" % character_path)
 		for card_path in expected:
 			var actual_count := 0
 			for stack in character.deck:
@@ -123,9 +126,9 @@ func _test_starter_deck_configuration() -> void:
 		if character_path.ends_with("battle_warrior_state.tres") and loadout_character.armor_equipment != null:
 			_fail("ADVENTURE_DIAG: warrior still equips the test shield")
 	var expected_attributes := {
-		"res://resources/characters/battle_warrior_state.tres": [7, 5, 3],
-		"res://resources/characters/battle_ranger_state.tres": [3, 7, 5],
-		"res://resources/characters/battle_druid_state.tres": [5, 3, 7],
+		"res://resources/characters/battle_warrior_state.tres": [7, 4, 4],
+		"res://resources/characters/battle_ranger_state.tres": [4, 7, 4],
+		"res://resources/characters/battle_druid_state.tres": [4, 4, 7],
 	}
 	for character_path in expected_attributes:
 		var hero := load(character_path) as CharacterState
@@ -220,12 +223,15 @@ func _test_reward_card_filtering() -> void:
 		"res://resources/cards/battle_slam.tres",
 		"res://resources/cards/battle_charge.tres",
 		"res://resources/cards/defensive_stance.tres",
+		"res://resources/cards/warrior_block.tres",
 		"res://resources/cards/ranger_perilous_assault.tres",
 		"res://resources/cards/ranger_shadow_passage.tres",
+		"res://resources/cards/ranger_light_step.tres",
 		"res://resources/cards/ranger_followup_shot.tres",
 		"res://resources/cards/druid_verdant_strike.tres",
 		"res://resources/cards/druid_moonlit_mend.tres",
 		"res://resources/cards/druid_rooted_insight.tres",
+		"res://resources/cards/druid_bark.tres",
 	])
 	var service := AdventureRewardService.new()
 	for card_path in basic_paths:
@@ -528,13 +534,13 @@ func _test_enemy_health_scaling() -> void:
 		_fail("ADVENTURE_DIAG: scaled battle scenario was not created")
 		return
 	var scaled_enemy := scenario.get_enemy_states()[0]
-	var expected_health := ceili(float(baseline_enemy.get_max_health()) * 1.75)
+	var expected_health := floori(float(baseline_enemy.get_max_health()) * 1.75)
 	if scaled_enemy.max_health_percent != 175 or scaled_enemy.get_max_health() != expected_health \
 			or scaled_enemy.current_health != expected_health:
 		_fail("ADVENTURE_DIAG: adventure scenario did not apply enemy health percent")
 		return
 	scaled_enemy.runtime_state["max_health_override"] = 5
-	if scaled_enemy.get_max_health() != 9:
+	if scaled_enemy.get_max_health() != 8:
 		_fail("ADVENTURE_DIAG: transformed enemy health override ignored the test percent")
 		return
 	scaled_enemy.runtime_state.erase("max_health_override")
@@ -593,7 +599,7 @@ func _test_battle_reward_selection() -> void:
 		return
 	var reward := service.get_pending_reward()
 	var candidates := reward.get("cards", []) as Array
-	if candidates.size() < heroes.size() + 2 or int(reward.get("max_cards", 0)) != 2:
+	if candidates.size() != 3 * heroes.size() or int(reward.get("max_cards", 0)) != heroes.size():
 		service.save_store.delete_save()
 		_fail("ADVENTURE_DIAG: battle reward card candidates were not generated")
 		return

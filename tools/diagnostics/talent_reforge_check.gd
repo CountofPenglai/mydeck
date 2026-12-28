@@ -32,15 +32,15 @@ func _adventure() -> void:
 	s.current_run = run
 	var hero := AdventureSalvageService.warrior(run)
 	var id := hero.adventure_character_id
-	hero.learned_talents = PackedStringArray(["muster", "wrath"])
+	hero.learned_talents = PackedStringArray(["kick", "muster", "wrath"])
 	hero.curse_progress = 3
 	var ids := []
 	for i in 2:
 		CharacterEquipmentModel.add_inventory_item(hero, load("res://resources/items/iron_rock_pair.tres"))
 		ids.append(hero.inventory.back().stack_id)
 	var options := {"weapon": ids[0], "effect": "chain"}
-	_check(not AdventureTalentService.learn(s, id, 2, "forge", "curse"), "selection required")
-	_check(AdventureTalentService.learn(s, id, 2, "forge", "curse", options), "initial free")
+	_check(not AdventureTalentService.learn(s, id, 3, "forge", "curse"), "selection required")
+	_check(AdventureTalentService.learn(s, id, 3, "forge", "curse", options), "initial free")
 	_check(not s.use_workbench(&"reforge_quick", ids[1]), "outside camp")
 	run.adventure_flags["interfloor_camp"] = true
 	run.scrap = 8
@@ -75,9 +75,9 @@ func _battle() -> void:
 	c.basic_attack_triggered.connect(func(ctx): hits.append(ctx.strike_id))
 	c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(u, e)))
 	_check(hits.size() == 2 and hits[0] != hits[1], "two independent strikes")
-	_check(u.get_equipment_runtime_state(f.weapon).get_counter(IronRockPairEffect.COMPLETED) == 2, "dual counted once")
+	_check(u.get_equipment_runtime_state(f.weapon).get_counter(IronRockPairEffect.COMPLETED) == 1, "chain and both hands share the first attack action")
 	c.push_action_frame(BattleActionFrame.create(func(): c.perform_strike(u, e)))
-	_check(hits.size() == 3, "no repeat")
+	_check(hits.size() == 3 and u.get_equipment_runtime_state(f.weapon).get_counter(IronRockPairEffect.COMPLETED) == 2, "second action unlocks switch without repeating chain")
 	u.character_state.equipment_adventure_modifiers.test.reforge = "quick"
 	var card := load("res://resources/cards/battle_charge.tres") as CardData
 	_check(c.get_card_ap_cost(u, card) == 1 and c.get_card_ap_cost(u, card) == 1, "pure discount")

@@ -67,8 +67,8 @@ func _direction() -> void:
 	var rng := c.rng.state
 	var near := effect.preview_charge(f, Vector2i(3, 4))
 	var far := effect.preview_charge(f, Vector2i(9, 4))
-	_expect(near.cells == far.cells and near.cells.has(f.target.cell), "distance follows base movement even with a near click")
-	_expect(near.route.size() == 1 + u.get_move_distance(c.config), "uses base movement")
+	_expect(near.cells == far.cells and near.cells.has(f.target.cell), "distance is fixed even with a near click")
+	_expect(near.route.size() == 5, "fixed four steps")
 	_expect(c.rng.state == rng and u.cell == Vector2i(2, 4) and u.current_ap == 10, "preview is read only")
 	_expect(not c.play_card(u, f.card, [u.cell]), "must give a direction")
 	_expect(not c.play_card(u, f.card, [f.target]), "no legacy enemy + landing choice")
@@ -137,10 +137,10 @@ func _ice() -> void:
 	for point in [Vector2i(3, 4), Vector2i(5, 4)]:
 		c.surface_state.create_advanced_surface(point, BattleSurfaceState.Element.ICE, 1)
 	var line: Dictionary = f.card.effect.preview_charge(f, Vector2i(3, 4))
-	_expect(line.route.size() == 3 + u.get_move_distance(c.config), "ice grants two steps once")
-	_expect(line.progress[f.target.cell] == 2 and line.progress[second.cell] == 4, "first contact sets bonus")
+	_expect(line.route.size() == 7, "ice grants two steps once")
+	_expect(line.progress[f.target.cell] == 2 and line.progress[second.cell] == 4, "first contact records progress")
 	var front := BattleDamagePreview.weapon(f, f.target)
-	var back := BattleDamagePreview.weapon(f, second, 3)
+	var back := BattleDamagePreview.weapon(f, second)
 	_expect(c.play_card(u, f.card, [Vector2i(3, 4)], {"equipment_slot": "weapon"}), "ice charge")
 	_expect(u.cell == line.path.back() and f.target.get_current_health() == front.health and second.get_current_health() == back.health, "damage and landing match ice preview")
 

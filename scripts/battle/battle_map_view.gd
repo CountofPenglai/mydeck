@@ -25,6 +25,7 @@ var controller: BattleController
 var view_offset := Vector2.ZERO
 var view_zoom := 1.0
 var fit_safe_rect := Rect2()
+var _label_safe_rect := Rect2()
 
 var _pointer_down := false
 var _is_panning := false
@@ -45,7 +46,8 @@ var _card_area_preview_cells: Array[Vector2i] = []
 var _card_area_preview_valid := false
 var _card_landing_preview_cells: Array[Vector2i] = []
 var _card_landing_preview_valid := false
-var inspected_enemy: BattleUnitState
+var inspected_enemy: BattleUnitState:
+	get: return warning_zones.selected_owner
 var _hover_target: Variant
 var _badge_rects: Dictionary[BattleUnitState, Rect2] = {}
 var _shift_down := false
@@ -56,12 +58,14 @@ var observing: bool:
 var _camera_actor_signature: Array = []
 var terrain_renderer: BattleTerrainRenderer3D
 var effect_player: BattleEffectPlayer
+var warning_zones := BattleWarningZones.new()
 
 
 func setup(scene: BattleScene, battle_controller: BattleController) -> void:
 	battle_scene = scene
 	controller = battle_controller
 	if terrain_renderer == null:
+		warning_zones.changed.connect(queue_redraw)
 		terrain_renderer = TerrainRenderer.new()
 		add_child(terrain_renderer)
 		get_viewport().size_changed.connect(queue_redraw)
@@ -80,26 +84,23 @@ func setup(scene: BattleScene, battle_controller: BattleController) -> void:
 	queue_redraw()
 
 
-func set_fit_safe_rect(value: Rect2) -> void:
-	var control_rect := Rect2(Vector2.ZERO, size)
-	var next_rect := value.intersection(control_rect)
-	if next_rect.size.x <= 1.0 or next_rect.size.y <= 1.0:
-		next_rect = control_rect
-	if fit_safe_rect.is_equal_approx(next_rect):
+func set_layout_rects(camera: Rect2, labels: Rect2) -> void:
+	var framing_changed := not fit_safe_rect.is_equal_approx(camera)
+	if not framing_changed and _label_safe_rect.is_equal_approx(labels):
 		return
-	fit_safe_rect = next_rect
+	fit_safe_rect = camera
+	_label_safe_rect = labels
 	_clear_threat_hover()
-	if not _user_adjusted_view:
+	if framing_changed and not _user_adjusted_view:
 		_reset_view_to_fit()
 	else:
-		# Overlay bounds govern the next navigation gesture; opening a detail
-		# must not move a camera the player has already positioned.
 		queue_redraw()
 
 
 func invalidate_preview_cache() -> void:
 	if terrain_renderer != null and controller != null:
 		terrain_renderer.sync_state(controller.map_data, controller.surface_state, controller.battle_objects)
+		warning_zones.refresh(controller)
 	# A scene refresh can invalidate before the non-MOVE process tick. Clear the
 	# landing independently, so subsequent MOVE entry cannot revive that hover.
 	if battle_scene == null or battle_scene.input_mode != BattleScene.InputMode.MOVE:
@@ -297,25 +298,24 @@ func _draw() -> void:
 
 	terrain_renderer.set_view(size, view_offset, view_zoom)
 	_draw_full_bleed_background()
-	var warnings: Array[Dictionary] = []
-	if controller.phase == BattleController.Phase.BATTLE:
-		warnings = EnemyIntentPresentation.area_warnings(controller)
-		if effect_player != null and not observing:
-			# 出招时收起该单位的预演，包括按当前位置重算的第二条冲锋影子。
-			for i in range(warnings.size() - 1, -1, -1):
-				if effect_player.performing(warnings[i].get("owner")):
-					warnings.remove_at(i)
+	warning_zones.sync_animation(effect_player, observing)
 	if observing:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("071c205c"))
-	_draw_map_space(warnings)
+	_draw_map_space()
 	var font := get_theme_default_font()
 	var labels := BattleTokenLabels.new(self, font)
+	# 冲锋落点放在角色、血条和数值下面，不能挡住分摊或点名信息。
+	for area in warning_zones.shown:
+		if area.has("grab"):
+			_draw_landing_shadow(area.owner, area.landing)
+	warning_zones.draw_amounts(self, font, labels)
 	var focus: Variant = null
 	if _can_inspect():
 		focus = _hover_target if _hover_target != null else inspected_enemy
 	if observing or focus != null:
 		for threat in labels.threats:
-			BattleThreatOverlay.draw_links(self, threat, focus, observing)
+			if inspected_enemy == null or threat.source == inspected_enemy:
+				BattleThreatOverlay.draw_links(self, threat, focus, observing)
 	_draw_unit_label_links(labels)
 	var performing := effect_player != null and effect_player.cathedral.caster != null
 	if performing:
@@ -334,8 +334,10 @@ func _draw() -> void:
 		effect_player.draw_effects(self)
 	_draw_screen_space_unit_labels(labels, font, focus)
 	_draw_movement_labels(labels)
-	_draw_charge_labels(warnings, font)
+	_draw_charge_labels(warning_zones.shown, font)
 	_draw_damage_preview(font)
+	if effect_player != null:
+		effect_player.numbers.draw(self, labels)
 
 
 ## 数字跟随实际路线起段，折返重叠时分别偏到两侧。撞礁提示随点名角色的位置更新。
@@ -346,20 +348,8 @@ func _draw_charge_labels(warnings: Array[Dictionary], font: Font) -> void:
 			for unit in people:
 				var face := map_to_screen(unit.position) + Vector2(0, 22)
 				var label := "主目标" if unit == warning.target else "分摊"
-				var amount := AdventureBattleDangerService.scale_damage(roundi(30.0 / people.size()), warning.owner)
+				var amount: int = warning.amounts[unit.cell]
 				_draw_movement_label(font, face, "%s %d" % [label, amount], BattleMapMarks.TRACKING)
-		if warning.has("counts"):
-			var amount := AdventureBattleDangerService.scale_damage(10, warning.owner)
-			for cell in warning.counts:
-				var count: int = warning.counts[cell]
-				var point := map_to_screen(controller.map_data.cell_to_map(cell))
-				if count > 1 or controller.get_unit_at_cell(cell) != null:
-					_draw_movement_label(font, point, "%d×%d" % [count, amount], Color("ffcbac"))
-		if warning.has("grab"):
-			for cell in warning.grab:
-				var point := map_to_screen(controller.map_data.cell_to_map(cell))
-				draw_arc(point, controller.map_data.hex_size * view_zoom * 0.43, 0, TAU, 24, BattleMapMarks.TRACKING, 2.0)
-			_draw_landing_shadow(warning.owner, warning.landing)
 		if warning.get("wing_impact", false):
 			_draw_movement_label(font, map_to_screen(warning.target.position) + Vector2(0, 22), "光枪伤及生命后坠击", BattleMapMarks.TRACKING)
 		if warning.has("hammer"):
@@ -384,7 +374,7 @@ func _draw_charge_labels(warnings: Array[Dictionary], font: Font) -> void:
 			_draw_movement_label(font, end + Vector2(0, 25), "撞礁 · 取消折返" if warning.cancels_return else "撞礁", color)
 
 
-func _draw_map_space(warnings: Array[Dictionary]) -> void:
+func _draw_map_space() -> void:
 	draw_set_transform_matrix(TerrainRenderer.ground_transform(view_offset, view_zoom))
 	_draw_background()
 	_draw_ground_effects()
@@ -394,7 +384,7 @@ func _draw_map_space(warnings: Array[Dictionary]) -> void:
 	_draw_firefly_projections()
 	_draw_static_zones()
 	_draw_template_structures()
-	_draw_enemy_area_warnings(warnings)
+	warning_zones.draw_ground(self)
 	_draw_target_preview()
 	_draw_units()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -583,6 +573,9 @@ func _draw_target_preview() -> void:
 			_draw_blaze_direction(preview)
 		BattleScene.InputMode.CONSUMABLE_CELL:
 			_draw_consumable_preview()
+		BattleScene.InputMode.TACTIC_CELL:
+			for point in preview.tactic_cells:
+				_draw_hex_cell(point, LEGAL_FILL, LEGAL_STROKE)
 		BattleScene.InputMode.EQUIPMENT_CELL:
 			for point in preview.equipment_cells:
 				_draw_hex_cell(point, LEGAL_FILL, LEGAL_STROKE)
@@ -747,7 +740,7 @@ func _draw_movement_labels(layout: BattleTokenLabels = null) -> void:
 		var rect: Rect2 = label.rect
 		var anchor: Vector2 = label.anchor
 		var attachment := Vector2(clampf(anchor.x, rect.position.x, rect.end.x), clampf(anchor.y, rect.position.y, rect.end.y))
-		var leader := _clip_movement_label_edge(anchor, attachment, _get_fit_safe_rect())
+		var leader := _clip_movement_label_edge(anchor, attachment, _get_label_safe_rect())
 		if leader.size() == 2:
 			draw_line(leader[0], leader[1], label.color, 1.0, true)
 		_draw_movement_label(font, rect.get_center(), label.text, label.color)
@@ -759,7 +752,7 @@ func _movement_label_layout(font: Font, layout: BattleTokenLabels = null) -> Arr
 	var labels: Array[Dictionary] = []
 	if battle_scene == null or battle_scene.input_mode != BattleScene.InputMode.MOVE or font == null:
 		return labels
-	var safe := _get_fit_safe_rect().grow(-4.0)
+	var safe := _get_label_safe_rect().grow(-4.0)
 	var occupied := (layout if layout != null else BattleTokenLabels.new(self, font)).occupied.duplicate()
 	# Reserve the pointer's exact payment before placing the range thresholds.
 	if controller.map_data.is_valid_cell(_move_hover_cell):
@@ -1108,14 +1101,16 @@ func _draw_damage_preview(font: Font) -> void:
 				route.append(map_to_screen(controller.map_data.cell_to_map(step)))
 			if route.size() > 1:
 				draw_polyline(route, BattleMapMarks.INK, 5.0, true)
-				draw_polyline(route, BattleMapMarks.TRACKING, 2.0, true)
+				draw_polyline(route, BattleMapMarks.HIGHLIGHT, 2.0, true)
 			_draw_landing_shadow(u, line.path.back())
-			for t in BattleHexLines.opponents(controller, u, line.cells):
+			var affected: Array[Vector2i] = line.cells.duplicate()
+			affected.append_array(line.get("sweep", []))
+			for t in BattleHexLines.opponents(controller, u, affected):
 				results[t.cell] = BattleDamagePreview.charge(info, t, line).text()
 			for point in line.cells:
 				var obj := controller.get_battle_object_at_cell(point)
 				if obj != null and obj.can_be_damaged():
-					var amount := BattleHexCharge.object_damage(controller, u, obj, line.options, line.progress[point], line.route.has(point))
+					var amount := BattleHexCharge.object_damage(controller, u, obj, line.options, line.route.has(point))
 					results[point] = "耐久 %d→%d" % [obj.current_health, maxi(0, obj.current_health - amount)]
 	elif p.pending_target_type == CardEnums.TargetType.SINGLE:
 		var t := controller.get_unit_at_cell(cell)
@@ -1170,7 +1165,7 @@ func _draw_battle_objects() -> void:
 				var d := controller.map_data.hex_size * BattleHexGrid.SQRT_THREE * view_zoom
 				CathedralDraw.badge(self, center - Vector2(0, d * .51), index, clampf(d * .18, 9.0, 16.0))
 		if battle_object.definition.kind == BattleObjectDefinition.Kind.LAKE_ANCHOR:
-			_draw_movement_label(get_theme_default_font(), center - Vector2(0, 23), "沉湖巨锚", BattleMapMarks.TRACKING)
+			_draw_movement_label(get_theme_default_font(), center - Vector2(0, 23), "沉湖巨锚", BattleMapMarks.HIGHLIGHT)
 		if battle_object.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
 			draw_line(center, map_to_screen(controller.map_data.cell_to_map(battle_object.trap_endpoint)), Color(0.95, 0.72, 0.3), 3.0)
 		if battle_object.definition.kind in [BattleObjectDefinition.Kind.TRIPWIRE_TRAP, BattleObjectDefinition.Kind.SHOCK_TRAP]:
@@ -1181,42 +1176,6 @@ func _draw_battle_objects() -> void:
 		var bar_rect := Rect2(center + Vector2(-width * 0.5, 15.0), Vector2(width, 4.0))
 		draw_rect(bar_rect.grow(1), Color(0.05, 0.07, 0.07, 0.95))
 		draw_rect(Rect2(bar_rect.position, Vector2(width * battle_object.get_health_ratio(), 4.0)), Color(0.48, 0.73, 0.50))
-
-
-func _draw_enemy_area_warnings(warnings: Array[Dictionary]) -> void:
-	# 固定区域先画实线，再叠黄色虚线。边界重合时，虚线间隙仍能看见红线。
-	for tracking in [false, true]:
-		for warning in warnings:
-			if warning.get("tracking", false) != tracking:
-				continue
-			var color := BattleMapMarks.TRACKING if tracking else Color("f2564b")
-			if warning.get("conditional", false):
-				color = Color("ed8e36")
-			var arrows: Dictionary = warning.get("arrows", {})
-			for origin in arrows:
-				var from := controller.map_data.cell_to_map(origin)
-				var to := controller.map_data.cell_to_map(arrows[origin])
-				draw_line(from, to, color, 3.0)
-				for side in [-1, 1]:
-					draw_line(to, to + (from - to).normalized().rotated(side * 0.5) * 12.0, color, 3.0)
-			# 单体点名只画锁，范围点名保留按当前位置更新的黄区。
-			if warning.get("marker_only", false):
-				continue
-			var cells: Array[Vector2i] = warning.cells
-			for cell in cells:
-				draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color(color, 0.34 if warning.get("strong_cells", []).has(cell) else 0.14))
-			for edge in MovementContours.boundary_segments(controller.map_data, cells):
-				if tracking:
-					for i in range(1, edge.size()):
-						draw_dashed_line(edge[i - 1], edge[i], color, 2.5 / view_zoom, 6.0 / view_zoom)
-				else:
-					draw_polyline(edge, color, 3.0 / view_zoom, true)
-			if not tracking and cells.has(warning.center):
-				var center := controller.map_data.cell_to_map(warning.center)
-				if warning.get("direct_hit", false):
-					_draw_hex_cell(warning.center, Color(color, 0.35), Color("bd281e"))
-				draw_line(center - Vector2(12, 0), center + Vector2(12, 0), color, 2.0)
-				draw_line(center - Vector2(0, 12), center + Vector2(0, 12), color, 2.0)
 
 
 func _draw_units() -> void:
@@ -1321,7 +1280,8 @@ func _draw_screen_space_unit_labels(layout: BattleTokenLabels, font: Font, focus
 		else:
 			var intent := entry.intent as BattleThreat
 			_badge_rects[entry.unit] = entry.rect
-			var focused: bool = focus != null and (focus == entry.unit or focus == intent.first or focus in intent.locks)
+			var focused: bool = entry.unit == inspected_enemy if inspected_enemy != null else (
+				focus != null and (focus == entry.unit or focus == intent.first or focus in intent.locks))
 			BattleThreatOverlay.draw_badge(self, font, entry.rect, intent, focused)
 	if layout.legend.has_area():
 		BattleThreatOverlay.draw_legend(self, font, layout.legend)
@@ -1332,11 +1292,21 @@ func _unit_label_text(unit: BattleUnitState) -> String:
 	return hp if unit.uses_enemy_moves() else hp + " · %d牌" % unit.hand.size()
 
 
+## 按住观察时，角色占住的地格在血条旁读数，和空地使用同一份预警。
+func _warning_amount(unit: BattleUnitState) -> int:
+	if not observing or unit.faction != BattleUnitState.Faction.PLAYER:
+		return 0
+	return warning_zones.total.get(unit.cell, 0)
+
+
 func _unit_label_rect(unit: BattleUnitState, font: Font) -> Rect2:
 	var label_position := Vector2(map_to_screen(unit.position).x, BattleFigureDraw.bounds(self, unit).end.y + 8)
 	var width := font.get_string_size(_unit_label_text(unit), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14
 	if unit.get_armor_stacks() > 0:
 		width += font.get_string_size(str(unit.get_armor_stacks()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 19
+	var amount := _warning_amount(unit)
+	if amount > 0:
+		width += font.get_string_size(str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 23
 	return Rect2((label_position - Vector2(width * 0.5, 0)).round(), Vector2(ceilf(width), 22))
 
 
@@ -1364,6 +1334,13 @@ func _draw_unit_label(unit: BattleUnitState, font: Font, rect: Rect2) -> void:
 	if not unit.uses_enemy_moves():
 		BattleMapMarks.cards(self, at + Vector2(11, -5))
 		draw_string(font, at + Vector2(19, 0), str(unit.hand.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, BattleMapMarks.PAPER)
+	var amount := _warning_amount(unit)
+	if amount > 0:
+		var number := str(amount)
+		var p := Vector2(rect.end.x - 7 - font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, at.y)
+		var ink := BattleMapMarks.LOCK if warning_zones.fixed.amounts.has(unit.cell) else BattleMapMarks.TRACKING
+		BattleMapMarks.step(self, p + Vector2(-12, -5), EnemyIntentCategory.Type.ATTACK)
+		draw_string(font, p, number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
 
 
 func _reset_view_to_fit() -> void:
@@ -1459,6 +1436,10 @@ func _get_fit_safe_rect() -> Rect2:
 	return Rect2(Vector2.ZERO, size)
 
 
+func _get_label_safe_rect() -> Rect2:
+	return _label_safe_rect if _label_safe_rect.has_area() else _get_fit_safe_rect()
+
+
 func _can_inspect() -> bool:
 	return controller != null and controller.phase == BattleController.Phase.BATTLE \
 		and (battle_scene == null or battle_scene.input_mode == BattleScene.InputMode.NONE)
@@ -1469,9 +1450,6 @@ func _inspect_at(at_position: Vector2) -> Variant:
 	var unit := controller.get_unit_at_cell(cell)
 	if unit != null:
 		return unit
-	for enemy in _badge_rects:
-		if _badge_rects[enemy].has_point(at_position) and enemy.is_alive() and enemy.is_deployed:
-			return enemy
 	return controller.get_battle_object_at_cell(cell)
 
 
@@ -1480,10 +1458,13 @@ func _get_tooltip(at_position: Vector2) -> String:
 		return ""
 	var cell := controller.map_data.map_to_cell(_pick_map_position(at_position, true))
 	var ground := controller.get_cell_detail_text(cell)
+	var warning := warning_zones.tooltip(cell)
+	if not warning.is_empty():
+		ground = warning if ground.is_empty() else warning + "\n\n" + ground
 	if _can_inspect():
 		var target: Variant = _inspect_at(at_position)
 		if target is BattleUnitState and EnemyIntentPresentation.has_turn(target):
-			var body := BattleThreat.new(controller, target).details()
+			var body := BattleThreat.new(controller, target, warning_zones.intent_damage).details()
 			return body if ground.is_empty() else body + "\n\n" + ground
 	return ground
 
@@ -1501,7 +1482,11 @@ func _make_custom_tooltip(for_text: String) -> Object:
 	for row in for_text.split("\n"):
 		var line := Label.new()
 		var color := BattleMapMarks.PAPER
-		if row.begins_with("第一仇恨"):
+		if row.begins_with(BattleWarningZones.FIXED_LABEL):
+			color = BattleMapMarks.LOCK
+		elif row.begins_with(BattleWarningZones.TRACKING_LABEL):
+			color = BattleMapMarks.TRACKING
+		elif row.begins_with("第一仇恨"):
 			color = BattleMapMarks.THREAT
 		elif row.begins_with("点名") or row.begins_with("已锁定"):
 			color = BattleMapMarks.LOCK
@@ -1531,6 +1516,11 @@ func _pick_map_position(local_position: Vector2, inspecting := false) -> Vector2
 	if controller == null or battle_scene == null:
 		return ground
 	var mode := battle_scene.input_mode
+	# 非选目标状态下，点意图牌与点角色相同。出牌和移动始终走原有命中检测。
+	if _can_inspect():
+		for enemy in _badge_rects:
+			if _badge_rects[enemy].has_point(local_position) and enemy.is_deployed and enemy.is_alive():
+				return controller.map_data.cell_to_map(enemy.cell)
 	var pick_bodies := inspecting or mode in [BattleScene.InputMode.NONE,
 		BattleScene.InputMode.BASIC_ATTACK_TARGET, BattleScene.InputMode.CURSE_TARGET]
 	if mode == BattleScene.InputMode.CARD_TARGET:

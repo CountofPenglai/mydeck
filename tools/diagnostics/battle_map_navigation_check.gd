@@ -46,6 +46,14 @@ func check_size(target: Vector2i) -> void:
 	var pointer := safe.get_center()
 	var anchor := map.screen_to_map(pointer)
 	var zoom_before := map.view_zoom
+	var auto_offset := map.view_offset
+	hud.preview_unit(c.enemy_units[0], true)
+	await settle()
+	expect(hud.detail_panel.is_locked() and map._get_label_safe_rect().end.x < hud.detail_panel.position.x, "pinned enemy detail overlaps labels")
+	expect(map.view_offset == auto_offset and map.view_zoom == zoom_before, "enemy detail shifts default camera at %s" % target)
+	hud.dismiss_detail()
+	await settle()
+	expect(map.view_offset == auto_offset and map.view_zoom == zoom_before, "closing enemy detail shifts default camera at %s" % target)
 	var wheel := InputEventMouseButton.new()
 	wheel.position = pointer
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
@@ -88,8 +96,7 @@ func check_size(target: Vector2i) -> void:
 	viewport.push_input(wheel,true)
 	await settle()
 	expect(is_equal_approx(map.view_zoom,saved_zoom_after_detail),"wheel over HUD changes map camera")
-	# A zoomed-out board can legally sit farther right with details closed.
-	# Opening the overlay must update future navigation bounds without moving it.
+	# A panel must not change the pan limit or minimum zoom of the next gesture.
 	map._zoom_at(safe.get_center(),0.01)
 	var pan_delta := Vector2(10000,0)
 	map._start_pointer(pointer)
@@ -101,6 +108,9 @@ func check_size(target: Vector2i) -> void:
 	await settle()
 	expect(map.view_offset.is_equal_approx(minimum_zoom_offset) and is_equal_approx(map.view_zoom,minimum_zoom),
 		"minimum-zoom manual camera jumps when detail opens at %s: %s -> %s" % [target,minimum_zoom_offset,map.view_offset])
+	map._zoom_at(pointer, 0.9)
+	expect(map.view_offset.is_equal_approx(minimum_zoom_offset) and is_equal_approx(map.view_zoom, minimum_zoom),
+		"pinned details changed zoom or pan limits at %s" % target)
 	detail.dismiss()
 	hud._apply_responsive_layout()
 	await settle()

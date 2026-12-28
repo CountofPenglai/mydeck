@@ -202,10 +202,15 @@ func show_overview() -> void:
 				var button := _overview_row(rows, "%s · 卡牌" % _hero_name(str(hero_id)), "已选择  ✓" if done else "选择 1 张  ›", done)
 				button.pressed.connect(show_cards.bind(str(hero_id)))
 		else:
-			var card_left := _cards_left()
-			if not (_reward.get("cards", []) as Array).is_empty():
-				var button := _overview_row(rows, "卡牌奖励", "已完成  ✓" if card_left == 0 else "还可选 %d 张  ›" % card_left, card_left == 0)
-				button.pressed.connect(show_cards.bind(""))
+			var shown := {}
+			for entry: Dictionary in _reward.get("cards", []):
+				var hero_id := str(entry.hero_id)
+				if shown.has(hero_id):
+					continue
+				shown[hero_id] = true
+				var done := AdventureRewardService.has_chosen_card(_reward, hero_id)
+				var button := _overview_row(rows, "%s · 卡牌" % _hero_name(hero_id), "已选择  ✓" if done else "三选一  ›", done)
+				button.pressed.connect(show_cards.bind(hero_id))
 		if not (_reward.get("equipment", []) as Array).is_empty():
 			var equipment_left := _equipment_left()
 			var button := _overview_row(rows, "装备奖励", "已完成  ✓" if equipment_left == 0 else "还可选 %d 件  ›" % equipment_left, equipment_left == 0)
@@ -603,7 +608,7 @@ func _equipment_left() -> int:
 func _card_unavailable(entry: Dictionary) -> bool:
 	if event_mode:
 		return (_reward.get("claimed_cards", {}) as Dictionary).has(str(entry.get("hero_id", "")))
-	return _cards_left() == 0 or (_reward.get("claimed_cards", []) as Array).has(str(entry.get("id", "")))
+	return AdventureRewardService.has_chosen_card(_reward, str(entry.hero_id))
 
 
 func _equipment_unavailable(entry: Dictionary) -> bool:

@@ -48,8 +48,16 @@ func apply_position_bonuses() -> void:
 	amount += 2 * BastionCrossfire.stacks(controller, source, target)
 
 
+## 空格预警与实战逐段使用相同的危险等级、诅咒和泄力修正。
+static func scale_outgoing(value: int, attacker: BattleUnitState, tags: Dictionary = {}) -> int:
+	value = BattleDangerService.scale_damage(value, attacker, tags)
+	if attacker != null and attacker.has_status(AttackDefenseStatus.WEAKEN) and not tags.get("fixed_damage", false) and not tags.get("environmental", false):
+		value = floori(value * 0.6)
+	return value
+
+
 func apply_battle_modifiers() -> void:
-	amount = BattleDangerService.scale_damage(amount, source, metadata.merged({"target": target}))
+	amount = scale_outgoing(amount, source, metadata.merged({"target": target}))
 	metadata["danger_scaled"] = source != null and source.enemy_state != null and source.enemy_state.danger_damage_bonus_percent > 0
 	amount = controller.surface_state.water_damage(target.cell, amount, metadata)
 
@@ -59,6 +67,8 @@ func apply_reduction() -> void:
 		"controller": controller, "source": source, "target": target, "label": label, "amount": amount,
 		"damage_context": self, "action_id": controller.get_current_action_id(),
 	})
+	if AttackDefenseStatus.is_attack(metadata) and not metadata.get("fixed_damage", false):
+		reduction += int(metadata.get("action_reduction", AttackDefenseStatus.amount(target, AttackDefenseStatus.REDUCTION)))
 	if reduction >= 0:
 		reduce_amount(reduction)
 	else:

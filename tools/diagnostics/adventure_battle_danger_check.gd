@@ -76,7 +76,7 @@ func _assignments() -> void:
 		state.fixed_max_health_override = 9 if chapter == 1 else 44
 		var snap := {"chapter": chapter, "bonus_percent": 20, "empowered_slot": 0, "curse_id": "blood"}
 		Service.apply_enemy(state, snap, 0)
-		_check(state.get_max_health() == (17 if chapter == 1 else 63), "specified base health example")
+		_check(state.get_max_health() == (16 if chapter == 1 else 62), "specified base health example")
 		var transferred := EnemyState.new()
 		Service.transfer_form(state, transferred)
 		_check(transferred.curse_health_bonus == state.curse_health_bonus and transferred.battle_curse_id == "blood", "form keeps curse")
@@ -99,8 +99,8 @@ func _rank_scaling() -> void:
 		Service.apply_enemy(enemy, snap, 0)
 		Service.apply_enemy(enemy, snap, 0)
 		source.enemy_state = enemy
-		_check(enemy.get_max_health() == ceili(hp * (110 + entry[2]) / 100.0), "rank health " + entry[1])
-		_check(Service.scale_damage(20, source) == roundi(20 * (110 + entry[3]) / 100.0), "rank damage " + entry[1])
+		_check(enemy.get_max_health() == floori(hp * (110 + entry[2]) / 100.0), "rank health " + entry[1])
+		_check(Service.scale_damage(20, source) == floori(20 * (110 + entry[3]) / 100.0), "rank damage " + entry[1])
 		_check(Service.scale_damage(20, source, DamageContext.fixed_metadata()) == 20, "fixed damage " + entry[1])
 		if entry[1] == "punishment_knight":
 			enemy.current_health = ceili(enemy.get_max_health() * 0.5) + 1

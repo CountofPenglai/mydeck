@@ -71,14 +71,3 @@ text = "详细裁定"
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
-
-[node name="DetailBody" type="RichTextLabel" parent="Margin/Stack/Scroll"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 0)
-theme_override_font_sizes/normal_font_size = 16
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-fit_content = true
-autowrap_mode = 3
-theme_override_colors/default_color = Color(0.145,0.157,0.157,1)

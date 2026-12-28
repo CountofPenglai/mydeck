@@ -7,9 +7,10 @@
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"warrior_016"
+description = "磨3张牌，获得5点护甲。\n余势：从弃牌堆中放逐至多4张其他牌。每放逐1张牌，获得2点护甲。"
+card_text = "磨3张牌，获得5点护甲。\n余势：从弃牌堆中放逐至多4张其他牌。每放逐1张牌，获得2点护甲。"
+resolution_rules = "余势无需支付AP，按实际放逐数量结算。"
 card_name = "坚守"
-description = "你磨 3 张牌，然后从弃牌堆选择至多 3 张牌，按所选顺序置于牌库顶。\n\n余势：无条件。改为放逐弃牌堆中的所有剩余牌，并获得等同于实际放逐牌数 x2 的护甲。"
-card_text = "磨 3 张牌。从弃牌堆选至多 3 张，按选择顺序置于牌库顶。\n\n余势：无条件。改为放逐弃牌堆剩余的牌，每放逐 1 张获得 2 点护甲。"
 artwork = ExtResource("2_scroll")
 rarity = 1
 card_class = 1

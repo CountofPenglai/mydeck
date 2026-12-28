@@ -6,4 +6,3 @@
 script = ExtResource("1_effect")
 effect_priority = 0
 uses_strike = false
-effect_range = 1

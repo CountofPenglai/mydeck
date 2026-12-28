@@ -283,7 +283,7 @@ func _apply_damage_multiplier(amount: int, multiplier: float) -> int:
 	if amount <= 0:
 		return 0
 
-	return maxi(0, ceili(float(amount) * multiplier))
+	return maxi(0, floori(float(amount) * multiplier))
 
 func _strike_identity(attacker: BattleUnitState, equipment_slot: String) -> Dictionary:
 	var strike_id := _next_strike_id

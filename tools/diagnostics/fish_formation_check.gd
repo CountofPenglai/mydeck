@@ -13,6 +13,7 @@ func _ready() -> void:
 	_priest()
 	_blessed_charge()
 	_sword()
+	_diagonal_charge()
 	_spear()
 	print("FISH_FORMATION: %d failures" % failures)
 	get_tree().quit(failures)
@@ -249,6 +250,22 @@ func _sword() -> void:
 		var again := _step(c)
 		_expect(again == (mode == "normal") and u.current_ap == (0 if again else ap), "independent finisher cost " + mode)
 		_expect(WarriorStanceService.has_stance(u) == (mode == "short"), "stance consumed only by finisher " + mode)
+
+
+func _diagonal_charge() -> void:
+	var c := _new(&"fish_champion")
+	var u := c.current_unit
+	var t := c.player_units[0]
+	_declare(c, &"champion_parry")
+	_declare(c, &"champion_charge")
+	t.set_hex_cell(Vector2i(6, 2), c.map_data)
+	var plan := u.enemy_state.intent_plan
+	var preview := EnemyMoveWarning.cells(c, u, plan.declarations[0])
+	_expect(preview.tracking and preview.cells.has(t.cell), "spear tracks off-axis after declaration")
+	var hp := t.get_current_health()
+	_expect(_step(c) and hp > t.get_current_health() and u.current_ap == 2, "diagonal hit pays for one charge")
+	_step(c)
+	_expect(plan.declarations[1].completed_action_count == 0 and u.current_ap == 2, "walking after charge does not buy a finisher")
 
 
 func _spear() -> void:

@@ -38,7 +38,10 @@ static func lock(c: BattleController, u: BattleUnitState) -> void:
 			return
 		var owner := u if ChapterOneEnemyRules._id(u) == ANCHOR else ally
 		var hunter := ally if owner == u else u
-		var next := (int(owner.enemy_state.runtime_state.get("hunt_round", 0)) + 1) % 3
+		# 投锚前的接近不占组合轮次。已经点名后被玩家躲开或打断，仍正常推进。
+		var next := int(owner.enemy_state.runtime_state.get("hunt_round", 0))
+		if owner.enemy_state.last_move_id != &"sprint_close":
+			next = (next + 1) % 3
 		for member in [owner, hunter]:
 			member.enemy_state.runtime_state.hunt_round = next
 			member.enemy_state.runtime_state.erase("hunt_done")
@@ -66,7 +69,17 @@ static func candidate(c: BattleController, u: BattleUnitState, costs: EnemyMovem
 	var id := next_id(c, u)
 	var move := ChapterOneEnemyRules.move_for(u, id)
 	var targets := EnemyMovePlanner.reachable(c, u, move, costs)
-	if targets.is_empty() and id in [&"hunter_net", &"hunter_spear", &"hunter_stab"]:
+	# 点名本身不限距离。仅在制定时按真实碰撞点筛选，不能在执行时换目标。
+	if id == &"anchor_throw":
+		targets = targets.filter(func(t): return trajectory(c, u, t).area.has(t.cell))
+	elif id == &"hunter_net":
+		var owner := partner(c, u)
+		if owner.enemy_state.last_move_id == &"sprint_close":
+			return null
+	elif id == &"anchor_call" and partner(c, u) == null:
+		if BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(u.cell, 3)).is_empty():
+			return null
+	if targets.is_empty() and id in [&"anchor_throw", &"hunter_net", &"hunter_spear", &"hunter_stab"]:
 		return null
 	return EnemyDecisionNode.leaf(id, 1.0, {"move": move, "targets": targets})
 
@@ -144,12 +157,11 @@ static func lost_anchor(owner: BattleUnitState) -> void:
 
 ## 碰撞点决定震荡，落锚另沿投掷路径从末端向前查找。
 static func trajectory(c: BattleController, u: BattleUnitState, target: BattleUnitState) -> Dictionary:
-	var direction := BattleHexGrid.direction_index(u.cell, target.cell)
 	var path: Array[Vector2i] = []
 	var end := u.cell
 	var victim: BattleUnitState
-	for i in 5:
-		var cell := BattleForcedMovement.next_cell(end, BattleHexGrid.AXIAL_DIRECTIONS[direction])
+	# 投向点名者当前格，越出射程时仍沿同一条线飞满五格。途中可以替队友拦锚。
+	for cell in BattleHexGrid.line(u.cell, target.cell).slice(1, 6):
 		if c.map_data.get_cell_kind(cell) == BattleMapData.CellKind.OUTSIDE:
 			break
 		end = cell

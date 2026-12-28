@@ -10,6 +10,7 @@ func _ready() -> void:
 	_charge()
 	_wire_edge()
 	_double_charge()
+	_diagonal_return()
 	_pull()
 	_center()
 	_coast()
@@ -63,10 +64,10 @@ func _ship() -> void:
 	var t := c.player_units[0]
 	_expect(u.cell == Vector2i(8, 2) and c.deploy_player_unit_at_cell(t, Vector2i(6, 4)), "C9 and E7")
 	var charge := BattleHexCharge.towards(c, u, t, 6)
-	_expect(not charge.reef and charge.cells == [Vector2i(7, 3), Vector2i(7, 4), Vector2i(6, 5), Vector2i(6, 6), Vector2i(5, 7), Vector2i(5, 8)], "C9 toward E7 slides past to I6")
+	_expect(not charge.reef and charge.cells.has(t.cell) and charge.path.back() == Vector2i(4, 6), "C9 strikes E7 on the way to G5 " + str(charge.path))
 	t.set_hex_cell(Vector2i(5, 3), map)
 	charge = BattleHexCharge.towards(c, u, t, 6)
-	_expect(charge.reef and charge.path.back() == Vector2i(4, 2), "D6 lures C9 into C4")
+	_expect(not charge.reef and charge.cells.has(t.cell) and charge.path.back() == Vector2i(3, 4), "C9 tracks D6 without snapping to C4 " + str(charge.path))
 	u.set_hex_cell(Vector2i(7, 2), map)
 	t.set_hex_cell(Vector2i(6, 4), map)
 	charge = BattleHexCharge.towards(c, u, t, 6)
@@ -211,6 +212,27 @@ func _double_charge() -> void:
 			_expect(before - a.get_current_health() >= 10, "first line strikes designated player " + mode)
 		else:
 			_expect(not again and u.current_ap == start - 2, "no retarget or unpaid return " + mode)
+
+
+func _diagonal_return() -> void:
+	var c := _new()
+	var u := c.current_unit
+	var t := c.player_units[0]
+	_declare(c, &"abyss_charge")
+	var plan := u.enemy_state.intent_plan
+	var side := plan.abyss_turn
+	t.set_hex_cell(Vector2i(6, 2), c.map_data)
+	var warnings := EnemyIntentPresentation.area_warnings(c)
+	_expect(warnings.size() == 2 and warnings[0].cells.has(t.cell) and plan.abyss_turn == side, "only first leg tracks, turn stays committed")
+	var hp := t.get_current_health()
+	_expect(_step(c) and hp - t.get_current_health() == 10 and u.cell == warnings[0].landing, "oblique first charge hits named unit")
+	t.set_hex_cell(Vector2i(1, 5), c.map_data)
+	var next := EnemyMoveWarning.cells(c, u, plan.declarations[1])
+	_expect(next.cells == warnings[1].cells and _step(c) and u.cell == warnings[1].landing, "no retarget between legs")
+	var heading := Vector2i(4, -2)
+	var turned := Vector2i(-2, -2) if side > 0 else Vector2i(-2, 4)
+	_expect(plan.declarations[0].charge_heading == heading and plan.declarations[1].charge_heading == turned, "exact 120 degree turn")
+	_expect(AbyssScaleRules.turn_heading(AbyssScaleRules.turn_heading(turned, side), side) == heading, "three turns close")
 
 
 func _pull() -> void:

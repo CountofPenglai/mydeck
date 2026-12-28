@@ -3,6 +3,18 @@ class_name CardDefinitionIndex
 
 # 加载位置不参与业务身份。新增/移动资源只维护此表及定义中的固定 ID。
 const PATHS := {
+	CardIds.WARRIOR_BLOCK: "res://resources/cards/warrior_block.tres",
+	CardIds.WARRIOR_SHRUG: "res://resources/cards/warrior_shrug.tres",
+	CardIds.WARRIOR_HOLD_LINE: "res://resources/cards/warrior_hold_line.tres",
+	CardIds.WARRIOR_PARRY: "res://resources/cards/warrior_parry.tres",
+	CardIds.WARRIOR_HEROIC_ASSAULT: "res://resources/cards/warrior_heroic_assault.tres",
+	CardIds.RANGER_LIGHT_STEP: "res://resources/cards/ranger_light_step.tres",
+	CardIds.RANGER_ROLL: "res://resources/cards/ranger_roll.tres",
+	CardIds.RANGER_PREDICTION: "res://resources/cards/ranger_prediction.tres",
+	CardIds.DRUID_BARK: "res://resources/cards/druid_bark.tres",
+	CardIds.DRUID_THORNS: "res://resources/cards/druid_thorns.tres",
+	CardIds.DRUID_RESCUE: "res://resources/cards/druid_rescue.tres",
+	CardIds.DRUID_ROOT_SHELTER: "res://resources/cards/druid_root_shelter.tres",
 	CardIds.ENEMY_SIEGE_ESCAPE: "res://resources/cards/monster_cards/siege_escape.tres",
 	CardIds.ENEMY_SIEGE_FRAGMENT: "res://resources/cards/monster_cards/siege_fragment.tres",
 	CardIds.ENEMY_SIEGE_FIRE: "res://resources/cards/monster_cards/siege_fire.tres",

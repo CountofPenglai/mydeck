@@ -29,7 +29,11 @@ static func push_sideways(c: BattleController, u: BattleUnitState, t: BattleUnit
 static func projected_position(c: BattleController, u: BattleUnitState, t: BattleUnitState, line: Dictionary) -> Vector2i:
 	if not line.progress.has(t.cell):
 		return t.cell
-	var from: Vector2i = line.route[line.progress[t.cell] - 1]
+	# 越过墙或沟壑时，施力者仍位于上一个地板格，与实际撞开使用相同的参考点。
+	var step := int(line.progress[t.cell]) - 1
+	while step > 0 and not c.map_data.is_valid_cell(line.route[step]):
+		step -= 1
+	var from: Vector2i = line.route[step]
 	return BattleForcedMovement.projected_push(c, t, _reference(c, t.cell, line.direction, from), int(line.options.get("push", 0)), u)
 
 

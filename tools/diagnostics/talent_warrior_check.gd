@@ -23,20 +23,20 @@ func _payments() -> void:
 	var c: BattleController = f.c
 	var u: BattleUnitState = f.u
 	var e: BattleUnitState = f.e
-	var card := load("res://resources/cards/battle_charge.tres").duplicate() as CardData
+	var card := load("res://resources/cards/wound_forged_bulwark.tres").duplicate() as CardData
 	u.character_state.learned_talents = PackedStringArray(["veteran", "blood_throne"])
 	u.discard_pile.append(card)
 	u.current_ap = 0
 	var hp := u.get_current_health()
 	_check(c.can_play_card_with_mode(u, card, MOMENTUM), "free first")
-	_check(not c.play_card(u, card, [], {}, MOMENTUM) and WarriorTalentRules.veteran(u, MOMENTUM), "invalid target")
-	_check(c.play_card(u, card, [e], {}, MOMENTUM), "first momentum")
+	_check(not c.play_card(u, card, [e], {}, MOMENTUM) and WarriorTalentRules.veteran(u, MOMENTUM), "invalid target")
+	_check(c.play_card(u, card, [u], {}, MOMENTUM), "first momentum")
 	_check(u.hand.has(card) and not u.has_card_in_exile(card) and u.current_ap == 0 and hp == u.get_current_health(), "free and returned")
 	u.discard_card(card)
-	u.set_current_health(3)
+	u.set_current_health(6)
 	_check(not c.can_play_card_with_mode(u, card, MOMENTUM), "cannot die from deficit")
-	u.set_current_health(4)
-	_check(c.play_card(u, card, [e], {}, MOMENTUM) and u.has_card_in_exile(card) and u.get_current_health() == 1 and u.current_ap == 0, "pay momentum with HP")
+	u.set_current_health(7)
+	_check(c.play_card(u, card, [u], {}, MOMENTUM) and u.has_card_in_exile(card) and u.get_current_health() == 1 and u.current_ap == 0, "pay momentum with HP")
 	u.start_turn(c.config)
 	_check(WarriorTalentRules.veteran(u, MOMENTUM), "resets")
 	card = card.duplicate()
@@ -45,7 +45,7 @@ func _payments() -> void:
 	u.current_ap = 0
 	_check(not c.can_play_card_with_mode(u, card, CardEnums.CardPlayMode.NORMAL), "two AP short")
 	u.current_ap = 1
-	_check(c.play_card(u, card, [e.cell]) and u.current_ap == 0 and u.get_current_health() == 3, "one AP plus three life")
+	_check(c.play_card(u, card, [u]) and u.current_ap == 0 and u.get_current_health() == 3, "one AP plus three life")
 	_check(WarriorTalentRules.veteran(u, MOMENTUM), "normal does not consume")
 
 
@@ -54,19 +54,19 @@ func _abyss() -> void:
 		var f := WarriorWeaponTestFixture.create("heavy_greatsword")
 		var c: BattleController = f.c
 		var u: BattleUnitState = f.u
-		var card := load("res://resources/cards/battle_charge.tres").duplicate() as CardData
+		var card := load("res://resources/cards/wound_forged_bulwark.tres").duplicate() as CardData
 		u.discard_pile.append(card)
 		if veteran:
 			u.character_state.learned_talents = PackedStringArray(["veteran"])
 		c.surface_state.set_base_element(u.cell, BattleSurfaceState.Element.WATER)
-		var cost := 1 if veteran else 2
+		var cost := 1 if veteran else 3
 		_check(c.get_card_ap_cost_for_mode(u, card, MOMENTUM) == cost - 1, "water alone has no AP tax")
 		f.e.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"abyss_scale", 17)
 		u.current_ap = cost - 1
-		_check(not c.can_play_card_with_mode(u, card, MOMENTUM) and not c.can_preview_card_targets(u, card, [f.e], "", MOMENTUM), "check combined AP")
-		_check(not c.play_card(u, card, [f.e], {}, MOMENTUM) and u.current_ap == cost - 1 and u.discard_pile.has(card), "reject partial payment")
+		_check(not c.can_play_card_with_mode(u, card, MOMENTUM) and not c.can_preview_card_targets(u, card, [u], "", MOMENTUM), "check combined AP")
+		_check(not c.play_card(u, card, [u], {}, MOMENTUM) and u.current_ap == cost - 1 and u.discard_pile.has(card), "reject partial payment")
 		u.current_ap = cost
-		_check(c.play_card(u, card, [f.e], {}, MOMENTUM) and u.current_ap == 0, "pay abyss once")
+		_check(c.play_card(u, card, [u], {}, MOMENTUM) and u.current_ap == 0, "pay abyss once")
 		_check(not c._is_abyss_card_surcharge_pending(u, card), "surcharge consumed")
 
 

@@ -249,7 +249,7 @@ func _cathedral_layout() -> void:
 	_expect(visible.cells.has(t.cell) and visible.target == t, "press projects legal best target")
 	_kill(c)
 	var remains := c.enemy_units.back() as BattleUnitState
-	_expect(remains.get_current_health() == 157 and remains.get_max_health() == 314 and remains.cell == CathedralBattle.ALTAR, "revived health rounded before doubling")
+	_expect(remains.get_current_health() == 156 and remains.get_max_health() == 312 and remains.cell == CathedralBattle.ALTAR, "revived health floored before doubling")
 	_expect(remains.get_move_distance(c.config) == 6 and remains.get_max_ap(c.config) == 4, "wing movement only")
 	c.current_unit = remains
 	var area := CathedralMoves.blades(c, remains.cell)

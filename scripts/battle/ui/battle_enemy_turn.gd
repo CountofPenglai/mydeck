@@ -61,11 +61,11 @@ func _draw() -> void:
 		var accent := Marks.GOLD if not row.fallback else Color("8a9795")
 		var badge := p + Vector2.UP * 16
 		draw_line(badge - Vector2.RIGHT * pitch * .46, badge + Vector2.RIGHT * pitch * .46, Color(accent, .57))
-		draw_circle(badge, 27, Marks.INK, true, -1, true)
-		draw_arc(badge, 27, 0, TAU, 40, accent, 1.4, true)
-		draw_set_transform(badge, 0, Vector2.ONE * 2.0)
-		Marks.step(self, Vector2.ZERO, row.category)
-		draw_set_transform(Vector2.ZERO)
+		draw_circle(badge, 31, Marks.INK, true, -1, true)
+		draw_arc(badge, 31, 0, TAU, 40, accent, 1.4, true)
+		var offset := Vector2(-5, -5) if row.damage.x > 0 else Vector2.ZERO
+		BattleThreatOverlay.draw_step(self, badge + offset, row.category, 2.3)
+		BattleThreatOverlay.draw_damage(self, badge + Vector2(-8 if row.estimate else 1, 21), row)
 		var label: String = ("备选 · " if row.fallback else "") + row.label
 		draw_string(MenuTheme.titles(), p + Vector2(6 - pitch/2, 38), label, HORIZONTAL_ALIGNMENT_CENTER, pitch - 12, 17, Marks.PAPER)
 		p.x += pitch

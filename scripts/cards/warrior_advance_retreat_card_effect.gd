@@ -1,7 +1,7 @@
 extends CardEffect
 class_name WarriorAdvanceRetreatCardEffect
 
-@export var steady_armor := 2
+@export var steady_armor := 4
 @export var assault_damage_bonus := 5
 
 func _init() -> void:

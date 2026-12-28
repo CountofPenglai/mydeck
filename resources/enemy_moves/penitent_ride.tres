@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"penitent_ride"
 label = "血肉犁行"
-description = "起手调整至多2格。【六向】【推行】朝指定敌人冲锋6格，对首名拦截者造成8点力量伤害并持续推动。失控时可推行友军。"
+description = "起手调整至多 2 格。朝点名目标【推行】【冲锋】6 格，对首名拦截者造成【8】点力量伤害并持续推动。失控时可推行友军。"
 action_ids = PackedStringArray("enemy_098")
 base_caps = PackedInt32Array(4)
 inherit_from = PackedInt32Array(-1)

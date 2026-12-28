@@ -53,7 +53,7 @@ func bind_action(unit: BattleUnitState, controller: BattleController, interactiv
 	set_selected(is_selected and not dash)
 	if dash:
 		_title = "疾跑"
-		tooltip_text = "点击花费 %d AP，增加 %d 点移动距离并继续选格。" % [_cost, unit.get_move_distance(controller.config)]
+		tooltip_text = "点击花费 %d AP，增加 %d 点移动距离并继续选格。" % [_cost, unit.dash_gain(controller.config)]
 	else:
 		_title = "移动 %d" % unit.walk_range(controller.config) if unit != null and controller != null else "移动"
 		tooltip_text = "点击选格或拖到落点。移动距离用完后可疾跑一次。"
@@ -69,6 +69,7 @@ static func unavailable_reason(unit: BattleUnitState, controller: BattleControll
 	if not unit.can_start_voluntary_movement(): return "当前状态禁止主动移动"
 	if offers_dash(unit, controller):
 		if controller.can_dash(unit): return ""
+		if unit.dash_gain(controller.config) == 0: return "当前移动距离不足以疾跑"
 		if unit.current_ap < unit.dash_cost(controller.config): return "行动点不足"
 		return "当前无法疾跑"
 	if unit.walk_range(controller.config) <= 0: return "本回合已疾跑，移动距离已用完"

@@ -87,7 +87,6 @@ static func create_card(card_id: StringName) -> CardData:
 		# 流寇以点名目标决定朝向，使用固定距离的普通冲锋。
 		var charge := ChargeCardEffect.new()
 		charge.fixed_target_radius = 3
-		charge.long_charge_damage_bonus = 0
 		card.effect = charge
 		card.attack_mode = CardEnums.AttackMode.MELEE
 		card.card_range = 3

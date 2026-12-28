@@ -8,7 +8,7 @@ func _mobile(c: BattleController, u: BattleUnitState) -> bool:
 
 func can_dash(c: BattleController, u: BattleUnitState) -> bool:
 	return c._can_submit_turn_action(u, "疾跑", false) and _mobile(c, u) and u.dash_distance == 0 \
-		and u.permits_steps(1) and u.current_ap >= u.dash_cost(c.config)
+		and u.dash_gain(c.config) > 0 and u.permits_steps(1) and u.current_ap >= u.dash_cost(c.config)
 
 
 func dash(c: BattleController, u: BattleUnitState, follow_path: Array[Vector2i] = []) -> bool:
@@ -19,7 +19,7 @@ func dash(c: BattleController, u: BattleUnitState, follow_path: Array[Vector2i] 
 
 
 func _resolve_dash(c: BattleController, u: BattleUnitState, follow_path: Array[Vector2i]) -> void:
-	if not c._is_turn_action_execution_valid(u) or not _mobile(c, u) or u.dash_distance > 0 or not u.permits_steps(1):
+	if not c._is_turn_action_execution_valid(u) or not _mobile(c, u) or u.dash_distance > 0 or u.dash_gain(c.config) == 0 or not u.permits_steps(1):
 		return
 	var cost := u.dash_cost(c.config)
 	if u.current_ap < cost:

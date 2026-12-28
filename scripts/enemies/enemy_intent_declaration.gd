@@ -19,6 +19,7 @@ var high_risk_center := BattleHexGrid.INVALID_CELL
 var warning_cells: Array[Vector2i] = []
 var warning_path: Array[Vector2i] = []
 var warning_direction := -1
+var charge_heading := Vector2i.ZERO # 出手时才记下实际轴向向量，供连段转弯使用。
 var berserk := false # 声明当时的友伤许可
 var warning_axis := Vector2.ZERO
 var warning_origin := BattleHexGrid.INVALID_CELL

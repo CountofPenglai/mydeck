@@ -7,10 +7,10 @@
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"druid_009"
+description = "【远程】对范围3内的1名敌人造成4点智力伤害。\n法力共鸣1：基础伤害提高至6点。"
+card_text = "【远程】对范围3内的1名敌人造成4点智力伤害。\n法力共鸣1：基础伤害提高至6点。"
+resolution_rules = "只能选择敌人。两面结算后正常弃置。"
 card_name = "月光"
-description = "【远程】选择范围3内的1名角色。若为友方，恢复其4点生命。若为敌人，对其造成4点智力伤害。法力共鸣1：本次治疗或伤害的基础值提高至6。"
-card_text = "【远程】为一名友方恢复4点生命，或对一名敌人造成4点智力伤害。\n法力共鸣 1　基础治疗或伤害提高至6点。"
-resolution_rules = "友方包括自己。普通打出不消耗法力，法力共鸣在出牌时选择。"
 artwork = ExtResource("2_scroll")
 rarity = 4
 card_class = 4

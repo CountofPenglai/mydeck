@@ -170,7 +170,8 @@ func _barrels() -> void:
 	var ordinary := _battle()
 	var soaked := ordinary.current_unit
 	var keg := ordinary.spawn_battle_object(K.EXPLOSIVE_BARREL, Vector2i(2, 0))
-	keg.definition.movable = false
+	keg.definition.military_barrel = false
+	_check(keg.definition.movable, "ordinary barrels can be kicked without becoming military barrels")
 	ordinary.apply_base_surface_element(soaked.cell, E.WATER)
 	var life := soaked.get_current_health()
 	ordinary.apply_object_damage(null, keg, keg.current_health)
@@ -184,7 +185,7 @@ func _barrels() -> void:
 	_check(obj.is_active() and obj.cell.x == 2, "pull stops beside source")
 	var ap := u.current_ap
 	_check(not BattleMovableObject.kick(c, u, obj) and ap == u.current_ap and obj.cell.x == 2, "adjacent kick locked without talent")
-	u.battle_action_flags["kick_unlocked"] = true
+	u.character_state.learned_talents.append("kick")
 	_check(BattleMovableObject.kick(c, u, obj) and ap - u.current_ap == 1 and obj.cell.x == 5, "unlocked kick pays exactly one AP for three cells")
 	BattleMovableObject.push(c, obj, u.cell, 5, false)
 	c.apply_base_surface_element(obj.cell, E.EARTH)

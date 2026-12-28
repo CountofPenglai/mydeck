@@ -38,7 +38,18 @@ func _test_mana_recovery_hand_picker() -> void:
 	_expect(popup != null and popup.visible, "mana recovery presents the mounted hand picker")
 	_expect(_fits_compact_picker(popup), "mana recovery's short picker stays below 80% of the viewport height")
 	var picker_list := popup.get("_list") as VBoxContainer if popup != null else null
-	_expect(picker_list != null and _has_button(picker_list, "随风入野"), "mana recovery picker names the live shuffle card")
+	# 选牌按钮的文字由牌面绘制，右侧详情和按钮的可访问名称应指向同一张牌。
+	var plate: Button
+	if picker_list != null:
+		for candidate in picker_list.find_children("*", "Button", true, false):
+			if candidate.get_meta("card", null) == mana_card:
+				plate = candidate
+				break
+	var caption := plate.find_child("NameLabel", true, false) as Label if plate != null else null
+	var detail := popup.find_child("CardInspectionContent", true, false) as CardInspectionContent if popup != null else null
+	_expect(plate != null and plate.accessibility_name == "随风入野", "mana recovery button names the wrong instance")
+	_expect(caption != null and caption.is_visible_in_tree() and caption.text == "随风入野", "mana recovery picker names the live shuffle card")
+	_expect(detail != null and detail.is_visible_in_tree() and detail.title.text == "随风入野", "mana recovery inspection differs from card face")
 	if popup != null and picker_list != null:
 		popup.call("_on_card_toggled", true, mana_card)
 		popup.call("_submit_selection")

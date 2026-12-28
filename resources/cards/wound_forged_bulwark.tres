@@ -4,11 +4,15 @@
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/wound_forged_bulwark.webp" id="2_scroll"]
 [ext_resource type="Resource" path="res://resources/cards/wound_forged_bulwark_effect.tres" id="3_effect"]
 
+[ext_resource type="Resource" path="res://resources/cards/wound_armor_cost.tres" id="4_cost"]
+
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"warrior_023"
+description = "获得等同于已损生命一半的护甲。\n余势：支付2 AP。本场战斗中，你的护甲上限增加等同于已损生命四分之一的数值。获得等同于护甲上限的护甲。"
+card_text = "获得等同于已损生命一半的护甲。\n余势：支付2 AP。本场战斗中，你的护甲上限增加等同于已损生命四分之一的数值。获得等同于护甲上限的护甲。"
+resolution_rules = "两段分别按结算时已损生命向下取整。先增加上限，再按新上限获得护甲。"
 card_name = "伤铸壁垒"
-description = "你获得等同于已损生命的护甲；你的下回合开始时清空全部护甲。\n\n余势：你具有至少 1 点护甲。改为清空你的护甲，并以清空数量为基础，对范围 1 内每名敌人与每个战场对象造成 1 段伤害。"
 artwork = ExtResource("2_scroll")
 rarity = 2
 card_class = 1
@@ -17,4 +21,4 @@ target_type = 4
 ap_cost = 2
 effect = ExtResource("3_effect")
 has_momentum = true
-momentum_conditions = []
+momentum_conditions = [ExtResource("4_cost")]

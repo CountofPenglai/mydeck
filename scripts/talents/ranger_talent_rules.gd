@@ -34,7 +34,7 @@ static func hunt(c: BattleController, u: BattleUnitState) -> bool:
 static func _pay(c: BattleController, u: BattleUnitState) -> void:
 	if not can_hunt(c, u, true):
 		return
-	var price := ceili(u.get_current_health() / 2.0)
+	var price := floori(u.get_current_health() / 2.0)
 	if c.lose_life(u, u, price, "无尽狩猎") == price:
 		u.battle_action_flags["endless_round"] = c.battle_round
 		u.battle_action_flags["extra_turn"] = true

@@ -67,7 +67,12 @@ func _enemy_rounds(animated: bool) -> Array:
 		trace.append([event.kind, ids.get(event.source_id), ids.get(event.target_id), event.target_position, event.amount, event.is_trigger]))
 	_expect(c.start_battle(), "start enemy comparison")
 	for i in 640:
-		if c.is_resolving_actions():
+		if c.resolution_runner.has_pending_hand_card_choice():
+			var choice = c.resolution_runner.get_pending_hand_card_choice()
+			var chosen: Array[CardData] = []
+			chosen.assign(choice.get_live_cards().slice(0, choice.min_count))
+			_expect(c.resolution_runner.submit_hand_card_choice(chosen), "discard to hand limit")
+		elif c.is_resolving_actions():
 			if not animated:
 				break
 			if c.current_unit != null and c.current_unit.faction == BattleUnitState.Faction.ENEMY and not visible.has(c.current_unit):
@@ -185,7 +190,8 @@ func _run_sequence(timed: bool, speed: float) -> Dictionary:
 	if timed:
 		_expect(waits >= 2, "multi-step card presents separate intervals")
 	_expect(stun.stacks == 3, "AP actions do not consume stun")
-	# Absorbed hits do not fabricate damage; damage events retain actual applied amount.
+	# Defensive stance now reduces one entire attack. Block remains a separate, single-hit effect.
+	owner.add_status(BlockStatus.new())
 	controller.push_action_frame(BattleActionFrame.create(func():
 		controller.enqueue_effect(Callable(controller, "apply_damage"), [target, owner, 4, "blocked fixture"])
 	))

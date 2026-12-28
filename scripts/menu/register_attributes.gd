@@ -7,6 +7,7 @@ var _minus: Array[Button] = []
 var _plus: Array[Button] = []
 var _scores: Array[Label] = []
 var _health := MenuTheme.label("", 16)
+var _derived := MenuTheme.label("", 15)
 var _left := MenuTheme.label("", 16)
 
 
@@ -48,6 +49,7 @@ func _init(entry: ExpeditionMember) -> void:
 		row.add_child(score)
 		_scores.append(score)
 		_plus.append(_step(row, i, 1))
+	add_child(_derived)
 	_refresh()
 
 
@@ -73,6 +75,13 @@ func _step(row: HBoxContainer, index: int, amount: int) -> Button:
 
 func _refresh() -> void:
 	var hero := member.preview
+	# 购点预览与战斗共用职业、装备和取整规则，不触发开战收益。
+	var unit := BattleUnitState.new()
+	unit.setup_player(1, hero, 24.0)
+	var config := preload("res://resources/battle/sample_battle_config.tres") as BattleConfig
+	_derived.text = "移动 %d 格　疾跑 +%d　护甲上限 %d\n起手 %d 张　手牌上限 %d 张" % [
+		unit.get_move_distance(config), unit.dash_gain(config), unit.get_armor_limit(),
+		unit.get_starting_hand_size(config), unit.get_hand_limit(config)]
 	_health.text = "生命 %d" % hero.get_max_health()
 	_left.text = "余 %d 点" % member.remaining()
 	_left.add_theme_color_override("font_color", MenuTheme.ACCENT if member.remaining() else MenuTheme.MUTED)

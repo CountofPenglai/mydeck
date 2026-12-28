@@ -135,20 +135,30 @@ func _check_drag() -> void:
 func _check_targeting() -> void:
 	var ap := unit.current_ap
 	var slam := unit.hand[0]
+	var view := battle.map_view
+	var target := view.map_to_screen(enemy.position)
+	var zoom := view.view_zoom
+	var panel := battle.battle_hud_root.detail_panel as BattleDetailPanel
+	_move(_center(0))
+	_button(true, MOUSE_BUTTON_RIGHT)
+	_button(false, MOUSE_BUTTON_RIGHT)
+	await _frames()
+	_expect(panel.is_locked() and view.map_to_screen(enemy.position) == target and view.view_zoom == zoom, "pinning a hand card moved the board")
 	_click(_center(0))
+	await _frames()
+	_expect(not panel.visible and view.map_to_screen(enemy.position) == target and view.view_zoom == zoom, "click targeting obscured or moved the target")
 	_expect(battle.pending_card == slam and unit.current_ap == ap, "click selection cost AP or did not select")
 	_move(BOARD)
 	_button(true, MOUSE_BUTTON_RIGHT)
 	_button(false, MOUSE_BUTTON_RIGHT)
 	_expect(battle.pending_card == null and unit.current_ap == ap, "right click did not leave map targeting")
-	battle.battle_hud_root.dismiss_detail()
-	battle._refresh()
-	var target := battle.map_view.map_to_screen(enemy.position)
+	_expect(view.map_to_screen(enemy.position) == target and view.view_zoom == zoom, "cancel shifted the target")
 	var self_point := battle.map_view.map_to_screen(unit.position)
 	_drag(_center(0), self_point)
 	_button(false)
 	_expect(unit.current_ap == ap and unit.hand.has(slam) and battle.pending_card == null, "invalid drop spent resources or retained targeting")
 	_drag(_center(0), target)
+	_expect(view.map_to_screen(enemy.position) == target and view.view_zoom == zoom, "drag targeting shifted the target")
 	_expect(battle.pending_card == slam and battle.hand_input._legal and battle.hand_input._show_arrow, "aiming does not share map target preview")
 	_expect(not _slot(0).paper.get_global_rect().has_point(target), "dragged paper hid its target")
 	await _capture("aim")
@@ -162,6 +172,7 @@ func _check_targeting() -> void:
 	_button(false)
 	await _frames()
 	_expect(unit.current_ap == ap - 2 and unit.discard_pile.has(slam), "target drag did not submit exactly once")
+	_expect(view.map_to_screen(enemy.position) == target and view.view_zoom == zoom, "playing a card shifted the board")
 	var charge := _card("battle_charge")
 	await _hand([charge])
 	ap = unit.current_ap
@@ -186,7 +197,9 @@ func _check_movement() -> void:
 		var at := battle.map_view.map_to_screen(battle.controller.map_data.cell_to_map(cell))
 		if at.y < 105 or at.y > 485 or at.x < 100:
 			continue
+		battle.battle_hud_root.inspect_movement()
 		_click(origin)
+		_expect(not battle.battle_hud_root.detail_panel.visible and at == battle.map_view.map_to_screen(battle.controller.map_data.cell_to_map(cell)), "movement details hid or moved the landing")
 		_move(at)
 		_expect(battle.map_view._move_hover_path == battle.controller.get_movement_path(unit, cell) and not battle.hand_input._show_arrow, "route must follow the ground instead of a card arrow")
 		_button(true, MOUSE_BUTTON_RIGHT)

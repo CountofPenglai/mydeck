@@ -8,11 +8,13 @@
 [ext_resource type="Resource" path="res://resources/cards/battle_charge_stack.tres" id="9_charge"]
 [ext_resource type="Resource" path="res://resources/cards/defensive_stance_stack.tres" id="10_defense"]
 
+[ext_resource type="Resource" path="res://resources/cards/warrior_block_stack.tres" id="defense"]
+
 [resource]
 script = ExtResource("1_character_state")
 character_data = ExtResource("2_character_data")
 current_health = 54
-deck = [ExtResource("8_slam"), ExtResource("9_charge"), ExtResource("10_defense")]
+deck = [ExtResource("8_slam"), ExtResource("9_charge"), ExtResource("10_defense"), ExtResource("defense")]
 weapon_equipment = ExtResource("4_main_hand")
 weapon_face = 0
 reserve_weapon_equipment = ExtResource("5_reserve_weapon")

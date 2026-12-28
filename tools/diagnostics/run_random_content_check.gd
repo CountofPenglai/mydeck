@@ -63,7 +63,8 @@ func _ready() -> void:
 			broken = encoded.duplicate(true)
 			broken.floor.danger = danger
 			for value in broken.floor.rooms:
-				if value.runtime_data.has("danger_encounter"):
+				if int(value.type) == AdventureEnums.RoomType.EVENT:
+					# A generated floor need not contain either of the two card-only events.
 					value.content_id = event_id
 					value.runtime_data.erase("danger_encounter")
 					break
@@ -136,10 +137,18 @@ func _test_rarity_progress() -> void:
 	room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
 	var start := run.random_streams.to_dict()
 	var reward := service.create_cards_only_reward(run, room, AdventureEnums.EncounterTier.STRONG)
-	_check(reward.cards.size() == 5, "ordinary candidate count")
+	_check(reward.cards.size() == 9, "ordinary candidate count")
+	for player in run.party:
+		var offered := {}
+		for entry in reward.cards:
+			if entry.hero_id == player.adventure_character_id:
+				var card := CardRegistry.get_card(entry.card_id)
+				_check(card.is_available_to_class(player.character_data.character_class), "offer matches its owner")
+				offered[card.card_id] = true
+		_check(offered.size() == 3, "three distinct cards for each member")
 	run.random_streams = RunRandomStreams.from_dict(start)
 	_check(reward.cards == service.create_battle_reward(run, room, AdventureEnums.EncounterTier.STRONG).cards, "danger event and battle use same curve")
 	room.room_type = AdventureEnums.RoomType.BOSS_BATTLE
 	run.floor_index = 1
 	var boss := service.create_battle_reward(run, room, AdventureEnums.EncounterTier.BOSS)
-	_check(boss.cards.size() == 6 and boss.cards.all(func(card): return card.rarity in [CardEnums.Rarity.RARE, CardEnums.Rarity.EPIC]), "boss gives two per hero with rare floor")
+	_check(boss.cards.size() == 9 and boss.cards.all(func(card): return card.rarity in [CardEnums.Rarity.RARE, CardEnums.Rarity.EPIC]), "boss gives three per hero with rare floor")

@@ -1,18 +1,16 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card_data"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/tactical/battle_charge.png" id="2_scroll"]
 [ext_resource type="Resource" path="res://resources/cards/battle_charge_effect.tres" id="3_effect"]
 
-[ext_resource type="Resource" path="res://resources/cards/battle_charge_momentum_ap_condition.tres" id="4_momentum"]
-
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"warrior_004"
 card_name = "冲锋"
-description = "【贯穿】向指定方向【冲锋】等同于基础移动距离的格数，对沿途所有敌人造成武器伤害。从第 4 格起，改为造成【3】＋武器伤害。\n\n余势：支付 1 AP。对武器范围内的目标敌人造成武器伤害。"
-card_text = "【贯穿】向指定方向【冲锋】等同于基础移动距离的格数，对沿途所有敌人造成武器伤害。从第 4 格起，改为造成【3】＋武器伤害。\n\n余势：支付 1 AP。对武器范围内的目标敌人造成武器伤害。"
-resolution_rules = "选择一格决定方向，沿直线尽可能冲满。已走距离、疾跑和下次移动加值均不改变基础距离。首次进入冰面延长 2 格。整段按一次范围武器打击结算，按首次接触各目标时的进度决定加值。余势原地攻击，使用后放逐。"
+description = "向指定方向【贯穿】【冲锋】4格，对沿途所有敌人造成武器伤害。处于【架势】时，改为冲锋5格，造成【3】＋武器伤害。"
+card_text = "向指定方向【贯穿】【冲锋】4格，对沿途所有敌人造成武器伤害。处于【架势】时，改为冲锋5格，造成【3】＋武器伤害。"
+resolution_rules = "选择一格决定方向，沿直线尽可能冲满。架势不消耗，伤害加值适用于整次冲锋。移动距离、疾跑均不影响冲锋距离，首次进入冰面仍延长2格。"
 artwork = ExtResource("2_scroll")
 rarity = 4
 card_class = 1
@@ -24,7 +22,5 @@ ap_cost = 2
 play_timing = 0
 range_modifier = 0
 override_range = false
-card_range = 2
+card_range = 4
 effect = ExtResource("3_effect")
-has_momentum = true
-momentum_conditions = [ExtResource("4_momentum")]

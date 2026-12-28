@@ -11,18 +11,22 @@ var legend := Rect2()
 func _init(view: BattleMapView, font: Font) -> void:
 	var actors: Array[BattleUnitState] = []
 	var viewport := Rect2(Vector2.ZERO, view.size)
-	var safe := view._get_fit_safe_rect()
+	var safe := view._get_label_safe_rect()
+	var detail_pinned := safe.end.x < view._get_fit_safe_rect().end.x
 	var active := view.controller.phase == BattleController.Phase.BATTLE
 	for unit in view.controller.units:
 		if not unit.is_deployed or not unit.is_alive():
 			continue
 		if active and EnemyIntentPresentation.has_turn(unit):
-			threats.append(BattleThreat.new(view.controller, unit))
+			threats.append(BattleThreat.new(view.controller, unit, view.warning_zones.intent_damage))
 		var center := view.map_to_screen(unit.position)
 		var portrait := BattleFigureDraw.bounds(view, unit).grow(5.0)
 		if not viewport.intersects(portrait):
 			continue
 		occupied.append(portrait)
+		# 被固定面板遮住的单位暂时收起名牌，避免边缘露出半截血条或意图。
+		if detail_pinned and center.x >= safe.end.x:
+			continue
 		actors.append(unit)
 		# 手牌箭头从头像下方入射。选牌时一次性给全部合法目标留位，移过目标不再跳动。
 		if view._card_target_preview_units.has(unit):
@@ -40,6 +44,8 @@ func _init(view: BattleMapView, font: Font) -> void:
 			occupied.append(body.merge(Rect2(center - Vector2(width * 0.5, 0), Vector2(width, 20))).grow(3))
 	if active and view.observing:
 		for threat in threats:
+			if view.inspected_enemy != null and threat.source != view.inspected_enemy:
+				continue
 			if threat.first != null:
 				_reserve_link(view, threat.source, threat.first)
 			for target in threat.locks:

@@ -24,4 +24,4 @@ func on_before_damage(unit: BattleUnitState, damage_context: DamageContext) -> v
 
 	var controller := damage_context.controller
 	if controller != null and absorbed > 0:
-		controller._emit_log("%s 的护甲抵挡了 %d 点伤害。" % [unit.get_display_name(), absorbed])
+		controller._emit_log("%s的护甲抵挡了 %d 点伤害。" % [unit.get_display_name(), absorbed])

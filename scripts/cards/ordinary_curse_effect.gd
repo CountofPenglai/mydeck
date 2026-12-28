@@ -113,7 +113,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 				_possess(c, t, card)
 		"unrest":
 			var health := u.get_current_health()
-			var loss := mini(health - 1, ceili(health * 0.5))
+			var loss := mini(health - 1, floori(health * 0.5))
 			c.lose_life(u, u, loss, card.card_name, {"curse_source": true})
 			var tenacity := TenacityStatus.new()
 			tenacity.stacks = 2

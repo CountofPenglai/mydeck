@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/battle_charge.png" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/heroic_assault_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"warrior_028"
+card_name = "英雄突击"
+description = "【六向】向指定方向【贯穿】【冲锋】5格，对沿途所有敌人造成【2】＋武器伤害，并将其向两侧撞开1格。\n终势：对落点范围2内的所有敌人造成【4】＋武器伤害。"
+card_text = "【六向】向指定方向【贯穿】【冲锋】5格，对沿途所有敌人造成【2】＋武器伤害，并将其向两侧撞开1格。\n终势：对落点范围2内的所有敌人造成【4】＋武器伤害。"
+resolution_rules = "使用当前武器，按实际落点回旋。两段共用行动加值，不另支付费用。"
+artwork = ExtResource("2")
+rarity = 1
+card_class = 1
+card_type = 0
+card_tags = 17
+target_type = 3
+ap_cost = 3
+effect = SubResource("Effect")
+override_range = true
+card_range = 5
+damage_type = 3

@@ -48,6 +48,7 @@ func _ready() -> void:
 	_test_weapon_and_card_mapping()
 	_test_shots_and_cancellation()
 	await _test_pool()
+	await _test_damage_numbers()
 	await _test_directions()
 	if OS.get_cmdline_user_args().has("--capture-strike-vfx") and DisplayServer.get_name() != "headless":
 		await _render_gallery()
@@ -214,6 +215,61 @@ func _test_pool() -> void:
 	c.resolution_runner.timing.paused = false
 	player.advance(1.0)
 	_expect(player._active.is_empty() and player._pool.size() == 48 and c.rng.state == rng_state, "all strike slots return to pool without gameplay RNG")
+	player.queue_free()
+	map.queue_free()
+	await get_tree().process_frame
+
+
+func _test_damage_numbers() -> void:
+	var c := _fixture()
+	var map := BattleMapView.new()
+	add_child(map)
+	var player := BattleEffectPlayer.new()
+	add_child(player)
+	player.bind(c, map)
+	player.set_process(false)
+	var numbers := player.numbers
+	var owner := c.player_units[0]
+	var target := c.enemy_units[0]
+	var timing := c.resolution_runner.timing
+	var strike := {"strike": true, "fixed_damage": true}
+	target.gain_armor(8)
+	c.apply_damage(owner, target, 20, "numbers after armor", strike)
+	_expect(numbers.active.size() == 1 and numbers.active[0].text == "12", "one number for actual HP loss, not strike plus hit")
+	var first := numbers.active[0]
+	_expect(first.age < 0 and is_equal_approx(first.age, -player._active.back().start), "number waits for attack contact")
+	var initial := first.age
+	timing.paused = true
+	player.advance(0.5)
+	_expect(first.age == initial, "pause must freeze any pending number")
+	timing.paused = false
+	player.advance(0.25)
+	_expect(first.age > 0 and not c.is_resolving_actions(), "number remains readable without blocking the next action")
+	var state := c.rng.state
+	for amount in [3, 3, 12, 21, 999]:
+		BattleEffectEvent.publish_damage(c, owner, target, amount, strike)
+	_expect(numbers.active.size() == 6, "same-frame equal hits are individually visible even when their flashes merge")
+	_expect(numbers.active[1].size < first.size and first.size < numbers.active[4].size and numbers.active[5].size <= 54, "damage increases type size within the display limit")
+	BattleEffectEvent.publish_damage(c, owner, target, 0, strike, true)
+	BattleEffectEvent.publish(c, BattleEffectEvent.Kind.HEAL, owner, target, 8)
+	_expect(numbers.active.size() == 6, "no damage number for a block, shield or heal")
+	player.advance(1.0)
+	_expect(numbers.active.is_empty() and c.rng.state == state, "numbers fully retire without gameplay randomness")
+	target.set_current_health(3)
+	var here := target.position
+	c.apply_damage(owner, target, 50, "numbers lethal", strike)
+	target.position += Vector2(56, 0)
+	_expect(numbers.active.size() == 1 and numbers.active[0].text == "3" and numbers.active[0].event.target_position == here, "lethal hit retains original position and lost HP")
+	var obj := BattleObjectState.create(89, BattleObjectDefinition.Kind.WATER_CISTERN, target.cell)
+	c.battle_objects.append(obj)
+	var hp := obj.current_health
+	c.apply_object_damage(owner, obj, 999, "numbers object", strike)
+	_expect(numbers.active.size() == 2 and numbers.active.back().text == str(hp), "destructible object shows one actual damage number")
+	for i in 80:
+		BattleEffectEvent.publish_damage(c, null, owner, 1, {"environmental": true})
+	_expect(numbers.active.size() == player.MAX_ACTIVE, "numbers stay bounded during a burst")
+	player.clear()
+	_expect(numbers.active.is_empty() and numbers._pool.size() == player.MAX_ACTIVE, "clear returns all number slots")
 	player.queue_free()
 	map.queue_free()
 	await get_tree().process_frame

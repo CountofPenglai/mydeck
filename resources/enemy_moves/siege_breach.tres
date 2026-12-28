@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"siege_breach"
 label = "破阵横扫"
-description = "对正面范围3扇形内所有敌人造成武器伤害，向预告路线定向击退2格。"
+description = "朝点名目标横扫，对范围 3 扇形内所有敌人造成武器伤害，向预告路线定向击退 2 格。"
 action_ids = PackedStringArray("enemy_300")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

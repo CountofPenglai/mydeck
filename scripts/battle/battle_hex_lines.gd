@@ -52,12 +52,7 @@ static func fan(map: BattleMapData, origin: Vector2i, direction: int, length: in
 		var center := BattleHexGrid.axial_to_offset(start + axis * depth)
 		if depth == 0 or BattleHexGrid.distance(center, cell) * 2 > depth:
 			continue
-		var blocked := false
-		for point in BattleHexGrid.line(origin, cell):
-			if point != origin and map.blocks_static_sight(point):
-				blocked = true
-				break
-		if not blocked:
+		if clear_ray(map, origin, cell):
 			result.append(cell)
 	return result
 
@@ -75,22 +70,40 @@ static func best_fan(c: BattleController, u: BattleUnitState, origin: Vector2i, 
 	return best
 
 
-## 120° 扇形包含两条边。挡住视线的永久障碍截断后排。
-static func sector(c: BattleController, origin: Vector2i, direction: int, radius: int) -> Array[Vector2i]:
+## 自由瞄准的单格直线，最远到指定格。与六向直线一样，永久障碍截断射线。
+static func toward(map: BattleMapData, origin: Vector2i, goal: Vector2i, length: int) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	if direction < 0:
-		return result
-	var axis := BattleHexGrid.AXIAL_DIRECTIONS[direction]
-	for cell in c.map_data.get_cells_in_range(origin, radius):
-		var depth := c.map_data.get_distance(origin, cell)
-		var center := BattleHexGrid.axial_to_offset(BattleHexGrid.offset_to_axial(origin) + axis * depth)
-		if depth == 0 or c.map_data.get_distance(center, cell) > depth:
+	for cell in BattleHexGrid.line(origin, goal):
+		if cell == origin:
 			continue
-		var blocked := false
-		for point in BattleHexGrid.line(origin, cell):
-			if point != origin and c.map_data.blocks_static_sight(point):
-				blocked = true
-				break
-		if not blocked:
+		if result.size() >= length or map.blocks_static_sight(cell):
+			break
+		result.append(cell)
+	return result
+
+
+static func clear_ray(map: BattleMapData, origin: Vector2i, goal: Vector2i) -> bool:
+	for point in BattleHexGrid.line(origin, goal):
+		if point != origin and map.blocks_static_sight(point):
+			return false
+	return true
+
+
+## 六向扇形以邻格确定中轴。自由瞄准直接用目标方向，两者共用边界和遮挡判定。
+static func sector(c: BattleController, origin: Vector2i, direction: int, radius: int) -> Array[Vector2i]:
+	if direction < 0 or direction >= 6:
+		return []
+	var aim := BattleHexGrid.offset_to_axial(origin) + BattleHexGrid.AXIAL_DIRECTIONS[direction]
+	return sector_toward(c.map_data, origin, BattleHexGrid.axial_to_offset(aim), radius)
+
+
+static func sector_toward(map: BattleMapData, origin: Vector2i, goal: Vector2i, radius: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var start := map.cell_to_map(origin)
+	var axis := (map.cell_to_map(goal) - start).normalized()
+	for cell in map.get_cells_in_range(origin, radius):
+		# 两侧各 60°，恰在边界的格心计入范围。
+		var bearing := (map.cell_to_map(cell) - start).normalized()
+		if axis.dot(bearing) >= 0.5 - 0.00001 and clear_ray(map, origin, cell):
 			result.append(cell)
 	return result

@@ -11,7 +11,7 @@
 ## 看懂一轮行动
 
 1. **声明。** 敌人没有真实手牌。按当前武器、阶段、剩余次数与可达性筛出招式，再按权重抽选。固定循环和联合作战按各自规则决定下一招。某招被打断，下一次仍按已经声明过它处理。没有合法候选时通常声明[疾跑贴近](PLAN.md#enemy-sprint)，途中进入射程也不补刀。仅配置了「疾跑＋一刀」的敌人能在开场这样追击。
-2. **开场走位。** 执行时再选落点。每个自身回合的基础移动距离为 2＋⌊敏捷÷3⌋。先为计划动作预留 AP，普通移动够不到合适落点时才考虑花费 2 AP 疾跑，增加一份移动上限。标明原地起手的招式跳过这一步。招式本身的冲锋、转移仍按正文处理。
+2. **开场走位。** 执行时再选落点。每个自身回合的基础移动距离为 2＋⌊敏捷÷3⌋。先为计划动作预留 AP，普通移动够不到合适落点时才考虑花费 2 AP 疾跑，增加当前移动距离的 50%，向下取整。标明原地起手的招式跳过这一步。招式本身的冲锋、转移仍按正文处理。
 3. **逐步执行。** 每步重验当前 AP、目标、射程、阻挡和使用次数。实际发动才付费、消耗次数，走共用[出牌结算](../card_lists/README.md#action-kinds)。一步及其所有触发、死亡检查结清后再处理下一步。指定继承目标的追击不能换人。
 4. **收尾。** 开场和收尾共用移动距离与每回合一次的疾跑机会。即使 AP 用尽，也可走完剩余距离。带【收尾·驻足】则停步。没有备用出牌。军令、追加意图和召唤物另见对应敌人。
 
@@ -24,7 +24,7 @@
 | 战场提示 | 已经确定的内容 | 玩家可以怎样应对 |
 | --- | --- | --- |
 | 实时第一仇恨 | 当前最受关注的目标。普通招式执行时再选合法目标 | 拉开距离、改仇恨或利用遮挡 |
-| 点名，范围以黄色虚线提示 | 锁定角色。方向或范围可随其移动，目标失效则失败 | 引开攻击方向，让队友离开波及区 |
+| 点名，范围以蓝色虚线提示 | 锁定同一角色，出手时瞄准其当前格。目标失效则失败 | 把攻击带离队友，避开中线、槌头或后续段 |
 | [高危区域](PLAN.md#high-risk-area)，红色实线 | 固定强化格，攻击方向仍可改变 | 离开红区可以避开强化。留在区内但没有被招式命中也不会受伤 |
 | 锁区，红色实线 | 锁定地格或路线。原目标离开仍按公开格结算 | 离开红区，必要时阻止敌人到达指定起点 |
 
@@ -49,7 +49,7 @@
 | 精英 | +50% | +20% | 沉湖猎团、法拉克斯、军士长四人组、鬼灵骑士 |
 | 首领 | +60% | +25% | 大湖主祭、渊鳞、灰垒圣骑与军神圣骸 |
 
-阶级和危险度的百分比相加。生命向上取整，伤害四舍五入，最后加受咒固定值。固定伤害、环境伤害、自伤与直接失去生命均不吃伤害提升。例如危险 12 时，渊鳞的生命为 140 × (1 + 60% + 20%) = 252。撞礁仍损失 6 点。
+阶级和危险度的百分比相加。生命和伤害均向下取整，最后加受咒固定值。固定伤害、环境伤害、自伤与直接失去生命均不吃伤害提升。例如危险 12 时，渊鳞的生命为 140 × (1 + 60% + 20%) = 252。撞礁仍损失 6 点。
 
 [地图危险度](../../scripts/adventure/adventure_danger_service.gd)在 0～5 无加成，6／12／18／24 起对敌方生命和伤害分别提高 10%／20%／40%／60%。每跨过一个门槛，排入一个倒计时为 2 的强化。新进入的非首领战同时推进各项倒计时，每战最多兑现最早的一项。首领与重开不消耗次数。
 
@@ -99,8 +99,8 @@
 | [流寇弩手](#bandit_bow) | 18 | 2／8／2 | 3／4 | 协同射击，受压时退射。 |
 | [饥饿鱼人](#hungry_fish) | 18 | 2／4／2 | 3／2 | 出场时获得1层坚韧。最终死亡后，在自身格及周围一圈生成水域。 |
 | [鱼叉鱼人](#harpoon_fish) | 24 | 2／5／2 | 4／2 | 交替使用攻后潜伏和钩拽追击。 |
-| [鱼人冠军](#fish_champion) | 36 → 49 | 4／4／2 | 4／2，长枪 2／3 | 大剑进入架势，换枪冲锋，可接终势。 |
-| [鱼人祭司](#fish_priest) | 31 → 42 | 2／5／4 | 2／3 | 造水、治疗、赐福，利用水岸位置控场。 |
+| [鱼人冠军](#fish_champion) | 36 → 48 | 4／4／2 | 4／2，长枪 2／3 | 大剑进入架势，换枪冲锋，可接终势。 |
+| [鱼人祭司](#fish_priest) | 31 → 41 | 2／5／4 | 2／3 | 造水、治疗、赐福，利用水岸位置控场。 |
 | [鱼人护卫](#fish_guard) | 40 → 54 | 3／3／2 | 4／3 | 逐人护卫，可经友军身边的水格驰援。 |
 | [沉锚者](#sunken_anchor) | 54 → 82 | 6／3／5 | 4／1 | 投锚、呼唤、回收。破坏巨锚可打断配合。 |
 | [鱼人猎手](#drowned_hunter) | 36 → 54 | 3／8／2 | 4／2，远投 4／4 | 捕网定身，投矛扎穿后拔矛牵引。 |
@@ -108,7 +108,7 @@
 | [大湖主祭](#high_priest) | 90 → 144 | 3／5／4 | 2／4 | 兼爱链接三人，每第 4 个自身回合施放覆舟大潮。 |
 | [渊鳞](#abyss_scale) | 140 → 224 | 5／11／3 | 4／1 | 先击沉甲板，水中目标进入斩杀线后转入血腥狂潮。 |
 
-第一章[试行面板与伤害](PLAN.md#chapter-one-baseline)对应的冒险生命合计为弱怪 36～42、混合 58～78、强怪 91～103、沉湖猎团 136、法拉克斯 180、主祭三人组 247、渊鳞 224。
+第一章[试行面板与伤害](PLAN.md#chapter-one-baseline)对应的冒险生命合计为弱怪 36～42、混合 58～77、强怪 89～102、沉湖猎团 136、法拉克斯 180、主祭三人组 246、渊鳞 224。
 
 <a id="bandit_blade"></a>
 
@@ -158,7 +158,7 @@
 
 ### 鱼人冠军 · `fish_champion`
 
-[三名强怪](PLAN.md#fish-strong-rework)在强怪战中两两搭配。[冠军](PLAN.md#fish-champion-rework)持大剑沉剑收身，获得 4 护甲并进入架势。破浪冲锋换长枪，贯穿 5 格并向两侧撞开角色。落点仍有架势且能另付 2 AP 时接半径 2 的回旋斩。长枪追击后获得借机攻击，断潮重劈换回大剑。
+[三名强怪](PLAN.md#fish-strong-rework)在强怪战中两两搭配。[冠军](PLAN.md#fish-champion-rework)持大剑沉剑收身，获得 4 护甲并进入架势。破浪冲锋换长枪，朝点名者当前格贯穿 5 格并向两侧撞开角色。落点仍有架势且能另付 2 AP 时接半径 2 的回旋斩。长枪追击后获得借机攻击，断潮重劈换回大剑。
 
 [沉剑收身](../../resources/enemy_moves/champion_parry.tres) 2 AP（[enemy_070](../../resources/cards/monster_cards/champion_parry.tres)） · [破浪冲锋](../../resources/enemy_moves/champion_charge.tres) 2（终势另付 2） AP（[enemy_072](../../resources/cards/monster_cards/champion_charge.tres) → [enemy_071](../../resources/cards/monster_cards/champion_thrust.tres)） · [长枪追击](../../resources/enemy_moves/champion_double.tres) 2 AP（[enemy_073](../../resources/cards/monster_cards/champion_double.tres)） · [断潮重劈](../../resources/enemy_moves/champion_cleave.tres) 3 AP（[enemy_069](../../resources/cards/monster_cards/champion_cleave.tres)）。
 
@@ -188,7 +188,7 @@
 
 #### 沉锚者 · `sunken_anchor`
 
-朝点名方向投锚 5 格，碰撞即停。沉湖巨锚有 12 耐久。击破巨锚可打断呼唤，并使回收改为近身横扫。沉锚者落单后以自己为中心呼唤，与回收交替。
+预判直击和震荡均无法命中时，两人先疾跑贴近，保留投锚轮次。朝点名者当前格直线投锚，最远 5 格。可挡锚，直击 9、震荡 3 点力量伤害。沉湖巨锚有 12 耐久。击破巨锚可打断呼唤，并使回收改为近身横扫。沉锚者落单后以自己为中心呼唤，与回收交替。
 
 [沉锚轰落](../../resources/enemy_moves/anchor_throw.tres) 3 AP（[enemy_213](../../resources/cards/monster_cards/anchor_throw.tres)） · [深湖呼唤](../../resources/enemy_moves/anchor_call.tres) 3 AP（[enemy_214](../../resources/cards/monster_cards/anchor_call.tres)） · [绞索回收](../../resources/enemy_moves/anchor_recall.tres) 3 AP（[enemy_215](../../resources/cards/monster_cards/anchor_recall.tres)）。
 
@@ -206,10 +206,10 @@
 
 按[四招循环](PLAN.md#phalanx-rework)出招，晕抗 4。第 2、4、6 个自身回合结束时，各随机一处尚未故障的部件永久失灵。状态先公开部位，轮到对应招式才揭示变化。招式被打断仍推进顺位，疾跑贴近保留顺位。
 
-- [压舷](../../resources/enemy_moves/phalanx_press.tres) 2 AP（[enemy_060](../../resources/cards/monster_cards/phalanx_press.tres)） → [制动失灵](../../resources/enemy_moves/phalanx_brake.tres) 2 AP（[enemy_201](../../resources/cards/monster_cards/phalanx_brake.tres)）。扇形眩晕改为宽 3 的贯穿冲锋。
-- [铺轨重槌](../../resources/enemy_moves/phalanx_hammer.tres) 4 AP（[enemy_061](../../resources/cards/monster_cards/phalanx_hammer.tres)） → [槌头脱轨](../../resources/enemy_moves/phalanx_derail.tres) 4 AP（[enemy_202](../../resources/cards/monster_cards/phalanx_derail.tres)）。直线重槌改为投掷，下个自身回合开始沿线收槌。
-- [倾覆](../../resources/enemy_moves/phalanx_overturn.tres) 3 AP（[enemy_203](../../resources/cards/monster_cards/phalanx_overturn.tres)） → [彻底散架](../../resources/enemy_moves/phalanx_shatter.tres) 3 AP（[enemy_204](../../resources/cards/monster_cards/phalanx_shatter.tres)）。追加三枚齿轮，倾覆后的破绽扩大至全周，来自破绽方向的攻击伤害翻倍。
-- [沉钟回响](../../resources/enemy_moves/phalanx_echo.tres) 3 AP（[enemy_062](../../resources/cards/monster_cards/phalanx_echo.tres)） → [钟体破裂](../../resources/enemy_moves/phalanx_crack.tres) 3 AP（[enemy_205](../../resources/cards/monster_cards/phalanx_crack.tres)）。固定中心的近远伤害互换强弱，眩晕改为击退。
+- [压舷](../../resources/enemy_moves/phalanx_press.tres) 2 AP（[enemy_060](../../resources/cards/monster_cards/phalanx_press.tres)） → [制动失灵](../../resources/enemy_moves/phalanx_brake.tres) 2 AP（[enemy_201](../../resources/cards/monster_cards/phalanx_brake.tres)）。两招均可任意角度瞄准。故障后改为宽 3、长 6 的【无视地形】【贯穿】【冲锋】，中线 11、侧翼 8 点力量伤害，穿越障碍后须合法落地。
+- [铺轨重槌](../../resources/enemy_moves/phalanx_hammer.tres) 4 AP（[enemy_061](../../resources/cards/monster_cards/phalanx_hammer.tres)） → [槌头脱轨](../../resources/enemy_moves/phalanx_derail.tres) 4 AP（[enemy_202](../../resources/cards/monster_cards/phalanx_derail.tres)）。沿任意角度砸向目标当前格，最远 6 格。中心 16 伤、眩晕 4，外围一圈及槌臂 9 伤。故障后改为投掷，下个自身回合开始沿线收槌。
+- [倾覆](../../resources/enemy_moves/phalanx_overturn.tres) 3 AP（[enemy_203](../../resources/cards/monster_cards/phalanx_overturn.tres)） → [彻底散架](../../resources/enemy_moves/phalanx_shatter.tres) 3 AP（[enemy_204](../../resources/cards/monster_cards/phalanx_shatter.tres)）。倾覆预告偏心圆。彻底散架改为相邻一圈 11 伤、眩晕 2，加上距离 2～5 格内随机 8 格各 5 伤。落点提前公开，随后全向暴露破绽。
+- [沉钟回响](../../resources/enemy_moves/phalanx_echo.tres) 3 AP（[enemy_062](../../resources/cards/monster_cards/phalanx_echo.tres)） → [钟体破裂](../../resources/enemy_moves/phalanx_crack.tres) 3 AP（[enemy_205](../../resources/cards/monster_cards/phalanx_crack.tres)）。固定中心、半径 5 格，故障后近远伤害互换强弱，眩晕改为击退。
 
 **送葬钟声**　受咒时，第 4 招鸣钟结清后再尝试以 0 AP 施咒。鸣钟未发动或施咒时目标已失效，保留机会至下次鸣钟。每场最多成功施咒一次。
 
@@ -231,7 +231,7 @@
 
 **[血腥狂潮](PLAN.md#abyss-rework)**　行动和死亡检查结清后，若有存活敌人站在水格且生命不高于 25%，立即进入第二阶段。饕餮之业点名替换下一意图。打击后仍在斩杀线则斩杀，发动后未击杀则反噬 15 生命。未发动不反噬、不自动重试。
 
-**[冲锋与击沉](../../scripts/enemies/abyss_scale_rules.gd)**　首段点名定向，每段贯穿 6 格，按预告方向转 120°。第一阶段两段，狂潮后三段，各自支付 AP。撞礁承受 6 固定伤害并取消后续段。咬碎船体锁定甲板，第二阶段的深渊巨口在锁定区域内选第一仇恨。两招只打击中心目标，对半径 2 内敌人施加 2 层缓慢，击沉中心与相邻甲板。
+**[冲锋与击沉](../../scripts/enemies/abyss_scale_rules.gd)**　首段瞄准点名者当前格，每段贯穿 6 格。后续从实际落点按预告的左右方向连续转 120°。第一阶段两段，狂潮后三段，各自支付 AP。撞礁承受 6 固定伤害并取消后续段。咬碎船体锁定甲板，第二阶段的深渊巨口在锁定区域内选第一仇恨。两招只打击中心目标，对半径 2 内敌人施加 2 层缓慢，击沉中心与相邻甲板。
 
 [狂澜冲锋](../../resources/enemy_moves/abyss_charge.tres) 2＋1（狂潮时再付 1） AP（[enemy_079](../../resources/cards/monster_cards/abyss_charge.tres) → [enemy_138](../../resources/cards/monster_cards/abyss_return.tres)） · [咬碎船体](../../resources/enemy_moves/abyss_sink.tres) 2 AP（[enemy_080](../../resources/cards/monster_cards/abyss_sink.tres)） · [深渊巨口](../../resources/enemy_moves/abyss_maw.tres) 2 AP（[enemy_208](../../resources/cards/monster_cards/abyss_maw.tres)） · [暴食追袭](../../resources/enemy_moves/abyss_hunt.tres) 2＋1 AP（[enemy_081](../../resources/cards/monster_cards/abyss_hunt.tres) → [enemy_084](../../resources/cards/monster_cards/abyss_bite.tres)） · [潜渊](../../resources/enemy_moves/abyss_hide.tres) 2 AP（[enemy_082](../../resources/cards/monster_cards/abyss_hide.tres)） · [饕餮之业](../../resources/enemy_moves/abyss_gluttony.tres) 3 AP（[enemy_083](../../resources/cards/monster_cards/abyss_gluttony.tres)）。
 
@@ -293,15 +293,15 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 | [要塞弩手](#fortress_crossbow) | 23 | 2／4／3 | 6／5 | 交替使用火、风两种箭，优先引爆可波及敌人的桶。 |
 | [圣枪兵](#holy_spearman) | 48 | 4／5／2 | 4／2，花冠 6／3 | 第 3 个自身回合殉圣，血绽后持续失去生命。 |
 | [马丁弟兄](#field_priest) | 25 | 2／4／5 | 3／3 | 一哄而散。每轮首次受到近战打击后远离攻击者至多2格，护甲完全吸收也触发。 |
-| [刑罚骑士](#punishment_knight) | 68 → 92 | 6／5／2 | 6／1 | 晕抗 4。其他角色确认死亡后失控，爪牙和召唤物除外。 |
-| [执旗官](#standard_bearer) | 50 → 68 | 4／8／4 | 3／2、6／1 | 晕抗 3。旗下 3 格内伤害 +2、移动距离 +1。插旗后额外减伤 2。 |
+| [刑罚骑士](#punishment_knight) | 68 → 91 | 6／5／2 | 6／1 | 晕抗 4。其他角色确认死亡后失控，爪牙和召唤物除外。 |
+| [执旗官](#standard_bearer) | 50 → 67 | 4／8／4 | 3／2、6／1 | 晕抗 3。旗下 3 格内伤害 +2、移动距离 +1。插旗后额外减伤 2。 |
 | [鬼灵骑士](#spectral_knight) | 140 → 210 | 4／9／4 | 4／1 | 开场双剑、双枪、双弩，声明时免费唤醒。 |
 | [精英卫士](#siege_shield) | 34 → 51 | 4／6／3 | 3／1 | 每轮首次武器打击减伤 4，受令配合处决。 |
 | [军士长](#holy_bastion_commander) | 52 → 78 | 6／7／4 | 4／2 | 亲自出招并号令一名随员，晕抗 4。 |
 | [重锤兵](#siege_hammer) | 32 → 48 | 6／2／2 | 6／1 | 肩撞和重砸交替，受令时摧城碾压。 |
 | [爆破手](#siege_bomber) | 20 → 30 | 2／5／4 | 3／5 | 投掷破片弹，贴身时可爆破脱身。晕抗 2。 |
 | [灰垒圣骑](#gray_bastion_paladin) | 75 → 120 | 6／5／3 | 5／1 | 圣徽提供加护。首次破柱或生命降至半数时预告神谕，死亡后军神圣骸复起。 |
-| [军神圣骸](#military_god_remains) | 98 → 157（上限 314） | 7／6／4 | 6／2 | 破碎的圣徽会使对应的奇迹扭曲。已经公开的奇迹不改变。 |
+| [军神圣骸](#military_god_remains) | 98 → 156（上限 312） | 7／6／4 | 6／2 | 破碎的圣徽会使对应的奇迹扭曲。已经公开的奇迹不改变。 |
 
 <a id="gray_shield_guard"></a>
 
@@ -351,7 +351,7 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 | --- | --- | --- | --- |
 | [拖刃进军](../../resources/enemy_moves/penitent_march.tres)<br>[enemy_094](../../resources/cards/monster_cards/penitent_march.tres) | 2 | 常态 | 获得6点护甲，向敌人移动至多2格，对前方范围2的120°扇形内所有敌人造成5点力量伤害。 |
 | [刑罚宣告](../../resources/enemy_moves/penitent_verdict.tres)<br>[enemy_096](../../resources/cards/monster_cards/penitent_verdict.tres) | 3 | 常态、点名 | 抓取相邻的指定敌人，投至范围4内的空格，造成8点力量伤害。 |
-| [血肉犁行](../../resources/enemy_moves/penitent_ride.tres)<br>[enemy_098](../../resources/cards/monster_cards/penitent_ride.tres) | 4 | 两阶段、点名、驻足 | 起手调整至多2格。【六向】【推行】朝指定敌人冲锋6格，对首名拦截者造成8点力量伤害并持续推动。失控时可推行友军。 |
+| [血肉犁行](../../resources/enemy_moves/penitent_ride.tres)<br>[enemy_098](../../resources/cards/monster_cards/penitent_ride.tres) | 4 | 两阶段、点名、驻足 | 起手调整至多 2 格。朝点名目标【推行】【冲锋】6 格，对首名拦截者造成8点力量伤害并持续推动。失控时可推行友军。 |
 | [血路](../../resources/enemy_moves/penitent_blood.tres)<br>[enemy_095](../../resources/cards/monster_cards/penitent_blood.tres) | 2 | 失控 | 移动至多3格，对实际路径（含起点和终点）周围1格的所有其他角色各造成7点力量伤害，每名角色限1次。 |
 | [投掷处刑](../../resources/enemy_moves/penitent_sentence.tres)<br>[enemy_097](../../resources/cards/monster_cards/penitent_sentence.tres) | 4 | 失控、点名 | 抓取相邻的指定角色，投至范围5内的空格，造成12点力量伤害。对落点周围1格内的其他角色造成8点力量伤害。 |
 | [无赦奔踏](../../resources/enemy_moves/penitent_stampede.tres)<br>[enemy_099](../../resources/cards/monster_cards/penitent_stampede.tres) | 4 | 失控、锁区、原地起手 | 【六向】【贯穿】【冲锋】4 格，宽 3。对中线和两侧的所有其他角色分别造成【13】和【8】点力量伤害，向两侧撞开中线上的角色 2 格。抵达后，对 1 名相邻敌人造成武器伤害。【收尾·驻足】 |
@@ -375,7 +375,7 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 
 ### 鬼灵骑士 · `spectral_knight`
 
-[四个意图](PLAN.md#spectral-knight-rework)按上一次声明与局势加权。护阵转移并加 8 护甲，命令两把残剑警戒。齐射投枪并在目标身后留下断枪，命令两把朽弩跟射。列阵转移至多三件近战遗兵，每个成功落点周围一圈分别造成 5 点法术伤害。冲锋穿行 5 格、宽 3，向两侧撞开角色。第一道命令让一把断枪立即跟进，第二道让其余断枪本轮最后行动。
+[四个意图](PLAN.md#spectral-knight-rework)按上一次声明与局势加权。护阵转移并加 8 护甲，命令两把残剑警戒。齐射投枪并在目标身后留下断枪，命令两把朽弩跟射。列阵转移至多三件近战遗兵，每个成功落点周围一圈分别造成 5 点法术伤害。骑士本体以蓝光追踪点名者，冲锋 5 格、宽 3，中线武器伤害 +4、两侧 +1，向两侧撞开角色。每把断枪的红线在声明时固定，骑士转向后仍可走出枪线。第一道命令让一把断枪立即跟进，第二道让其余断枪本轮最后行动。
 
 [亡魂护阵](../../resources/enemy_moves/spectral_dance.tres) 2＋1＋1 AP（[enemy_105](../../resources/cards/monster_cards/spectral_dance.tres) → [enemy_108](../../resources/cards/monster_cards/spectral_order.tres) → [enemy_108](../../resources/cards/monster_cards/spectral_order.tres)） · [亡魂齐射](../../resources/enemy_moves/spectral_volley.tres) 2＋1＋1 AP（[enemy_107](../../resources/cards/monster_cards/spectral_volley.tres) → [enemy_108](../../resources/cards/monster_cards/spectral_order.tres) → [enemy_108](../../resources/cards/monster_cards/spectral_order.tres)） · [亡魂列阵](../../resources/enemy_moves/spectral_rank.tres) 3 AP（[enemy_106](../../resources/cards/monster_cards/spectral_rank.tres)） · [亡魂冲锋](../../resources/enemy_moves/spectral_charge.tres) 2＋1＋1 AP（[enemy_320](../../resources/cards/monster_cards/spectral_charge.tres) → [enemy_108](../../resources/cards/monster_cards/spectral_order.tres) → [enemy_108](../../resources/cards/monster_cards/spectral_order.tres)）。
 
@@ -407,7 +407,7 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 
 - **摧城（40）**　破阵横扫将敌人定向击退至重锤兵的预告路线。
 - **合围处决（25）**　无情铁手牵引点名者，卫士两次斩击后军士长重验原目标与距离，再接贯喉。
-- **[焦土](PLAN.md#sergeant-scorched-earth)（35）**　撼地践踏在扇形内铺土，爆破手随后引火。
+- **[焦土](PLAN.md#sergeant-scorched-earth)（35）**　撼地践踏朝点名者当前格在扇形内铺土，爆破手随后引火。
 
 [破阵横扫](../../resources/enemy_moves/siege_breach.tres) 2 AP（[enemy_300](../../resources/cards/monster_cards/siege_breach.tres)） · [合围处决](../../resources/enemy_moves/siege_execution.tres) 2＋2 AP（[enemy_301](../../resources/cards/monster_cards/siege_hand.tres) → [enemy_302](../../resources/cards/monster_cards/siege_throat.tres)） · [撼地践踏](../../resources/enemy_moves/siege_earth.tres) 2 AP（[enemy_303](../../resources/cards/monster_cards/siege_earth.tres)）。
 
@@ -458,7 +458,7 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 
 #### 军神圣骸 · `military_god_remains`
 
-[圣骸](PLAN.md#military-god-rework)在 C6 以 **157／314** 生命复起。先算出场生命并取整，再翻倍为上限。圣翼开场，此后在圣翼、圣盾接圣剑、圣杯三组间选择，间隔越长权重越高。圣盾与圣剑各占一回合，声明圣盾后即使被打断也接圣剑。已公开的版本保持不变。
+[圣骸](PLAN.md#military-god-rework)在 C6 以 **156／312** 生命复起。先算出场生命并取整，再翻倍为上限。圣翼开场，此后在圣翼、圣盾接圣剑、圣杯三组间选择，间隔越长权重越高。圣盾与圣剑各占一回合，声明圣盾后即使被打断也接圣剑。已公开的版本保持不变。
 
 - 圣剑　[万军之剑](../../resources/enemy_moves/god_blades.tres) 4 AP（[enemy_129](../../resources/cards/monster_cards/god_blades.tres)） ／ [天降审判](../../resources/enemy_moves/god_rain.tres) 4 AP（[enemy_133](../../resources/cards/monster_cards/god_rain.tres)）。完整时本体与存活廊柱发射剑气，每人最多命中一次。扭曲后断剑锁定各人的原格，可重叠命中。
 - 圣翼　[圣翼降临](../../resources/enemy_moves/god_wing.tres) 4 AP（[enemy_130](../../resources/cards/monster_cards/god_wing.tres)） ／ [折翼坠击](../../resources/enemy_moves/god_fall.tres) 4 AP（[enemy_134](../../resources/cards/monster_cards/god_fall.tres)）。投枪命中并造成生命损失才追加砸地。扭曲后改为宽 3 长 8 的冲锋，撞墙自伤，落点再结算范围伤害。

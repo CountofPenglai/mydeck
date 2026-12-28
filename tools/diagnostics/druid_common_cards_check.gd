@@ -77,15 +77,15 @@ func _test_mana_damage() -> void:
 			var f := DruidExpansionFixture.make("druid_mana_claw", inverse)
 			f.u.character_state.character_data.base_intelligence = 4
 			f.u.character_state.flat_damage_bonus = 1
-			f.u.gain_mana(mana)
+			for i in mana:
+				f.u.mana_zone.append(CardRegistry.get_card(CardIds.DRUID_BARK))
 			var profile: StrikeProfile = f.u.build_strike_profile_object("weapon")
-			var expected := profile.primary_base_damage + profile.primary_damage_bonus + (4 if mana > 0 else 0) if inverse else 7 + (4 if mana > 0 else 0)
-			if not inverse:
-				f.u.character_state.weapon_equipment = null
+			var expected: int = profile.primary_base_damage + profile.primary_damage_bonus + 2 * mana if inverse else 6 + mana
+			var before: int = f.u.get_available_mana()
 			var hp: int = f.enemy.get_current_health()
-			_expect(f.c.play_card(f.u, f.card, [f.enemy], {"equipment_slot": "weapon", "pay_resonance":mana > 0}), "mana damage face plays")
-			_expect(hp - f.enemy.get_current_health() == expected, "mana damage uses correct face value")
-			_expect(f.u.get_available_mana() == (1 if mana > 0 else 0), "at most one mana paid")
+			_expect(f.c.play_card(f.u, f.card, [f.enemy], {"equipment_slot": "weapon"}), "mana damage face plays")
+			_expect(hp - f.enemy.get_current_health() == expected, "damage scales with mana zone size")
+			_expect(f.u.get_available_mana() == before, "neither face spends mana")
 			_expect(f.u.current_ap == (8 if inverse else 9) and f.u.discard_pile.has(f.card), "damage face cost and discard")
 
 func _test_root_guard() -> void:

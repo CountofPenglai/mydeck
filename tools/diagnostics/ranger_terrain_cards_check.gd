@@ -136,7 +136,7 @@ func _test_6_bait_cap_and_live_scene_hint() -> void:
 	if ui_first == null or not ui_first.is_active(): _fail("6 bait UI: cap fixture could not place original trap")
 	scene._druid_prepare_hand_choice_active = false
 	var ui_card := _hand_card(r, BAIT_PATH); var ui_modes := scene._available_hand_play_modes(ui_card); scene._select_card(ui_card); await get_tree().process_frame
-	if not scene._battle_log_lines.has("超限：放置后爆炸"): _fail("6 bait UI: live _select_card hint missing locked=%s resolving=%s modes=%s mode=%d logs=%s" % [str(scene._actions_locked()), str(c.is_resolving_actions()), str(ui_modes), scene.input_mode, str(scene._battle_log_lines)])
+	if scene.battle_hud_root.battle_message_label.text != "超限：放置后爆炸": _fail("6 bait UI: live _select_card hint missing locked=%s resolving=%s modes=%s mode=%d hint=%s" % [str(scene._actions_locked()), str(c.is_resolving_actions()), str(ui_modes), scene.input_mode, scene.battle_hud_root.battle_message_label.text])
 	scene.queue_free()
 
 func _test_7_full_flavor_draws() -> void:

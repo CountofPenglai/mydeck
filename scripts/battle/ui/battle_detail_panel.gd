@@ -20,7 +20,6 @@ var _card_grace_until := 0
 @onready var art_rect: TextureRect = %DetailArt
 @onready var title_label: Label = %DetailTitle
 @onready var subtitle_label: Label = %DetailSubtitle
-@onready var body_label: RichTextLabel = %DetailBody
 @onready var close_button: Button = %DetailCloseButton
 @onready var resolution_rules_button: Button = %ResolutionRulesButton
 
@@ -30,6 +29,11 @@ func _ready() -> void:
 	size.x = BattleTheme.DETAIL_WIDTH
 	theme = BattleTheme.create()
 	title_label.add_theme_font_override("font", MenuTheme.titles())
+	title_label.add_theme_font_size_override("font_size", 23)
+	title_label.add_theme_constant_override("line_spacing", 1)
+	title_label.max_lines_visible = 2
+	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	subtitle_label.add_theme_font_override("font", InspectionLeaf.reading(500))
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	add_child(_leaf)
 	move_child(_leaf, 0)
@@ -41,25 +45,30 @@ func _ready() -> void:
 	title_label.add_theme_color_override("font_color", InspectionLeaf.TITLE)
 	subtitle_label.add_theme_color_override("font_color", Color("add0bc"))
 	subtitle_label.add_theme_font_size_override("font_size", 15)
-	art_rect.custom_minimum_size = Vector2(82, 82)
+	art_rect.custom_minimum_size = Vector2(86, 86)
+	art_rect.size_flags_vertical = SIZE_SHRINK_CENTER
 	art_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art_rect.draw.connect(func() -> void:
-		art_rect.draw_rect(Rect2(Vector2.ZERO,art_rect.size).grow(1), InspectionLeaf.GOLD, false, 2)
+		var frame := Rect2(Vector2.ZERO, art_rect.size)
+		art_rect.draw_rect(frame.grow(2), InspectionLeaf.BRASS, false, 1)
+		art_rect.draw_rect(frame, InspectionLeaf.TITLE, false, 1)
 	)
 	var header := $Margin/Stack/Header as HBoxContainer
 	header.custom_minimum_size.y = 82
-	header.add_theme_constant_override("separation", 12)
 	$Margin/Stack/Header/TitleStack.alignment = BoxContainer.ALIGNMENT_CENTER
-	$Margin.add_theme_constant_override("margin_left", 24)
-	$Margin.add_theme_constant_override("margin_right", 22)
+	$Margin.add_theme_constant_override("margin_left", InspectionLeaf.MARGIN)
+	$Margin.add_theme_constant_override("margin_right", InspectionLeaf.MARGIN + 2 - InspectionLeaf.BAR)
+	header.add_theme_constant_override("separation", 9)
+	# 页眉的右边线与正文对齐，不占下方滚动条的位置。
+	header.add_spacer(false).size_flags_horizontal = Control.SIZE_SHRINK_END
+	close_button.custom_minimum_size = Vector2(31, 29)
 	$Margin/Stack/Divider.hide()
 	$Margin/Stack.add_theme_constant_override("separation", 26)
 	InspectionLeaf.scrollbar($Margin/Stack/Scroll)
 	header.resized.connect(func() -> void: _leaf.divide(header.size.y + 27))
 	_leaf.divide(109)
-	body_label.add_theme_color_override("default_color", InspectionLeaf.INK)
-	body_label.add_theme_constant_override("line_separation", 6)
 	close_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	close_button.size_flags_horizontal = SIZE_SHRINK_CENTER
 	close_button.pressed.connect(dismiss)
 	add_child(card_content)
 	$Margin/Stack/Scroll.add_child(enemy_content)
@@ -96,7 +105,7 @@ func preview_movement(unit: BattleUnitState, controller: BattleController) -> vo
 		and controller.turn_flow_state == BattleController.TurnFlowState.ACTIVE and not controller.is_resolving_actions()
 	var reason := MovementActionCard.unavailable_reason(unit, controller, interactive)
 	var facts := "选择落点"
-	var body := "可分段移动，每格消耗 1，毒沼每格消耗 2。入水、登高各多消耗 1，连续走水格只在入水时加收。水生免入水附加费，飞行不加收。"
+	var body := "可分段移动。每格消耗 1，毒沼 2。"
 	if unit != null and controller != null:
 		var speed := unit.get_move_distance(controller.config)
 		facts = "剩余移动 %d　·　每回合 %d" % [unit.remaining_movement(controller.config), speed]
@@ -105,13 +114,14 @@ func preview_movement(unit: BattleUnitState, controller: BattleController) -> vo
 		if unit.dash_distance > 0:
 			body += "\n本回合已疾跑，额外获得 %d 点移动距离。" % unit.dash_distance
 		else:
-			body += "\n每回合可花费 %d AP 疾跑一次，增加 %d 点移动距离。" % [unit.dash_cost(controller.config), speed]
+			body += "\n疾跑　%d AP 换 %d 点，每回合一次。" % [unit.dash_cost(controller.config), unit.dash_gain(controller.config)]
 		var bonus := unit.get_next_move_distance_bonus({"controller":controller,"config":controller.config})
 		if bonus > 0:
 			body += "\n下次移动距离 +%d 格。" % bonus
+	body += "\n地形　入水、登高各多消耗 1。连续涉水只在入水时加收。水生免入水附加费，飞行不加收。"
 	var dash := MovementActionCard.offers_dash(unit, controller)
 	if dash:
-		facts = "%d AP　·　移动距离 +%d" % [unit.dash_cost(controller.config), unit.get_move_distance(controller.config)]
+		facts = "%d AP　·　移动距离 +%d" % [unit.dash_cost(controller.config), unit.dash_gain(controller.config)]
 		body = "点击立即付费，随后选择落点。取消选格会保留本回合增加的移动距离。"
 	if not reason.is_empty():
 		body += "\n" + reason
@@ -159,12 +169,14 @@ func preview_unit(unit: BattleUnitState) -> void:
 	if unit == null:
 		clear_preview()
 		return
-	var body := "生命 %d/%d\n护甲 %d · AP %d\n力量 %d · 敏捷 %d · 智力 %d" % [
-		unit.get_current_health(), unit.get_max_health(), unit.get_armor_stacks(), unit.current_ap,
+	var body := "生命 %d/%d\n护甲 %d/%d · AP %d\n力量 %d · 敏捷 %d · 智力 %d" % [
+		unit.get_current_health(), unit.get_max_health(), unit.get_armor_stacks(), unit.get_armor_limit(), unit.current_ap,
 		unit.get_strength(), unit.get_agility(), unit.get_intelligence(),
 	]
+	if unit.character_state != null and unit.battle_controller != null:
+		body += "\n手牌 %d/%d" % [unit.hand.size(), unit.get_hand_limit(unit.battle_controller.config)]
 	if unit is DruidGuardian:
-		body = "生命 %d/%d  ·  护甲 %d\n友方召唤单位，初始具有【根系】。\n【护卫】每轮限一次，代替相邻友军承受一次敌方单体武器打击。" % [unit.get_current_health(), unit.get_max_health(), unit.get_armor_stacks()]
+		body = "生命 %d/%d  ·  护甲 %d\n%s" % [unit.get_current_health(), unit.get_max_health(), unit.get_armor_stacks(), EnemyInspectionContent.GUARDIAN_RULES]
 	var subtitle := "友方单位" if unit.faction == BattleUnitState.Faction.PLAYER else "敌方单位"
 	if unit.enemy_state != null and unit.enemy_state.enemy_data != null:
 		var data := unit.enemy_state.enemy_data
@@ -222,6 +234,14 @@ func clear_lock() -> void:
 
 func is_locked() -> bool:
 	return not _locked_model.is_empty()
+
+
+func locked_enemy() -> BattleUnitState:
+	if _locked_model.get("kind") == "unit":
+		var unit := _locked_model.identity as BattleUnitState
+		if unit.faction == BattleUnitState.Faction.ENEMY:
+			return unit
+	return null
 
 
 func inspect_card(card: CardData, context: Dictionary = {}) -> void:
@@ -289,6 +309,7 @@ func dismiss() -> void:
 	_preview_model.clear()
 	_locked_model.clear()
 	_showing_locked = false
+	_enemy_identity = null
 	visible = false
 	lock_changed.emit(false)
 
@@ -332,7 +353,11 @@ func get_display_title() -> String:
 
 
 func get_display_body() -> String:
-	return body_label.text
+	var model := _locked_model if _showing_locked else _preview_model
+	var body := str(model.get("body", ""))
+	if model.get("rules_expanded", false):
+		body += "\n\n详细裁定\n" + str(model.get("resolution_rules", "")).strip_edges()
+	return body
 
 
 func has_resolution_rules_toggle() -> bool:
@@ -372,12 +397,14 @@ func _render(model: Dictionary) -> void:
 	var is_card: bool = model.get("kind") in ["card", "movement"]
 	var unit := model.get("identity") as BattleUnitState
 	var is_enemy: bool = model.get("kind") == "unit" and unit != null and unit.enemy_state != null
-	enemy_content.visible = is_enemy
-	body_label.visible = not is_enemy
+	var is_unit: bool = model.get("kind") == "unit"
+	var is_object: bool = model.get("kind") == "object"
+	enemy_content.visible = is_unit or is_object
 	if is_enemy:
 		var same := _enemy_identity == unit
 		var scroll := $Margin/Stack/Scroll as ScrollContainer
-		var previous := scroll.scroll_vertical if same else 0
+		if not same:
+			scroll.scroll_vertical = 0
 		var view := EnemyInspectionModel.build(unit, unit.battle_controller)
 		enemy_content.configure(view, same)
 		model.body = view.plain_text
@@ -385,9 +412,12 @@ func _render(model: Dictionary) -> void:
 		model.art = view.portrait
 		model.subtitle = unit.enemy_state.enemy_data.get_rank_label()
 		_enemy_identity = unit
-		scroll.set_deferred("scroll_vertical", previous)
 	else:
 		_enemy_identity = null
+		if is_unit:
+			enemy_content.configure_ally(unit)
+		elif is_object:
+			enemy_content.configure_object(model.body)
 	card_content.visible = is_card
 	var gear: bool = model.get("kind") == "equipment"
 	_equipment_page.visible = gear
@@ -399,6 +429,8 @@ func _render(model: Dictionary) -> void:
 	subtitle_label.text = str(model.get("subtitle", ""))
 	art_rect.texture = model.get("art") as Texture2D
 	art_rect.visible = art_rect.texture != null
+	title_label.add_theme_font_size_override("font_size", 20 if title_label.text.length() > 5 else 23)
+	title_label.tooltip_text = title_label.text if title_label.text.length() > 10 else ""
 	if not is_enemy and not is_card and not gear:
 		$Margin/Stack/Scroll.scroll_vertical = 0
 	var rules := str(model.get("resolution_rules", "")).strip_edges()
@@ -406,9 +438,6 @@ func _render(model: Dictionary) -> void:
 	resolution_rules_button.visible = not rules.is_empty()
 	resolution_rules_button.text = "收起详细裁定" if rules_expanded else "详细裁定"
 	resolution_rules_button.tooltip_text = resolution_rules_button.text
-	body_label.text = str(model.get("body", ""))
-	if rules_expanded:
-		body_label.text += "\n\n详细裁定\n" + rules
 	if is_card:
 		if model.get("kind") == "movement":
 			card_content.configure_action(model)

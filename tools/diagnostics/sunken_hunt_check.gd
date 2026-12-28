@@ -7,7 +7,9 @@ var behavior := TacticalEnemyBehavior.new()
 
 func _ready() -> void:
 	_cycle()
+	_tracking()
 	_sprint()
+	_throw_boundary()
 	_broken()
 	_solo()
 	print("SUNKEN_HUNT: %d failures" % failures)
@@ -43,6 +45,25 @@ func _advance(c: BattleController) -> void:
 		c._lock_enemy_intent(u)
 
 
+func _tracking() -> void:
+	var c := _new()
+	var a := c.enemy_units[1]
+	var t := c.player_units[0]
+	var d := a.enemy_state.intent_plan.declarations[0]
+	t.set_hex_cell(Vector2i(6, 2), c.map_data)
+	var preview := EnemyMoveWarning.cells(c, a, d)
+	_check(preview.target == t and preview.center == t.cell, "anchor directly tracks off-axis target")
+	var line := SunkenHuntCoordination.trajectory(c, a, t)
+	var blocker := c.player_units[1]
+	blocker.is_deployed = true
+	blocker.set_hex_cell(line.path.back(), c.map_data)
+	preview = EnemyMoveWarning.cells(c, a, d)
+	_check(preview.center == blocker.cell and preview.target == t, "intercept changes impact, not the original lock")
+	var hp := t.get_current_health()
+	var other := blocker.get_current_health()
+	_check(_step(c, a) and other - blocker.get_current_health() == hp - t.get_current_health() + 6, "interceptor takes direct hit, named target takes splash")
+
+
 func _cycle() -> void:
 	var c := _new()
 	var h := c.enemy_units[0]
@@ -74,6 +95,7 @@ func _cycle() -> void:
 	t.set_hex_cell(Vector2i(6, 1), c.map_data)
 	_check(_step(c, h) and SunkenHuntCoordination.skewered(c, h) == null and t.cell.y == 3, "extract without range limit")
 	_check(_step(c, a) and SunkenHuntCoordination.anchor(c, a) == null and not a.enemy_state.intent_plan.anchor_sweep, "collected without switching")
+	t.set_hex_cell(Vector2i(6, 4), c.map_data)
 	_advance(c)
 	_check(a.enemy_state.last_move_id == &"anchor_throw" and h.enemy_state.last_move_id == &"hunter_net", "loop")
 
@@ -86,10 +108,28 @@ func _sprint() -> void:
 	c.player_units[0].set_hex_cell(Vector2i(11, 8), c.map_data)
 	var before := c.rng.state
 	c._lock_all_enemy_intents()
-	_check(a.enemy_state.last_move_id == &"anchor_throw" and h.enemy_state.last_move_id == &"sprint_close", "net too far, anchor still throws")
-	_check(_step(c, h) and h.cell != Vector2i(0, 0) and h.enemy_state.action_uses.is_empty(), "sprint without substitution")
+	_check(a.enemy_state.last_move_id == &"sprint_close" and h.enemy_state.last_move_id == &"sprint_close", "hold opening pair while out of reach")
+	var start := a.cell
+	_check(_step(c, h) and h.cell != Vector2i(0, 0) and h.enemy_state.action_uses.is_empty(), "hunter closes")
+	_check(_step(c, a) and a.cell != start and SunkenHuntCoordination.anchor(c, a) == null, "anchor closes without throwing")
+	a.set_hex_cell(Vector2i(3, 4), c.map_data)
+	h.set_hex_cell(Vector2i(6, 6), c.map_data)
+	c.player_units[0].set_hex_cell(Vector2i(6, 4), c.map_data)
 	_advance(c)
-	_check(a.enemy_state.last_move_id == &"anchor_call" and h.enemy_state.last_move_id == &"hunter_spear" and c.rng.state == before, "both members advance after sprint")
+	_check(a.enemy_state.last_move_id == &"anchor_throw" and h.enemy_state.last_move_id == &"hunter_net" and c.rng.state == before, "resume pair after approach")
+
+
+func _throw_boundary() -> void:
+	# 5 格投掷加 2 格震荡。用真实投掷落点判定，不能只看与目标的距离。
+	for blocked in [false, true]:
+		var c := EnemyReworkFixture.create([&"drowned_hunter", &"sunken_anchor"])
+		var a := c.enemy_units[1]
+		a.set_hex_cell(Vector2i(2, 4), c.map_data)
+		c.enemy_units[0].set_hex_cell(Vector2i(5, 4) if blocked else Vector2i(6, 6), c.map_data)
+		c.player_units[0].set_hex_cell(Vector2i(9, 4), c.map_data)
+		c._lock_all_enemy_intents()
+		var expected := &"sprint_close" if blocked else &"anchor_throw"
+		_check(a.enemy_state.last_move_id == expected, "splash edge with obstruction: " + str(blocked))
 
 
 func _broken() -> void:

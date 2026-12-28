@@ -291,7 +291,7 @@ func _track() -> void:
 		var hint := "在战场松开继续" if not _aiming else "松开选择目标"
 		if battle.input_mode in [BattleScene.InputMode.MOVE, BattleScene.InputMode.CARD_LANDING]:
 			hint = "松开确认落点"
-		battle.battle_hud_root.append_log_message(hint + "　·　右键取消")
+		battle.battle_hud_root.show_action_hint(hint + "　·　右键取消")
 	# 拿起时保留抓牌的位置，拖离底栏后露出目标。只由本次输入的位置决定，不用追赶指针的 Tween。
 	var side := -1.0 if _source is MovementActionCard or _origin.x >= size.x * 0.5 else 1.0
 	var offset := Vector2(69 * side, 72) if _aiming else Vector2(0, -18)
@@ -311,7 +311,7 @@ func _track() -> void:
 func _over_board() -> bool:
 	if not battle.map_view.get_global_rect().has_point(_pointer) or _pointer.y >= hud.global_position.y or _has_point(_pointer):
 		return false
-	for control in [battle.battle_hud_root.menu_button, battle.battle_hud_root.turn_order_bar, battle.battle_hud_root.detail_panel]:
+	for control in [battle.battle_hud_root.menu_button, battle.battle_hud_root.warning_picker, battle.battle_hud_root.turn_order_bar, battle.battle_hud_root.detail_panel]:
 		if control.visible and control.get_global_rect().has_point(_pointer):
 			return false
 	return not battle.battle_menu.visible

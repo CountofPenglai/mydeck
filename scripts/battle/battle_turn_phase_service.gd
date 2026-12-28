@@ -44,6 +44,8 @@ static func resolve_start(controller: BattleController, unit: BattleUnitState) -
 	# 仅真实回合开始时发放新序号，插入的行动结束后继续使用原行动者的序号。
 	controller.started_turn_count += 1
 	controller.active_turn_serial = controller.started_turn_count
+	# 超额护甲在所有开回合收益之前一次性移除，后续获得的护甲保留至下次检查。
+	unit.lose_armor(unit.get_armor_stacks() - unit.get_armor_limit(), {"controller": controller, "reason": "armor_limit"})
 	unit.start_turn(controller.config)
 	controller.druid_battle_rules.expire_source_statuses(unit)
 	# 产法是法力区收益的规则前置阶段，其派生完成后才收集同一时点的收益。
@@ -110,3 +112,41 @@ static func collect_end(c: BattleController, unit: BattleUnitState) -> void:
 	EnemyRuleDispatcher.on_turn_ended(c, unit)
 	c.enqueue_trigger(Callable(unit, "exile_expiring_temporary_cards"), [c], BattleEffectPriority.PENALTY, "临时牌到期", {"controller": c, "unit": unit, "phase": "turn_end"})
 	c.resolution_runner.end_trigger_event()
+
+
+## 弃牌是独立阶段。弃牌引发的抽牌与变形完成后重查一次，进入回合末后不再重开。
+static func needs_discard(c: BattleController, unit: BattleUnitState) -> bool:
+	return unit.character_state != null and unit.faction == BattleUnitState.Faction.PLAYER \
+		and unit.is_alive() and unit.hand.size() > unit.get_hand_limit(c.config)
+
+
+static func discard_excess(c: BattleController, unit: BattleUnitState) -> void:
+	c.push_action_frame(BattleActionFrame.create(
+		Callable(BattleTurnPhaseService, "_choose_discards"), [c, unit], 0, "弃牌阶段",
+		{"unit": unit, "phase": "discard"}, Callable(BattleTurnPhaseService, "_after_discards"), [c, unit]
+	).after_settlement())
+
+
+static func _choose_discards(c: BattleController, unit: BattleUnitState) -> void:
+	if c.current_unit != unit or not needs_discard(c, unit):
+		return
+	var limit := unit.get_hand_limit(c.config)
+	var count := unit.hand.size() - limit
+	# 阶段选择没有来源牌，所有手牌均可选择。
+	c.resolution_runner.request_hand_card_choice(unit, null, count, count,
+		"弃牌阶段 · 选择 %d 张牌弃置，保留 %d 张" % [count, limit],
+		Callable(BattleTurnPhaseService, "_discard").bind(c, unit))
+
+
+static func _discard(cards: Array[CardData], c: BattleController, unit: BattleUnitState) -> void:
+	for card in cards:
+		unit.discard_card(card, {"controller": c, "reason": "hand_limit", "source": unit})
+
+
+static func _after_discards(c: BattleController, unit: BattleUnitState) -> void:
+	if c.phase != BattleController.Phase.BATTLE or c.current_unit != unit:
+		return
+	if needs_discard(c, unit):
+		discard_excess(c, unit)
+	else:
+		c.begin_turn_end(unit)

@@ -149,7 +149,7 @@ func request_zone_card_choice(
 	card_filter: Callable = Callable(),
 	cancel_submits_empty: bool = false
 ) -> bool:
-	if owner == null or source_card == null or not continuation.is_valid() \
+	if owner == null or not continuation.is_valid() \
 			or min_count < 0 or max_count < min_count or not selection_service.are_zones_valid(zones):
 		return false
 	# A suspended selection can only safely resume a normal action's open effect

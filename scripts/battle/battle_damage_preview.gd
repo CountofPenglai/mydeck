@@ -33,6 +33,8 @@ class Result:
 			return 0
 		if damage.source != null and not damage.metadata.get("fixed_damage", false):
 			damage.apply_position_bonuses()
+			if AttackDefenseStatus.is_attack(damage.metadata) and not damage.metadata.get("strike", false):
+				damage.amount += AttackDefenseStatus.amount(damage.source, AttackDefenseStatus.BONUS)
 		damage.apply_battle_modifiers()
 		var blocked := damage.reduce_amount(guard)
 		if damage.amount > 0:
@@ -43,6 +45,7 @@ class Result:
 				elif status is RangerDissectionStatus:
 					damage.amount += status.stacks
 			damage.amount += extra_incoming
+			damage.metadata.preview_armor = armor
 			damage.apply_reduction()
 		if damage.amount > 0 and blocks > 0:
 			blocks -= 1
@@ -94,12 +97,10 @@ static func profile_for(context: Dictionary, target: BattleUnitState = null, ind
 	var u := context.user as BattleUnitState
 	var card := context.get("card") as CardData
 	var query := context.merged({"target": target, "source": card, "preview_strike_index": index}, true)
-	if index > 0:
-		query["next_strike_damage_bonus"] = 0
 	var slot := card.resolve_equipment_slot(query) if card != null else str(query.get("equipment_slot", ""))
 	var profile := u.build_strike_profile_object(slot, query)
 	var bonus := pending(u, card)
-	if index == 0:
+	if index == 0 and not context.get("followup_strike", false):
 		bonus += CathedralBattle.sword_bonus(u)
 		if not context.has("target_object"):
 			bonus += 3 * (BattleReportRules.claim_judgment(context.controller, u, false, true) + BattleReportRules.claim_judgment(context.controller, u, true, true))
@@ -110,12 +111,18 @@ static func profile_for(context: Dictionary, target: BattleUnitState = null, ind
 
 
 static func charge(context: Dictionary, t: BattleUnitState, line: Dictionary) -> Result:
-	var progress := 0
-	for covered in t.get_occupied_cells():
-		if line.progress.has(covered) and (progress == 0 or line.progress[covered] < progress):
-			progress = line.progress[covered]
 	if not line.options.has("base"):
-		return weapon(context, t, BattleHexCharge.bonus(line.options, progress))
+		var preview := Result.new(t)
+		var along := false
+		var sweep := false
+		for cell in t.get_occupied_cells():
+			along = along or line.progress.has(cell)
+			sweep = sweep or line.get("sweep", []).has(line.shifted.get(cell, cell))
+		if along:
+			weapon(context, t, int(line.options.get("bonus", 0)), preview)
+		if sweep:
+			weapon(context.merged({"followup_strike": along}), t, line.sweep_bonus, preview)
+		return preview
 	var amount := BattleHexCharge.direct_damage(context.controller, context.user, t, line.options, line.route.has(t.cell))
 	var hit := DamageContext.create(context.controller, context.user, t, amount)
 	hit.metadata = {"attack": true, "source_card": context.card, "fixed_damage": line.options.get("fixed", false)}
@@ -149,9 +156,9 @@ static func weapon(context: Dictionary, target: BattleUnitState, modifier := 0, 
 			base = effect.replacement_base_damage
 		var multiplier := multiplier_for(context, target, profile)
 		var primary := maxi(0, base + profile.primary_damage_bonus + modifier)
-		var amounts := [ceili(primary * multiplier)]
+		var amounts := [floori(primary * multiplier)]
 		if profile.add_offhand:
-			amounts.append(ceili(maxi(0, profile.offhand_base_damage + profile.offhand_damage_bonus + modifier) * multiplier))
+			amounts.append(floori(maxi(0, profile.offhand_base_damage + profile.offhand_damage_bonus + modifier) * multiplier))
 		var guard := target.get_status("siege_block") as SiegeBlockStatus
 		var budget := 0
 		if guard != null and guard.spent_round != c.battle_round and not result.consumed.has(guard):
@@ -199,7 +206,7 @@ static func known_bonus(context: Dictionary, target: BattleUnitState = null) -> 
 	if effect is WarriorAdvanceRetreatCardEffect and WarriorStanceService.has_stance(u):
 		return effect.assault_damage_bonus
 	if effect is WarriorDefensivePursuitCardEffect:
-		return mini(effect.armor_cap, u.get_armor_stacks()) * effect.damage_per_armor
+		return maxi(0, u.get_armor_stacks() - u.get_armor_limit()) * effect.damage_per_armor
 	if effect is HiddenBladeAgainCardEffect and context.get("play_mode") == CardEnums.CardPlayMode.MOMENTUM:
 		return effect.momentum_damage_bonus
 	if effect is RangerFarthestArrowCardEffect and target != null:
@@ -210,8 +217,8 @@ static func known_bonus(context: Dictionary, target: BattleUnitState = null) -> 
 		return 3
 	if effect is DruidRootGuardCardEffect and target != null and target.has_status("druid_root"):
 		return 2
-	if effect is DruidManaClawCardEffect and context.get("pay_resonance", false):
-		return 4
+	if effect is DruidManaClawCardEffect:
+		return u.mana_zone.size() * 2
 	if effect is DruidBloodwoodCovenantCardEffect:
 		return effect._count_rooted_in_weapon_range(context.controller, u, slot) * 4
 	return 0
@@ -249,10 +256,10 @@ static func single(context: Dictionary, target: BattleUnitState) -> Result:
 	if effect is DruidMoonlitMendCardEffect or effect is DruidForcedDrainCardEffect or ((effect is DruidManaClawCardEffect or effect is DruidBloodwoodCovenantCardEffect) and not inverse):
 		var base := 3 if inverse else 6
 		if effect is DruidManaClawCardEffect:
-			base = 8 if context.get("pay_resonance", false) else 4
+			base = 3 + u.mana_zone.size()
 		if effect is DruidBloodwoodCovenantCardEffect:
 			base = u.get_available_mana()
-		var metadata := context.merged({"source_card": card, "target": target, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
+		var metadata := context.merged({"attack": true, "source_card": card, "target": target, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
 		if effect is DruidMoonlitMendCardEffect:
 			base = effect.amount_for(inverse, context.get("pay_resonance", false))
 			metadata.range_type = EquipmentData.WeaponRangeType.RANGED
@@ -279,7 +286,8 @@ static func hand_text(context: Dictionary, body: String) -> String:
 	if effect is DruidForcedDrainCardEffect or (effect is DruidManaClawCardEffect and not card._is_inverted_context(context)):
 		var amount := 3 if card._is_inverted_context(context) else 6
 		if effect is DruidManaClawCardEffect:
-			amount = 4
+			amount = 3 + u.mana_zone.size()
+			body = "对武器范围内的目标敌人造成【%d】点智力伤害。" % amount
 		var query := context.merged({"resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "source_card": card}, true)
 		var value := maxi(0, amount + u.get_damage_bonus(query) + pending(u, card))
 		return body.replace("【%d】点智力伤害" % amount, "【%d】点智力伤害" % value)
@@ -291,9 +299,9 @@ static func hand_text(context: Dictionary, body: String) -> String:
 	var bonus := known_bonus(context)
 	if effect is WarriorAdvanceRetreatCardEffect:
 		bonus = 0
-	if effect is ChargeCardEffect:
-		body = body.replace("等同于基础移动距离的格数", "%d 格" % u.get_move_distance(context.controller.config))
-	if effect is DruidBloodwoodCovenantCardEffect:
+	if effect is DruidManaClawCardEffect:
+		body = "对武器范围内的目标敌人造成武器伤害。"
+	if effect is DruidBloodwoodCovenantCardEffect or effect is WarriorDefensivePursuitCardEffect:
 		body = body.replace("【X】＋武器伤害", "武器伤害")
 	# 在普通武器伤害前先替换各个有明确加值的分支，防止把加值作为独立伤害。
 	var text := ""

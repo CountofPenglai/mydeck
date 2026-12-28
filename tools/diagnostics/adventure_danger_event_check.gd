@@ -38,7 +38,7 @@ func _ready() -> void:
 		var gold_before := run.gold
 		var reward: Dictionary = service.call("create_cards_only_reward", run, room, tier)
 		_check(not (reward.cards as Array).is_empty(), "ordinary card candidates required")
-		_check(reward.max_cards == 2 and reward.max_equipment == 0, "normal selection limits")
+		_check(reward.max_cards == run.party.size() and reward.cards.size() == 3 * run.party.size() and reward.max_equipment == 0, "normal selection limits")
 		for key in ["gold", "provisions", "camp_supplies", "ritual_points"]:
 			_check(int(reward.get(key, 0)) == 0, "unexpected reward "+key)
 		_check((reward.equipment as Array).is_empty(), "no equipment")
@@ -110,7 +110,9 @@ func _test_session_cards_only() -> void:
 			_check(session.claim_reward_candidate(str(candidate.id)), "cards-only card can be claimed")
 			_check(not session.claim_reward_candidate(str(candidate.id)), "cannot claim same card twice")
 			_check(reloaded.party[0].deck.size() == deck_size + 1, "one card granted")
-			_check(session.claim_reward_candidate(str(session.get_pending_reward().cards[1].id)), "full ordinary quota")
+			_check(not session.claim_reward_candidate(str(session.get_pending_reward().cards[1].id)), "cannot reuse one hero's pick")
+			for index in range(1, reloaded.party.size()):
+				_check(session.claim_reward_candidate(str(session.get_pending_reward().cards[index * 3].id)), "other heroes can still claim")
 			if event_id != "hermit_house":
 				_check(session.claim_reward_curse(result.battle_id, curse_id, who), "take curse last")
 			session.settle_pending_reward()

@@ -19,7 +19,7 @@ func modify_incoming_damage(_unit: BattleUnitState, damage_context: DamageContex
 
 
 func adjusted_damage(amount: int) -> int:
-	return maxi(0, ceili(float(amount) * damage_multiplier))
+	return maxi(0, floori(float(amount) * damage_multiplier))
 
 
 func applies_to(damage_context: DamageContext) -> bool:

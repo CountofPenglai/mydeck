@@ -61,19 +61,22 @@ func _party() -> void:
 	if is_instance_valid(preview):
 		preview.hide()
 	await get_tree().process_frame
-	var expected := [[7,5,3], [3,7,5], [5,3,7]]
+	var expected := [[7,4,4], [4,7,4], [4,4,7]]
 	for i in 3:
 		var entry: ExpeditionMember = page.members[i]
 		_check(entry.values == expected[i] and entry.remaining() == 0, "template point budget")
 		_check(not entry.can_adjust(1, 1), "no overspend")
-		_check(not entry.can_adjust(entry.values.find(3), -1), "no underflow")
+		var lower := entry.values.find(4)
+		entry.adjust(lower, -1)
+		_check(entry.values[lower] == 3 and not entry.can_adjust(lower, -1), "no underflow")
+		entry.reset()
 	var first: ExpeditionMember = page.members.front()
 	var before := first.preview.get_max_health()
 	var controls := page.fields.front().get_parent().get_parent().get_child(2) as Control
 	controls.get("_minus")[0].pressed.emit()
 	_check(page.start.disabled and first.preview.current_health < before, "pending allocation and live health")
 	controls.get("_plus")[2].pressed.emit()
-	_check(not page.start.disabled and first.values == [6,5,4], "one for one redistribution")
+	_check(not page.start.disabled and first.values == [6,4,5], "one for one redistribution")
 	page.fields.front().text = "霜原守夜人"
 	page.seed_input.text = "864203"
 	await _capture("point-buy")
@@ -85,7 +88,7 @@ func _party() -> void:
 		return
 	var hero := saved.party[0]
 	_check(saved.run_seed == 864203 and hero.get_character_name() == "霜原守夜人", "seed and name survive reload")
-	_check(hero.get_strength() == 6 and hero.get_intelligence() == 4 and hero.current_health == hero.get_max_health(), "saved build")
+	_check(hero.get_strength() == 6 and hero.get_intelligence() == 5 and hero.current_health == hero.get_max_health(), "saved build")
 	first.reset()
 	_check(first.values == expected.front() and first.preview.get_max_health() == before, "restore default")
 	var same := AdventureRunLifecycle.build_run(864203, _session.definition)
@@ -297,7 +300,7 @@ func _check_sounds(battle: BattleScene, unit: BattleUnitState) -> void:
 			batches.append(event.amount)
 	)
 	unit.draw_cards(2, controller.rng)
-	_check(batches == [2] and sounds.take_cue(now) == &"deal" and sounds.take_cue(now + 10) == &"", "one accent per draw batch")
+	_check(batches == [2] and sounds.take_cue(now) == &"draw_chord" and sounds.take_cue(now + 10) == &"", "one accent per draw batch")
 	unit.gain_armor(1)
 	_check(sounds.take_cue(now + 50) == &"", "rapid succession stays quiet")
 	unit.gain_armor(1)
@@ -310,7 +313,7 @@ func _check_sounds(battle: BattleScene, unit: BattleUnitState) -> void:
 	BattleEffectEvent.publish_damage(controller, unit, unit, 0, {"strike": true}, true)
 	_check(sounds.take_cue(now + 900) == &"", "no health change, blocked hit and armor loss are silent")
 	unit.draw_specific_card(unit.draw_pile.front())
-	_check(sounds.take_cue(now + 910) == &"deal", "direct draw")
+	_check(sounds.take_cue(now + 910) == &"draw_chord", "direct draw")
 	var source := controller.enemy_units[0] as BattleUnitState
 	unit.draw_specific_card(unit.draw_pile.front())
 	controller.apply_damage(source, unit, 4)
@@ -319,10 +322,17 @@ func _check_sounds(battle: BattleScene, unit: BattleUnitState) -> void:
 	_check(sounds.take_cue(now + 1900) == &"heal", "actual healing")
 	controller.gain_life(unit, unit, 1)
 	_check(sounds.take_cue(now + 2300) == &"heal", "actual life gain")
+	for amount in [11, 12, 2]:
+		BattleEffectEvent.publish_damage(controller, source, unit, amount)
+	_check(sounds.take_cue(now + 2700) == &"heavy_hit" and sounds.take_cue(now + 2701) == &"", "one electric chord for mixed simultaneous hits")
+	BattleEffectEvent.publish_damage(controller, source, unit, 11)
+	_check(sounds.take_cue(now + 3010) == &"", "light and heavy hits share cooldown")
+	BattleEffectEvent.publish_damage(controller, source, unit, 11)
+	_check(sounds.take_cue(now + 3100) == &"hit", "folk guitar below the heavy threshold")
 	var enabled := FolioMotion.effects
 	FolioMotion.effects = false
 	unit.gain_armor(2)
-	_check(sounds.take_cue(now + 2700) == &"", "disabled sounds")
+	_check(sounds.take_cue(now + 3600) == &"", "disabled sounds")
 	FolioMotion.effects = enabled
 
 

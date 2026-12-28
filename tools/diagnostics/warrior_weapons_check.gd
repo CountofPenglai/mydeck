@@ -16,10 +16,21 @@ func _test_core_weapons() -> void:
 	var c: BattleController = f.c
 	var u: BattleUnitState = f.u
 	var e: BattleUnitState = f.e
-	_expect(u.get_status("block") != null and u.get_status("block").stacks == 1, "ceremonial initial entry")
-	c.push_action_frame(BattleActionFrame.create(func(): c.apply_damage(e, u, 10, "test", {"strike": true})))
-	_expect(WarriorStanceService.has_stance(u) and u.get_status("block") == null, "block actually spent enters stance")
+	_expect(u.get_armor_stacks() == 5 and u.get_armor_limit() == u.get_strength() + 3, "ceremonial initial entry")
+	c.push_action_frame(BattleActionFrame.create(func(): c.apply_damage(e, u, 5, "test", {"strike": true})))
+	_expect(WarriorStanceService.has_stance(u) and u.get_status("block") == null, "fully absorbed attack enters stance")
 	_expect(u.get_equipment_actions().is_empty(), "sword shield has no old prepare")
+	WarriorStanceService.end_stance(c, u)
+	u.gain_armor(1)
+	c.push_action_frame(BattleActionFrame.create(func():
+		c.apply_damage(e, u, 1, "first", {"attack": true})
+		c.apply_damage(e, u, 4, "last", {"attack": true})))
+	_expect(not WarriorStanceService.has_stance(u), "later unabsorbed segment prevents stance")
+	u.gain_armor(4)
+	c.push_action_frame(BattleActionFrame.create(func():
+		c.apply_damage(e, u, 3, "absorbed", {"attack": true})
+		c.lose_life(u, u, 1)))
+	_expect(WarriorStanceService.has_stance(u), "unrelated life payment does not invalidate defense")
 	f = WarriorWeaponTestFixture.create("mountain_cleaver")
 	c = f.c; u = f.u; e = f.e
 	WarriorStanceService.enter_stance(c, u)
@@ -104,10 +115,14 @@ func _test_burst_weapons() -> void:
 		for index in 3:
 			amounts.append(c.perform_strike(u, e))
 		_expect(not c.can_activate_equipment_action(u, u.get_equipment_actions({"controller": c})[0].effect), "cannot switch midway through card")))
-	_expect(amounts.size() == 3 and amounts[0] == amounts[1] and amounts[1] - amounts[2] == 6, "dual strikes receive +3,+3,0 on both hands")
+	_expect(amounts.size() == 3 and amounts[0] == amounts[1] and amounts[1] == amounts[2], "first action empowers every hit")
 	_expect(strike_ids.size() == 3 and strike_ids[0] != strike_ids[1] and strike_ids[1] != strike_ids[2], "each independent strike has unique identity")
 	var action: Dictionary = u.get_equipment_actions({"controller": c})[0]
-	_expect(c.can_activate_equipment_action(u, action.effect), "two completed strikes unlock free switch")
+	_expect(not c.can_activate_equipment_action(u, action.effect), "three hits still count as one action")
+	for i in 2:
+		c.push_action_frame(BattleActionFrame.create(func(): amounts.append(c.perform_strike(u, e))))
+	_expect(amounts[3] == amounts[0] and amounts[3] - amounts[4] == 6, "second action grants +3 to both hands, third has no bonus")
+	_expect(c.can_activate_equipment_action(u, action.effect), "two completed actions unlock free switch")
 	c.activate_equipment_action(u, action.effect)
 	c.push_action_frame(BattleActionFrame.create(func(): c.switch_prepared_weapon(u)))
 	_expect(u.get_equipment_runtime_state(f.weapon).get_counter(IronRockPairEffect.REMAINING) == 2, "recut restores two bursts")

@@ -8,7 +8,8 @@ const GOLD := Color("d1ae70")
 const PAPER := Color("fff0ce")
 const THREAT := Color("96e4ea")
 const LOCK := Color("ff7862")
-const TRACKING := Color("ffda59")
+const TRACKING := Color("68baff")
+const HIGHLIGHT := Color("ffda59")
 const AIM := Color("a1ffe2")
 const STEP := EnemyIntentCategory.Type
 

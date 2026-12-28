@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/druid_root_guard.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/druid_protection_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"druid_024"
+card_name = "荆衣"
+description = "范围3内的1名友方角色获得5点护甲。直到你的下个回合开始，其每次受到攻击后，对攻击者造成3点固定伤害。"
+card_text = "范围3内的1名友方角色获得5点护甲。直到你的下个回合开始，其每次受到攻击后，对攻击者造成3点固定伤害。"
+resolution_rules = "同一攻击行动只触发一次，护甲完全吸收仍触发。"
+artwork = ExtResource("2")
+rarity = 0
+card_class = 4
+card_type = 1
+card_tags = 2
+target_type = 1
+ap_cost = 2
+effect = SubResource("Effect")
+override_range = true
+card_range = 3
+is_druid_dual_card = true
+inverted_name = "棘背"
+inverted_description = "获得7点护甲。直到你的下个回合开始，每次受到攻击后，对周围一圈的所有敌人造成3点固定伤害。"
+inverted_card_text = "获得7点护甲。直到你的下个回合开始，每次受到攻击后，对周围一圈的所有敌人造成3点固定伤害。"
+inverted_resolution_rules = "每次攻击限一次，受击后按实际位置结算。"
+inverted_ap_cost = 2
+inverted_target_type = 4

@@ -4,4 +4,4 @@
 
 [resource]
 script = ExtResource("1")
-minimum_armor = 4
+requires_excess = false

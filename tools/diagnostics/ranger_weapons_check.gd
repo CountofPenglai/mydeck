@@ -100,7 +100,7 @@ func _test_sacred(controller: BattleController, ranger: BattleUnitState) -> void
 	var before := ranger.get_current_health()
 	ranger.notify_equipment_event("on_consumable_drunk", {"controller": controller})
 	controller.resolve_effect_queue()
-	_check(ranger.get_current_health() == mini(ranger.get_max_health(), before + 4), "potion heals four")
+	_check(ranger.get_current_health() == mini(ranger.get_max_health(), before + 2), "potion heals two")
 	_check(ranger.has_status("block"), "potion grants block")
 
 func _check(condition: bool, label: String) -> void:

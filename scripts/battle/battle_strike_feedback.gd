@@ -8,11 +8,16 @@ const SCALES := [0.65, 0.82, 1.0, 1.2, 1.4]
 const COLORS := [Color("9ba8ac"), Color("eee6cf"), Color("e8ce91"), Color("dfaa66"), Color("cf8059")]
 
 
-static func style_for_damage(actual_damage: int) -> Dictionary:
+static func damage_tier(actual_damage: int) -> int:
 	var tier := 0
 	for threshold in DAMAGE_THRESHOLDS:
 		if actual_damage >= threshold:
 			tier += 1
+	return tier
+
+
+static func style_for_damage(actual_damage: int) -> Dictionary:
+	var tier := damage_tier(actual_damage)
 	return {"tier": tier, "scale": SCALES[tier], "color": COLORS[tier]}
 
 

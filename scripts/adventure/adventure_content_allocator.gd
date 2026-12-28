@@ -119,7 +119,7 @@ static func _assign_hidden_types(floor: AdventureFloorState, rng: RandomNumberGe
 	_shuffle(mysteries, rng)
 	var hidden_shop: AdventureRoomState = mysteries.pop_back()
 	hidden_shop.room_type = AdventureEnums.RoomType.SHOP
-	var event_count := int(roundi(float(mysteries.size()) * 0.75))
+	var event_count := floori(mysteries.size() * 0.75)
 	for index in range(mysteries.size()):
 		mysteries[index].room_type = AdventureEnums.RoomType.EVENT if index < event_count else AdventureEnums.RoomType.NORMAL_BATTLE
 	_set_role(mysteries[event_count - 1], AdventureEnums.BackType.ALTAR)

@@ -245,7 +245,12 @@ func _check_weapon_rule_tags(path: String, equipment: EquipmentData) -> void:
 
 
 func _check_rules_body(path: String, body: String, field_name: String) -> void:
-	var text := body.strip_edges().trim_suffix("【收尾·驻足】").strip_edges()
+	var text := body.strip_edges()
+	# 驻足标记跟在完整招式句之后，检查标记之前的句末标点。
+	for tag in ["【收尾·驻足】", "【起始·驻足】"]:
+		if text.ends_with(tag):
+			text = text.trim_suffix(tag).strip_edges()
+			break
 	_expect(not text.is_empty(), "%s has empty %s" % [path, field_name])
 	if text.is_empty():
 		return

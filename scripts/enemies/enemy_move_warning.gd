@@ -128,30 +128,44 @@ static func cells(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclara
 	if d.card_id in [CardIds.ENEMY_ABYSS_CHARGE, CardIds.ENEMY_ABYSS_RETURN]:
 		return AbyssScaleRules.charge_warning(c, u, d)
 	if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA and not d.warning_cells.is_empty():
-		return {"owner": u, "center": d.warning_origin, "cells": d.warning_cells.duplicate(), "label": d.card_label, "tracking": false, "direct_hit": d.card_id == CardIds.ENEMY_ABYSS_SINK}
+		var fixed := {"owner": u, "center": d.warning_origin, "cells": d.warning_cells.duplicate(), "label": d.card_label, "tracking": false, "direct_hit": d.card_id == CardIds.ENEMY_ABYSS_SINK}
+		if d.card_id in PhalanxAttackEffect.HAMMER:
+			fixed.strong_cells = PhalanxAttackEffect.hammer_zone(c, u, d, d.warning_origin).inner
+		elif d.card_id == CardIds.ENEMY_PHALANX_BRAKE:
+			fixed.strong_cells = d.warning_path
+		return fixed
 	var named := locked_units(c, d)
 	if named.is_empty():
 		return {}
+	# 点名者、实际撞击点和各档伤害区域分别记录。被拦截时锁标仍留在原目标身上。
 	var target := named[0]
-	var area: Array[Vector2i] = []
-	var marker_only := false
+	var warning := {"owner": u, "center": target.cell, "target": target, "label": d.card_label,
+		"tracking": true, "marker_only": false}
 	match d.card_id:
-		CardIds.ENEMY_SIEGE_HAND, CardIds.ENEMY_SIEGE_LEFT, CardIds.ENEMY_SIEGE_RIGHT:
-			area = SiegeGeometry.sector(c, u, u.enemy_state.intent_plan.order, d.card_id)
+		CardIds.ENEMY_SIEGE_BREACH, CardIds.ENEMY_SIEGE_EARTH, CardIds.ENEMY_SIEGE_HAND, CardIds.ENEMY_SIEGE_LEFT, CardIds.ENEMY_SIEGE_RIGHT:
+			warning.cells = SiegeGeometry.sector(c, u, u.enemy_state.intent_plan.order, d.card_id)
 		CardIds.ENEMY_SIEGE_FIRE, CardIds.ENEMY_SIEGE_FRAGMENT:
-			area = c.map_data.get_cells_in_range(target.cell, 1)
+			warning.cells = c.map_data.get_cells_in_range(target.cell, 1)
 		CardIds.ENEMY_SPECTRAL_CHARGE:
-			area.assign(SpectralKnightRules.charge(c, u, target).cells)
+			var line := SpectralKnightRules.charge(c, u, target)
+			warning.cells = line.cells
+			warning.strong_cells = BattleHexCharge.center_hits(line)
 		CardIds.ENEMY_PENITENT_RIDE:
-			area = PenitentRoutes.preview(c, u, d, target)
+			warning.cells = PenitentRoutes.preview(c, u, d, target)
 		CardIds.ENEMY_ANCHOR_THROW:
-			area = SunkenHuntCoordination.trajectory(c, u, target).area
+			var line := SunkenHuntCoordination.trajectory(c, u, target)
+			warning.center = line.impact
+			warning.cells = line.area
 		CardIds.ENEMY_CHAMPION_CHARGE:
-			area = FishChampionRules.route(c, u, target).cells
-		CardIds.ENEMY_PHALANX_PRESS, CardIds.ENEMY_PHALANX_HAMMER, CardIds.ENEMY_PHALANX_DERAIL, CardIds.ENEMY_PHALANX_BRAKE:
-			area = PhalanxAttackEffect.forecast(c, u, target, d.card_id).area
+			warning.cells = FishChampionRules.route(c, u, target).cells
+		CardIds.ENEMY_PHALANX_HAMMER, CardIds.ENEMY_PHALANX_DERAIL, CardIds.ENEMY_PHALANX_PRESS, CardIds.ENEMY_PHALANX_BRAKE:
+			var zone := PhalanxAttackEffect.forecast(c, u, target, d.card_id)
+			warning.cells = zone.area
+			if zone.has("inner"):
+				warning.strong_cells = zone.inner
 		_:
 			# 单体点名只保留目标标记，不能因范围恰好余一格而误判为单体。
-			area.append(target.cell)
-			marker_only = true
-	return {"owner": u, "center": target.cell, "target": target, "cells": area, "label": d.card_label, "tracking": true, "marker_only": marker_only}
+			var marker: Array[Vector2i] = [target.cell]
+			warning.cells = marker
+			warning.marker_only = true
+	return warning

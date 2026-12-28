@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_stealth_preparation.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/ranger_defense_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"ranger_027"
+card_name = "预判"
+description = "对范围5内的1名敌人施加【泄力】，持续至其下个回合结束。"
+card_text = "对范围5内的1名敌人施加【泄力】，持续至其下个回合结束。"
+resolution_rules = "泄力使所有非固定伤害降低40%，无法叠加。"
+artwork = ExtResource("2")
+rarity = 1
+card_class = 3
+card_type = 1
+card_tags = 0
+target_type = 1
+ap_cost = 1
+effect = SubResource("Effect")
+override_range = true
+card_range = 5

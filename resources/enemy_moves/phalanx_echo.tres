@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"phalanx_echo"
 label = "沉钟回响"
-description = "锁定当前中心。距离 1 格造成【6】点力量伤害，眩晕 2。距离 2～5 格造成【13】点力量伤害。【起始·驻足】"
+description = "锁定以自身当前格为中心、半径 5 格的区域。距离 1 格造成【6】点力量伤害，眩晕 2。距离 2～5 格造成【13】点力量伤害。【起始·驻足】"
 action_ids = PackedStringArray("enemy_062")
 base_caps = PackedInt32Array(3)
 inherit_from = PackedInt32Array(-1)

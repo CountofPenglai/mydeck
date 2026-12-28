@@ -11,7 +11,7 @@ func modify_move_distance(_unit: BattleUnitState, current_distance: int, _contex
 	if stacks <= 0:
 		return current_distance
 
-	return maxi(1, ceili(float(current_distance) * 0.5))
+	return maxi(1, floori(float(current_distance) * 0.5))
 
 
 func on_turn_start(_unit: BattleUnitState, _context: Dictionary = {}) -> void:

@@ -1,7 +1,7 @@
 extends VBoxContainer
 class_name AdventureTalentPanel
 
-## 五层始终可浏览。只在确认按钮处提交，换路线或关闭面板不改变冒险。
+## 六层始终可浏览。只在确认按钮处提交，换路线或关闭面板不改变冒险。
 signal ritual_started
 
 const COLORS := [Color("ffaf99"), Color("f1d78c"), Color("9fdfda")]
@@ -36,7 +36,7 @@ func _refresh() -> void:
 			selected = "secret_recipes"
 		elif hero.ritual_choices > 0:
 			selected = "cycle_ritual"
-	var next := "已完成全部五层" if tier == rows.size() else "第 %d 层需要任一侧达到 %d 点" % [tier + 1, TalentCatalog.COSTS[tier]]
+	var next := "已完成全部六层" if tier == rows.size() else "第 %d 层需要任一侧达到 %d 点" % [tier, TalentCatalog.COSTS[tier]]
 	_label(self, "诅咒 %d      净化 %d      ·      %s" % [hero.curse_progress, hero.blessing_progress, next], Color("f7e4ac"), 18)
 	var headers := _row()
 	_label(headers, "层级", Color("bbb7ad")).custom_minimum_size.x = 68
@@ -46,7 +46,7 @@ func _refresh() -> void:
 		header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for i in rows.size():
 		var row := _row()
-		var badge := _label(row, "%d  ·  %s" % [i + 1, "已选" if i < tier else "当前" if i == tier else "预览"], Color("f7e4ac") if i == tier else Color("bbb7ad"))
+		var badge := _label(row, "%d  ·  %s" % [i, "已选" if i < tier else "当前" if i == tier else "预览"], Color("f7e4ac") if i == tier else Color("bbb7ad"))
 		badge.custom_minimum_size.x = 68
 		for j in 3:
 			var key: String = rows[i][j]

@@ -8,10 +8,10 @@
 [resource]
 script = ExtResource("1")
 card_id = &"warrior_022"
+description = "获得5点护甲。\n余势：你的护甲达到护甲上限。获得【反击】，直到你的下个回合开始。"
+card_text = "获得5点护甲。\n余势：你的护甲达到护甲上限。获得【反击】，直到你的下个回合开始。"
+resolution_rules = "护甲超过上限也可发动。与其他反击共用每名行动者每回合一次的限制。"
 card_name = "守势未尽"
-description = "你获得 4 护甲。\n\n余势：具有至少 4 点护甲。改为获得 1 层抵挡。"
-card_text = "你获得 4 护甲。\n\n余势：具有至少 4 点护甲。改为获得 1 层抵挡。"
-resolution_rules = "普通模式获得 4 护甲。余势模式须在支付前具有至少 4 点护甲，获得 1 层抵挡而不改变护甲。"
 artwork = ExtResource("2")
 rarity = 0
 card_class = 1

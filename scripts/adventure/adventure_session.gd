@@ -517,7 +517,7 @@ func claim_reward_candidate(candidate_id: String) -> bool:
 		if not (card_data is Dictionary) or str(card_data.get("id", "")) != candidate_id:
 			continue
 		var claimed_cards := reward["claimed_cards"] as Array
-		if claimed_cards.size() >= int(reward.get("max_cards", 0)) or claimed_cards.has(candidate_id):
+		if claimed_cards.size() >= int(reward.get("max_cards", 0)) or AdventureRewardService.has_chosen_card(reward, str(card_data.hero_id)):
 			return false
 		var hero := _get_hero(str(card_data.get("hero_id", "")))
 		if hero == null:
@@ -647,7 +647,7 @@ func _use_camp_activity(activity_id: String, hero_id: String) -> bool:
 				else camp_room.runtime_data.get(bandage_key, []) as Array
 			if hero == null or bandaged.has(hero.adventure_character_id) or not current_run.spend_camp_points(2):
 				return false
-			hero.current_health = mini(hero.get_max_health(), hero.current_health + ceili(hero.get_max_health() * 0.2))
+			hero.current_health = mini(hero.get_max_health(), hero.current_health + floori(hero.get_max_health() * 0.2))
 			bandaged.append(hero.adventure_character_id)
 			if camp_room == null:
 				current_run.adventure_flags[bandage_key] = bandaged
@@ -1386,7 +1386,7 @@ func _remove_first_non_curse_card(hero: CharacterState) -> bool:
 func _heal_party_percent(ratio: float) -> void:
 	for hero in current_run.party:
 		if hero != null and hero.current_health > 0:
-			hero.current_health = mini(hero.get_max_health(), hero.current_health + ceili(hero.get_max_health() * ratio))
+			hero.current_health = mini(hero.get_max_health(), hero.current_health + floori(hero.get_max_health() * ratio))
 
 
 func _ensure_camp_opened(room: AdventureRoomState) -> void:

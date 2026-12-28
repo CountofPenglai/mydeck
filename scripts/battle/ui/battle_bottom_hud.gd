@@ -136,8 +136,9 @@ func bind_unit(unit: BattleUnitState, controller: BattleController, interactive:
 	health_bar.max_value = float(max_health)
 	health_bar.value = float(clampi(unit.get_current_health(), 0, max_health))
 	health_label.text = "%d/%d" % [unit.get_current_health(), max_health]
-	armor_label.text = str(unit.get_armor_stacks())
-	armor_label.tooltip_text = "护甲 %d" % unit.get_armor_stacks()
+	armor_label.text = "%d/%d" % [unit.get_armor_stacks(), unit.get_armor_limit()]
+	armor_label.tooltip_text = "护甲 %s。超出上限的护甲在自身回合最开始时失去。" % armor_label.text
+	armor_label.modulate = Color("ffbc67") if unit.get_armor_stacks() > unit.get_armor_limit() else Color.WHITE
 	var max_ap := unit.get_max_ap(controller.config) if controller != null else 0
 	ap_label.text = "AP"
 	_refresh_ap_orbs(max_ap if controller != null and controller.phase == BattleController.Phase.DEPLOYMENT else unit.current_ap, max_ap)
@@ -310,8 +311,15 @@ func _refresh_class_actions(unit: BattleUnitState, controller: BattleController,
 			var item := unit.character_state.consumable_slots[slot]
 			if item != null:
 				_add_class_action(StringName("consumable_%d" % slot), item.get_display_name(), item.description, unit, interactive and ConsumableBattleService.can_use(controller, unit, slot))
+	for key in TalentCatalog.TACTICS:
+		if BattleTalentRules.has(unit, key):
+			var details: Dictionary = TalentCatalog.DETAILS[key]
+			var enabled := interactive and BattleTactics.ready(controller, unit, key)
+			if enabled and key != "taunt":
+				enabled = not BattleTactics.targets(controller, unit, key).is_empty()
+			_add_class_action(StringName(key), details.name + " 1", details.effect, unit, enabled)
 	if BattleTalentRules.has(unit, "endless_hunt"):
-		var hp := ceili(unit.get_current_health() / 2.0)
+		var hp := floori(unit.get_current_health() / 2.0)
 		_add_class_action(&"endless_hunt", "无尽狩猎", "失去 %d 生命，回合结束后获得一个完整回合。每轮一次。" % hp, unit, interactive and RangerTalentRules.can_hunt(controller, unit))
 	if interactive and controller.can_use_druid_prepare_transform(unit):
 		_add_class_action(

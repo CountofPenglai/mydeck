@@ -29,6 +29,7 @@ enum Kind {
 @export var blocks_line_of_sight: bool = false
 @export var tall := false
 @export var movable := false
+@export var military_barrel := false
 @export var targetable: bool = true
 @export var destructible: bool = true
 @export var persistent_element: int = BattleSurfaceState.Element.NONE
@@ -42,6 +43,7 @@ static func is_map_obstacle(value: int) -> bool:
 static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 	var definition := BattleObjectDefinition.new()
 	definition.kind = object_kind
+	definition.movable = object_kind in [Kind.EXPLOSIVE_BARREL, Kind.WATER_CISTERN, Kind.WIND_TOTEM]
 	match object_kind:
 		Kind.SACRED_PILLAR, Kind.SLEEPING_REMAINS:
 			var altar := object_kind == Kind.SLEEPING_REMAINS

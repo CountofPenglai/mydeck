@@ -12,7 +12,7 @@ class MemoryStore extends AdventureSaveStore:
 var failures := 0
 
 func _ready() -> void:
-	_check(TalentCatalog.DETAILS.size() == 37, "37 talents")
+	_check(TalentCatalog.DETAILS.size() == 40, "40 talents")
 	var all := {}
 	for rows in TalentCatalog.TREES.values():
 		var seen := {}
@@ -22,8 +22,8 @@ func _ready() -> void:
 				seen[key] = true
 				all[key] = true
 				_check(TalentCatalog.DETAILS.has(key) and TalentCatalog.available(key), key)
-		_check(seen.size() == 15, "15 per class")
-	_check(all.size() == 37, "all reachable")
+		_check(seen.size() == 18, "18 per class")
+	_check(all.size() == 40, "all reachable")
 	_progress()
 	_opening()
 	_combat()
@@ -48,27 +48,29 @@ func _progress() -> void:
 	hero.curse_progress = 4
 	hero.blessing_progress = 5
 	_check(TalentCatalog.routes(hero, 0, rows[0][1]).size() == 2, "common accepts both routes")
-	_check(not AdventureTalentService.learn(s, id, 0, "bloodlust", "blessing"), "wrong side")
+	_check(not AdventureTalentService.learn(s, id, 0, "taunt", "blessing"), "wrong side")
 	s.pending_battle_scenario = BattleScenario.new()
-	_check(not AdventureTalentService.learn(s, id, 0, "protection", "blessing"), "battle blocked")
+	_check(not AdventureTalentService.learn(s, id, 0, "swap", "blessing"), "battle blocked")
 	s.pending_battle_scenario = null
 	store.reject = true
-	_check(not AdventureTalentService.learn(s, id, 0, "protection", "blessing") and hero.blessing_progress == 5 and hero.learned_talents.is_empty(), "rollback")
+	_check(not AdventureTalentService.learn(s, id, 0, "swap", "blessing") and hero.blessing_progress == 5 and hero.learned_talents.is_empty(), "rollback")
 	store.reject = false
 	_check(AdventureTalentService.learn(s, id, 0, rows[0][1], "curse"), "common")
 	_check(hero.curse_progress == 0 and hero.blessing_progress == 5 and TalentCatalog.ready(hero, "blessing"), "clear overflow only and advance")
-	_check(not AdventureTalentService.learn(s, id, 0, "protection", "blessing"), "stale")
+	_check(not AdventureTalentService.learn(s, id, 0, "swap", "blessing"), "stale")
 	_check(AdventureTalentService.learn(s, id, 1, rows[1][2], "blessing"), "advance again")
 	hero.curse_progress = 3
 	hero.blessing_progress = 3
+	_check(AdventureTalentService.learn(s, id, 2, rows[2][1], "curse"), "tier two costs one")
+	hero.curse_progress = 3
 	var cards := AdventureTalentService.eligible_cards(hero).keys()
 	var opts := {"source": cards[0], "targets": [cards[1], cards[1]]}
-	_check(not AdventureTalentService.learn(s, id, 2, "forbidden_copy", "curse", opts) and hero.deck[1].stack_id == cards[1], "duplicate target")
+	_check(not AdventureTalentService.learn(s, id, 3, "forbidden_copy", "curse", opts) and hero.deck[1].stack_id == cards[1], "duplicate target")
 	opts.targets[1] = cards[2]
-	_check(AdventureTalentService.learn(s, id, 2, "forbidden_copy", "curse", opts), "copy two")
+	_check(AdventureTalentService.learn(s, id, 3, "forbidden_copy", "curse", opts), "copy two")
 	_check(hero.deck[0].stack_id == cards[0] and hero.deck[1].stack_id not in cards and hero.deck[2].stack_id != hero.deck[1].stack_id, "instance IDs")
 	var loaded := store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
-	_check(loaded != null and loaded.party[0].learned_talents.size() == 3 and TalentCatalog.ready(loaded.party[0], "blessing"), "roundtrip")
+	_check(loaded != null and loaded.party[0].learned_talents.size() == 4 and TalentCatalog.ready(loaded.party[0], "blessing"), "roundtrip")
 	s.free()
 
 
@@ -82,10 +84,10 @@ func _opening() -> void:
 	for stack in copies:
 		ids[stack.stack_id] = true
 	_check(copies.size() == 5 and ids.size() == 5, "five distinct initial cards")
-	hero.learned_talents = PackedStringArray(["protection", TalentCatalog.tree(hero)[1][1]])
+	hero.learned_talents = PackedStringArray(["swap", "protection", TalentCatalog.tree(hero)[2][1]])
 	hero.blessing_progress = 3
 	var id := hero.deck[0].stack_id
-	_check(AdventureTalentService.learn(s, hero.adventure_character_id, 2, "revelation", "blessing", {"source": id}), "bind")
+	_check(AdventureTalentService.learn(s, hero.adventure_character_id, 3, "revelation", "blessing", {"source": id}), "bind")
 	hero.remove_permanent_card(hero.deck[1])
 	hero.deck.reverse()
 	var loaded := s.save_store._deserialize_run(JSON.parse_string(JSON.stringify(s.save_store._serialize_run(s.current_run))))

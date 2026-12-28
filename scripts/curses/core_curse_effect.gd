@@ -128,7 +128,7 @@ func on_movement_completed(owner: BattleUnitState, curse: CurseInstance, context
 	var controller := _controller(context, owner)
 	if controller == null:
 		return
-	var loss := curse.depth + ceili(float(owner.curse_wave) / 3.0)
+	var loss := curse.depth + floori(float(owner.curse_wave) / 3.0)
 	controller.lose_life(owner, owner, loss, "跛行之报")
 	owner.consume_curse_wave(curse.depth, context)
 

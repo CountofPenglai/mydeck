@@ -2,6 +2,9 @@ extends RefCounted
 class_name SiegeGeometry
 
 ## 只读选向、选点与落点评分。点名只记单位编号，区域只记坐标。
+const TRACKED_SECTORS := [CardIds.ENEMY_SIEGE_BREACH, CardIds.ENEMY_SIEGE_HAND, CardIds.ENEMY_SIEGE_EARTH]
+
+
 static func target(c: BattleController, id: int) -> BattleUnitState:
 	for unit in c.units:
 		if unit.unit_id == id and unit.is_alive() and unit.is_deployed:
@@ -53,7 +56,7 @@ static func breach(c: BattleController, leader: BattleUnitState, hammer: BattleU
 static func bomb_sites(c: BattleController, leader: BattleUnitState, bomber: BattleUnitState, o: SiegeOrder) -> void:
 	# 两枚定点弹须能从同一个合法起手格投出，实际执行时会重新求落点。
 	var aim := target(c, o.target).cell
-	var area := BattleHexLines.sector(c, leader.cell, o.direction, 4)
+	var area := BattleHexLines.sector_toward(c.map_data, leader.cell, aim, 4)
 	var origins: Array[Vector2i] = [bomber.cell]
 	if bomber.can_start_voluntary_movement():
 		for cell in EnemyMovementCosts.new(c, bomber, true, true).reachable_cells(0):
@@ -87,27 +90,25 @@ static func direction(c: BattleController, u: BattleUnitState, origin: Vector2i,
 
 
 ## 预警、响应与实际命中共用这套扇形。预警跟随当前站位，第一刀出手后才固定第二刀的基准方向。
-static func sector_direction(c: BattleController, u: BattleUnitState, o: SiegeOrder, card_id: StringName) -> int:
-	if card_id == CardIds.ENEMY_SIEGE_EARTH:
-		return o.direction
-	var d := direction(c, u, u.cell, o)
-	if card_id in [CardIds.ENEMY_SIEGE_BREACH, CardIds.ENEMY_SIEGE_HAND]:
-		return d
-	if o.sweep_direction >= 0:
-		d = o.sweep_direction
+static func sector_aim(c: BattleController, u: BattleUnitState, o: SiegeOrder, card_id: StringName) -> Vector2i:
+	# 军士长的蓝光始终指向点名者。定点弹和重锤兵的红线仍保留声明时的位置。
+	if card_id in TRACKED_SECTORS:
+		var t := target(c, o.target)
+		return t.cell if t != null else BattleHexGrid.INVALID_CELL
+	var d := o.sweep_direction if o.sweep_direction >= 0 else direction(c, u, u.cell, o)
 	if card_id in [CardIds.ENEMY_SIEGE_RIGHT, CardIds.ENEMY_SIEGE_BLADE]:
 		d = (d + 1) % 6
-	return d
+	return BattleForcedMovement.next_cell(u.cell, BattleHexGrid.AXIAL_DIRECTIONS[d])
 
 
 static func sector(c: BattleController, u: BattleUnitState, o: SiegeOrder, card_id: StringName) -> Array[Vector2i]:
-	var d := sector_direction(c, u, o, card_id)
-	var reach := 2
-	if card_id == CardIds.ENEMY_SIEGE_EARTH:
-		reach = 4
-	elif card_id in [CardIds.ENEMY_SIEGE_BREACH, CardIds.ENEMY_SIEGE_HAND]:
-		reach = 3
-	return BattleHexLines.sector(c, u.cell, d, reach)
+	var aim := sector_aim(c, u, o, card_id)
+	if aim == BattleHexGrid.INVALID_CELL:
+		return []
+	var radius := 2
+	if card_id in TRACKED_SECTORS:
+		radius = 4 if card_id == CardIds.ENEMY_SIEGE_EARTH else 3
+	return BattleHexLines.sector_toward(c.map_data, u.cell, aim, radius)
 
 
 static func position_score(c: BattleController, u: BattleUnitState, cell: Vector2i, id: StringName, o: SiegeOrder) -> float:
@@ -135,6 +136,7 @@ static func position_score(c: BattleController, u: BattleUnitState, cell: Vector
 		&"siege_slam":
 			return 30.0 * BattleHexLines.opponents(c, u, c.map_data.get_cells_in_range(cell, 2)).size() - distance
 		&"siege_earth":
-			var earth := BattleHexLines.sector(c, cell, o.direction, 4)
-			return 50.0 * int(not o.centers.is_empty() and earth.has(o.centers[0])) + 10.0 * BattleHexLines.opponents(c, u, earth).size()
-	return 20.0 * BattleHexLines.opponents(c, u, BattleHexLines.sector(c, cell, d, 3)).size() - distance
+			var earth := BattleHexLines.sector_toward(c.map_data, cell, t.cell, 4)
+			return 100.0 * int(earth.has(t.cell)) + 50.0 * int(not o.centers.is_empty() and earth.has(o.centers[0])) + 10.0 * BattleHexLines.opponents(c, u, earth).size()
+	var sector_cells := BattleHexLines.sector_toward(c.map_data, cell, t.cell, 3)
+	return 100.0 * int(sector_cells.has(t.cell)) + 20.0 * BattleHexLines.opponents(c, u, sector_cells).size() - distance

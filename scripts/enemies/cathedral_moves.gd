@@ -232,6 +232,10 @@ static func warning(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 			data.cells = forecast.cells
 			data.tracking = true
 			data.participants = sharing(c, u, forecast.target)
+			# 目标站在索敌边缘时，外侧相邻队友也会参与分摊。
+			for ally: BattleUnitState in data.participants:
+				if not data.cells.has(ally.cell):
+					data.cells.append(ally.cell)
 			if forecast.target != null:
 				data.target = forecast.target
 				data.center = forecast.target.cell
@@ -241,6 +245,7 @@ static func warning(c: BattleController, u: BattleUnitState, d: EnemyIntentDecla
 				return {}
 			var line := BattleHexCharge.trace(c, u, d.warning_direction, 8, u.cell, fall_options(u))
 			data.cells = fall_area(c, line)
+			data.charge_cells = line.cells
 			data.landing = line.path.back()
 		CardIds.ENEMY_GOD_BLADES:
 			data.cells = blades(c, d.warning_origin)

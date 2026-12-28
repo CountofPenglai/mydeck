@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"spectral_charge"
 label = "亡魂冲锋"
-description = "【六向】【贯穿】【冲锋】 5 格，宽 3，对沿途敌人各造成【4】＋武器伤害，向两侧撞开 1 格。一把断枪紧随骑士，其余断枪本轮最后冲锋。"
+description = "朝点名目标【贯穿】【冲锋】5 格，宽 3。对中线和两侧的敌人分别造成【4】和【1】＋武器伤害，向两侧撞开 1 格。断枪沿预告的固定路线冲锋，一把紧随骑士，其余在本轮最后行动。"
 action_ids = PackedStringArray("enemy_320", "enemy_108", "enemy_108")
 base_caps = PackedInt32Array(2, 1, 1)
 inherit_from = PackedInt32Array(-1, -1, -1)

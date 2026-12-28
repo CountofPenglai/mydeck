@@ -2,12 +2,16 @@ extends RefCounted
 class_name TalentCatalog
 
 ## 每层统一按诅咒、通用、祝福排列。存档只记录按获得顺序排列的稳定 ID。
-const COSTS := [1, 2, 3, 3, 3]
+const COSTS := [1, 1, 1, 3, 3, 3]
+const TACTICS := ["taunt", "kick", "swap"]
 const ROUTES := ["curse", "common", "blessing"]
 const LABELS := ["诅咒", "通用", "祝福"]
 const DETAILS := {
+	"taunt": {"name": "挑衅", "effect": "1 AP，每回合限一次。离开潜行。仇恨等级+2，直到你的下个回合开始。"},
+	"kick": {"name": "推踢", "effect": "1 AP，每回合限一次。击退相邻的1个可移动物件3格或1名角色1格。"},
+	"swap": {"name": "换位", "effect": "1 AP，每回合限一次。与相邻的1名角色交换位置，结算双方落点。"},
 	"bloodlust": {"name": "嗜战", "effect": "每场战斗的首个自身回合开始时，失去 2 点生命，获得 1 AP。该回合的抽牌阶段额外抽 1 张牌。"},
-	"protection": {"name": "庇佑", "effect": "战斗开始时，获得 6 点护甲。"},
+	"protection": {"name": "庇佑", "effect": "护甲上限+3。战斗开始时，获得6点护甲。"},
 	"forbidden_copy": {"name": "禁忌摹本", "effect": "选择自己牌组中的 1 张非诅咒牌，保留原牌，将至多 2 张其他非诅咒牌变为它的复制。可复制史诗牌。"},
 	"revelation": {"name": "神启", "effect": "选择自己牌组中的 1 张非诅咒牌。每场战斗开始时，将该牌加入手牌。该牌本场战斗首次打出时，AP 消耗 −1。若永久移除该牌，无法重新选择。"},
 	"muster": {"name": "整军", "effect": "战斗开始时，进入【架势】。"},
@@ -29,7 +33,7 @@ const DETAILS := {
 	"eternal_hunt": {"name": "永猎", "effect": "每当连击达到 10，失去 3 点生命，获得 2 AP，抽 2 张牌。照常归零并获得【猎杀时刻】。"},
 	"trap_master": {"name": "猎场大师", "effect": "战斗开始时，从牌库额外抽 2 张陷阱牌，不足时全部抽取，不占正常抽牌数。陷阱上限 +2，强化三种陷阱。"},
 	"moon_favor": {"name": "月神眷顾", "effect": "战斗开始时进入【潜行】。每个自身回合的首次主动攻击不解除潜行，潜行时仍享受破隐倍率。"},
-	"endless_hunt": {"name": "无尽狩猎", "effect": "自身回合的自由时间可用 0 AP 启动。失去当前生命的一半，向上取整，至少保留 1 点生命。本回合结束后获得 1 个完整额外回合。每轮限 1 次。"},
+	"endless_hunt": {"name": "无尽狩猎", "effect": "自身回合的自由时间可用 0 AP 启动。失去当前生命的一半，向下取整，至少保留 1 点生命。本回合结束后获得 1 个完整额外回合。每轮限 1 次。"},
 	"chameleon": {"name": "千机百变", "effect": "所有【连击】牌无条件满足连击条件，免除弃牌等连击支付。每打出 1 张连击牌，额外获得 1 点连击计数。"},
 	"hunt_goddess": {"name": "狩猎女神", "effect": "获得【飞行】。近战攻击具有【吸血】，远程攻击具有【投掷】。每个自身回合首次使用每件武器打击后，使用该武器对原目标追加 1 次武器打击。"},
 	"inspiration": {"name": "灵感", "effect": "每场战斗的首个自身回合开始时，获得 2 点临时法力。"},
@@ -46,6 +50,7 @@ const DETAILS := {
 }
 const TREES := {
 	CardEnums.CardClass.WARRIOR: [
+		TACTICS,
 		["bloodlust", "muster", "protection"],
 		["wrath", "swap_training", "holy_flame"],
 		["forbidden_copy", "forge", "revelation"],
@@ -53,6 +58,7 @@ const TREES := {
 		["blood_throne", "master_arms", "war_god"],
 	],
 	CardEnums.CardClass.RANGER: [
+		TACTICS,
 		["bloodlust", "initiative", "protection"],
 		["frenzy", "ambidextrous", "moon_hunter"],
 		["forbidden_copy", "secret_recipes", "revelation"],
@@ -60,6 +66,7 @@ const TREES := {
 		["endless_hunt", "chameleon", "hunt_goddess"],
 	],
 	CardEnums.CardClass.DRUID: [
+		TACTICS,
 		["bloodlust", "inspiration", "protection"],
 		["blood_moon", "regrowth", "sun_moon"],
 		["forbidden_copy", "cycle_ritual", "revelation"],

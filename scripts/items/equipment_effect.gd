@@ -73,10 +73,6 @@ func receives_inactive_runtime_event(_event_name: String) -> bool:
 	return false
 
 
-func preserves_block_on_turn_start(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> bool:
-	return false
-
-
 func get_runtime_summary(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> String:
 	return ""
 

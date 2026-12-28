@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/druid_root_oath.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/druid_protection_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"druid_026"
+card_name = "根须庇护"
+description = "范围4内的1名友方角色获得6点护甲。若其具有【根系】，额外获得4点护甲。"
+card_text = "范围4内的1名友方角色获得6点护甲。若其具有【根系】，额外获得4点护甲。"
+resolution_rules = "包括自身。"
+artwork = ExtResource("2")
+rarity = 1
+card_class = 4
+card_type = 1
+card_tags = 2
+target_type = 1
+ap_cost = 1
+effect = SubResource("Effect")
+override_range = true
+card_range = 4
+is_druid_dual_card = true
+inverted_name = "共生甲胄"
+inverted_description = "获得6点护甲。直到你的下个回合开始，所有具有【根系】的友方角色受到的伤害降低2点。"
+inverted_card_text = "获得6点护甲。直到你的下个回合开始，所有具有【根系】的友方角色受到的伤害降低2点。"
+inverted_resolution_rules = "结算时确定拥有根系的受益角色。"
+inverted_ap_cost = 1
+inverted_target_type = 4

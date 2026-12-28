@@ -163,7 +163,7 @@ func _test_rooted_card_tags() -> void:
 	unit.hand.assign([charge])
 	_expect(not c.play_card(unit, charge, [enemy.cell]), "even stationary charge is blocked")
 	unit.discard_pile.append(charge)
-	_expect(not charge.can_play({"user": unit, "play_mode": CardEnums.CardPlayMode.MOMENTUM}), "root blocks charge momentum")
+	_expect(not charge.can_play({"user": unit, "play_mode": CardEnums.CardPlayMode.MOMENTUM}), "charge has no momentum mode")
 	var druid: BattleUnitState
 	for ally in c.player_units:
 		if ally.is_druid():

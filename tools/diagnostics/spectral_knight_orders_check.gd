@@ -52,6 +52,8 @@ func _ready() -> void:
 	_volley()
 	_charge()
 	_sideways()
+	_tracking_and_lances()
+	_charge_damage()
 	_interruption()
 	_no_repeat()
 	print("SPECTRAL: %d failures" % failures)
@@ -189,6 +191,58 @@ func _charge() -> void:
 	_expect(ordered == 3 and c.turn_order.back().combat_tags.has("last_in_round"), "lance order")
 	var first := c.enemy_units[1]
 	_expect(_act(c, first) and not first.is_alive(), "one charge consumes awakening")
+
+
+func _tracking_and_lances() -> void:
+	var c := _scene()
+	var k := c.current_unit
+	var t := c.player_units[0]
+	_placement(c, 2, Vector2i(1, 1))
+	_placement(c, 3, Vector2i(9, 6))
+	SpectralRelics.throw_lance(c, k, Vector2i(2, 1), Vector2i(3, 1))
+	_declare(c, &"spectral_charge")
+	_start(c)
+	var rng := c.rng.state
+	var first := EnemyIntentPresentation.area_warnings(c)
+	var red := {}
+	for row in first:
+		if row.owner != k:
+			red[row.owner] = row.cells.duplicate()
+			_expect(not row.tracking, "lance is a red lane")
+	_expect(red.size() == 3, "every awakened lance declares a fixed lane")
+	t.set_hex_cell(Vector2i(6, 2), c.map_data)
+	var rows := EnemyIntentPresentation.area_warnings(c)
+	var knight_warning := rows.filter(func(row): return row.owner == k)[0] as Dictionary
+	_expect(knight_warning.tracking and knight_warning.target == t and knight_warning.strong_cells.has(t.cell), "diagonal lock follows target on center line")
+	for row in rows:
+		if row.owner != k:
+			_expect(not row.tracking and red[row.owner] == row.cells, "moving player cannot rotate a lance")
+	_expect(c.rng.state == rng, "refresh never rerolls lanes")
+	var values := BattleWarningDamage.amounts(c, knight_warning)
+	var side := knight_warning.cells.filter(func(cell): return not knight_warning.strong_cells.has(cell))[0] as Vector2i
+	_expect(values[t.cell] == values[side] + 3, "tracking center and wing preview")
+	var hp := t.get_current_health()
+	var damage := values[t.cell]
+	_expect(_step(c) and hp - t.get_current_health() == damage, "knight hits new position for previewed damage")
+
+
+func _charge_damage() -> void:
+	var c := EnemyReworkFixture.create([&"spectral_knight"], 2)
+	var t := c.player_units[0]
+	var ally := c.player_units[1]
+	t.threat_level_modifier = 5
+	ally.is_deployed = true
+	ally.set_hex_cell(Vector2i(6, 3), c.map_data)
+	_declare(c, &"spectral_charge")
+	var warning := EnemyIntentPresentation.area_warnings(c)[0]
+	var values := BattleWarningDamage.amounts(c, warning)
+	var center := values[t.cell]
+	var side := values[ally.cell]
+	var hp := t.get_current_health()
+	var ally_hp := ally.get_current_health()
+	_expect(warning.target == t and center - side == 3, "one center target and one ally on the wing")
+	_expect(_step(c) and hp - t.get_current_health() == center and ally_hp - ally.get_current_health() == side,
+		"one charge deals distinct damage in both lanes")
 
 
 func _sideways() -> void:

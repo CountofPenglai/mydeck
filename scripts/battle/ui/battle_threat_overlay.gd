@@ -3,8 +3,10 @@ class_name BattleThreatOverlay
 
 ## 徽记与观察连线只消费同一帧的 BattleThreat。小琥珀表示公开的 AP 预算，不推算伤害。
 const Marks = preload("res://scripts/battle/ui/battle_map_marks.gd")
-const STEP_WIDTH := 24
-const BADGE_HEIGHT := 28
+const STEP_WIDTH := 32
+const BADGE_HEIGHT := 40
+const DAMAGE_SIZE := 21
+const SUB_SIZE := 13
 
 
 static func extent(font: Font, threat: BattleThreat, expanded: bool) -> Vector2:
@@ -16,7 +18,11 @@ static func extent(font: Font, threat: BattleThreat, expanded: bool) -> Vector2:
 
 
 static func _glyph_width(threat: BattleThreat) -> float:
-	var width := 10 + (60 if threat.hidden else maxi(1, threat.steps.size()) * STEP_WIDTH)
+	var width := 10.0
+	if threat.hidden or threat.steps.is_empty():
+		width += 60 if threat.hidden else STEP_WIDTH
+	for row in threat.steps:
+		width += step_width(row)
 	if threat.fixed_area:
 		width += 22
 	if not threat.locks.is_empty() or threat.lost_lock:
@@ -24,6 +30,41 @@ static func _glyph_width(threat: BattleThreat) -> float:
 	if threat.first != null:
 		width += 47
 	return width
+
+
+static func step_width(row: Dictionary) -> float:
+	var w := float(STEP_WIDTH)
+	var damage: Vector2i = row.damage
+	if damage.x > 0:
+		var font := MenuTheme.titles()
+		w += 12 if row.estimate else 0
+		w += font.get_string_size(str(damage.x), HORIZONTAL_ALIGNMENT_LEFT, -1, DAMAGE_SIZE).x + 3
+		if damage.y > 0:
+			w += font.get_string_size(str(damage.y), HORIZONTAL_ALIGNMENT_LEFT, -1, SUB_SIZE).x + 2
+	return ceilf(w)
+
+
+static func draw_step(view: Control, center: Vector2, category: int, scale: float) -> void:
+	view.draw_set_transform(center.round(), 0, Vector2.ONE * scale)
+	Marks.step(view, Vector2.ZERO, category)
+	view.draw_set_transform(Vector2.ZERO)
+
+
+static func draw_damage(view: Control, baseline: Vector2, row: Dictionary) -> void:
+	var damage: Vector2i = row.damage
+	if damage.x <= 0:
+		return
+	var font := MenuTheme.titles()
+	if row.estimate:
+		view.draw_string(view.get_theme_default_font(), baseline, "≈", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.GOLD)
+		baseline.x += 12
+	for i in (2 if damage.y > 0 else 1):
+		var value := str(damage[i])
+		var px := DAMAGE_SIZE if i == 0 else SUB_SIZE
+		var color := Color("fff2dc") if i == 0 else Color("ffbf85")
+		view.draw_string_outline(font, baseline, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Marks.INK)
+		view.draw_string(font, baseline, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+		baseline += Vector2(font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2, 5)
 
 
 static func draw_badge(view: Control, font: Font, rect: Rect2, threat: BattleThreat, focused: bool) -> void:
@@ -40,18 +81,20 @@ static func draw_badge(view: Control, font: Font, rect: Rect2, threat: BattleThr
 		view.draw_string(font, p + Vector2(23, 5), "潜行中", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.PAPER)
 		p.x += 60
 	elif threat.steps.is_empty():
-		Marks.step(view, p + Vector2(12, 0), EnemyIntentCategory.Type.APPROACH if threat.wandering else -1)
+		draw_step(view, p + Vector2(16, 0), EnemyIntentCategory.Type.APPROACH if threat.wandering else -1, 1.4)
 		p.x += STEP_WIDTH
 	else:
 		for row in threat.steps:
 			var ap: int = row.remaining if row.allocated else row.cap
 			if row.fallback:
 				view.draw_dashed_line(p + Vector2(0, -8), p + Vector2(0, 8), Marks.GOLD, 1, 3)
-			Marks.step(view, p + Vector2(12, -2), row.category)
+			var width := step_width(row)
+			draw_step(view, p + Vector2(15, -4), row.category, 1.4)
+			draw_damage(view, p + Vector2(30, 2), row)
 			for i in ap:
-				var center_x := 12 + (i - (ap - 1) * 0.5) * 4.5
-				view.draw_circle(p + Vector2(center_x, 9), 1.7, Color("ffcd73"), true, -1, true)
-			p.x += STEP_WIDTH
+				var center_x := width * 0.5 + (i - (ap - 1) * 0.5) * 5.0
+				view.draw_circle(p + Vector2(center_x, 13), 1.9, Color("ffcd73"), true, -1, true)
+			p.x += width
 	if threat.fixed_area:
 		Marks.fixed_area(view, p + Vector2(10, 0))
 		p.x += 22
@@ -146,6 +189,8 @@ static func _path(view: BattleMapView, source: BattleUnitState, target: Variant,
 static func draw_locks(view: BattleMapView, threats: Array[BattleThreat]) -> void:
 	var marked := {}
 	for threat in threats:
+		if view.inspected_enemy != null and threat.source != view.inspected_enemy:
+			continue
 		if not view.observing and view.effect_player != null and view.effect_player.performing(threat.source):
 			continue
 		for target in threat.locks:

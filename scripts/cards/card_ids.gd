@@ -1,5 +1,17 @@
 extends RefCounted
 class_name CardIds
+const WARRIOR_BLOCK: StringName = &"warrior_024" # 格挡
+const WARRIOR_SHRUG: StringName = &"warrior_025" # 耸肩
+const WARRIOR_HOLD_LINE: StringName = &"warrior_026" # 当关
+const WARRIOR_PARRY: StringName = &"warrior_027" # 招架
+const WARRIOR_HEROIC_ASSAULT: StringName = &"warrior_028" # 英雄突击
+const RANGER_LIGHT_STEP: StringName = &"ranger_025" # 轻身
+const RANGER_ROLL: StringName = &"ranger_026" # 翻滚
+const RANGER_PREDICTION: StringName = &"ranger_027" # 预判
+const DRUID_BARK: StringName = &"druid_023" # 树皮术
+const DRUID_THORNS: StringName = &"druid_024" # 荆衣
+const DRUID_RESCUE: StringName = &"druid_025" # 林间庇护
+const DRUID_ROOT_SHELTER: StringName = &"druid_026" # 根须庇护
 const ENEMY_PHALANX_BRAKE: StringName = &"enemy_201" # 制动失灵
 const ENEMY_PHALANX_DERAIL: StringName = &"enemy_202" # 槌头脱轨
 const ENEMY_PHALANX_OVERTURN: StringName = &"enemy_203" # 倾覆

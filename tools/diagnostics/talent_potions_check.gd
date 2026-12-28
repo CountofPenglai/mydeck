@@ -55,7 +55,7 @@ func _camp(full: bool) -> void:
 		if member.character_data.character_class == CardEnums.CardClass.RANGER:
 			hero = member
 	var id := hero.adventure_character_id
-	hero.learned_talents = PackedStringArray(["initiative", "frenzy"])
+	hero.learned_talents = PackedStringArray(["kick", "initiative", "frenzy"])
 	hero.curse_progress = 3
 	hero.ranger_element_inventory = {1: 3, 2: 4, 3: 4, 4: 4}
 	var stone := AdventurePotionService.find_recipe(&"stone")
@@ -65,8 +65,8 @@ func _camp(full: bool) -> void:
 		while hero.get_inventory_item_count() < hero.inventory_capacity:
 			CharacterEquipmentModel.add_inventory_item(hero, stone)
 	_check(not AdventurePotionService.can_brew(run, hero, AdventurePotionService.SECRET[0]), "locked recipe")
-	_check(not AdventureTalentService.learn(s, id, 2, "secret_recipes", "curse", {"recipe": "breath"}), "ordinary only")
-	_check(AdventureTalentService.learn(s, id, 2, "secret_recipes", "curse", opt), "learn")
+	_check(not AdventureTalentService.learn(s, id, 3, "secret_recipes", "curse", {"recipe": "breath"}), "ordinary only")
+	_check(AdventureTalentService.learn(s, id, 3, "secret_recipes", "curse", opt), "learn")
 	if full:
 		_check(AdventureFlask.pending(run, hero) == &"blast" and not AdventureFlask.claim(s, id), "full bag")
 		s.current_run = store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))

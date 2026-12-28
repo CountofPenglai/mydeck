@@ -191,7 +191,7 @@ func _test_battle_cry(controller: BattleController, warrior: BattleUnitState, en
 		_fail("WARRIOR_MECH: battle cry did not switch weapon")
 
 
-func _test_wound_forged_bulwark(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
+func _test_wound_forged_bulwark(controller: BattleController, warrior: BattleUnitState, _enemy: BattleUnitState) -> void:
 	var template := load("res://resources/cards/wound_forged_bulwark.tres") as CardData
 	if template == null:
 		_fail("WARRIOR_MECH: bulwark resource missing")
@@ -204,18 +204,13 @@ func _test_wound_forged_bulwark(controller: BattleController, warrior: BattleUni
 	warrior.current_ap = 10
 	if not controller.play_card(warrior, card, [warrior]):
 		_fail("WARRIOR_MECH: bulwark normal play failed")
-	if warrior.get_armor_stacks() != 7 or not warrior.has_status("clear_armor_next_turn"):
-		_fail("WARRIOR_MECH: bulwark normal armor or expiry status incorrect")
-
-	_reset_enemy(enemy)
-	enemy.set_hex_cell(Vector2i(warrior.cell.x + 1, warrior.cell.y), controller.map_data)
-	var before := enemy.get_current_health()
-	if not controller.play_card(warrior, card, [], {}, CardEnums.CardPlayMode.MOMENTUM):
+	if warrior.get_armor_stacks() != 3 or warrior.has_status("clear_armor_next_turn"):
+		_fail("WARRIOR_MECH: seven missing health should give three armor")
+	var limit := warrior.get_armor_limit()
+	if not controller.play_card(warrior, card, [warrior], {}, CardEnums.CardPlayMode.MOMENTUM):
 		_fail("WARRIOR_MECH: bulwark momentum play failed")
-	if warrior.get_armor_stacks() != 0:
-		_fail("WARRIOR_MECH: bulwark momentum did not clear armor")
-	if enemy.get_current_health() != before - 7:
-		_fail("WARRIOR_MECH: bulwark momentum damage incorrect")
+	if warrior.get_armor_limit() != limit + 1 or warrior.get_armor_stacks() != 3 + limit + 1 or warrior.current_ap != 6:
+		_fail("WARRIOR_MECH: pay two AP, increase limit then gain the new limit")
 
 
 func _test_attack_defense_dance(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:

@@ -1,7 +1,7 @@
 extends Control
 class_name BattleHudRoot
 
-signal layout_changed(safe_rect: Rect2)
+signal layout_changed(camera_rect: Rect2, label_rect: Rect2)
 signal deployment_unit_selected(unit: BattleUnitState)
 signal start_battle_pressed
 
@@ -12,10 +12,12 @@ const MAP_VERTICAL_SHIFT_RATIO := 0.42
 
 var battle_scene: BattleScene
 var controller: BattleController
+var warning_picker := BattleWarningPicker.new()
 var _compact_mode := false
 var _equipment_column_count := 2
 var _equipment_actions: Array[Dictionary] = []
 var _equipment_action_unit: BattleUnitState
+var battle_log := preload("res://scripts/battle/ui/battle_log.gd").new()
 var _message_serial := 0
 var _card_hover_serial := 0
 
@@ -58,6 +60,12 @@ func _ready() -> void:
 func bind_battle(scene: BattleScene, battle_controller: BattleController) -> void:
 	battle_scene = scene
 	controller = battle_controller
+	add_child(battle_log)
+	battle_log.setup(controller)
+	battle_log.expanded_changed.connect(_on_log_expanded)
+	add_child(warning_picker)
+	warning_picker.setup(scene.map_view)
+	warning_picker.category_pressed.connect(_on_warning_category)
 	if not deployment_unit_selected.is_connected(scene._select_deploy_unit):
 		deployment_unit_selected.connect(scene._select_deploy_unit)
 	if not start_battle_pressed.is_connected(scene._on_start_pressed):
@@ -82,6 +90,8 @@ func bind_battle(scene: BattleScene, battle_controller: BattleController) -> voi
 func refresh_view() -> void:
 	if not is_node_ready():
 		return
+	if controller != null:
+		battle_log.refresh()
 	deployment_strip.refresh(controller, battle_scene.selected_deploy_unit if battle_scene != null else null)
 	_refresh_turn_order()
 	_refresh_bottom_hud()
@@ -100,7 +110,15 @@ func focus_menu_button() -> void:
 	menu_button.grab_focus()
 
 
-func append_log_message(message: String) -> void:
+func _on_log_expanded(expanded: bool) -> void:
+	if expanded:
+		dismiss_detail()
+		battle_message_panel.hide()
+	_emit_layout()
+
+
+## 瞄准等临时操作说明只随输入显示，不记入战斗历史。
+func show_action_hint(message: String) -> void:
 	if message.is_empty():
 		return
 	_message_serial += 1
@@ -116,12 +134,18 @@ func append_log_message(message: String) -> void:
 func get_battle_safe_rect() -> Rect2:
 	if not is_node_ready():
 		return Rect2(Vector2.ZERO, size)
-	var left := MAP_HORIZONTAL_INSET
-	var right := size.x - MAP_HORIZONTAL_INSET
-	# 临时悬停面板不改变战场坐标，避免拿起手牌的瞬间目标跟着镜头移动。
-	if detail_panel.visible and detail_panel.is_locked():
-		right = minf(right,detail_panel.position.x - 12.0)
-	return Rect2(Vector2(left,88),Vector2(maxf(1,right - left),maxf(1,bottom_hud.position.y - 96)))
+	return Rect2(MAP_HORIZONTAL_INSET, 88, maxf(1, size.x - MAP_HORIZONTAL_INSET * 2), maxf(1, bottom_hud.position.y - 96))
+
+
+func _emit_layout() -> void:
+	# 取景只避开常驻栏。固定详情时，只有血条、意图和移动标注需要让出右侧。
+	var camera := get_battle_safe_rect()
+	var labels := camera
+	if battle_log.is_inside_tree() and battle_log.page.visible:
+		labels.end.x = minf(labels.end.x, battle_log.page.position.x - 12.0)
+	elif detail_panel.visible and detail_panel.is_locked():
+		labels.end.x = minf(labels.end.x, detail_panel.position.x - 12.0)
+	layout_changed.emit(camera, labels)
 
 
 func clear_detail_inspection() -> void:
@@ -132,7 +156,7 @@ func clear_detail_inspection() -> void:
 
 
 func preview_unit(unit: BattleUnitState, lock: bool = false) -> void:
-	if not lock and detail_panel.call("protects_card_reading"):
+	if not lock and (battle_log.page.visible or detail_panel.call("protects_card_reading")):
 		return
 	detail_panel.call("preview_unit", unit)
 	if lock:
@@ -141,7 +165,7 @@ func preview_unit(unit: BattleUnitState, lock: bool = false) -> void:
 
 
 func preview_object(object_state: BattleObjectState, lock: bool = false) -> void:
-	if not lock and detail_panel.call("protects_card_reading"):
+	if not lock and (battle_log.page.visible or detail_panel.call("protects_card_reading")):
 		return
 	detail_panel.call("preview_object", object_state)
 	if lock:
@@ -221,6 +245,7 @@ func _get_display_unit() -> BattleUnitState:
 
 func _connect_bottom_hud(scene: BattleScene) -> void:
 	var bindings := {
+		"card_pressed": Callable(scene, "_select_card"),
 		"move_pressed": Callable(scene, "_on_move_pressed"),
 		"end_turn_pressed": Callable(scene, "_on_end_turn_pressed"),
 		"deck_pressed": Callable(scene, "_on_deck_pressed"),
@@ -235,8 +260,6 @@ func _connect_bottom_hud(scene: BattleScene) -> void:
 			bottom_hud.connect(signal_name, callable)
 	if not bottom_hud.is_connected("card_inspected", inspect_card):
 		bottom_hud.connect("card_inspected", inspect_card)
-	if not bottom_hud.is_connected("card_pressed", _on_card_pressed):
-		bottom_hud.connect("card_pressed", _on_card_pressed)
 	if not bottom_hud.is_connected("card_hovered", _on_card_hovered):
 		bottom_hud.connect("card_hovered", _on_card_hovered)
 	if not bottom_hud.is_connected("card_unhovered", _on_card_unhovered):
@@ -252,15 +275,15 @@ func _connect_turn_order() -> void:
 		turn_order_bar.connect("unit_hovered", _on_unit_hovered)
 	if not turn_order_bar.is_connected("unit_unhovered", _on_unit_unhovered):
 		turn_order_bar.connect("unit_unhovered", _on_unit_unhovered)
-	if not turn_order_bar.is_connected("unit_pressed", _on_unit_pressed):
-		turn_order_bar.connect("unit_pressed", _on_unit_pressed)
+	if not turn_order_bar.is_connected("unit_pressed", inspect_unit):
+		turn_order_bar.connect("unit_pressed", inspect_unit)
 
 
 func _on_card_hovered(card: CardData) -> void:
 	_card_hover_serial += 1
 	var serial := _card_hover_serial
 	await get_tree().create_timer(0.15).timeout
-	if not is_inside_tree() or serial != _card_hover_serial:
+	if not is_inside_tree() or serial != _card_hover_serial or battle_log.page.visible:
 		return
 	var unit := _get_display_unit()
 	if unit != null and unit.hand.has(card):
@@ -278,7 +301,7 @@ func _on_card_unhovered(_card: CardData) -> void:
 
 func _preview_movement() -> void:
 	_card_hover_serial += 1
-	if detail_panel.call("protects_card_reading"):
+	if battle_log.page.visible or detail_panel.call("protects_card_reading"):
 		return
 	detail_panel.call("preview_movement", _get_display_unit(), controller)
 	_apply_responsive_layout()
@@ -321,12 +344,6 @@ func _card_context(card: CardData) -> Dictionary:
 	return context
 
 
-func _on_card_pressed(card: CardData) -> void:
-	inspect_card(card)
-	if battle_scene != null:
-		battle_scene._select_card(card)
-
-
 func _on_unit_hovered(unit: BattleUnitState) -> void:
 	preview_unit(unit)
 
@@ -335,10 +352,17 @@ func _on_unit_unhovered(_unit: BattleUnitState) -> void:
 	clear_detail_preview()
 
 
-func _on_unit_pressed(unit: BattleUnitState) -> void:
-	equipment_popup.call("close")
-	detail_panel.call("preview_unit", unit)
-	detail_panel.call("lock_current")
+func inspect_unit(unit: BattleUnitState) -> void:
+	if unit == detail_panel.locked_enemy():
+		clear_detail_inspection()
+	else:
+		preview_unit(unit, true)
+
+
+func _on_warning_category(mode: BattleWarningZones.Filter) -> void:
+	if detail_panel.locked_enemy() != null:
+		detail_panel.dismiss()
+	battle_scene.map_view.warning_zones.select(mode)
 
 
 func _refresh_equipment_actions(unit: BattleUnitState) -> void:
@@ -431,6 +455,9 @@ func _on_equipment_detail_selected(equipment: EquipmentData, unit: BattleUnitSta
 func _on_class_action_pressed(action_id: StringName, unit: BattleUnitState) -> void:
 	if battle_scene == null:
 		return
+	if str(action_id) in TalentCatalog.TACTICS:
+		battle_scene._on_tactic_pressed(unit, str(action_id))
+		return
 	if str(action_id).begins_with("consumable_"):
 		battle_scene._on_consumable_pressed(unit, int(str(action_id).trim_prefix("consumable_")))
 		return
@@ -445,9 +472,15 @@ func _on_class_action_pressed(action_id: StringName, unit: BattleUnitState) -> v
 			battle_scene._on_druid_prepare_untransform_pressed(unit)
 
 
-func _on_detail_lock_changed(_locked: bool) -> void:
+func _on_detail_lock_changed(locked: bool) -> void:
+	if locked:
+		battle_log.dismiss()
 	equipment_popup.call("close")
-	layout_changed.emit(get_battle_safe_rect())
+	var zones := battle_scene.map_view.warning_zones
+	var enemy := detail_panel.locked_enemy()
+	if controller.phase == BattleController.Phase.BATTLE and enemy != zones.selected_owner:
+		zones.select(BattleWarningZones.Filter.ALL, enemy)
+	_emit_layout()
 
 
 func _get_primary_equipment(unit: BattleUnitState) -> EquipmentData:
@@ -477,22 +510,25 @@ func _apply_responsive_layout() -> void:
 	var turn_width := minf(590.0, maxf(300.0, size.x * 0.42))
 	turn_order_bar.position = Vector2((size.x - turn_width) * 0.5, 12.0)
 	turn_order_bar.size = Vector2(turn_width, 68.0)
+	warning_picker.position = Vector2(119, 12)
+	warning_picker.size = Vector2(clampf(turn_order_bar.position.x - 130, 0, 238), 54)
 
+	battle_log.place(size, bottom_hud.position.y)
 	_place_message()
 
 	var detail_width := BattleTheme.DETAIL_WIDTH
-	detail_panel.size = Vector2(detail_width, minf(680.0, floorf(bottom_hud.position.y - 108.0)))
+	detail_panel.size = Vector2(detail_width, minf(564.0, floorf(bottom_hud.position.y - 108.0)))
 	detail_panel.position = Vector2(size.x - detail_width - 16.0, 96.0)
 	detail_panel.z_index = 30
 
-	layout_changed.emit(get_battle_safe_rect())
+	_emit_layout()
 
 
 func _place_message() -> void:
 	var label := battle_message_label
 	var font := label.get_theme_font("font")
 	var height := label.get_theme_font_size("font_size")
-	var maximum := minf(450, size.x - turn_order_bar.position.x - turn_order_bar.size.x - 26)
+	var maximum := minf(480, size.x - 40)
 	var width := clampf(ceilf(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x) + 26, 108, maxf(108, maximum))
 	battle_message_panel.size = Vector2(width, 38)
-	battle_message_panel.position = Vector2(size.x - width - 14, 14)
+	battle_message_panel.position = Vector2(roundf((size.x - width) * 0.5), bottom_hud.position.y - battle_message_panel.size.y - 10)

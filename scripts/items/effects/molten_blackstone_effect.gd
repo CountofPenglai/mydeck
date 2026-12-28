@@ -10,9 +10,6 @@ func get_damage_reduction(owner: BattleUnitState, _root: EquipmentData, _compone
 func get_threat_level_bonus(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState) -> int:
 	return 1 if WarriorStanceService.has_stance(owner) else 0
 
-func preserves_block_on_turn_start(owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> bool:
-	return WarriorStanceService.has_stance(owner)
-
 func on_attacked(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, runtime: EquipmentRuntimeState, context: Dictionary = {}) -> void:
 	var id := int(context.get("attack_action_id", 0))
 	if runtime.get_data(LAST_ATTACK) == id:

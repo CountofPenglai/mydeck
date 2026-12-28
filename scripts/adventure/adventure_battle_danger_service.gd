@@ -61,7 +61,7 @@ static func scale_damage(amount: int, source: BattleUnitState, metadata: Diction
 		if metadata.get(key, false):
 			return amount
 	var state := source.enemy_state
-	var scaled := roundi(float(amount) * float(100 + state.danger_damage_bonus_percent) / 100.0)
+	var scaled := floori(float(amount) * float(100 + state.danger_damage_bonus_percent) / 100.0)
 	return maxi(1, scaled) + state.curse_damage_bonus
 
 
