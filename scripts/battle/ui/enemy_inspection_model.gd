@@ -56,7 +56,9 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		style = "不会主动行动。受到伤害会影响圣骑的圣徽。"
 	for row in intent_rows:
 		var d := row.declaration as EnemyIntentDeclaration
-		if d != null and d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
+		if d != null and not d.high_risk_cells.is_empty():
+			row.target = "高危区域 · %d 格，执行时索敌" % d.high_risk_cells.size()
+		elif d != null and d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 			if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
 				row.target = "锁定区域 · %d 格" % d.warning_cells.size() if not d.warning_cells.is_empty() else "锁定地面区域"
 			else:
@@ -82,6 +84,16 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	var exposure := u.get_status("phalanx_exposure") as PhalanxAttackEffect.Exposure
 	if exposure != null:
 		alerts.append("破绽 · 下个自身回合前，来自%s的攻击伤害翻倍。" % ("所有方向" if exposure.full else "核心朝向 120° 内"))
+	if data.archetype_id == &"punishment_knight" and u.enemy_state.runtime_state.has("broken"):
+		alerts.append("血刑失控 · 此后选招可伤及友军")
+	if data.archetype_id == &"standard_bearer" and c != null:
+		var flag := BattleStandard.placed(c, u)
+		if flag != null:
+			alerts.append("已插旗 · 战旗生命 %d/%d" % [flag.current_health, flag.get_max_health()])
+		elif u.enemy_state.active_weapon_index == 0:
+			alerts.append("携旗 · 战旗生命 %d/16" % u.enemy_state.runtime_state.get("carried_health", 16))
+		else:
+			alerts.append("战旗已毁 · 本场仅使用佩剑")
 	if data.archetype_id == &"holy_spearman" and u.turn_serial < 3:
 		alerts.append("殉圣之誓 · %d个自身回合后殉圣" % (3 - u.turn_serial))
 	if data.archetype_id == &"gray_shield_guard" and u.get_armor_stacks() > 0:

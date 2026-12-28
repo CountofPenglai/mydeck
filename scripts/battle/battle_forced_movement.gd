@@ -22,6 +22,16 @@ static func start(c: BattleController, unit: BattleUnitState, reference: Vector2
 	return int(state.moved)
 
 
+## 抛掷跳过沿途的角色、障碍与绊索。落点触发沿用转移逻辑，移动通知仍属于强制位移。
+static func toss(c: BattleController, unit: BattleUnitState, cell: Vector2i, label: String) -> bool:
+	var start := unit.cell
+	if not c.apply_transfer_to_cell(unit, cell, label, false, false):
+		return false
+	var state := {"unit": unit, "start": start, "moved": BattleHexGrid.distance(start, cell)}
+	c.enqueue_effect(_finish, [c, state], 0, "抛掷落地")
+	return true
+
+
 ## 过肩摔越过施术者本格，身后两格仍逐格处理阻挡、碰撞和地表。
 static func throw_over(c: BattleController, caster: BattleUnitState, unit: BattleUnitState) -> void:
 	if caster.cell_distance_to(unit) != 1 or not unit.is_alive() or c.should_cancel_hostile_effect(caster, unit, "过肩摔"):
@@ -144,11 +154,21 @@ static func _step(c: BattleController, state: Dictionary) -> void:
 		c.apply_damage(state.source, unit, 6 + bonus, "碰撞", {"fixed_damage": true, "collision_damage": true})
 		_continue(c, state, true)
 		return
+	# 仅实际尝试进入已占格时互撞。施力来源的首次接触由招式自身结算。
+	var other := c.get_unit_at_cell(next)
+	if other != null and other != unit:
+		var hit := {"fixed_damage": true, "collision_damage": true}
+		c.apply_damage(state.source, unit, 4 + bonus, "角色碰撞", hit.duplicate())
+		c.apply_damage(state.source, other, 4, "角色碰撞", hit)
+		_continue(c, state, true)
+		return
 	if not c.targeting.is_unit_cell_clear(unit, next, false):
-		_finish(c, state)
+		_continue(c, state, true)
 		return
 	var previous := unit.cell
 	unit.set_hex_cell(next, c.map_data)
+	if state.has("result") and state.result.has("visited"):
+		state.result.visited.append(next)
 	c.step_presented.emit(unit, previous, true)
 	BattleCardPathMovement.reveal_adjacent(c, unit)
 	state.moved = int(state.moved) + 1
@@ -167,6 +187,13 @@ static func _step(c: BattleController, state: Dictionary) -> void:
 
 static func _continue(c: BattleController, state: Dictionary, stopped: bool) -> void:
 	var callback := _finish if stopped else _step
+	if state.has("push"):
+		# 推行和来源交替迈步。撞毁物件要重试同一步，冰面滑行先走完。
+		if stopped:
+			state.push.stopped = true
+		elif int(state.remaining) > 0:
+			c.enqueue_effect(_step, [c, state], 0, "推行落脚", null, 0.0)
+		return
 	if state.has("movement"):
 		if stopped:
 			state.movement.stopped = true

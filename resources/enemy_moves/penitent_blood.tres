@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"penitent_blood"
 label = "血路"
-description = "向敌人移动至多3格。对相邻的所有其他角色造成5点力量伤害。"
+description = "移动至多3格，对实际路径（含起点和终点）周围1格的所有其他角色各造成7点力量伤害，每名角色限1次。"
 action_ids = PackedStringArray("enemy_095")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

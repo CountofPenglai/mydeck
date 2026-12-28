@@ -49,6 +49,8 @@ const PORTRAIT_FOCUS := {
 	"spectral_knight": Vector3(.376, .24, .72),
 	"standard_bearer": Vector3(.45, .297, .68),
 	"standard_bearer_sword": Vector3(.405, .33, .68),
+	"gray_bastion_paladin": Vector3(.51, .206, .61),
+	"military_god_remains": Vector3(.50, .292, .64),
 	"field_priest": Vector3(.47, .255, .72),
 }
 

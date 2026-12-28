@@ -50,10 +50,14 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		if id == CardIds.ENEMY_GOD_WING:
 			t = _oracle_target(c, u, oracle)
 	var label := CardRegistry.get_card(id).card_name
+	# 神谕此时已经还原为真正的奇迹。迫阵、擒杀和万军之剑需要等实际受招者确定。
+	if id not in [CardIds.ENEMY_PALADIN_PRESS, CardIds.ENEMY_PALADIN_THROW, CardIds.ENEMY_GOD_BLADES]:
+		c.cathedral_presented.emit(id, u, t, d)
 	match id:
 		CardIds.ENEMY_PALADIN_PRESS:
 			var primary := CathedralMoves.press_target(c, u, u.cell, true)
 			var victims := CathedralMoves.sharing(c, u, primary)
+			c.cathedral_presented.emit(id, u, primary, d)
 			for victim in victims:
 				_hit(context, victim, roundi(30.0 / victims.size()), label)
 			for victim in victims:
@@ -64,10 +68,12 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			var mark := func(victim: BattleUnitState, loss: int):
 				if loss > 0:
 					plan.paladin_marks.append(victim.unit_id)
-			BattleHexCharge.resolve(context, CathedralMoves.double_line(c, u, t, mark))
+			BattleHexCharge.resolve(context, CathedralMoves.double_line(c, u, t, mark), func(_cells, _wall):
+				c.cathedral_presented.emit(CathedralBattle.CHARGE_LANDED, u, t, null))
 		CardIds.ENEMY_PALADIN_THROW:
 			var victim := CathedralMoves.grab(c, u)
 			if victim != null and not c.should_cancel_hostile_effect(u, victim, label, card):
+				c.cathedral_presented.emit(id, u, victim, d)
 				_hit(context, victim, 14, label)
 				if victim.is_alive():
 					BattleForcedMovement.throw_over(c, u, victim)
@@ -112,14 +118,19 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 				if not u.is_alive() or not t.is_alive():
 					return
 				var destination := CathedralMoves.landing(c, u, t)
-				if destination != BattleHexGrid.INVALID_CELL and c.apply_transfer_to_cell(u, destination, label) and marked:
+				if destination == BattleHexGrid.INVALID_CELL or not c.apply_transfer_to_cell(u, destination, label):
+					return
+				c.cathedral_presented.emit(CathedralBattle.WING_LANDED, u, t, null)
+				if marked:
 					c.enqueue_effect(func():
 						if u.is_alive() and t.is_alive() and u.cell_distance_to(t) == 1:
+							c.cathedral_presented.emit(CathedralBattle.WING_SLAM, u, t, null)
 							_area(context, c.map_data.get_cells_in_range(t.cell, 2), 8, label), [], 0, label, context), [], 0, label, context)
 		CardIds.ENEMY_GOD_FALL:
 			_fall(context, d, label)
 		CardIds.ENEMY_GOD_BLADES:
 			var victims := BattleHexLines.opponents(c, u, CathedralMoves.blades(c, d.warning_origin))
+			c.cathedral_presented.emit(id, u, victims.front() if not victims.is_empty() else null, d)
 			c.strike_resolver.perform_area_strike(context, victims, 6, label)
 		CardIds.ENEMY_GOD_RAIN:
 			for center in d.target_cells:
@@ -131,6 +142,7 @@ func _fall(context: Dictionary, d: EnemyIntentDeclaration, label: String) -> voi
 	var u := context.user as BattleUnitState
 	var line := BattleHexCharge.trace(c, u, d.warning_direction, 8, u.cell, CathedralMoves.fall_options(u))
 	BattleHexCharge.resolve(context, line, func(_steps, wall):
+		c.cathedral_presented.emit(CathedralBattle.CHARGE_LANDED, u, null, null)
 		if wall:
 			c.apply_damage(u, u, 10, "撞墙", DamageContext.fixed_metadata())
 		c.enqueue_effect(func():

@@ -9,14 +9,28 @@ const POOLS := {
 	AdventureEnums.EncounterTier.BOSS: [ {"id": "gray_bastion_paladin_boss", "enemies": ["gray_bastion_paladin"]} ],
 }
 const EXPECTED_HP := {
+	&"standard_bearer": 68, &"punishment_knight": 92,
 	&"holy_bastion_commander": 78, &"siege_shield": 51, &"siege_hammer": 48, &"siege_bomber": 30,
-	&"gray_shield_guard": 33, &"holy_spearman": 48, &"fortress_crossbow": 23, &"spectral_knight": 210,
+	&"field_priest": 25, &"gray_shield_guard": 33, &"holy_spearman": 48, &"fortress_crossbow": 23, &"spectral_knight": 210,
 }
 var failures := 0
 var visited := 0
 
 
 func _ready() -> void:
+	var totals := {"banner_spearhead": 149, "penitent_wall": 150, "punishment_banner": 160, "crossbow_square": 112}
+	for group in ChapterTwoEnemyCatalog.STRONG_ENCOUNTERS:
+		var total := 0
+		for id in group.enemies:
+			total += EXPECTED_HP[id]
+		if total != totals.get(group.id, -1):
+			_fail(group.id, "unexpected strong lineup")
+		totals.erase(group.id)
+	for missing in totals:
+		_fail(missing, "missing strong lineup")
+	for group in ChapterTwoEnemyCatalog.MIXED_ENCOUNTERS:
+		if group.enemies.has(&"standard_bearer"):
+			_fail(group.id, "bearer in mixed pool")
 	for tier in POOLS:
 		for lineup in POOLS[tier]:
 			_play(lineup.duplicate(true), tier)

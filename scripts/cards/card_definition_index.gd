@@ -76,6 +76,7 @@ const PATHS := {
 	CardIds.ENEMY_PENITENT_SENTENCE: "res://resources/cards/monster_cards/penitent_sentence.tres",
 	CardIds.ENEMY_PENITENT_RIDE: "res://resources/cards/monster_cards/penitent_ride.tres",
 	CardIds.ENEMY_PENITENT_STAMPEDE: "res://resources/cards/monster_cards/penitent_stampede.tres",
+	CardIds.ENEMY_BANNER_LEAD: "res://resources/cards/monster_cards/banner_lead.tres",
 	CardIds.ENEMY_BANNER_ADVANCE: "res://resources/cards/monster_cards/banner_advance.tres",
 	CardIds.ENEMY_BANNER_SIGNAL: "res://resources/cards/monster_cards/banner_signal.tres",
 	CardIds.ENEMY_BANNER_PLANT: "res://resources/cards/monster_cards/banner_plant.tres",

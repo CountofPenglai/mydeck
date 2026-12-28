@@ -36,7 +36,7 @@ static func origins(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 	if walk_budget(c, u, move, total, u.cell, next_turn, reserves) >= 0:
 		cells.append(u.cell)
 	if (move.allow_opening or (move.move_id == &"anchor_recall" and SunkenHuntCoordination.anchor(c, u) == null)) and u.can_start_voluntary_movement() and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c}):
-		for cell in costs.reachable_cells(total):
+		for cell in costs.reachable_cells(total, move.opening_limit):
 			if cell == u.cell or not BattlePathfinder.can_land(c, u, cell):
 				continue
 			if costs.get_ap_cost(cell) <= walk_budget(c, u, move, total, cell, next_turn, reserves):
@@ -60,6 +60,10 @@ static func opening_options(c: BattleController, u: BattleUnitState, move: Enemy
 			var shot: Array[Dictionary] = [{"targets": [barrel], "context": {}}]
 			return shot
 	var result := options(c, u, card, cell, d)
+	if move.move_id == &"banner_signal":
+		var supported := result.filter(func(choice): return BattleStandard.support(c, u, choice.targets[0]))
+		if not supported.is_empty():
+			return supported
 	if move.move_id == &"harpoon_hide":
 		result = result.filter(func(choice): return FishMoveRules.can_hide(c, u, cell, choice.targets[0]))
 	elif move.move_id == &"fish_pounce":
@@ -78,6 +82,12 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 	var best := u.cell
 	var best_score := -INF
 	var d := u.enemy_state.intent_plan.declarations[0]
+	if move.move_id == &"penitent_ride":
+		var named := EnemyMoveWarning.locked_units(c, d)
+		if named.is_empty():
+			return null
+		var route := PenitentRoutes.best(c, u, named[0], d.berserk, costs, false)
+		return null if route.is_empty() else _walk(c, u, route.origin, costs)
 	for cell in origins(c, u, move, u.current_ap, costs):
 		for option in opening_options(c, u, move, card, cell, d):
 			# 起点能打到同一目标时优先省下步数，位移牌自行决定其落点。

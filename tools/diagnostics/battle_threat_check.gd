@@ -19,7 +19,7 @@ func _ready() -> void:
 	scenario.scene_prototype = null
 	scenario.generate_battlefield_features = false
 	scenario.enemies.assign([ChapterOneEnemyCatalog.create_enemy(&"phalanx", 7),
-		ChapterOneEnemyCatalog.create_enemy(&"sunken_anchor", 8), ChapterOneEnemyCatalog.create_enemy(&"drowned_hunter", 9)])
+		ChapterTwoEnemyCatalog.create_enemy(CathedralBattle.PALADIN, 8), ChapterOneEnemyCatalog.create_enemy(&"drowned_hunter", 9)])
 	battle.scenario = scenario
 	viewport.add_child(battle)
 	await _settle()
@@ -44,7 +44,7 @@ func _ready() -> void:
 	c.current_turn_index = c.turn_order.find(c.current_unit)
 	c.current_unit.current_ap = 4
 	c.current_unit.hand.clear()
-	for id in ["battle_slam", "battle_charge", "defensive_stance", "battle_slam"]:
+	for id in ["battle_slam", "ranger_cross_hunt_step", "defensive_stance", "battle_slam"]:
 		c.current_unit.hand.append(load("res://resources/cards/%s.tres" % id).duplicate(true))
 	c.current_unit.gain_armor(8)
 	await _observe()
@@ -63,9 +63,10 @@ func _observe() -> void:
 	var named := c.player_units[0]
 	var other := c.player_units[1]
 	named.threat_level_modifier = 2
-	a.enemy_state.enemy_data.move_weights = {&"phalanx_hammer": 10}
-	b.enemy_state.enemy_data.move_weights = {&"anchor_slam": 10}
-	c._lock_all_enemy_intents()
+	# 显式创建一份点名与一份锁区，不依赖首领的开场连招权重。
+	a.enemy_state.intent_plan = EnemyMovePlanner.commit(c, a, preload("res://resources/enemy_moves/phalanx_hammer.tres"), 2)
+	b.enemy_state.intent_plan = EnemyMovePlanner.commit(c, b, preload("res://resources/enemy_moves/paladin_verdict.tres"), 2)
+	c._lock_enemy_intent(hidden)
 	hidden.enter_stealth()
 	hidden.enemy_state.regular_plan = b.enemy_state.intent_plan
 	var oracle := OracleStatus.new()
@@ -214,7 +215,8 @@ func _aim() -> void:
 	battle.pending_unit_target = target
 	battle.input_mode = BattleScene.InputMode.CARD_LANDING
 	battle._refresh()
-	var landing := Vector2i(5, 5)
+	# 交错猎步的近战落点距离目标 2～3 格。战士冲锋已经改为选方向。
+	var landing := Vector2i(7, 4)
 	_expect(view.is_legal_target_at(view.map_to_screen(c.map_data.cell_to_map(landing))), "legal landing not highlighted")
 	_expect(not view.is_legal_target_at(p), "occupied landing marked legal")
 	battle._on_move_pressed()

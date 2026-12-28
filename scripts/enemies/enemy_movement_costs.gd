@@ -5,6 +5,7 @@ class_name EnemyMovementCosts
 # RefCounted 让虚拟资源上下文 duplicate(true) 时共享表；决策返回后随局部引用释放。
 # 不保存到意图计划、单位或静态缓存；开场移动必须创建新快照。
 var _ap_costs: Dictionary = {}
+var _distances: Dictionary = {}
 
 func _init(controller: BattleController, unit: BattleUnitState, populate: bool = true, next_turn: bool = false) -> void:
 	if not populate:
@@ -21,13 +22,15 @@ func include_settled_costs(unit: BattleUnitState, config: BattleConfig, path_cos
 		var ap := budget.required_ap(int(path_costs[cell]))
 		if ap >= 0:
 			_ap_costs[cell] = ap
+			_distances[cell] = path_costs[cell]
 
-func reachable_cells(ap_budget: int) -> Array[Vector2i]:
+## 部分招式限制起手走位。直接使用含地形代价的同一份距离，避免逐个落点重新寻路。
+func reachable_cells(ap_budget: int, distance_limit := -1) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	var available_ap := maxi(0, ap_budget)
 	# 沿用控制器代价场的地图顺序，保持同分候选的选择顺序。
 	for cell in _ap_costs:
-		if int(_ap_costs[cell]) <= available_ap:
+		if int(_ap_costs[cell]) <= available_ap and (distance_limit < 0 or _distances[cell] <= distance_limit):
 			result.append(cell)
 	return result
 

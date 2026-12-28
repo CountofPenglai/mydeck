@@ -76,13 +76,12 @@ const MIXED_ENCOUNTERS := [
 	{"id": "formation_trio", "empowered_slot": 1, "enemies": [&"gray_shield_guard", &"holy_spearman", &"fortress_crossbow"]},
 	{"id": "chaplain_line", "empowered_slot": 1, "enemies": [&"gray_shield_guard", &"field_priest", &"holy_spearman"]},
 	{"id": "punishment_wall", "empowered_slot": 0, "enemies": [&"punishment_knight", &"gray_shield_guard"]},
-	{"id": "banner_fireteam", "empowered_slot": 0, "enemies": [&"standard_bearer", &"holy_spearman", &"fortress_crossbow"]},
 ]
 const STRONG_ENCOUNTERS := [
 	{"id": "banner_spearhead", "empowered_slot": 0, "enemies": [&"standard_bearer", &"gray_shield_guard", &"holy_spearman"]},
 	{"id": "penitent_wall", "empowered_slot": 0, "enemies": [&"punishment_knight", &"field_priest", &"gray_shield_guard"]},
-	{"id": "crossbow_square", "empowered_slot": 0, "enemies": [&"standard_bearer", &"gray_shield_guard", &"fortress_crossbow", &"fortress_crossbow"]},
-	{"id": "punishment_banner", "empowered_slot": 0, "enemies": [&"punishment_knight", &"standard_bearer", &"fortress_crossbow"]},
+	{"id": "crossbow_square", "empowered_slot": 0, "enemies": [&"gray_shield_guard", &"gray_shield_guard", &"fortress_crossbow", &"fortress_crossbow"]},
+	{"id": "punishment_banner", "empowered_slot": 0, "enemies": [&"punishment_knight", &"standard_bearer"]},
 ]
 const ELITE_ENCOUNTERS := [
 	{"id": "holy_bastion_commander_elite", "empowered_slot": 0, "enemies": [&"holy_bastion_commander", &"siege_hammer", &"siege_shield", &"siege_bomber"]},
@@ -390,14 +389,15 @@ static func _get_spec(id: StringName) -> Dictionary:
 			"trait": "三个马丁可分头包扎并协攻。【一哄而散】每轮首次受到近战打击后远离攻击者至多2格，护甲完全吸收也触发。",
 		},
 		&"punishment_knight": {
-			"name": "刑罚骑士", "rank": EnemyEnums.EnemyRank.STRONG, "base_health": 27, "strength": 5, "agility": 5, "intelligence": 2,
-			"weapon": {"name": "刑罚巨刃", "damage": 5, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
-			"trait": "生命首次降至一半或以下后失控。下次起招式扩大范围，可能伤及友军。",
+			"name": "刑罚骑士", "rank": EnemyEnums.EnemyRank.STRONG, "base_health": 50, "strength": 6, "agility": 5, "intelligence": 2, "stun_resistance": 4,
+			"weapon": {"name": "刑罚巨刃", "damage": 6, "range": 1, "damage_type": CardEnums.DamageType.STRENGTH, "range_type": EquipmentData.WeaponRangeType.MELEE},
+			"trait": "【血刑失控】其他角色死亡后永久失控，招式可伤及友军。爪牙与召唤物除外。已声明的招式不变。",
 		},
 		&"standard_bearer": {
-			"name": "执旗官", "rank": EnemyEnums.EnemyRank.STRONG, "base_health": 20, "strength": 3, "agility": 7, "intelligence": 4,
+			"name": "执旗官", "rank": EnemyEnums.EnemyRank.STRONG, "base_health": 38, "strength": 4, "agility": 8, "intelligence": 4, "stun_resistance": 3,
 			"weapon": {"name": "军旗", "damage": 3, "range": 2, "damage_type": CardEnums.DamageType.INTELLIGENCE, "range_type": EquipmentData.WeaponRangeType.MELEE},
-			"trait": "战旗范围3内友军伤害与减伤各+1。友军阵亡或出现斩杀机会时插旗，拔剑参战。", "reserve": {"name": "军官佩剑", "damage": 5, "range": 1, "damage_type": CardEnums.DamageType.AGILITY},
+			"trait": "战旗范围3内友军伤害+2、移动距离+1，插旗后额外减伤2。接敌或遇袭后拔剑插旗。携旗死亡会留下战旗。",
+			"reserve": {"name": "军官佩剑", "damage": 6, "range": 1, "damage_type": CardEnums.DamageType.AGILITY},
 		},
 		&"holy_bastion_commander": {
 			"name": "军士长", "base_health": 34, "strength": 6, "agility": 7, "stun_resistance": 4, "intelligence": 4,

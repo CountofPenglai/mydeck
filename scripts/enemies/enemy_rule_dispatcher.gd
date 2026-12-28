@@ -69,6 +69,7 @@ static func modify_move_distance(unit: BattleUnitState, current: int) -> int:
 
 static func on_death(controller: BattleController, target: BattleUnitState, context: Dictionary) -> void:
 	# 与其他死亡派生共同入树，不能在逐个尝试防止死亡时提前触发反噬。
+	PenitentRules.on_death(controller, target)
 	if target.enemy_state != null:
 		BattleStandard.on_death(controller, target)
 		SpectralRelics.on_death(controller, target)

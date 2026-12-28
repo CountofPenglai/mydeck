@@ -25,6 +25,8 @@ const BattleForcedMovement = preload("res://scripts/battle/battle_forced_movemen
 signal log_message(message: String)
 signal state_changed
 signal effect_presented(event: BattleEffectEvent)
+## 大教堂只发布实际发生的招式与阶段，空放也有动作。预警查询不经过这里。
+signal cathedral_presented(action: StringName, source: BattleUnitState, target: BattleUnitState, warning: EnemyIntentDeclaration)
 ## 仅报告已走过的落脚点。部署、召唤、转移和规划都不经过这条路径。
 signal step_presented(unit: BattleUnitState, previous: Vector2i, forced: bool)
 ## 一次普通移动只在最后一个实际落点通知表现层。

@@ -90,7 +90,7 @@ var trap_limit_modifier: int = 0
 
 
 func get_threat_level() -> int:
-	var modifier := threat_level_modifier + BattleReportRules.count(self, "martyrdom") + int(standard_mark_turn >= 0)
+	var modifier := threat_level_modifier + BattleReportRules.count(self, "martyrdom") + 2 * int(standard_mark_turn >= 0)
 	for entry in _get_equipment_effect_entries():
 		modifier += entry.effect.get_threat_level_bonus(self, entry.root, entry.component, entry.runtime)
 	if is_stealthed():
@@ -288,7 +288,6 @@ func set_current_health(value: int) -> void:
 		character_state.current_health = clampi(value, 0, get_max_health())
 	elif enemy_state != null:
 		enemy_state.current_health = clampi(value, 0, get_max_health())
-		PenitentRules.check_health(self)
 		if battle_controller != null and battle_controller.cathedral != null:
 			battle_controller.cathedral.damaged(battle_controller, self)
 
@@ -3148,6 +3147,8 @@ func _publish_defense_gain(status: StatusEffect, amount: int) -> void:
 func notify_attacked(context: Dictionary = {}) -> void:
 	var event_context := _with_unit_context(context)
 	BattleReforge.attacked(self, event_context)
+	if enemy_state != null and enemy_state.enemy_data.archetype_id == &"standard_bearer":
+		enemy_state.runtime_state.attacked = true
 	_notify_status_effects("on_attacked", [], event_context)
 	_notify_equipment_effects("on_attacked", [], event_context)
 

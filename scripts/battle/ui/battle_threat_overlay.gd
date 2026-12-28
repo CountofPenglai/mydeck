@@ -146,6 +146,8 @@ static func _path(view: BattleMapView, source: BattleUnitState, target: Variant,
 static func draw_locks(view: BattleMapView, threats: Array[BattleThreat]) -> void:
 	var marked := {}
 	for threat in threats:
+		if not view.observing and view.effect_player != null and view.effect_player.performing(threat.source):
+			continue
 		for target in threat.locks:
 			if marked.has(target):
 				continue

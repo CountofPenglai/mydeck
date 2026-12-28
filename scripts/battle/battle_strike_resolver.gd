@@ -55,6 +55,10 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	var original_target := target
 	if not options.get("area_strike", false):
 		target = GuardStatus.receiver(controller, attacker, target)
+	# 等到每名实际承受者结算时再取位置。高危加值替换本击的普通加值，不改动共享的攻击快照。
+	var risk := options.get("high_risk") as EnemyIntentDeclaration
+	if risk != null and risk.in_high_risk(target):
+		damage_modifier = int(options.high_risk_bonus)
 	var profile_context := options.duplicate()
 	profile_context["controller"] = controller
 	profile_context["source"] = source

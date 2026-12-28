@@ -179,6 +179,8 @@ func _execute(id: StringName) -> void:
 	var hp := u.get_current_health()
 	var victim_hp := t.get_current_health()
 	if id == &"god_strip":
+		# 给牵引留足三格，避免撞上圣骸，把刚夺得的护甲消耗掉。
+		t.set_hex_cell(u.cell + Vector2i.RIGHT * 4, c.map_data)
 		t.gain_armor(4)
 	var move: EnemyMoveDefinition
 	for m in u.enemy_state.enemy_data.moves:

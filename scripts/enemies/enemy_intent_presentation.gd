@@ -101,6 +101,9 @@ static func area_warnings(c: BattleController) -> Array[Dictionary]:
 				result.append_array(SiegeOrders.warnings(c, unit, plan))
 		for row in public_rows(unit, true):
 			var d := row.declaration as EnemyIntentDeclaration
+			if d != null and not d.high_risk_cells.is_empty():
+				result.append({"owner": unit, "center": d.high_risk_center, "cells": d.high_risk_cells.duplicate(),
+					"label": d.card_label + "·高危区域", "tracking": false, "high_risk": true})
 			if d == null or d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 				continue
 			if d.card_id == CardIds.ENEMY_LAKE_BLESS:

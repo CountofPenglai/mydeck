@@ -6,7 +6,7 @@
 script = ExtResource("1")
 move_id = &"penitent_march"
 label = "拖刃进军"
-description = "获得5点护甲，向敌人移动至多2格。"
+description = "获得6点护甲，向敌人移动至多2格，对前方范围2的120°扇形内所有敌人造成5点力量伤害。"
 action_ids = PackedStringArray("enemy_094")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)

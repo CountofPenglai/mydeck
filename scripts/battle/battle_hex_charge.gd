@@ -26,7 +26,7 @@ static func towards(c: BattleController, u: BattleUnitState, target: BattleUnitS
 static func aim(c: BattleController, u: BattleUnitState, toward: Vector2i, length: int, origin := BattleHexGrid.INVALID_CELL, options: Dictionary = {}) -> Dictionary:
 	if origin == BattleHexGrid.INVALID_CELL:
 		origin = u.cell
-	var steps := _steps(origin, toward, length + 2, float(options.get("width", 1)))
+	var steps := sweep_steps(origin, toward, length + 2, float(options.get("width", 1)))
 	var path: Array[Vector2i] = [origin]
 	var cells: Array[Vector2i] = []
 	var line := {"path": path, "cells": cells, "reef": false, "options": options, "length": length,
@@ -60,7 +60,7 @@ static func aim(c: BattleController, u: BattleUnitState, toward: Vector2i, lengt
 			line.progress[cell] = index + 1
 			var other := occupant(c, u, cell)
 			var piercing := bool(options.get("piercing", true))
-			if other != null and not piercing:
+			if other != null and not piercing and not options.get("ignore_units", false):
 				stop = true
 				break
 			if object != null and object.can_be_damaged():
@@ -78,6 +78,7 @@ static func aim(c: BattleController, u: BattleUnitState, toward: Vector2i, lengt
 		if not extended and extends_on_ice(c, u, step.cell):
 			length += 2
 			extended = true
+	line.extended_length = length
 	# 侧推先于落地。只改本次预判的占位，不能把已让开的末格当作仍有人。
 	var shifted := {}
 	if int(options.get("push", 0)) > 0:
@@ -99,7 +100,7 @@ static func aim(c: BattleController, u: BattleUnitState, toward: Vector2i, lengt
 	return line
 
 
-static func _steps(origin: Vector2i, toward: Vector2i, count: int, width: float) -> Array[Step]:
+static func sweep_steps(origin: Vector2i, toward: Vector2i, count: int, width: float) -> Array[Step]:
 	var result: Array[Step] = []
 	var distance := BattleHexGrid.distance(origin, toward)
 	if distance == 0:

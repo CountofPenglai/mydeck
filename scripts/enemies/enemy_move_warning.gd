@@ -8,6 +8,13 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 	var d := plan.declarations[0]
 	if d.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 		return
+	if plan.move.high_risk_radius >= 0 and d.high_risk_cells.is_empty():
+		var candidates := selected_targets
+		if candidates.is_empty():
+			candidates = EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true))
+		var reference := EnemyTargetSelectionService.select(c, u, candidates) as BattleUnitState
+		if reference != null:
+			d.mark_high_risk(reference.cell, c.map_data.get_cells_in_range(reference.cell, plan.move.high_risk_radius))
 	var kind := plan.move.warning_kind
 	if kind == EnemyIntentDeclaration.TargetKind.NONE:
 		return
@@ -24,8 +31,8 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 	elif d.card_id == CardIds.ENEMY_MARTIN_BANDAGE:
 		for ally in BastionInfantry.bandages(c, u):
 			d.target_ids.append(ally.unit_id)
-	elif d.card_id in [CardIds.ENEMY_PENITENT_RIDE, CardIds.ENEMY_PENITENT_STAMPEDE]:
-		var lane := PenitentRules.lane(c, u, d.card_id == CardIds.ENEMY_PENITENT_STAMPEDE)
+	elif d.card_id == CardIds.ENEMY_PENITENT_STAMPEDE:
+		var lane := PenitentRules.lane(c, u)
 		d.warning_origin = u.cell
 		d.warning_cells.assign(lane.area)
 		d.warning_direction = lane.direction
@@ -50,6 +57,8 @@ static func publish(c: BattleController, u: BattleUnitState, plan: EnemyIntentPl
 			targets = BattlePlanningQueries.evaluate(c, func(): return EnemyMovePlanner.reachable(c, u, plan.move, EnemyMovementCosts.new(c, u, true, true)))
 		var selected: Variant
 		match d.card_id:
+			CardIds.ENEMY_PENITENT_SENTENCE:
+				selected = PenitentRules.grab_target(c, u, targets)
 			CardIds.ENEMY_SPECTRAL_VOLLEY:
 				selected = SpectralKnightRules.volley_target(c, u, targets)
 			CardIds.ENEMY_GUARD_COVER:
@@ -133,8 +142,8 @@ static func cells(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclara
 			area = c.map_data.get_cells_in_range(target.cell, 1)
 		CardIds.ENEMY_SPECTRAL_CHARGE:
 			area.assign(SpectralKnightRules.charge(c, u, target).cells)
-		CardIds.ENEMY_PENITENT_SENTENCE:
-			area = c.map_data.get_cells_in_range(target.cell, 1)
+		CardIds.ENEMY_PENITENT_RIDE:
+			area = PenitentRoutes.preview(c, u, d, target)
 		CardIds.ENEMY_ANCHOR_THROW:
 			area = SunkenHuntCoordination.trajectory(c, u, target).area
 		CardIds.ENEMY_CHAMPION_CHARGE:

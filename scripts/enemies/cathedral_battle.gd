@@ -4,6 +4,11 @@ class_name CathedralBattle
 ## 正式遭遇由布局快照保存祭台、圣徽和长椅。旧版通用战场仍就近摆放圣徽。
 const PALADIN := &"gray_bastion_paladin"
 const REMAINS := &"military_god_remains"
+const ORACLE_REVEALED := &"oracle_revealed"
+const AWAKENED := &"remains_awakened"
+const WING_LANDED := &"wing_landed"
+const WING_SLAM := &"wing_slam"
+const CHARGE_LANDED := &"cathedral_charge_landed"
 const BADGES := ["sword", "wing", "shield", "cup"]
 const NAMES := ["圣剑", "圣翼", "圣盾", "圣杯"]
 const CUP_DAMAGE := 10
@@ -122,6 +127,7 @@ func publish(c: BattleController) -> void:
 		oracle_locked = true
 		var index := first_broken if first_broken >= 0 else c.rng.randi_range(0, 3)
 		status.reveal(c, u, index, half_health or u.get_current_health() * 2 <= u.get_max_health())
+		c.cathedral_presented.emit(ORACLE_REVEALED, u, null, status.warning)
 		c.state_changed.emit()
 		return
 
@@ -146,6 +152,7 @@ func revive(c: BattleController, fallen: BattleUnitState) -> void:
 		return
 	state.runtime_state.revived_remains = true
 	holder_id = u.unit_id
+	c.cathedral_presented.emit(AWAKENED, u, fallen, null)
 	for other in c.units.duplicate():
 		if other != u and other.is_alive() and other.is_deployed and u.cell_distance_to(other) == 1:
 			c.force_move_away(other, u.cell, 2, u)

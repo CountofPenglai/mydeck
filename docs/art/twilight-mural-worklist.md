@@ -45,7 +45,7 @@
 | 五 | 马丁弟兄、刑罚骑士、执旗官 | 编制外的马丁弟兄保留暖色修士袍。刑罚骑士保留深红披风，执旗官放下群青军旗后拔剑。见[三组变化](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/changes.png) | [刑罚骑士与弟兄](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-penance-live.png) · [执旗官与守军](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-gate-live.png) |
 | 五 | 鬼灵骑士 | 编制外，保留紫披风与青焰。翼盔悬空，正握举剑，黑马扬蹄，另画残剑、断枪、朽弩、法典 | [实机](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-mist-live.png) · [小人试排](../../../mydeck-artifacts/screenshots/2026-12-26-bastion/bastion-mist-units.png) |
 | 五 | 军士长、架盾兵、攻城手 | 保留现有三套原图，等小队重做方案明确后一起画 | 暂缓 |
-| 五 | 灰垒圣骑、军神圣骸 | 首领两阶段用同一处视觉特征串联，两种轮廓要清楚区分 | 待画 |
+| 五 | 灰垒圣骑、军神圣骸 | 十字面甲和红里白披风串联两阶段。人形拖剑，圣骸四臂，披风逆向展翼 | [肖像](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/portraits.png) · [圣骑](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/paladin.png) · [圣骸](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/remains.png) · [实机选段](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/cathedral-actions.mp4) |
 | 五 | 全局收尾 | 标题、选人、大地图格正反面、事件、祭坛、卡牌详情与敌人详情、战斗提示及特效。逐页核对材质、文本边界与状态 | 待试排 |
 
 出场依据为[礁岸编队](../../scripts/enemies/chapter_one_enemy_catalog.gd)、[精英池](../../scripts/adventure/chapter_one_elite_selection.gd)、[灰垒编队](../../scripts/enemies/chapter_two_enemy_catalog.gd)和[首领转阶段](../../scripts/enemies/chapter_two_enemy_rules.gd)。此处只计正式冒险出场身份，未计召唤物、敌方意图牌、临时单位、剧情 NPC 和地表物件。它们随实际遭遇逐项检查，能复用现有符号或材质的先复用。

@@ -15,10 +15,16 @@ const MUTATION_CARDS := [
 static func on_battle_started(controller: BattleController) -> void:
 	if controller == null:
 		return
+	var bow_count := 0
 	for unit in controller.enemy_units:
 		if unit == null or unit.enemy_state == null:
 			continue
 		ChapterTwoEnemyCatalog.apply_art_variant(unit.enemy_state, &"base")
+		# 双弩按编队次序错开起手，之后各自按声明推进，不依赖行动先后。
+		if _id(unit) == &"fortress_crossbow":
+			bow_count += 1
+			if bow_count == 2:
+				unit.enemy_state.runtime_state.next_attack = &"fortress_load"
 		if _id(unit) == SiegeOrders.S:
 			unit.add_status(SiegeBlockStatus.new())
 		if _id(unit) == &"gray_shield_guard":
@@ -134,7 +140,7 @@ static func modify_damage_bonus(unit: BattleUnitState, current: int, context: Di
 static func modify_damage_reduction(unit: BattleUnitState, current: int, _context: Dictionary = {}) -> int:
 	if unit == null or unit.enemy_state == null:
 		return current
-	current += BattleStandard.aura(unit)
+	current += BattleStandard.aura(unit, true)
 	if CathedralBattle.has_badge(unit, "shield"):
 		current += 2
 	return current
@@ -147,6 +153,7 @@ static func modify_max_ap(_unit: BattleUnitState, current: int) -> int:
 static func modify_move_distance(unit: BattleUnitState, current: int) -> int:
 	if unit == null or unit.enemy_state == null:
 		return current
+	current += int(BattleStandard.aura(unit) > 0)
 	current += int(unit.enemy_state.runtime_state.get("forced_march_move_bonus", 0))
 	if CathedralBattle.has_badge(unit, "wing"):
 		current += 2

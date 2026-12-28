@@ -57,7 +57,7 @@ static func choose(c: BattleController, u: BattleUnitState, behavior: TacticalEn
 
 static func _select_action(c: BattleController, u: BattleUnitState, step: EnemyIntentDeclaration) -> EnemyIntentAction:
 	# 锁路线的冲锋不能在被推走后重新选方向，未发动仍保留施咒次数。
-	if step.card_id in [CardIds.ENEMY_RELIC_LANCE, CardIds.ENEMY_GOD_FALL, CardIds.CURSE_INDUSTRY_ASCENSION, CardIds.ENEMY_PENITENT_RIDE, CardIds.ENEMY_PENITENT_STAMPEDE] and step.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT and step.warning_origin != u.cell:
+	if step.card_id in [CardIds.ENEMY_RELIC_LANCE, CardIds.ENEMY_GOD_FALL, CardIds.CURSE_INDUSTRY_ASCENSION, CardIds.ENEMY_PENITENT_STAMPEDE] and step.target_visibility == EnemyIntentDeclaration.TargetVisibility.EXPLICIT and step.warning_origin != u.cell:
 		return null
 	if step.card_id in [CardIds.ENEMY_ABYSS_BITE, CardIds.ENEMY_ABYSS_RETURN, CardIds.ENEMY_CHAMPION_THRUST]:
 		var current := u.enemy_state.intent_plan

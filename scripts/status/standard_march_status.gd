@@ -11,7 +11,7 @@ func _init() -> void:
 
 
 func modify_move_distance(_unit: BattleUnitState, current_distance: int, _context: Dictionary = {}) -> int:
-	return current_distance + 1
+	return current_distance + 2
 
 
 func on_turn_end(unit: BattleUnitState, _context: Dictionary = {}) -> void:

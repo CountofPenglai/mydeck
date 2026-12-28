@@ -48,15 +48,15 @@ static func candidates(c: BattleController, u: BattleUnitState) -> EnemyDecision
 				weight = FishFormationRules.adjust_weight(c, u, move, targets, weight, costs, reach)
 				if data.archetype_id == &"high_priest":
 					weight = HighPriestRules.weight(c, u, move.move_id, targets, weight)
+				var final_weight := float(weight)
 				if data.chapter == 2:
 					match data.archetype_id:
 						&"punishment_knight":
-							weight = PenitentRules.weight(c, u, move.move_id, targets)
+							final_weight = PenitentRules.weight(c, u, move.move_id, reach)
 						&"standard_bearer":
-							weight = BattleStandard.weight(c, u, move.move_id, targets, weight)
+							final_weight = BattleStandard.weight(c, u, move.move_id, targets, weight)
 						_:
-							weight = BastionInfantry.weight(c, u, move, targets, costs, weight)
-				var final_weight := float(weight)
+							final_weight = BastionInfantry.weight(c, u, move, targets, costs, weight)
 				if data.archetype_id == &"spectral_knight":
 					final_weight = SpectralKnightRules.weight(c, u, move.move_id, targets)
 				if data.archetype_id == &"abyss_scale":
@@ -99,6 +99,17 @@ static func reachable(c: BattleController, u: BattleUnitState, move: EnemyMoveDe
 			var target: Variant = option.targets[0]
 			if move.move_id == &"champion_double" and c.map_data.get_distance(cell, target.cell) == 3:
 				report.spear_edge = true
+			if move.move_id == &"penitent_ride" and not report.has("hazard"):
+				var lane := PenitentRoutes.route(c, u, cell, target, u.enemy_state.runtime_state.has("broken"))
+				if lane.get("damage", 0) > 0:
+					report.hazard = true
+			if move.move_id in [&"penitent_verdict", &"penitent_sentence"]:
+				var wild := move.move_id == &"penitent_sentence"
+				var landing := PenitentAttacks.landing(c, u, target, cell, wild)
+				if landing.cell == BattleHexGrid.INVALID_CELL:
+					continue
+				if landing.count >= (2 if wild else 1):
+					report.throw_bonus = true
 			if not targets.has(target):
 				targets.append(target)
 	report.needs_dash = not targets.is_empty() and not can_walk
@@ -145,6 +156,8 @@ static func commit(c: BattleController, u: BattleUnitState, move: EnemyMoveDefin
 	if move.move_id != &"sprint_close" and state.enemy_data.archetype_id in [SunkenHuntCoordination.ANCHOR, SunkenHuntCoordination.HUNTER] and SunkenHuntCoordination.partner(c, u) == null:
 		state.runtime_state.solo_last = move.move_id
 	PhalanxAttackEffect.record(u, move.move_id)
+	if state.enemy_data.archetype_id == &"punishment_knight":
+		state.runtime_state.erase("first_frenzy")
 	state.last_move_id = move.move_id
 	CathedralMoves.record(u, move.move_id)
 	BastionInfantry.record(state, move.move_id)
@@ -174,14 +187,16 @@ static func commit(c: BattleController, u: BattleUnitState, move: EnemyMoveDefin
 		step.planned_action_count = 1
 		step.declaration_serial = state.intent_serial
 		step.card_id = StringName(actions[i])
+		if step.card_id == CardIds.ENEMY_PENITENT_RIDE:
+			step.berserk = state.runtime_state.has("broken")
 		step.card_label = CardRegistry.get_card(step.card_id).card_name
 		if step.card_id in [CardIds.ENEMY_ABYSS_GLUTTONY, CardIds.ENEMY_GOD_ORACLE] or (move == state.curse_move and i == 0) or (funeral and i == 1):
 			step.category = EnemyIntentCategory.Type.CURSE
 			plan.primary_intents[i] = step.category
-		elif step.card_id in [CardIds.ENEMY_SPECTRAL_DANCE, CardIds.ENEMY_RELIC_SWORD, CardIds.ENEMY_PALADIN_GUARD, CardIds.ENEMY_GOD_SHIELD, CardIds.ENEMY_GOD_STRIP, CardIds.ENEMY_SIEGE_DEFENSE, CardIds.ENEMY_PENITENT_MARCH, CardIds.ENEMY_BANNER_RETURN, CardIds.ENEMY_ABYSS_HIDE, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_GUARD_BRACE, CardIds.ENEMY_GUARD_COVER]:
+		elif step.card_id in [CardIds.ENEMY_SPECTRAL_DANCE, CardIds.ENEMY_RELIC_SWORD, CardIds.ENEMY_PALADIN_GUARD, CardIds.ENEMY_GOD_SHIELD, CardIds.ENEMY_GOD_STRIP, CardIds.ENEMY_SIEGE_DEFENSE, CardIds.ENEMY_BANNER_RETURN, CardIds.ENEMY_ABYSS_HIDE, CardIds.ENEMY_STILL_WATER_HIDE, CardIds.ENEMY_ANCHOR_GUARD, CardIds.ENEMY_PARRY, CardIds.ENEMY_GUARD_BRACE, CardIds.ENEMY_GUARD_COVER]:
 			step.category = EnemyIntentCategory.Type.DEFEND
 			plan.primary_intents[i] = step.category
-		elif step.card_id in [CardIds.ENEMY_SPECTRAL_ORDER, CardIds.ENEMY_BANNER_ADVANCE, CardIds.ENEMY_BANNER_PLANT, CardIds.ENEMY_MARTIN_BANDAGE, CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_LAKE_HEAL, CardIds.ENEMY_HUNTER_NET]:
+		elif step.card_id in [CardIds.ENEMY_SPECTRAL_ORDER, CardIds.ENEMY_BANNER_ADVANCE, CardIds.ENEMY_MARTIN_BANDAGE, CardIds.ENEMY_PRIEST_TIDE, CardIds.ENEMY_PRIEST_HEAL, CardIds.ENEMY_LAKE_HEAL, CardIds.ENEMY_HUNTER_NET]:
 			step.category = EnemyIntentCategory.Type.UTILITY
 			plan.primary_intents[i] = step.category
 		step.inherit_slot = inherit[i]

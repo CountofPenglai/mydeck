@@ -4,6 +4,7 @@ class_name BattleMapView
 const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd")
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
 const SHORE_SKY := preload("res://assets/art/environment_3d/shore_dusk.webp")
+const NAVE := preload("res://assets/art/environment_3d/cathedral_nave.webp")
 const KEEP_SKY := preload("res://assets/art/environment_3d/bastion_dusk.webp")
 const MovementContours = preload("res://scripts/battle/ui/movement_contours.gd")
 const TerrainRenderer = preload("res://scripts/battle/battle_terrain_renderer_3d.gd")
@@ -299,6 +300,11 @@ func _draw() -> void:
 	var warnings: Array[Dictionary] = []
 	if controller.phase == BattleController.Phase.BATTLE:
 		warnings = EnemyIntentPresentation.area_warnings(controller)
+		if effect_player != null and controller.cathedral != null and not observing:
+			# 出招时收起该单位的预演，包括按当前位置重算的第二条冲锋影子。
+			for i in range(warnings.size() - 1, -1, -1):
+				if effect_player.performing(warnings[i].get("owner")):
+					warnings.remove_at(i)
 	if observing:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("071c205c"))
 	_draw_map_space(warnings)
@@ -311,9 +317,14 @@ func _draw() -> void:
 		for threat in labels.threats:
 			BattleThreatOverlay.draw_links(self, threat, focus, observing)
 	_draw_unit_label_links(labels)
+	var performing := effect_player != null and effect_player.cathedral.caster != null
+	if performing:
+		_draw_battle_objects() # 近柱擒杀时不让廊柱的耐久条盖住手臂和被抛起的人。
+		CathedralDraw.behind(self, effect_player.cathedral)
 	_draw_screen_space_units()
 	_draw_deployment_preview()
-	_draw_battle_objects()
+	if not performing:
+		_draw_battle_objects()
 	BattleThreatOverlay.draw_locks(self, labels.threats)
 	_draw_card_aim()
 	if effect_player != null:
@@ -404,8 +415,9 @@ func _draw_firefly_projections() -> void:
 
 func _draw_full_bleed_background() -> void:
 	# 顶端保留日轮和天际线。按原比例取景，宽屏裁去下沿，窄屏裁去左右。
-	var bastion := controller.map_data.theme_id == &"bastion"
-	var plate: Texture2D = KEEP_SKY if bastion else SHORE_SKY
+	var cathedral := controller.map_data.theme_id == &"gray_cathedral"
+	var bastion := cathedral or controller.map_data.theme_id == &"bastion"
+	var plate: Texture2D = NAVE if cathedral else (KEEP_SKY if bastion else SHORE_SKY)
 	var rect := Rect2(Vector2.ZERO, size)
 	var source := plate.get_size()
 	var crop := size / maxf(size.x / source.x, size.y / source.y)
@@ -1147,6 +1159,13 @@ func _draw_battle_objects() -> void:
 		if battle_object == null or not battle_object.is_active():
 			continue
 		var center := map_to_screen(controller.map_data.cell_to_map(battle_object.cell))
+		if battle_object.definition.kind == BattleObjectDefinition.Kind.SLEEPING_REMAINS:
+			CathedralDraw.sleeping(self, center)
+		if battle_object.definition.kind == BattleObjectDefinition.Kind.SACRED_PILLAR and controller.cathedral != null:
+			var index := controller.cathedral.pillars.find(battle_object)
+			if index >= 0:
+				var d := controller.map_data.hex_size * BattleHexGrid.SQRT_THREE * view_zoom
+				CathedralDraw.badge(self, center - Vector2(0, d * .51), index, clampf(d * .18, 9.0, 16.0))
 		if battle_object.definition.kind == BattleObjectDefinition.Kind.LAKE_ANCHOR:
 			_draw_movement_label(get_theme_default_font(), center - Vector2(0, 23), "沉湖巨锚", BattleMapMarks.TRACKING)
 		if battle_object.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
@@ -1269,6 +1288,8 @@ func _display_token_radius(unit: BattleUnitState) -> float:
 func _in_transit(unit: BattleUnitState) -> bool:
 	if observing or effect_player == null:
 		return false
+	if effect_player.cathedral.focus(unit):
+		return true
 	var track := effect_player.figures.tracks.get(unit) as BattleFigureMotion.Track
 	return track != null and track.walking() and track.path[-1].is_equal_approx(unit.position)
 

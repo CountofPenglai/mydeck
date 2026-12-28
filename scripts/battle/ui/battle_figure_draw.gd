@@ -62,7 +62,13 @@ static func draw_all(view: BattleMapView) -> void:
 			if motion.tracks[unit].dying and not unit.is_alive():
 				ordered.append(unit)
 	ordered.sort_custom(func(a: BattleUnitState, b: BattleUnitState): return a.position.y < b.position.y)
+	var ritual := view.effect_player.cathedral if view.effect_player != null else null
+	if ritual != null and ritual.target != null and ritual.lifting(ritual.target) and ordered.has(ritual.target):
+		ordered.erase(ritual.target)
+		ordered.append(ritual.target)
 	for unit in ordered:
+		if ritual != null and ritual.action == CathedralBattle.AWAKENED and ritual.target == unit:
+			continue # 旧持徽者已离开棋盘，最后行礼由转阶段演出绘制。
 		var art := Art.for_unit(unit)
 		var team := FOE if unit.faction == BattleUnitState.Faction.ENEMY else FRIEND
 		var current := unit == view.controller.current_unit
@@ -77,11 +83,15 @@ static func draw_all(view: BattleMapView) -> void:
 		if track != null:
 			position = track.impact_position if not unit.is_alive() else track.location(position)
 		var foot := view.map_to_screen(position)
-		if unit.is_alive():
+		var rising := ritual != null and ritual.active(unit) and ritual.action == CathedralBattle.AWAKENED and ritual.age < CathedralMotion.RISE
+		if unit.is_alive() and not rising and not (ritual != null and ritual.lifting(unit)):
 			_base(view, foot, extent, team, current, focused)
-			if not position.is_equal_approx(unit.position):
+			if not position.is_equal_approx(unit.position) and track.delay <= 0.0:
 				var landing := view.map_to_screen(unit.position)
-				_draw_stride(view, track, foot, extent, team)
+				if track.pressing:
+					CathedralDraw.drag(view, foot, extent, _flipped(view, unit, art), track.stride())
+				else:
+					_draw_stride(view, track, foot, extent, team)
 				if not view.observing:
 					var meter := Rect2((foot + Vector2(-14, extent * 0.19)).round(), Vector2(28, 3))
 					view.draw_rect(meter.grow(1), INK)
@@ -163,21 +173,26 @@ static func frame_for(art: Art.Profile, track: Motion.Track) -> int:
 
 
 static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, track: Motion.Track, foot: Vector2, extent: float) -> void:
-	var flip := _flipped(view, unit, art)
+	var ritual := view.effect_player.cathedral if view.effect_player != null else null
+	var special := art.style in [Art.Style.PALADIN, Art.Style.REMAINS]
+	var acting := special and ritual != null and ritual.active(unit)
+	var flip := ritual.right if acting else _flipped(view, unit, art)
 	var sign_x := -1.0 if flip else 1.0
 	var tint := Color(1.10, 1.08, 1.04)
 	var offset := Vector2.ZERO
 	var frame := frame_for(art, track)
+	if special:
+		frame = CathedralPose.frame(unit, art.style == Art.Style.REMAINS, track, ritual)
+		if acting:
+			if ritual.action == CathedralBattle.AWAKENED and frame == CathedralPose.Pose.ASLEEP:
+				return # 合拢的圣骸仍随祭台绘制。
+			offset = CathedralPose.offset(ritual, flip)
+			if ritual.action == CathedralBattle.AWAKENED:
+				tint = Color("544952").lerp(Color.WHITE, smoothstep(0.61, 1.24, ritual.age))
 	if track != null:
-		if track.walking() and not track.forced and track.path[-1].is_equal_approx(unit.position):
-			offset.y -= absf(sin(PI * track.stride())) * 0.082
-			if track.pressing:
-				# 重剑伏低，拖光沿每一个实际经过的折点推进。
-				offset.y += 0.05
-				var tail := foot + Vector2(-sign_x * 0.48, -0.08) * extent
-				view.draw_line(foot - Vector2(0, extent * 0.28), tail, GOLD, 3.0, true)
-				view.draw_circle(tail, extent * 0.038, GOLD)
-		if track.action == Motion.Action.ATTACK:
+		if not acting and track.walking() and not track.forced and track.path[-1].is_equal_approx(unit.position):
+			offset.y -= absf(sin(PI * track.stride())) * (0.042 if special else 0.082)
+		if not acting and track.action == Motion.Action.ATTACK:
 			var t := track.progress()
 			var axis := view.map_to_screen(unit.position).direction_to(view.map_to_screen(track.aim))
 			var reach := 0.17
@@ -192,17 +207,10 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 			else:
 				var hit := (t - Motion.WINDUP) / (1.0 - Motion.WINDUP)
 				offset += axis * reach * (1.0 - smoothstep(0.15, 1.0, hit))
-				if track.pressing:
-					var sweep := smoothstep(0.0, 0.75, hit)
-					var edge := axis.angle() + lerpf(-1.5, 1.5, sweep)
-					var center := foot - Vector2(0, extent * 0.28)
-					var alpha := 1.0 - smoothstep(0.65, 1.0, hit)
-					view.draw_arc(center, extent * 0.81, edge - sweep * 1.8, edge, 28, Color(GOLD, alpha), 5.0, true)
-					view.draw_line(center, center + Vector2.from_angle(edge) * extent * 0.82, Color(Color.WHITE, alpha), 3.0, true)
 				if track.missile:
 					var end := chest(view, track.aim_unit, view.map_to_screen(track.aim))
 					_missile(view, foot - Vector2.DOWN * extent * 0.52, end, hit, extent, art.style)
-		elif track.action == Motion.Action.GUARD:
+		elif not acting and track.action == Motion.Action.GUARD:
 			offset.y += sin(PI * track.progress()) * 0.028
 		if track.hit_age >= 0.0 and track.hit_age < Motion.IMPACT_TIME:
 			var t := track.hit_age / Motion.IMPACT_TIME
@@ -222,12 +230,27 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 	var texture := unit.get_battle_texture()
 	var src := Rect2(Vector2.ZERO, texture.get_size())
 	var dst := Rect2(-art.foot * extent, Vector2.ONE * extent)
-	if frame >= 0:
+	if special:
+		texture = CathedralPose.ATLAS
+		dst = Rect2(-CathedralPose.FOOT, CathedralPose.SIZE)
+		dst.position *= extent / CathedralPose.HEIGHT
+		dst.size *= extent / CathedralPose.HEIGHT
+		src = CathedralPose.region(frame)
+	elif frame >= 0:
 		var factor := extent / Art.UNIT
 		texture = Art.POSES
 		dst = Rect2(-Art.ANCHOR * factor, Art.SIZE * factor)
 		src = Art.region(frame)
-	view.draw_set_transform((foot + offset * extent).round(), 0, Vector2(sign_x, 1))
+	var angle := 0.0
+	if ritual != null and ritual.lifting(unit):
+		var pose := CathedralPose.airborne(view, ritual, extent, view.map_to_screen(unit.position))
+		foot = pose.origin
+		angle = pose.get_rotation()
+	paint(view, texture, dst, src, foot + offset * extent, extent, sign_x, tint, angle)
+
+
+static func paint(view: BattleMapView, texture: Texture2D, dst: Rect2, src: Rect2, origin: Vector2, extent: float, sign_x: float, tint: Color, angle := 0.0) -> void:
+	view.draw_set_transform(origin.round(), angle, Vector2(sign_x, 1))
 	# 缩小时用同一张透明剪影的明暗边分开人物与地面。所有姿势共用画稿和材质。
 	var rim := clampf(1.35 - extent * 0.006, 0.32, 1.0)
 	view.draw_texture_rect_region(texture, Rect2(dst.position + Vector2(0.7, 0.9), dst.size), src, Color(0.08, 0.05, 0.04, tint.a * 0.86))

@@ -13,6 +13,7 @@ class Track:
 	var path := PackedVector2Array()
 	var travel_time := 0.0
 	var travel_age := 0.0
+	var delay := 0.0
 	var forced := false
 	var pressing := false
 	var action := Action.NONE
@@ -49,7 +50,8 @@ class Track:
 		return path[from].lerp(path[from + 1], step - from)
 
 	func advance(seconds: float) -> bool:
-		travel_age += seconds
+		travel_age += maxf(0.0, seconds - delay)
+		delay = maxf(0.0, delay - seconds)
 		action_age += seconds
 		hit_age += seconds
 		if action_age >= action_time:
@@ -103,6 +105,7 @@ func step(unit: BattleUnitState, previous: Vector2, forced: bool) -> void:
 	# 同一帧的连续落脚拼成一条折线。若接到新指令，从上一段的可见位置继续。
 	if not track.walking() or not track.path[-1].is_equal_approx(previous) or track.forced != forced:
 		track.path = PackedVector2Array([previous])
+		track.delay = 0.0
 	elif track.travel_age > 0.0:
 		var current := track.location(previous)
 		track.path = track.path.slice(floori(track.segment()))
@@ -114,27 +117,28 @@ func step(unit: BattleUnitState, previous: Vector2, forced: bool) -> void:
 	# 普通步行至少保留一次清楚的起落。玩家可以立即继续操作。
 	var extra := track.path.size() - 2
 	track.travel_time = minf(0.46, 0.19 + 0.078 * extra)
+	if not forced:
+		_face(unit, unit.position - track.path[0])
 	if track.pressing:
 		track.travel_time = 0.22 + 0.12 * extra
 	elif forced:
 		track.travel_time = minf(0.15, 0.07 + 0.028 * extra)
-	else:
-		_face(unit, unit.position - track.path[0])
 
 
 ## 只在既有的特效时长内安排接触帧，不要求结算栈等待出手或弹道。
-func play(event: BattleEffectEvent) -> float:
+func play(event: BattleEffectEvent, contact_hint := -1.0) -> float:
 	if event.kind == BattleEffectEvent.Kind.DRAW:
 		return 0.0
 	var source := event.source_ref.get_ref() as BattleUnitState if event.source_ref != null else null
 	var target := event.target_ref.get_ref() as BattleUnitState if event.target_ref != null else null
 	var duration := STRIKE_TIME * (0.65 if event.is_trigger else 1.0)
-	if event.starts_attack and source != null and source != target:
+	# 专属出手已由动作轨控制，不让通用打击的蓄力把贯穿路线压缩到几帧。
+	if contact_hint < 0.0 and event.starts_attack and source != null and source != target:
 		_act(source, Action.ATTACK, event.target_position, duration, event)
 	elif event.kind == BattleEffectEvent.Kind.HEAL and source != null:
 		_act(source, Action.BLESS, event.target_position, duration)
-	var contact := 0.0
-	if event.attack_contact and source != null and tracks.has(source):
+	var contact := maxf(0.0, contact_hint)
+	if contact_hint < 0.0 and event.attack_contact and source != null and tracks.has(source):
 		var attacker := tracks[source]
 		if attacker.action == Action.ATTACK:
 			var fraction := WINDUP + (1.0 - WINDUP) * FLIGHT if attacker.missile else WINDUP
@@ -166,9 +170,7 @@ func _act(unit: BattleUnitState, action: Action, aim: Vector2, duration: float, 
 	if track.action == Action.ATTACK and (action != Action.ATTACK or track.action_age < 0.035):
 		return
 	track.action = action
-	track.pressing = action == Action.ATTACK and _pressing(unit)
-	if track.pressing:
-		duration = 0.42
+	track.pressing = track.walking() and track.pressing
 	track.alternate = attack != null and art.use_alternate(attack)
 	track.missile = attack != null and not track.alternate and art.style in [BattleFigureArt.Style.BOW, BattleFigureArt.Style.STAFF]
 	track.action_time = duration

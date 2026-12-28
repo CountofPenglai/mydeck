@@ -25,6 +25,7 @@
 | --- | --- | --- |
 | 实时第一仇恨 | 当前最受关注的目标。普通招式执行时再选合法目标 | 拉开距离、改仇恨或利用遮挡 |
 | 点名，范围以黄色虚线提示 | 锁定角色。方向或范围可随其移动，目标失效则失败 | 引开攻击方向，让队友离开波及区 |
+| [高危区域](PLAN.md#high-risk-area)，红色实线 | 固定强化格，攻击方向仍可改变 | 离开红区可以避开强化。留在区内但没有被招式命中也不会受伤 |
 | 锁区，红色实线 | 锁定地格或路线。原目标离开仍按公开格结算 | 离开红区，必要时阻止敌人到达指定起点 |
 
 [目标评分](../../scripts/enemies/enemy_target_selection_service.gd)为 20 × 仇恨等级 − 2 × 六边形距离 ＋ 条件倾向 ＋ 4 × 可用协攻层数。收割倾向对半血及以下加 12 分，四分之一血及以下改加 24 分。同分优先仇恨高、距离近者，再按角色优先和稳定 ID 排序。第一仇恨可以与点名不同。[潜行](../card_lists/README.md#ranger)时位置可见，招式暂不公开。解除潜行后才公开并锁定显式目标。
@@ -278,11 +279,10 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 | 混合 | [灰垒盾卫](#gray_shield_guard)、**[圣枪兵](#holy_spearman)**、[要塞弩手](#fortress_crossbow) | `formation_trio` |
 | 混合 | [灰垒盾卫](#gray_shield_guard)、**[马丁弟兄](#field_priest)**、[圣枪兵](#holy_spearman) | `chaplain_line` |
 | 混合 | **[刑罚骑士](#punishment_knight)**、[灰垒盾卫](#gray_shield_guard) | `punishment_wall` |
-| 混合 | **[执旗官](#standard_bearer)**、[圣枪兵](#holy_spearman)、[要塞弩手](#fortress_crossbow) | `banner_fireteam` |
 | 强 | **[执旗官](#standard_bearer)**、[灰垒盾卫](#gray_shield_guard)、[圣枪兵](#holy_spearman) | `banner_spearhead` |
 | 强 | **[刑罚骑士](#punishment_knight)**、[马丁弟兄](#field_priest)、[灰垒盾卫](#gray_shield_guard) | `penitent_wall` |
-| 强 | **[执旗官](#standard_bearer)**、[灰垒盾卫](#gray_shield_guard)、[要塞弩手](#fortress_crossbow)、[要塞弩手](#fortress_crossbow) | `crossbow_square` |
-| 强 | **[刑罚骑士](#punishment_knight)**、[执旗官](#standard_bearer)、[要塞弩手](#fortress_crossbow) | `punishment_banner` |
+| 强 | **[灰垒盾卫](#gray_shield_guard)**、[灰垒盾卫](#gray_shield_guard)、[要塞弩手](#fortress_crossbow) ×2 | `crossbow_square` |
+| 强 | **[刑罚骑士](#punishment_knight)**、[执旗官](#standard_bearer) | `punishment_banner` |
 | 精英 | **[军士长](#holy_bastion_commander)**、[重锤兵](#siege_hammer)、[精英卫士](#siege_shield)、[爆破手](#siege_bomber) | `holy_bastion_commander_elite` |
 | 精英 | **[鬼灵骑士](#spectral_knight)** | `spectral_knight_elite` |
 | 首领 | **[灰垒圣骑](#gray_bastion_paladin)** | `gray_bastion_paladin_boss` |
@@ -293,8 +293,8 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 | [要塞弩手](#fortress_crossbow) | 23 | 2／4／3 | 6／5 | 交替使用火、风两种箭，优先引爆可波及敌人的桶。 |
 | [圣枪兵](#holy_spearman) | 48 | 4／5／2 | 4／2，花冠 6／3 | 第 3 个自身回合殉圣，血绽后持续失去生命。 |
 | [马丁弟兄](#field_priest) | 25 | 2／4／5 | 3／3 | 一哄而散。每轮首次受到近战打击后远离攻击者至多2格，护甲完全吸收也触发。 |
-| [刑罚骑士](#punishment_knight) | 42 → 57 | 5／5／2 | 5／1 | 生命首次降至一半或以下后失控。下次起招式扩大范围，可能伤及友军。 |
-| [执旗官](#standard_bearer) | 29 → 40 | 3／7／4 | 3／2 | 战旗范围3内友军伤害与减伤各+1。友军阵亡或出现斩杀机会时插旗，拔剑参战。 |
+| [刑罚骑士](#punishment_knight) | 68 → 92 | 6／5／2 | 6／1 | 晕抗 4。其他角色确认死亡后失控，爪牙和召唤物除外。 |
+| [执旗官](#standard_bearer) | 50 → 68 | 4／8／4 | 3／2、6／1 | 晕抗 3。旗下 3 格内伤害 +2、移动距离 +1。插旗后额外减伤 2。 |
 | [鬼灵骑士](#spectral_knight) | 140 → 210 | 4／9／4 | 4／1 | 开场双剑、双枪、双弩，声明时免费唤醒。 |
 | [精英卫士](#siege_shield) | 34 → 51 | 4／6／3 | 3／1 | 每轮首次武器打击减伤 4，受令配合处决。 |
 | [军士长](#holy_bastion_commander) | 52 → 78 | 6／7／4 | 4／2 | 亲自出招并号令一名随员，晕抗 4。 |
@@ -314,6 +314,8 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 <a id="fortress_crossbow"></a>
 
 ### 要塞弩手 · `fortress_crossbow`
+
+[盾弩方阵](PLAN.md#bastion-strong-encounters)中第一名弩手先用燃烧矢，第二名先用鼓风矢。各自在声明后切换弹种，独立索敌。
 
 [引火者](PLAN.md#fortress-crossbow-rework)交替发射燃烧矢和鼓风矢，两招都须距离至少 2 格。打击后向目标格施火或风。弩手直接引爆的[军用炸药桶](../card_lists/PLAN.md#movable-objects)爆炸伤害 +4。
 
@@ -341,33 +343,33 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 
 ### 刑罚骑士 · `punishment_knight`
 
-前三招对应常态，生命降至一半及以下后改用后三招。两种奔踏共用间隔，直线无人不选，能命中多人加 15，正常／失控基础为 10／15。宣告、连坐有半血目标时从 15 提至 25。最近敌人超过 3 格时进军为 25，血路终点有多人时为 20。
+**血刑失控**　在其他角色首次确认死亡后永久生效。马丁弟兄只看本体。坚韧救回、召唤物消散都不触发。当下已经公开的目标和预警保持不变，下次选招使用[失控权重](PLAN.md#penitent-rework)。
 
-两种奔踏均在位移及碰撞结算后，按当前仇恨从相邻敌人中选择一人追斩。奔踏沿途没有命中仍能追斩，追斩包含在原有的 4 AP 内。无赦奔踏会撞开中心线上的友军和敌人。
+两阶段均可点名发动[血肉犁行](PLAN.md#penitent-plow)。其他角色可站到路线上拦截。被推行者撞到另一名角色时双方各受 4 点固定伤害，骑士停步。抓取招式只在投掷落地时触发地表与陷阱。
 
 | 招式与行动 ID | AP | 限制与预警 | 效果 |
 | --- | --- | --- | --- |
-| [拖刃进军](../../resources/enemy_moves/penitent_march.tres)<br>[enemy_094](../../resources/cards/monster_cards/penitent_march.tres) | 2 | 原地起手 | 获得5点护甲，向敌人移动至多2格。 |
-| [刑罚宣告](../../resources/enemy_moves/penitent_verdict.tres)<br>[enemy_096](../../resources/cards/monster_cards/penitent_verdict.tres) | 3 | 点名、驻足 | 近战。对指定敌人进行1次伤害+3的打击。 |
-| [铁骑奔踏](../../resources/enemy_moves/penitent_ride.tres)<br>[enemy_098](../../resources/cards/monster_cards/penitent_ride.tres) | 4 | 锁区、原地起手、驻足 | 六向冲锋4格，对沿途敌人造成10点基础力量伤害。抵达后对1名相邻敌人进行1次武器打击。 |
-| [血路](../../resources/enemy_moves/penitent_blood.tres)<br>[enemy_095](../../resources/cards/monster_cards/penitent_blood.tres) | 2 | 原地起手 | 向敌人移动至多3格。对相邻的所有其他角色造成5点力量伤害。 |
-| [连坐](../../resources/enemy_moves/penitent_sentence.tres)<br>[enemy_097](../../resources/cards/monster_cards/penitent_sentence.tres) | 3 | 点名、驻足 | 近战。对指定敌人进行1次伤害+3的打击，再对目标相邻的其他角色造成4点力量伤害，自身除外。 |
-| [无赦奔踏](../../resources/enemy_moves/penitent_stampede.tres)<br>[enemy_099](../../resources/cards/monster_cards/penitent_stampede.tres) | 4 | 锁区、原地起手、驻足 | 六向冲锋4格，对中心线和两侧的其他角色分别造成13点和8点基础力量伤害，将中心线上的其他角色向侧面击退至多2格。抵达后对1名相邻敌人进行1次武器打击。 |
+| [拖刃进军](../../resources/enemy_moves/penitent_march.tres)<br>[enemy_094](../../resources/cards/monster_cards/penitent_march.tres) | 2 | 常态 | 获得6点护甲，向敌人移动至多2格，对前方范围2的120°扇形内所有敌人造成5点力量伤害。 |
+| [刑罚宣告](../../resources/enemy_moves/penitent_verdict.tres)<br>[enemy_096](../../resources/cards/monster_cards/penitent_verdict.tres) | 3 | 常态、点名 | 抓取相邻的指定敌人，投至范围4内的空格，造成8点力量伤害。 |
+| [血肉犁行](../../resources/enemy_moves/penitent_ride.tres)<br>[enemy_098](../../resources/cards/monster_cards/penitent_ride.tres) | 4 | 两阶段、点名、驻足 | 起手调整至多2格。【六向】【推行】朝指定敌人冲锋6格，对首名拦截者造成8点力量伤害并持续推动。失控时可推行友军。 |
+| [血路](../../resources/enemy_moves/penitent_blood.tres)<br>[enemy_095](../../resources/cards/monster_cards/penitent_blood.tres) | 2 | 失控 | 移动至多3格，对实际路径（含起点和终点）周围1格的所有其他角色各造成7点力量伤害，每名角色限1次。 |
+| [投掷处刑](../../resources/enemy_moves/penitent_sentence.tres)<br>[enemy_097](../../resources/cards/monster_cards/penitent_sentence.tres) | 4 | 失控、点名 | 抓取相邻的指定角色，投至范围5内的空格，造成12点力量伤害。对落点周围1格内的其他角色造成8点力量伤害。 |
+| [无赦奔踏](../../resources/enemy_moves/penitent_stampede.tres)<br>[enemy_099](../../resources/cards/monster_cards/penitent_stampede.tres) | 4 | 失控、锁区、原地起手 | 【六向】【贯穿】【冲锋】4 格，宽 3。对中线和两侧的所有其他角色分别造成【13】和【8】点力量伤害，向两侧撞开中线上的角色 2 格。抵达后，对 1 名相邻敌人造成武器伤害。【收尾·驻足】 |
 
 <a id="standard_bearer"></a>
 
 ### 执旗官 · `standard_bearer`
 
-携旗时推进和点名基础 10，连续声明减半。超过 4 格加 20，友军未接敌再加 10。圣旗所指按能跟进的人数每人加 10，最多两人。插旗后改用佩剑。合围按人数取 0／20／35，身先士卒偏好孤身接敌和斩杀，军旗受威胁时优先回防，插旗当回合不回防。
+**圣垒战旗**　战旗有 16 点生命，插旗挡移动、允许视线通过，拾放保留剩余生命。战旗范围内有玩家、其他友军接敌或自身遇袭时[优先插旗](PLAN.md#standard-bearer-rework)。拾旗后至少使用一次携旗招式才能再次插旗。携旗阵亡会在原格留下战旗。毁旗后永久使用佩剑。
 
 | 招式与行动 ID | AP | 限制与预警 | 效果 |
 | --- | --- | --- | --- |
-| [协同推进](../../resources/enemy_moves/banner_advance.tres)<br>[enemy_100](../../resources/cards/monster_cards/banner_advance.tres) | 2 | 原地起手、携旗 | 向敌人移动至多2格。旗下友军获得3点护甲，移动距离+1，持续至各自下个回合结束。 |
-| [圣旗所指](../../resources/enemy_moves/banner_signal.tres)<br>[enemy_101](../../resources/cards/monster_cards/banner_signal.tres) | 2 | 点名、原地起手、携旗 | 对范围5内指定的1名敌人造成1点智力伤害。其仇恨等级+1，持续1轮。 |
-| [确立阵地](../../resources/enemy_moves/banner_plant.tres)<br>[enemy_102](../../resources/cards/monster_cards/banner_plant.tres) | 3 | 原地起手、携旗 | 在相邻空格放置战旗，切换武器。向敌人移动至多2格并打击。 |
-| [身先士卒](../../resources/enemy_moves/banner_lead.tres)<br>[enemy_085](../../resources/cards/monster_cards/wall_advance.tres) | 2 | 佩剑 | 近战。向目标移动至多2格，进行1次打击。 |
-| [合围](../../resources/enemy_moves/banner_surround.tres)<br>[enemy_103](../../resources/cards/monster_cards/banner_surround.tres) | 3 | 佩剑 | 近战。进行1次打击，目标每相邻1名你的其他友军，伤害+3，最多+6。 |
-| [回防军旗](../../resources/enemy_moves/banner_return.tres)<br>[enemy_104](../../resources/cards/monster_cards/banner_return.tres) | 2 | 原地起手、佩剑 | 移动至多4格至战旗相邻格。抵达时旗下友军获得4点护甲。 |
+| [协同推进](../../resources/enemy_moves/banner_advance.tres)<br>[enemy_100](../../resources/cards/monster_cards/banner_advance.tres) | 2 | 携旗 | 向敌人移动至多3格。旗下友军获得9点护甲，移动距离+2，持续至各自下个回合结束。 |
+| [圣旗所指](../../resources/enemy_moves/banner_signal.tres)<br>[enemy_101](../../resources/cards/monster_cards/banner_signal.tres) | 2 | 携旗、执行时索敌 | 【远程】对范围5内的1名敌人造成4点智力伤害，施加2层缓慢。其仇恨等级+2，持续1轮。 |
+| [确立阵地](../../resources/enemy_moves/banner_plant.tres)<br>[enemy_102](../../resources/cards/monster_cards/banner_plant.tres) | 4 | 携旗 | 在相邻空格插旗并切换武器，向敌人移动至多3格，对目标造成【4】＋武器伤害，再对自身周围1格内的其他敌人造成6点敏捷伤害。 |
+| [身先士卒](../../resources/enemy_moves/banner_lead.tres)<br>[enemy_316](../../resources/cards/monster_cards/banner_lead.tres) | 2 | 佩剑 | 【近战】向目标移动至多3格，途中可穿过友军。对目标造成武器伤害，若目标周围1格没有你的其他友军，伤害加值+4。 |
+| [直刺咽喉](../../resources/enemy_moves/banner_surround.tres)<br>[enemy_103](../../resources/cards/monster_cards/banner_surround.tres) | 3 | 佩剑、高危区域 | 原地起手，执行时索敌。对长4、宽1直线上的敌人造成【3】＋武器伤害，命中【高危区域】内的敌人时改为【12】＋武器伤害。施加1层缓慢，仇恨等级+2，持续1轮。 |
+| [执旗呐喊](../../resources/enemy_moves/banner_return.tres)<br>[enemy_104](../../resources/cards/monster_cards/banner_return.tres) | 4 | 佩剑、有旗 | 移动至多4格至战旗旁，拾旗。范围3内友军伤害+3、敌军伤害−3，持续至各自下个回合结束。若战旗被毁，原地呐喊，范围降为2，加减值均为1。 |
 
 <a id="spectral_knight"></a>
 

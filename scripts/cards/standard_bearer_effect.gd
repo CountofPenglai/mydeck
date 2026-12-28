@@ -1,73 +1,125 @@
 extends CardEffect
 class_name StandardBearerEffect
 
-## 插旗、换剑和进身分别结算。后续没有合法攻击目标不撤回已经放置的旗。
+## 军旗生命周期和只读选招分离。声明后失旗仍可支付原费用执行弱化呐喊。
 func is_object_target_allowed(_context: Dictionary = {}, _target: BattleObjectState = null) -> bool:
 	return false
 
 
-func are_targets_valid(context: Dictionary = {}, _targets: Array = [], _write_log: bool = true) -> bool:
+func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log := true) -> bool:
+	var c: BattleController = context.controller
+	var u: BattleUnitState = context.user
 	match context.card.card_id:
 		CardIds.ENEMY_BANNER_PLANT:
-			return BattleStandard.placement(context.controller, context.user) != BattleHexGrid.INVALID_CELL
+			return BattleStandard.placement(c, u) != BattleHexGrid.INVALID_CELL
 		CardIds.ENEMY_BANNER_RETURN:
-			return not BattleStandard.path_back(context.controller, context.user).is_empty()
+			if BattleStandard.placed(c, u) == null:
+				return not context.get("planning_move", false) and u.enemy_state.active_weapon_index == 1
+			return not BattleStandard.path_back(c, u).is_empty()
+		CardIds.ENEMY_BANNER_LEAD:
+			return not StandardTactics.approach(c, u, context.get("targeting_origin", u.cell), targets[0]).is_empty()
+		CardIds.ENEMY_BANNER_SURROUND:
+			return StandardTactics.thrust(c, u, targets[0]).has(targets[0])
 	return true
 
 
+func resolves_hostility_per_target() -> bool:
+	return true
+
+
+func get_target_declaration(context: Dictionary = {}, targets: Array = []) -> Array[BattleUnitState]:
+	if context.card.card_id == CardIds.ENEMY_BANNER_SURROUND:
+		return StandardTactics.thrust(context.controller, context.user, targets[0])
+	return super.get_target_declaration(context, targets)
+
+
 func play(context: Dictionary = {}, targets: Array = []) -> void:
-	var c := context.controller as BattleController
-	var u := context.user as BattleUnitState
-	var card := context.card as CardData
+	var c: BattleController = context.controller
+	var u: BattleUnitState = context.user
+	var card: CardData = context.card
 	match card.card_id:
 		CardIds.ENEMY_BANNER_ADVANCE:
-			BattleCardPathMovement.execute(c, u, BattleApproachPath.approach(c, u, 2), card.card_name)
-			c.enqueue_effect(func():
-				if u.is_alive():
-					_buff(context, u.cell, true), [], 0, "协同推进", context)
+			u.enemy_state.runtime_state.erase("must_command")
+			BattleCardPathMovement.execute(c, u, BattleApproachPath.approach(c, u, 3), card.card_name)
+			c.enqueue_effect(_advance, [context], 0, card.card_name)
 		CardIds.ENEMY_BANNER_SIGNAL:
-			var t := targets[0] as BattleUnitState
-			LakeWaveEffect.damage(context, [t], 1)
-			t.standard_mark_turn = c.active_turn_serial
-			u.enemy_state.runtime_state.marked = t.unit_id
-			u.enemy_state.runtime_state.mark_turn = c.active_turn_serial
+			u.enemy_state.runtime_state.erase("must_command")
+			LakeWaveEffect.damage(context, [targets[0]], 4)
+			c.enqueue_effect(StandardTactics.mark, [c, u, targets[0], 2], 0, card.card_name)
 		CardIds.ENEMY_BANNER_PLANT:
-			var flag := c.spawn_battle_object(BattleObjectDefinition.Kind.BATTLE_STANDARD, BattleStandard.placement(c, u))
-			if flag == null:
+			if BattleStandard.drop(c, u, BattleStandard.placement(c, u)) == null:
 				return
-			flag.owner = u
-			flag.owner_faction = u.faction
-			flag.combat_tags = PackedStringArray(["enemy", "minion"])
-			if u.enemy_state.switch_weapon():
-				ChapterTwoEnemyCatalog.apply_art_variant(u.enemy_state, &"sword")
-			u.enemy_state.runtime_state.plant_turn = u.turn_serial
+			u.enemy_state.runtime_state.erase("attacked")
+			u.enemy_state.switch_weapon()
+			ChapterTwoEnemyCatalog.apply_art_variant(u.enemy_state, &"sword")
 			var t := BattleStandard.victim(c, u)
 			if t != null:
-				var path := BattleApproachPath.adjacent(c, u, u.cell, t.cell, 2)
-				BattleCardPathMovement.execute(c, u, path, card.card_name)
-				c.enqueue_effect(func():
-					if u.is_alive() and t.is_alive() and u.cell_distance_to(t) == 1:
-						c.perform_strike(u, t, card, "确立阵地"), [], 0, "拔剑打击", context)
+				_engage(context, t, true)
+		CardIds.ENEMY_BANNER_LEAD:
+			_engage(context, targets[0], false)
 		CardIds.ENEMY_BANNER_SURROUND:
-			var bonus := 3 * BattleStandard.defenders(c, u, targets[0].cell)
-			c.perform_strike_with_modifier(u, targets[0], card, bonus, card.card_name)
+			var victims := StandardTactics.thrust(c, u, targets[0])
+			var d := u.enemy_state.intent_plan.pending_declaration
+			c.strike_resolver.perform_area_strike(context, victims, 3, card.card_name, {"high_risk": d, "high_risk_bonus": 12})
+			for t in victims:
+				c.enqueue_effect(StandardTactics.mark, [c, u, t, 1], 0, "直刺·缓慢与仇恨")
 		CardIds.ENEMY_BANNER_RETURN:
 			var flag := BattleStandard.placed(c, u)
-			var motion := BattleCardPathMovement.execute(c, u, BattleStandard.path_back(c, u), card.card_name)
-			c.enqueue_effect(func():
-				if motion.reached and flag.is_active() and c.map_data.get_distance(u.cell, flag.cell) == 1:
-					_buff(context, flag.cell, false), [], 0, "回防军旗", context)
+			if flag == null:
+				StandardTactics.shout(c, u, true)
+				return
+			BattleCardPathMovement.execute(c, u, BattleStandard.path_back(c, u), card.card_name)
+			c.enqueue_effect(_retrieve, [c, u, flag], 0, card.card_name)
 
 
-func _buff(context: Dictionary, center: Vector2i, march: bool) -> void:
-	var c := context.controller as BattleController
+func _retrieve(c: BattleController, u: BattleUnitState, flag: BattleObjectState) -> void:
+	if not u.is_alive():
+		return
+	if not flag.is_active():
+		StandardTactics.shout(c, u, true)
+	elif BattleHexGrid.distance(u.cell, flag.cell) == 1:
+		BattleStandard.pick_up(c, u, flag)
+		StandardTactics.shout(c, u, false)
+
+
+func _advance(context: Dictionary) -> void:
+	var c: BattleController = context.controller
+	var u: BattleUnitState = context.user
+	if not u.is_alive():
+		return
 	for t in c.enemy_units:
-		if not t.is_alive() or not t.is_deployed or c.map_data.get_distance(t.cell, center) > 3:
+		if not t.is_alive() or not t.is_deployed or u.cell_distance_to(t) > 3:
 			continue
-		t.gain_armor(3 if march else 4, context)
-		if march:
-			var status := t.get_status("standard_march") as StandardMarchStatus
-			if status == null:
-				status = StandardMarchStatus.new()
-				t.add_status(status)
-			status.end_turn = t.turn_serial + 1
+		t.gain_armor(9, context)
+		var status := t.get_status("standard_march") as StandardMarchStatus
+		if status == null:
+			status = StandardMarchStatus.new()
+			t.add_status(status)
+		status.end_turn = t.turn_serial + 1
+
+
+func _engage(context: Dictionary, t: BattleUnitState, plant: bool) -> void:
+	var c: BattleController = context.controller
+	var u: BattleUnitState = context.user
+	var path := BattleApproachPath.adjacent(c, u, u.cell, t.cell, 3) if plant else StandardTactics.approach(c, u, u.cell, t)
+	BattleCardPathMovement.execute(c, u, path, context.card.card_name, not plant)
+	c.enqueue_effect(func():
+		if not u.is_alive() or not t.is_alive() or u.cell_distance_to(t) != 1:
+			return
+		var bonus := 4 if plant or BattleStandard.isolated(c, u, t) else 0
+		c.perform_strike_with_modifier(u, t, context.card, bonus, context.card.card_name)
+		if plant:
+			c.enqueue_effect(_splash, [context, t], 0, "拔剑突袭"), [], 0, "进身刺击")
+
+
+func _splash(context: Dictionary, primary: BattleUnitState) -> void:
+	var c: BattleController = context.controller
+	var u: BattleUnitState = context.user
+	if not u.is_alive():
+		return
+	c.resolution_runner.begin_attack_scope()
+	for t in BattleHexLines.opponents(c, u, BattleHexGrid.neighbors(u.cell)):
+		if t != primary:
+			var bonus := u.get_damage_bonus({"controller": c, "card": context.card, "target": t, "resolved_damage_type": CardEnums.DamageType.AGILITY})
+			c.apply_damage(u, t, 6 + bonus, "拔剑突袭", {"source_card": context.card, "attack": true})
+	c.resolution_runner.end_attack_scope()

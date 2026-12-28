@@ -13,8 +13,12 @@ class_name EnemyMoveDefinition
 @export_range(-1, 1) var weapon_index := -1
 @export var stand_after := false
 @export var allow_opening := true
+## -1 使用常规预算，非负值限制本次起手可用的移动距离。
+@export var opening_limit := -1
 ## 仅配置过的两费招式允许开场声明「疾跑＋一刀」。
 @export var sprint_followup := false
+## 非负值仅锁定高危区域，行动本身依然可以在执行时选人。
+@export var high_risk_radius := -1
 @export var warning_kind := EnemyIntentDeclaration.TargetKind.NONE
 
 

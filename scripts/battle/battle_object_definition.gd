@@ -75,8 +75,8 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.map_color = Color(0.22, 0.73, 0.72)
 		Kind.BATTLE_STANDARD:
 			definition.display_name = "圣垒战旗"
-			definition.description = "范围3内的灰垒友军伤害加值和伤害减免各+1。可被摧毁。"
-			definition.max_health = 12
+			definition.description = "范围3内的灰垒友军伤害+2、移动距离+1、伤害减免+2。可被摧毁。"
+			definition.max_health = 16
 			definition.map_color = Color(0.92, 0.64, 0.16)
 		Kind.EXPLOSIVE_BARREL:
 			definition.display_name = "\u70b8\u836f\u6876"

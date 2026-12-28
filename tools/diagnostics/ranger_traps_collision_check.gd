@@ -1,8 +1,14 @@
-extends SceneTree
+extends Node
+
+# 使用固定的副占格，避免依赖已独立成召唤单位的黏菌。
+class ExtraCell extends EquipmentEffect:
+	func get_additional_occupied_cells(_owner: BattleUnitState, _root: EquipmentData, _component: EquipmentData, _runtime: EquipmentRuntimeState, _context: Dictionary = {}) -> Array[Vector2i]:
+		return [Vector2i(6, 4)]
+
 
 var failures := 0
 
-func _initialize() -> void:
+func _ready() -> void:
 	_test_traps_and_collision()
 	_test_real_card_and_owner_death()
 	_test_tether_action()
@@ -10,7 +16,7 @@ func _initialize() -> void:
 	_test_overlapping_traps(true)
 	_test_overlapping_traps(false)
 	print("RANGER_TRAPS_COLLISION: %d failures" % failures)
-	quit(1 if failures > 0 else 0)
+	get_tree().quit(1 if failures > 0 else 0)
 
 func _expect(value: bool, message: String) -> void:
 	if not value:
@@ -72,6 +78,8 @@ func _test_tether_action() -> void:
 	owner.set_hex_cell(Vector2i(2, 4), c.map_data)
 	owner.is_deployed = true
 	owner.current_ap = 10
+	f.u.is_deployed = false
+	c.map_data.high_ground.append(owner.cell)
 	owner.ranger_state.combo_points = 3
 	c.current_unit = owner
 	enemy.set_hex_cell(Vector2i(5, 4), c.map_data)
@@ -91,7 +99,8 @@ func _test_stationary_second_body() -> void:
 	c.battle_objects.clear()
 	owner.set_hex_cell(Vector2i(6, 3), c.map_data)
 	owner.trap_limit_modifier = 1
-	mover.get_equipment_runtime_state(f.weapon).set_data("slime_body_cell", Vector2i(6, 4))
+	f.weapon.passive_effects.append(ExtraCell.new())
+	mover.equipment_runtime_states.clear()
 	var wire := c.trap_controller.place_movement_trap(owner, Vector2i(5, 4), Vector2i(5, 5), BattleObjectDefinition.Kind.TRIPWIRE_TRAP)
 	BattleCardPathMovement.move_to_committed_cell(c, mover, Vector2i(3, 4), 1, "测试")
 	_expect(mover.cell == Vector2i(3, 4) and mover.get_occupied_cells().has(Vector2i(6, 4)), "only active body moves")

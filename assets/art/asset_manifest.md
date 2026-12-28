@@ -1,5 +1,13 @@
 # Art Asset Manifest
 
+## 灰垒大教堂 · 2026-12-28
+
+[两阶段动作](../../docs/art/twilight-unit-motion.md) · [原稿与打包记录](../../../art_source_archive/2026-12-28/cathedral/绘制记录.md) · [战斗全景](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/cathedral.png) · [实机选段](../../../mydeck-artifacts/screenshots/2026-12-28-cathedral/cathedral-actions.mp4)
+
+- [圣骑](portraits/chapter_two/gray_bastion_paladin_portrait.png)和[圣骸](portraits/chapter_two/military_god_remains_portrait.png)各一张 512 × 768 的肖像。两张 512 × 512 透明站姿保留[圣骑](battle_units/chapter_two/gray_bastion_paladin_battle.png)和[圣骸](battle_units/chapter_two/military_god_remains_battle.png)的原资源路径。
+- [两阶段图集](battle_units/cathedral_poses.webp)为 2016 × 1344，含 20 个圣骑姿势和 16 个圣骸姿势。[大教堂背景](environment_3d/cathedral_nave.webp)为 1672 × 941，仅用于灰垒大教堂。剑光、圣徽、飞散的火星和冲击波由战斗界面绘制。
+- 上述六个图像文件合计 1,328,931 字节，较被替换的四张图减少 5,064,580 字节。未计入引擎导入缓存。原画和演示留在项目外。
+
 ## 战斗场景与起始牌 · 2026-12-27
 
 [场景规范](../../docs/art/hex-environment-3d-style.md) · [小人动作与疾跑](../../docs/art/twilight-unit-motion.md) · [绘制记录](../../../art_source_archive/2026-12-27/battle-relief/绘制记录.md) · [实机](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png)

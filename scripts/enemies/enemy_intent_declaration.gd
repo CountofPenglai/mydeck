@@ -14,9 +14,12 @@ enum TargetSource { EXECUTION, DECLARATION, PREVIOUS_ACTUAL }
 @export var target_source: int = TargetSource.EXECUTION
 @export var inherit_slot: int = -1
 # 预警快照独立于卡牌选点。锁格保存整片地格，锁人只记 ID 并在读取时重算。
+var high_risk_cells: Array[Vector2i] = []
+var high_risk_center := BattleHexGrid.INVALID_CELL
 var warning_cells: Array[Vector2i] = []
 var warning_path: Array[Vector2i] = []
 var warning_direction := -1
+var berserk := false # 声明当时的友伤许可
 var warning_axis := Vector2.ZERO
 var warning_origin := BattleHexGrid.INVALID_CELL
 var actual_target_ids: PackedInt64Array = []
@@ -43,6 +46,19 @@ var actual_target_cells: Array[Vector2i] = []
 var completed_action_count: int = 0
 var status: StringName = &"pending"
 var failure_reason: StringName
+
+
+func mark_high_risk(center: Vector2i, cells: Array[Vector2i]) -> void:
+	if high_risk_cells.is_empty():
+		high_risk_center = center
+		high_risk_cells.assign(cells)
+
+
+func in_high_risk(unit: BattleUnitState) -> bool:
+	for cell in unit.get_occupied_cells():
+		if high_risk_cells.has(cell):
+			return true
+	return false
 
 
 func get_label() -> String:

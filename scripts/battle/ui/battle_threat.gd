@@ -7,6 +7,7 @@ var first: Variant
 var locks: Array[BattleUnitState] = []
 var lost_lock := false
 var fixed_area := false
+var high_risk := false
 var hidden := false
 var wandering := false
 var headline := ""
@@ -26,6 +27,9 @@ func _init(controller: BattleController, enemy: BattleUnitState) -> void:
 	steps = EnemyIntentPresentation.public_rows(enemy, true)
 	for row in steps:
 		var d := row.declaration as EnemyIntentDeclaration
+		if d != null and not d.high_risk_cells.is_empty():
+			high_risk = true
+			fixed_area = true
 		if d == null or d.target_visibility != EnemyIntentDeclaration.TargetVisibility.EXPLICIT:
 			continue
 		if d.target_kind == EnemyIntentDeclaration.TargetKind.AREA:
@@ -52,7 +56,7 @@ func details() -> String:
 	if lost_lock:
 		lines.append("点名目标已离场")
 	if fixed_area:
-		lines.append("已锁定区域")
+		lines.append("高危区域内命中时强化，执行时索敌" if high_risk else "已锁定区域")
 	for row in steps:
 		lines.append(EnemyIntentPresentation.slot_text(row))
 	return "\n".join(lines)

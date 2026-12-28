@@ -6,10 +6,9 @@
 script = ExtResource("1")
 move_id = &"banner_signal"
 label = "圣旗所指"
-description = "对范围5内指定的1名敌人造成1点智力伤害。其仇恨等级+1，持续1轮。"
+description = "【远程】对范围5内的1名敌人造成4点智力伤害，施加2层缓慢。其仇恨等级+2，持续1轮。"
 action_ids = PackedStringArray("enemy_101")
 base_caps = PackedInt32Array(2)
 inherit_from = PackedInt32Array(-1)
-allow_opening = false
-warning_kind = 1
 weapon_index = 0
+allow_opening = false

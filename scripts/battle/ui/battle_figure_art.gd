@@ -3,7 +3,7 @@ class_name BattleFigureArt
 
 ## 正式全身画稿及其动作图集。按完整贴图路径区分换形、共用图和仍带方形背景的旧稿。
 ## 每组从起手、出手开始，三位主角另有守势、步幅。贴图带透明留白，脚点与原图共用比例。
-enum Style { MELEE, BOW, STAFF, SHIELD, STANDARD, RIDER, RELIC }
+enum Style { MELEE, BOW, STAFF, SHIELD, STANDARD, RIDER, RELIC, PALADIN, REMAINS }
 enum Alternate { NONE = -1, KNIFE = 56, STAFF_BLOW = 58, BASH = 60, PIKE = 62 }
 const ROOT := "res://assets/art/battle_units/"
 const POSES := preload("res://assets/art/battle_units/unit_poses.webp")
@@ -49,7 +49,8 @@ class Profile:
 
 
 static var _profiles := {
-	ROOT + "chapter_two/gray_bastion_paladin_battle.png": Profile.new(-1, 1.12, 0.5),
+	ROOT + "chapter_two/gray_bastion_paladin_battle.png": Profile.new(-1, 1.24, 0.5, Style.PALADIN),
+	ROOT + "chapter_two/military_god_remains_battle.png": Profile.new(-1, 1.55, 0.5, Style.REMAINS),
 	ROOT + "warrior_alan_battle.png": Profile.new(0, 1.04, 0.521, Style.MELEE, Alternate.BASH),
 	ROOT + "ranger_lina_battle.png": Profile.new(4, 1.0, 0.5, Style.BOW, Alternate.KNIFE),
 	ROOT + "druid_mira_battle.png": Profile.new(8, 1.0, 0.5, Style.STAFF, Alternate.STAFF_BLOW),

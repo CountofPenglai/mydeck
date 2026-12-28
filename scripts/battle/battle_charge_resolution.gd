@@ -12,6 +12,7 @@ var options: Dictionary
 var direction: int
 var length: int
 var extended := false
+var push_along: BattlePushAlong
 var reef := false
 var motion := {"stopped": false}
 var path: Array[Vector2i] = []
@@ -29,6 +30,8 @@ func start(context: Dictionary, line: Dictionary, on_finish: Callable) -> void:
 	slot = context.get("equipment_slot", "")
 	options = line.options.merged({"card": card})
 	direction = line.direction
+	if options.get("push_along", false):
+		push_along = BattlePushAlong.new()
 	length = line.length
 	if not u.can_start_voluntary_movement() or not u.is_alive() or not u.is_deployed or u.cell != line.path[0]:
 		return
@@ -81,6 +84,15 @@ func _contact(cell: Vector2i, progress: int) -> void:
 		return
 	cells.append(cell)
 	var t := BattleHexCharge.occupant(c, u, cell)
+	if t != null and push_along != null:
+		if push_along.target == null and (t.faction != u.faction or options.get("friendly_fire", false)):
+			push_along.bind(c, u, t, BattleHexGrid.AXIAL_DIRECTIONS[direction])
+			_hit(t, progress, cell)
+		if push_along.target != t:
+			motion.stopped = true
+		else:
+			c.enqueue_effect(_push_one, [cell, progress], 0, "接触后推行", null, 0.0)
+		return
 	if t != null and not seen.has(t):
 		seen[t] = true
 		if t.faction != u.faction or options.get("friendly_fire", false):
@@ -129,7 +141,14 @@ func _hit(t: BattleUnitState, progress: int, cell: Vector2i) -> void:
 			t.add_status(stun)
 
 
+func _push_one(cell: Vector2i, progress: int) -> void:
+	if _can_continue():
+		push_along.advance(c, cell, length - progress + 1)
+
+
 func _enter(cell: Vector2i) -> void:
+	if push_along != null and (push_along.stopped or BattleHexCharge.occupant(c, u, cell) != null):
+		motion.stopped = true
 	if not _can_continue():
 		return
 	var previous := u.cell
@@ -147,6 +166,8 @@ func _enter(cell: Vector2i) -> void:
 
 
 func _land() -> void:
+	if push_along != null:
+		push_along.finish(c)
 	# 被派生效果移走时保留真实位置。落点修正本身不再次结算移动。
 	if u.is_alive() and u.is_deployed and u.cell == path.back() and path.size() > 1:
 		for index in range(path.size() - 1, -1, -1):

@@ -37,7 +37,7 @@ static func _query_path_uncached(controller: BattleController, unit: BattleUnitS
 # Callers retain payment and completion notifications; physical progression is
 # shared so no unit can persist on an airborne-only tile, even on interruption.
 static func execute(controller: BattleController, unit: BattleUnitState, path: Array[Vector2i], label: String, pass_units := false) -> Dictionary:
-	var result := {"started": false, "reached": false, "steps": 0}
+	var result := {"started": false, "reached": false, "steps": 0, "visited": [unit.cell]}
 	var run := func():
 		var start := unit.cell
 		_queue_path(controller, unit, path, result, pass_units)
@@ -118,6 +118,8 @@ static func _advance_one_landing(c: BattleController, unit: BattleUnitState, pat
 	# 飞越不能落脚的格子是一次原子跨越，不在空隙／被占格触发站立地表。
 	var previous := unit.cell
 	unit.set_hex_cell(path[end], c.map_data)
+	if result.has("visited"):
+		result.visited.append(unit.cell)
 	c.step_presented.emit(unit, previous, false)
 	reveal_adjacent(c, unit)
 	unit.voluntary_steps += end - index + 1

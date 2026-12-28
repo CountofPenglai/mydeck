@@ -106,8 +106,7 @@ func _rank_scaling() -> void:
 			enemy.current_health = ceili(enemy.get_max_health() * 0.5) + 1
 			_check(not PenitentRules.permits(source, &"penitent_blood"), "knight above half")
 			enemy.current_health = floori(enemy.get_max_health() * 0.5)
-			PenitentRules.check_health(source)
-			_check(PenitentRules.permits(source, &"penitent_blood"), "knight half health scales")
+			_check(not PenitentRules.permits(source, &"penitent_blood"), "half health alone never triggers frenzy")
 
 
 func _damage() -> void:

@@ -22,8 +22,8 @@ const EXPECTED_HEALTH := {
 	&"holy_spearman": 48,
 	&"fortress_crossbow": 23,
 	&"field_priest": 25,
-	&"punishment_knight": 42,
-	&"standard_bearer": 29,
+	&"punishment_knight": 68,
+	&"standard_bearer": 50,
 	&"holy_bastion_commander": 52,
 	&"creation_shard": 25,
 	&"blood_construct": 25,
@@ -147,7 +147,7 @@ func _test_encounters() -> void:
 			_fail("tier %d produced an empty encounter" % tier)
 	for tier_and_count in [
 		[AdventureEnums.EncounterTier.WEAK, 4],
-		[AdventureEnums.EncounterTier.MIXED, 4],
+		[AdventureEnums.EncounterTier.MIXED, 3],
 		[AdventureEnums.EncounterTier.STRONG, 4],
 	]:
 		var tier := int(tier_and_count[0])
