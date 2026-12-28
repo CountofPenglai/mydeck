@@ -31,8 +31,8 @@ func _orbit() -> void:
 	var u: BattleUnitState = f.u
 	var c: BattleController = f.c
 	var runner := c.resolution_runner
-	var dawn := CardRegistry.get_card(CardIds.DRUID_ROOTED_INSIGHT)
-	var wrong := CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE)
+	var dawn := CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE)
+	var wrong := CardRegistry.get_card(CardIds.DRUID_ROOTED_INSIGHT)
 	u.discard_pile.append(dawn)
 	u.discard_pile.append(wrong)
 	var hp := u.get_current_health()
@@ -45,14 +45,13 @@ func _orbit() -> void:
 	f.enemy.enemy_state = ChapterOneEnemyCatalog.create_enemy(&"abyss_scale", 17)
 	_check(c.get_card_ap_cost(u, dawn) == 1, "orbit waives base cost only")
 	c.surface_state.remove_residue(u.cell, BattleSurfaceState.Element.WATER)
-	u.draw_pile.append(CardData.new())
-	_check(c.play_card(u, dawn, []), "free card")
-	_check(not u.is_druid_transformed() and u.mana_zone.has(dawn) and u.get_available_mana() == 3, "insight enters before dawn")
-	_check(runner.submit_hand_card_choice([wrong]), "retrieve other direction")
-	_check(c.get_card_ap_cost(u, wrong) == 0 and hp - u.get_current_health() == 2 and u.current_ap == 9, "independent allowance and hp")
-	var duplicate := CardRegistry.get_card(CardIds.DRUID_ROOTED_INSIGHT)
+	_check(c.play_card(u, dawn, [f.enemy]), "free beast strike")
+	_check(not u.is_druid_transformed() and u.discard_pile.has(dawn) and u.get_available_mana() == 1, "strike then dawn")
+	_check(runner.submit_hand_card_choice([f.card]), "retrieve the first awakening as moon")
+	_check(c.get_card_ap_cost(u, f.card) == 0 and hp - u.get_current_health() == 2 and u.current_ap == 9, "independent allowance and hp")
+	var duplicate := CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE)
 	u.discard_pile.append(duplicate)
-	_check(c.play_card(u, wrong, [u]) and runner.submit_hand_card_choice([duplicate]), "second moon")
+	_check(c.play_card(u, f.card, [u]) and runner.submit_hand_card_choice([duplicate]), "second moon")
 	_check(c.get_card_ap_cost(u, duplicate) == 1 and hp - u.get_current_health() == 4, "only first of kind")
 
 
@@ -71,8 +70,8 @@ func _unity() -> void:
 	u.character_state.learned_talents.clear()
 	_check(not c.play_card(u, moon, [f.enemy], face), "face requires talent")
 	u.character_state.learned_talents.append("unity")
-	_check(c.play_card(u, moon, [f.enemy], face) and not u.is_druid_transformed() and u.get_armor_stacks() >= 2, "inverse uses human weapon")
-	_check(not c.resolution_runner.has_pending_hand_card_choice(), "inactive face cannot trigger")
+	_check(c.play_card(u, moon, [f.enemy], face) and not u.is_druid_transformed() and u.get_armor_stacks() >= 4, "inverse uses human weapon")
+	_check(c.resolution_runner.submit_hand_card_choice([f.card]), "beast strike retrieves moon even when already human")
 
 
 func _burn() -> void:
@@ -120,9 +119,9 @@ func _surge() -> void:
 	var u: BattleUnitState = f.u
 	var c: BattleController = f.c
 	var opt := {"pay_resonance":true}
-	_check(not c.play_card(u, f.card, [u], opt) and u.current_ap == 10, "unaffordable resonance")
+	_check(not c.play_card(u, f.card, [f.enemy], opt) and u.current_ap == 10, "unaffordable resonance")
 	u.gain_temporary_mana(2)
-	_check(c.play_card(u, f.card, [u], opt) and u.current_ap == 10, "first restores paid mana as AP")
+	_check(c.play_card(u, f.card, [f.enemy], opt) and u.current_ap == 10, "first restores paid mana as AP")
 	var next := CardRegistry.get_card(CardIds.DRUID_MOONLIT_MEND)
 	u.hand.append(next)
-	_check(c.play_card(u, next, [u], opt) and u.current_ap == 9, "no later refund")
+	_check(c.play_card(u, next, [f.enemy], opt) and u.current_ap == 9, "no later refund")

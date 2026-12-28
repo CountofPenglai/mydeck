@@ -149,10 +149,11 @@ func _lantern() -> void:
 	var f := _fixture("lantern_fire")
 	var u: BattleUnitState = f.u
 	var c: BattleController = f.c
+	_check(not DruidLantern.accepts(CardRegistry.get_card(CardIds.DRUID_ROOTED_INSIGHT)), "insight cannot fuel the lantern")
 	var cards: Array[CardData] = [f.card]
 	for i in 3:
 		if i > 0:
-			cards.append(CardRegistry.get_card(CardIds.DRUID_ROOTED_INSIGHT))
+			cards.append(CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE))
 			u.hand.append(cards[i])
 		_check(_activate(f, "fuel") and _choose(f, [cards[i]]), "load fuel %d" % i)
 		_check(not _activate(f, "fuel"), "one per turn")

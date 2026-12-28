@@ -59,7 +59,7 @@ func _ready() -> void:
 	if druid.get_available_mana() != mana_balance_before + druid.druid_state.production(selected_card):
 		_fail("DRUID_DIAG: preparation entry did not grant the selected card production")
 	_test_transformed_damage_reduction(druid)
-	_test_root_counter_damage(controller, druid)
+	_test_beast_strike(controller, druid)
 
 	print("DRUID_DIAG: completed")
 	get_tree().quit(_exit_code)
@@ -87,8 +87,8 @@ func _test_moonlight_targets(controller: BattleController, druid: BattleUnitStat
 
 	ally.set_hex_cell(Vector2i(druid.cell.x + 1, druid.cell.y), controller.map_data)
 	enemy.set_hex_cell(Vector2i(druid.cell.x + 2, druid.cell.y), controller.map_data)
-	if not controller.can_preview_card_targets(druid, moonlight, [ally]):
-		_fail("DRUID_DIAG: moonlight rejected an allied target")
+	if controller.can_preview_card_targets(druid, moonlight, [ally]):
+		_fail("DRUID_DIAG: moonlight incorrectly accepted an allied target")
 	if not controller.can_preview_card_targets(druid, moonlight, [enemy]):
 		_fail("DRUID_DIAG: moonlight rejected an enemy target")
 	if controller.can_preview_card_targets(druid, ordinary_attack, [ally]):
@@ -101,8 +101,8 @@ func _test_moonlight_targets(controller: BattleController, druid: BattleUnitStat
 		"user": druid,
 		"card": moonlight,
 	}, [ally])
-	if ally.get_current_health() <= ally_health_before:
-		_fail("DRUID_DIAG: moonlight did not heal its allied target")
+	if ally.get_current_health() != ally_health_before:
+		_fail("DRUID_DIAG: moonlight changed an ally's health")
 
 	enemy.set_current_health(enemy.get_max_health())
 	var enemy_health_before := enemy.get_current_health()
@@ -115,37 +115,37 @@ func _test_moonlight_targets(controller: BattleController, druid: BattleUnitStat
 		_fail("DRUID_DIAG: moonlight did not damage its enemy target")
 
 
-func _test_root_counter_damage(controller: BattleController, druid: BattleUnitState) -> void:
-	var template := load("res://resources/cards/druid_verdant_strike.tres") as CardData
-	var enemy: BattleUnitState = controller.enemy_units[0] if not controller.enemy_units.is_empty() else null
-	if template == null or enemy == null:
-		_fail("DRUID_DIAG: root counter resources missing")
-		return
+func _test_beast_strike(controller: BattleController, druid: BattleUnitState) -> void:
+	var strike := CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE)
+	var enemy: BattleUnitState = controller.enemy_units[0]
 	druid.set_druid_transformed(true, {"controller": controller, "reason": "diagnostic"})
-	if druid.get_active_weapon_face_index() != 1:
-		_fail("DRUID_DIAG: transformed druid did not project the weapon back face")
+	if druid.get_active_weapon_face_index() != 1 or druid.build_strike_profile_object().primary_base_damage != 3:
+		_fail("DRUID_DIAG: missing bear weapon face")
 		return
-	var profile := druid.build_strike_profile_object()
-	if profile.primary_base_damage != 3:
-		_fail("DRUID_DIAG: root counter resolved base damage %d instead of bear damage 3" % profile.primary_base_damage)
 	enemy.statuses.clear()
 	enemy.set_current_health(enemy.get_max_health())
 	enemy.set_hex_cell(Vector2i(druid.cell.x + 1, druid.cell.y), controller.map_data)
-	var root_counter := template.duplicate(true) as CardData
-	druid.hand.append(root_counter)
+	druid.hand.append(strike)
 	druid.current_ap = 10
-	var health_before := enemy.get_current_health()
-	if not controller.play_card(druid, root_counter, [enemy]):
-		_fail("DRUID_DIAG: root counter could not be played through the controller")
-	if health_before - enemy.get_current_health() <= 1:
-		_fail("DRUID_DIAG: root counter still dealt only one damage")
-	var equipped_weapon := druid.character_state.weapon_equipment
+	# Check the weapon requirement before the successful strike returns the druid to human form.
+	var weapon := druid.character_state.weapon_equipment
 	druid.character_state.weapon_equipment = null
-	var unarmed_root_counter := template.duplicate(true) as CardData
-	druid.hand.append(unarmed_root_counter)
-	if controller.play_card(druid, unarmed_root_counter, [enemy]):
-		_fail("DRUID_DIAG: root counter silently fell back to an unarmed strike")
-	druid.character_state.weapon_equipment = equipped_weapon
+	if controller.play_card(druid, strike, [enemy]):
+		_fail("DRUID_DIAG: beast strike allowed without weapon")
+	druid.character_state.weapon_equipment = weapon
+
+	var context := {"controller": controller, "user": druid, "card": strike}
+	var preview := BattleDamagePreview.single(context, enemy)
+	var armor := druid.get_armor_stacks()
+	if not controller.play_card(druid, strike, [enemy]):
+		_fail("DRUID_DIAG: beast strike could not be played")
+		return
+	if enemy.get_current_health() != preview.health or preview.health >= enemy.get_max_health():
+		_fail("DRUID_DIAG: beast strike damage differs from the bear preview")
+	if druid.get_armor_stacks() != armor + 4 or druid.is_druid_transformed():
+		_fail("DRUID_DIAG: beast strike must grant armor and return to human form")
+	if controller.resolution_runner.has_pending_hand_card_choice():
+		controller.resolution_runner.submit_hand_card_choice([])
 
 
 func _deploy_players(controller: BattleController) -> void:

@@ -213,6 +213,8 @@ static func known_bonus(context: Dictionary, target: BattleUnitState = null) -> 
 		return clampi(u.get_range_distance_to(target, context) - 1, 0, 3)
 	if effect is RangerSurfacePursuitCardEffect and u.ranger_state.ranged_struck_this_turn:
 		return 2
+	if effect is DruidVerdantStrikeCardEffect and card._is_inverted_context(context):
+		return effect.inverted_damage_bonus
 	if effect is DruidStoneCoatCardEffect and context.controller.surface_state.get_element(u.cell) == BattleSurfaceState.Element.EARTH:
 		return 3
 	if effect is DruidRootGuardCardEffect and target != null and target.has_status("druid_root"):

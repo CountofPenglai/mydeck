@@ -4,4 +4,5 @@
 
 [resource]
 script = ExtResource("1_effect")
-inverted_armor = 2
+inverted_damage_bonus = 3
+inverted_armor = 4

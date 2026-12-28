@@ -67,7 +67,7 @@ func _ready() -> void:
 	u.character_state.learned_talents = PackedStringArray(["orbit"])
 	u.current_ap = 3
 	var moon := CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE)
-	var dawn := CardRegistry.get_card(CardIds.DRUID_ROOTED_INSIGHT)
+	var dawn := CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE)
 	u.hand.append(moon)
 	u.draw_pile.append(dawn)
 	scene._select_card(moon)

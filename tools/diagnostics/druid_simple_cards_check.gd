@@ -5,7 +5,7 @@ var _exit_code := 0
 
 func _ready() -> void:
 	_test_insight_both_faces()
-	_test_moon_healing_and_mana()
+	_test_moon_rejects_self()
 	_test_moon_damage_and_mana()
 	_test_basic_transform_and_strike()
 	_test_rare_form_cycle()
@@ -18,23 +18,22 @@ func _ready() -> void:
 func _test_insight_both_faces() -> void:
 	for inverted in [false, true]:
 		var f := _fixture("druid_rooted_insight", inverted)
+		f.u.discard_pile.append(CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE))
 		_expect(f.c.play_card(f.u, f.card, []), "insight must be playable")
 		_expect(f.u.hand.size() == 1, "each face draws one")
 		_expect(f.u.get_available_mana() == (2 if inverted else 1), "separate temporary and entry production")
-		_expect(f.u.mana_zone.has(f.card) and not f.u.is_druid_transformed(), "both enter, dawn returns")
+		_expect(f.u.mana_zone.has(f.card) and f.u.is_druid_transformed() == inverted, "insight enters without changing form")
+		_expect(not f.c.resolution_runner.has_pending_hand_card_choice(), "insight never opens a guidance search")
 
 
-func _test_moon_healing_and_mana() -> void:
-	for pay in [false, true]:
-		var f := _fixture("druid_moonlit_mend", false)
-		f.u.character_state.flat_damage_bonus = 7
+func _test_moon_rejects_self() -> void:
+	for inverted in [false, true]:
+		var f := _fixture("druid_moonlit_mend", inverted)
 		f.u.set_current_health(10)
 		f.u.gain_temporary_mana(1)
-		_expect(f.c.play_card(f.u, f.card, [f.u], {"pay_resonance":pay}), "heal self")
-		_expect(f.u.get_current_health() == (16 if pay else 14), "fixed healing")
-		_expect(f.u.get_available_mana() == (0 if pay else 1), "optional payment")
-		f = _fixture("druid_moonlit_mend", true)
-		_expect(not f.c.can_preview_card_targets(f.u, f.card, [f.u]) and not f.c.play_card(f.u, f.card, [f.u]), "inverse cannot heal")
+		_expect(not f.c.can_preview_card_targets(f.u, f.card, [f.u]), "neither face targets self")
+		_expect(not f.c.play_card(f.u, f.card, [f.u], {"pay_resonance": true}), "moon cannot heal")
+		_expect(f.u.current_ap == 10 and f.u.get_available_mana() == 1 and f.u.get_current_health() == 10, "illegal target spends nothing")
 
 
 func _test_moon_damage_and_mana() -> void:
@@ -60,23 +59,47 @@ func _test_moon_damage_and_mana() -> void:
 func _test_basic_transform_and_strike() -> void:
 	var f := _fixture("druid_verdant_strike", false)
 	f.u.character_state.weapon_equipment = null
+	var other := CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE)
+	var insight := CardRegistry.get_card(CardIds.DRUID_ROOTED_INSIGHT)
+	f.u.draw_pile.append(other)
+	f.u.discard_pile.append(insight)
 	_expect(f.c.play_card(f.u, f.card, [f.u]), "basic transform needs no weapon or enemy target")
 	_expect(f.u.is_druid_transformed() and f.u.get_available_mana() == 1, "basic transform grants one mana and transforms")
 	_expect(f.u.current_ap == 9 and f.u.discard_pile.has(f.card), "basic upright costs one AP and discards")
+	var runner: BattleResolutionRunner = f.c.resolution_runner
+	_expect(not runner.submit_hand_card_choice([insight]), "insight is no longer a dawn card")
+	_expect(runner.submit_hand_card_choice([other]) and f.u.hand.has(other), "another awakening is a dawn card")
+
 	f = _fixture("druid_verdant_strike", true)
-	# Use an ordinary weapon so the sample bear's hand-based armor trigger
-	# does not get mistaken for the card's fixed armor reward.
+	# Isolate the card bonus from the bear's armor-based first strike.
 	var weapon := EquipmentData.new()
 	weapon.base_damage = 3
 	weapon.attack_range = 1
 	f.u.character_state.weapon_equipment = weapon
 	f.u.gain_temporary_mana(4)
-	var health_before: int = f.enemy.get_current_health()
-	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "beast strike must play in weapon range")
-	_expect(f.enemy.get_current_health() < health_before, "beast strike must deal weapon damage")
-	_expect(f.u.get_armor_stacks() == 2, "beast strike grants fixed two armor, not mana-scaled armor")
-	_expect(f.u.discard_pile.has(f.card), "beast strike discards")
-	_expect(f.u.get_available_mana() == 4, "beast strike leaves mana unchanged")
+	f.enemy.set_hex_cell(Vector2i(6, 4), f.c.map_data)
+	var moon := CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE)
+	f.u.discard_pile.append(moon)
+	var context := {"user": f.u, "controller": f.c, "card": f.card}
+	var plain := BattleDamagePreview.weapon(context, f.enemy)
+	var preview := BattleDamagePreview.single(context, f.enemy)
+	_expect(plain.health - preview.health == 3, "the preview includes +3 over the beast weapon")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "beast strike reaches one beyond weapon range")
+	_expect(f.enemy.get_current_health() == preview.health, "deal the previewed damage before reverting")
+	_expect(f.u.get_armor_stacks() == 4 and not f.u.is_druid_transformed(), "gain four armor and return before search")
+	_expect(f.u.current_ap == 9 and f.u.get_available_mana() == 4, "beast strike spends one AP without mana")
+	runner = f.c.resolution_runner
+	_expect(not runner.submit_hand_card_choice([f.card]), "beast strike cannot retrieve itself")
+	_expect(runner.submit_hand_card_choice([moon]) and f.u.hand.has(moon) and f.u.discard_pile.has(f.card), "retrieve a different moon copy")
+
+	f = _fixture("druid_verdant_strike", true)
+	f.u.character_state.weapon_equipment = weapon
+	var pillar: BattleObjectState = f.c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(3, 4))
+	pillar.current_health = 50
+	var profile := BattleDamagePreview.profile_for({"user": f.u, "controller": f.c, "card": f.card, "target_object": pillar})
+	_expect(f.c.play_card(f.u, f.card, [pillar]), "attack a destructible object")
+	_expect(50 - pillar.current_health == profile.primary_base_damage + profile.primary_damage_bonus + 3, "object strike gains the same bonus")
+	_expect(f.u.get_armor_stacks() == 4 and not f.u.is_druid_transformed(), "object strike also grants armor and returns")
 
 
 func _test_rare_form_cycle() -> void:

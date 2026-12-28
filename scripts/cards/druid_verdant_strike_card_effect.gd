@@ -1,7 +1,9 @@
 extends CardEffect
 class_name DruidVerdantStrikeCardEffect
 
-@export_range(0, 99, 1) var inverted_armor: int = 2
+# 此处只结算当前牌面。换形与检索由 DruidGuidance 在打击及护甲结算后统一处理。
+@export_range(0, 99, 1) var inverted_damage_bonus: int = 3
+@export_range(0, 99, 1) var inverted_armor: int = 4
 
 
 func _init() -> void:
@@ -33,10 +35,18 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		return
 	if targets.is_empty() or not (targets[0] is BattleUnitState):
 		return
-	controller.perform_unit_strike_with_after_effects(
-		user, targets[0] as BattleUnitState, card, "兽形猛击", str(context.get("equipment_slot", "")),
-		Callable(self, "_finish_strike").bind(context)
+	controller.perform_unit_strike_with_options_and_after_effects(
+		user, targets[0] as BattleUnitState, card, inverted_damage_bonus, 1.0,
+		"兽形猛击", str(context.get("equipment_slot", "")), {}, _finish_strike.bind(context)
 	)
+
+
+func play_on_object(context: Dictionary = {}, target: BattleObjectState = null) -> void:
+	var controller: BattleController = context.controller
+	controller.perform_object_strike_with_modifier(
+		context.user, target, context.card, inverted_damage_bonus, "兽形猛击", context.get("equipment_slot", "")
+	)
+	controller.resolution_runner.enqueue_after_current_effect_queue(_finish_strike, [context], "兽形猛击护甲")
 
 
 func _finish_strike(context: Dictionary) -> void:
