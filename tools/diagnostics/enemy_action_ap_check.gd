@@ -28,10 +28,11 @@ func _fixture() -> BattleController:
 	c.player_units[0].set_hex_cell(Vector2i(4, 4), c.map_data)
 	c.player_units.assign([c.player_units[0]])
 	c.units.assign([u, c.player_units[0]])
-	# 只有一点移动距离，两步必须额外支付一次疾跑。
+	# 速度 2、已走 1 格。再走两格需要支付疾跑，速度 1 时疾跑向下取整为 0。
 	c.config = c.config.duplicate() as BattleConfig
-	c.config.base_movement = 1
+	c.config.base_movement = 2
 	c.config.agility_per_move_cell = 0
+	u.movement_spent = 1
 	u.hand.assign([CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE)])
 	var stun := StunStatus.new()
 	u.enemy_state.enemy_data.stun_resistance = 4
@@ -84,9 +85,9 @@ func _test_player_walk_and_dash() -> void:
 	_check(c.move_unit_to_cell(u, start + Vector2i.RIGHT) and c.move_unit_to_cell(u, start), "can walk in segments")
 	_check(u.remaining_movement(c.config) == speed - 2 and u.current_ap == ap, "segments share distance without AP")
 	_check(not c.move_unit_to_cell(u, start + Vector2i.DOWN * (speed - 1)) and u.current_ap == ap and u.dash_distance == 0, "far click cannot buy a dash")
-	_check(c.dash(u) and u.remaining_movement(c.config) == speed * 2 - 2, "dash adds a full allowance")
+	_check(c.dash(u) and u.remaining_movement(c.config) == speed - 2 + floori(speed * .5), "dash adds half of base speed, rounded down")
 	_check(not c.dash(u) and u.current_ap == ap - 2, "dash once")
-	_check(charge.modify_effective_range(u, "", 0) == speed, "charge ignores spent distance and dash")
+	_check(charge.modify_effective_range(u, "", 0) == 4, "charge ignores spent distance and dash")
 	_check(c.apply_card_path_movement_to_cell(u, start + Vector2i.RIGHT, 1) and u.movement_spent == 2, "card movement has its own budget")
 	_check(c.force_move_toward(u, start, 1) == 1 and u.movement_spent == 2, "forced movement has its own budget")
 	u.start_turn(c.config)
@@ -103,13 +104,17 @@ func _test_player_walk_and_dash() -> void:
 	u.add_status(discount)
 	u.current_ap = 0
 	_check(c.dash(u) and not c.dash(u) and u.current_ap == 0 and discount.stacks == 0, "free dash still uses its one opportunity")
+	c.config = c.config.duplicate() as BattleConfig
+	c.config.base_movement = 4
+	c.config.agility_per_move_cell = 0
 	u.start_turn(c.config)
+	speed = u.get_move_distance(c.config)
 	u.movement_spent = speed
 	u.add_status(CrippleStatus.new())
 	var slowed := u.get_move_distance(c.config)
-	_check(slowed < speed and c.dash(u) and u.remaining_movement(c.config) == slowed, "slowing after walking cannot borrow from a new dash")
+	_check(slowed == 2 and c.dash(u) and u.remaining_movement(c.config) == 1, "slowing after walking cannot borrow from a new dash")
 	u.remove_status("cripple")
-	_check(u.remaining_movement(c.config) == slowed, "recovering speed does not refund walked distance")
+	_check(u.remaining_movement(c.config) == 1, "recovering speed does not refund walked distance")
 
 
 func _test_interrupted_walk() -> void:
@@ -243,7 +248,9 @@ func _test_opening_sprint() -> void:
 		_check(plan.sprint_followup and plan.get_headline().begins_with("疾跑＋一刀"), "declare follow-up only on configured moves")
 		u.current_ap = ap
 		var hp := t.get_current_health()
+		var predicted := EnemyIntentPresentation.movement(c, u)
 		_check(behavior.choose_action({"controller": c}, u).action_started and u.current_ap == ap - 2 and u.dash_distance > 0, "dash spends first")
+		_check(predicted == u.walk_range(c.config) and predicted == EnemyIntentPresentation.movement(c, u), "dash paid once matches preview")
 		for i in 4:
 			if not behavior.choose_action({"controller": c}, u).action_started:
 				break
@@ -281,6 +288,6 @@ func _test_control() -> void:
 	_check(u.get_move_distance(c.config) == distance - 1, "slow reduces distance")
 	u.grant_dash(c.config)
 	u.add_status(SlowStatus.new(5))
-	_check(u.get_move_distance(c.config) == 1 and u.dash_distance == distance - 1, "slow floor and purchased sprint")
+	_check(u.get_move_distance(c.config) == 1 and u.dash_distance == floori((distance - 1) * .5), "slow floor and purchased sprint")
 	u.get_status("slow").on_turn_end(u)
 	_check(u.get_status("slow").stacks == 5, "lose one slow at end of turn")

@@ -104,6 +104,43 @@ func _exercise_catalog() -> void:
 	page.show_card(basic)
 	_check(not page._page.rules_button.visible and not page.detail_rules.visible, "no empty ruling placeholder")
 	page.free()
+	await _check_scrolling(real)
+
+
+func _check_scrolling(real: CardCatalog) -> void:
+	var page := preload("res://scenes/ui/card_encyclopedia.tscn").instantiate() as CardEncyclopedia
+	add_child(page)
+	page.class_tabs.current_tab = page.class_tabs.tab_count - 1
+	await _check_frames(page.card_list, "catalog")
+	page.free()
+	var deck := AdventureDeckView.new()
+	add_child(deck)
+	deck.size = Vector2(940, 510)
+	var hero := CharacterState.new()
+	for card in real.query().slice(0, 39):
+		var stack := CardStack.new()
+		stack.card_data = card
+		stack.count = 1
+		hero.deck.append(stack)
+	deck.bind_hero(hero)
+	await _check_frames(deck.card_list, "deck")
+	deck.free()
+
+
+func _check_frames(list: ItemList, label: String) -> void:
+	for i in 4:
+		await get_tree().process_frame
+	var bar := list.get_v_scroll_bar()
+	var first := RarityRim.grid_icon_rect(list, 0)
+	_check(bar.max_value - bar.page > list.get_item_rect(0).size.y, label + " needs several rows")
+	for offset in [87, 216.7, bar.max_value, 0]:
+		bar.value = offset
+		await get_tree().process_frame
+		var delta := first.position.y - RarityRim.grid_icon_rect(list, 0).position.y
+		_check(absf(delta - bar.value) < 1.0, label + " border does not follow scrolling")
+		var last := list.get_item_at_position(Vector2(60, list.size.y * .5))
+		_check(last >= 0 and list.get_item_at_position(RarityRim.grid_icon_rect(list, last).get_center()) == last,
+			label + " frame no longer encloses the matching card")
 
 func _check(value: bool, label: String) -> void:
 	if not value:

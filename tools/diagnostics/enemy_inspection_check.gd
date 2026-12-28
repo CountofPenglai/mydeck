@@ -8,6 +8,7 @@ func _ready() -> void:
 		check(false, "read-only inspection model missing")
 	else:
 		_test_model(load(path))
+		_test_movement()
 		await _test_live_panel()
 	print("ENEMY_INSPECTION_DIAG: completed; failures=%d" % failures)
 	get_tree().quit(1 if failures else 0)
@@ -46,6 +47,55 @@ func _test_model(model) -> void:
 	m = model.build(u, c)
 	check(m.stats.any(func(row): return row.label == "武器基础 / 通用加值" and row.value.begins_with("77 /")), "phase damage override displayed")
 	check(not m.traits_text.contains("显化") and not m.traits_text.contains("手牌 "), "no retired deck and distortion text")
+
+
+func _test_movement() -> void:
+	var c := EnemyReworkFixture.create([&"hungry_fish"])
+	var u := c.current_unit
+	var move := preload("res://resources/enemy_moves/fish_pounce.tres").duplicate() as EnemyMoveDefinition
+	var plan := EnemyMovePlanner.commit(c, u, move, 1)
+	u.enemy_state.intent_plan = plan
+	var rng_state := c.rng.state
+	var start := u.walk_range(c.config)
+	var threat := BattleThreat.new(c, u)
+	var detail := EnemyInspectionModel.build(u, c)
+	check(start > 1 and threat.movement == start and detail.movement == start, "map and detail share the walking allowance")
+	check(threat.steps[0].motion == &"path" and threat.steps[0].damage.x > 0 and threat.steps[1].motion == &"",
+		"only the moving attack gets both symbols")
+	check(detail.intent_rows[0].motion == &"path" and detail.intent_rows[1].motion == &"", "inspection shares movement symbols")
+	u.movement_spent = 1
+	check(EnemyIntentPresentation.movement(c, u) == start - 1, "spent steps leave the active allowance")
+	c.current_unit = c.player_units[0]
+	check(EnemyIntentPresentation.movement(c, u) == start, "next turn restores walking allowance")
+	move.stand_after = true
+	move.opening_limit = 1
+	check(EnemyIntentPresentation.movement(c, u) == 1, "opening cap before standing still")
+	plan.opening_movement_started = true
+	check(EnemyIntentPresentation.movement(c, u) == 0, "cannot walk again after opening")
+	move.stand_after = false
+	var data := u.enemy_state.enemy_data
+	data.voluntary_step_limit = 2
+	u.voluntary_steps = 1
+	check(EnemyIntentPresentation.movement(c, u) == 2, "step limit resets next turn")
+	c.current_unit = u
+	check(EnemyIntentPresentation.movement(c, u) == 1 and u.permits_steps(1) and not u.permits_steps(2), "live step limit matches movement rules")
+	check(c.rng.state == rng_state, "movement preview leaves random state unchanged")
+	RangerRootedStatus.apply(c, u)
+	check(EnemyIntentPresentation.movement(c, u) == 0, "rooted unit has no walking allowance")
+
+	var other := EnemyReworkFixture.create([&"bandit_blade"])
+	var bandit := other.current_unit
+	other.current_unit = other.player_units[0]
+	bandit.enemy_state.intent_plan = EnemyMovePlanner.commit(other, bandit, preload("res://resources/enemy_moves/blade_charge.tres"), 1)
+	check(BattleThreat.new(other, bandit).steps[0].motion == &"charge", "dynamic charge is marked")
+	var pursuit := EnemyMovePlanner.commit(other, bandit, preload("res://resources/enemy_moves/blade_pursuit.tres"), 1)
+	bandit.enemy_state.intent_plan = pursuit
+	var walking := BattleThreat.new(other, bandit)
+	check(walking.steps[0].motion == &"", "optional sprint stays hidden until declared")
+	pursuit.sprint_followup = true
+	var running := BattleThreat.new(other, bandit)
+	check(running.movement == walking.movement + bandit.dash_gain(other.config, true) and running.steps[0].motion == &"path",
+		"declared sprint extends walking and marks the attack")
 
 
 func _test_live_panel() -> void:

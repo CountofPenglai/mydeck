@@ -22,8 +22,10 @@ static func rows(p: EnemyIntentPlan) -> Array[Dictionary]:
 		var label := d.card_label if d != null and d.mode == EnemyIntentDeclaration.Mode.CORE else EnemyIntentCategory.get_label(category)
 		if d != null and d.any_card:
 			label = "任意牌"
+		# 疾跑追击、迫阵都在出牌前用普通步数逼近，卡牌本身没有移动标签。
+		var approach := i == 0 and (p.sprint_followup or (p.move != null and p.move.move_id == &"paladin_press"))
 		result.append({"move": p.move != null, "index": 0 if fallback else i, "fallback": fallback, "label": label, "category": category,
-			"base_cap": base, "cap": maxi(0, base - reduction), "allocated": group != null,
+			"approach": approach, "base_cap": base, "cap": maxi(0, base - reduction), "allocated": group != null,
 			"allocation": group.allocated_ap if group != null else 0, "remaining": group.remaining_ap if group != null else 0,
 			"status": STATUS.get(status, "待执行"), "reason": REASONS.get(d.failure_reason, "行动条件未满足") if d != null and status == &"failed" else "",
 			"target": "执行时选择", "declaration": d})
@@ -53,6 +55,35 @@ static func compact(p: EnemyIntentPlan) -> String:
 static func has_turn(u: BattleUnitState) -> bool:
 	return u.faction == BattleUnitState.Faction.ENEMY and u.enemy_state != null \
 		and u.enemy_state.enemy_data.archetype_id != &"triumph_statue"
+
+
+## 普通走位与招式位移分开显示。未轮到该敌人时按其将开始的回合算，
+## 轮到后按实耗更新。隐藏的计划不能从步数反推是否驻足。
+static func movement(c: BattleController, u: BattleUnitState) -> int:
+	if c == null or not has_turn(u) or u.is_stealthed():
+		return -1
+	var next_turn := c.current_unit != u
+	var stun := u.get_status("stun") as StunStatus
+	if next_turn and stun != null and stun.skip_turn == u.turn_serial + 1:
+		return 0
+	var state := u.enemy_state
+	var allowance := 0
+	for plan: EnemyIntentPlan in [state.intent_plan, state.regular_plan]:
+		if plan == null or plan.is_finished():
+			continue
+		var move := plan.move
+		# 起手与收尾共用同一份距离。失锚横扫恢复前后走位。
+		var limit := -1
+		if move != null and (plan.closing_started or (move.stand_after and not plan.anchor_sweep)):
+			if plan.opening_movement_started or not (move.allow_opening or plan.anchor_sweep):
+				continue
+			limit = move.opening_limit
+		var sprint := (plan.sprint_followup and not plan.sprint_attempted) or (move != null and move.move_id == &"sprint_close")
+		var distance := c.movement_service.walk_allowance(c, u, next_turn, sprint)
+		if limit >= 0:
+			distance = mini(distance, limit)
+		allowance = maxi(allowance, distance)
+	return allowance
 
 
 ## 头像、悬停和详情共用公开边界。潜行期间连追加行动和暂存的常规招式也不能展示。

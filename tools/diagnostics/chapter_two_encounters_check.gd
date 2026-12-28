@@ -9,16 +9,17 @@ const POOLS := {
 	AdventureEnums.EncounterTier.BOSS: [ {"id": "gray_bastion_paladin_boss", "enemies": ["gray_bastion_paladin"]} ],
 }
 const EXPECTED_HP := {
-	&"standard_bearer": 68, &"punishment_knight": 92,
-	&"holy_bastion_commander": 78, &"siege_shield": 51, &"siege_hammer": 48, &"siege_bomber": 30,
-	&"field_priest": 25, &"gray_shield_guard": 33, &"holy_spearman": 48, &"fortress_crossbow": 23, &"spectral_knight": 210,
+	&"standard_bearer": 87, &"punishment_knight": 118,
+	&"holy_bastion_commander": 100, &"siege_shield": 66, &"siege_hammer": 61, &"siege_bomber": 39,
+	&"field_priest": 32, &"gray_shield_guard": 42, &"holy_spearman": 62, &"fortress_crossbow": 29,
+	&"spectral_knight": 273, &"gray_bastion_paladin": 155,
 }
 var failures := 0
 var visited := 0
 
 
 func _ready() -> void:
-	var totals := {"banner_spearhead": 149, "penitent_wall": 150, "punishment_banner": 160, "crossbow_square": 112}
+	var totals := {"banner_spearhead": 191, "penitent_wall": 192, "punishment_banner": 205, "crossbow_square": 142}
 	for group in ChapterTwoEnemyCatalog.STRONG_ENCOUNTERS:
 		var total := 0
 		for id in group.enemies:
@@ -88,6 +89,12 @@ func _play(lineup: Dictionary, tier: int) -> void:
 		if c.rng.state != rng:
 			_fail(lineup.id, "warning consumed RNG")
 		c.end_current_turn()
+		# 放弃行动时手牌会逐轮积累，按真实弃牌流程交回控制权。
+		if c.turn_flow_state == BattleController.TurnFlowState.DISCARD_PENDING:
+			var count := c.current_unit.hand.size() - c.current_unit.get_hand_limit(c.config)
+			if count <= 0 or not c.resolution_runner.submit_hand_card_choice(c.current_unit.hand.slice(0, count)):
+				_fail(lineup.id, "discard to limit")
+				return
 	if c.resolution_runner.resolution_failed or (c.phase == BattleController.Phase.BATTLE and c.battle_round < 4):
 		_fail(lineup.id, "auto turns stalled")
 

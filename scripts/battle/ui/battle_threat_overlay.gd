@@ -4,6 +4,8 @@ class_name BattleThreatOverlay
 ## 徽记与观察连线只消费同一帧的 BattleThreat。小琥珀表示公开的 AP 预算，不推算伤害。
 const Marks = preload("res://scripts/battle/ui/battle_map_marks.gd")
 const STEP_WIDTH := 32
+const MOTION_WIDTH := 17
+const LEGEND_SIZE := Vector2(516, 28)
 const BADGE_HEIGHT := 40
 const DAMAGE_SIZE := 21
 const SUB_SIZE := 13
@@ -18,7 +20,7 @@ static func extent(font: Font, threat: BattleThreat, expanded: bool) -> Vector2:
 
 
 static func _glyph_width(threat: BattleThreat) -> float:
-	var width := 10.0
+	var width := 10.0 + movement_width(threat.movement)
 	if threat.hidden or threat.steps.is_empty():
 		width += 60 if threat.hidden else STEP_WIDTH
 	for row in threat.steps:
@@ -32,8 +34,33 @@ static func _glyph_width(threat: BattleThreat) -> float:
 	return width
 
 
+static func movement_width(distance: int) -> float:
+	if distance < 0:
+		return 0
+	return 28 + ceilf(InspectionLeaf.reading(600).get_string_size(str(distance), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
+
+
+static func movement_color(distance: int) -> Color:
+	return Marks.WALK if distance > 0 else Color("b1b8ba")
+
+
+static func draw_movement(view: Control, p: Vector2, distance: int) -> void:
+	var color := movement_color(distance)
+	Marks.footprints(view, p + Vector2(9, 0), color)
+	view.draw_string(InspectionLeaf.reading(600), p + Vector2(20, 6), str(distance), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, color)
+
+
+static func extra_motion(row: Dictionary) -> bool:
+	return row.motion in [&"path", &"transfer"] and row.category not in [
+		EnemyIntentCategory.Type.APPROACH, EnemyIntentCategory.Type.RETREAT]
+
+
 static func step_width(row: Dictionary) -> float:
-	var w := float(STEP_WIDTH)
+	return STEP_WIDTH + (MOTION_WIDTH if extra_motion(row) else 0) + damage_width(row)
+
+
+static func damage_width(row: Dictionary) -> float:
+	var w := 0.0
 	var damage: Vector2i = row.damage
 	if damage.x > 0:
 		var font := MenuTheme.titles()
@@ -48,6 +75,22 @@ static func draw_step(view: Control, center: Vector2, category: int, scale: floa
 	view.draw_set_transform(center.round(), 0, Vector2.ONE * scale)
 	Marks.step(view, Vector2.ZERO, category)
 	view.draw_set_transform(Vector2.ZERO)
+
+
+static func draw_action(view: Control, center: Vector2, row: Dictionary, scale: float) -> void:
+	if row.motion == &"charge":
+		Marks.charge(view, center, scale * .9)
+	else:
+		draw_step(view, center, row.category, scale)
+
+
+## 主图标、位移提示和伤害共用一个 AP 点列，不能让附加图标看起来像另一次出牌。
+static func draw_inline(view: Control, start: Vector2, row: Dictionary, scale := 1.4) -> void:
+	if extra_motion(row):
+		Marks.advance(view, start + Vector2(8, 0))
+		start.x += MOTION_WIDTH
+	draw_action(view, start + Vector2(15, 0), row, scale)
+	draw_damage(view, start + Vector2(30, 6), row)
 
 
 static func draw_damage(view: Control, baseline: Vector2, row: Dictionary) -> void:
@@ -76,6 +119,10 @@ static func draw_badge(view: Control, font: Font, rect: Rect2, threat: BattleThr
 		while title.length() > 2 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > rect.size.x - 12:
 			title = title.left(-2) + "…"
 		view.draw_string(font, rect.position + Vector2(5, 16), title, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 10, 12, Marks.PAPER)
+	if threat.movement >= 0:
+		draw_movement(view, p, threat.movement)
+		p.x += movement_width(threat.movement)
+		view.draw_line(p + Vector2(-3, -11), p + Vector2(-3, 11), Color(Marks.WALK, .48))
 	if threat.hidden:
 		Marks.eye(view, p + Vector2(11, 0), Color("c3bedb"), true)
 		view.draw_string(font, p + Vector2(23, 5), "潜行中", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.PAPER)
@@ -89,8 +136,7 @@ static func draw_badge(view: Control, font: Font, rect: Rect2, threat: BattleThr
 			if row.fallback:
 				view.draw_dashed_line(p + Vector2(0, -8), p + Vector2(0, 8), Marks.GOLD, 1, 3)
 			var width := step_width(row)
-			draw_step(view, p + Vector2(15, -4), row.category, 1.4)
-			draw_damage(view, p + Vector2(30, 2), row)
+			draw_inline(view, p + Vector2(0, -4), row)
 			for i in ap:
 				var center_x := width * 0.5 + (i - (ap - 1) * 0.5) * 5.0
 				view.draw_circle(p + Vector2(center_x, 13), 1.9, Color("ffcd73"), true, -1, true)
@@ -117,6 +163,15 @@ static func draw_badge(view: Control, font: Font, rect: Rect2, threat: BattleThr
 static func draw_legend(view: Control, font: Font, rect: Rect2) -> void:
 	Marks.plaque(view, rect)
 	var p := rect.position + Vector2(17, 14)
+	Marks.footprints(view, p)
+	view.draw_string(font, p + Vector2(11, 5), "可移动", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.WALK)
+	p.x += 66
+	Marks.charge(view, p)
+	view.draw_string(font, p + Vector2(13, 5), "冲锋", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.PAPER)
+	p.x += 56
+	Marks.advance(view, p)
+	view.draw_string(font, p + Vector2(11, 5), "附带位移", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.WALK)
+	p.x += 77
 	Marks.eye(view, p)
 	view.draw_string(font, p + Vector2(13, 5), "第一仇恨", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.THREAT)
 	p.x += 81

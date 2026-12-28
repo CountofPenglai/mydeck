@@ -1069,7 +1069,7 @@ func get_starting_hand_size(config: BattleConfig) -> int:
 		return 0
 
 	var delta := battle_controller.adventure_effects.hand_delta(self) if battle_controller != null else 0
-	return maxi(0, config.hand_size(get_intelligence(), true) + delta)
+	return maxi(0, config.hand_size(get_intelligence(), true, faction == Faction.ENEMY) + delta)
 
 
 func get_hand_limit(config: BattleConfig) -> int:
@@ -1292,11 +1292,16 @@ func get_move_distance(config: BattleConfig, agility_modifier: int = 0, next_tur
 
 
 ## 限制实际主动行经的步数。卡牌步行也计入专属上限，地形的额外消耗不增加步数。
-func permits_steps(steps: int, next_turn: bool = false) -> bool:
+func remaining_step_limit(next_turn := false) -> int:
 	if enemy_state == null or enemy_state.enemy_data == null:
-		return true
+		return -1
 	var limit := enemy_state.enemy_data.voluntary_step_limit
-	return limit < 0 or (0 if next_turn else voluntary_steps) + steps <= limit
+	return -1 if limit < 0 else maxi(0, limit - (0 if next_turn else voluntary_steps))
+
+
+func permits_steps(steps: int, next_turn := false) -> bool:
+	var limit := remaining_step_limit(next_turn)
+	return limit < 0 or steps <= limit
 
 
 ## 疾跑按当前速度的一半结算，不复制顺风和卡牌赠送的额外步数。

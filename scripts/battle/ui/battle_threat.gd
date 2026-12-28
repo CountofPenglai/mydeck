@@ -10,12 +10,14 @@ var fixed_area := false
 var high_risk := false
 var hidden := false
 var wandering := false
+var movement := -1
 var headline := ""
 var steps: Array[Dictionary] = []
 
 
 func _init(controller: BattleController, enemy: BattleUnitState, damage_cache: Dictionary = {}) -> void:
 	source = enemy
+	movement = EnemyIntentPresentation.movement(controller, enemy)
 	first = EnemyTargetSelectionService.first_threat(controller, enemy)
 	steps = EnemyIntentPresentation.public_rows(enemy, true)
 	hidden = enemy.is_stealthed() and steps.is_empty()
@@ -27,7 +29,7 @@ func _init(controller: BattleController, enemy: BattleUnitState, damage_cache: D
 	wandering = plan != null and not plan.is_finished() and plan.move != null and plan.move.move_id == &"sprint_close"
 	for row in steps:
 		var d := row.declaration as EnemyIntentDeclaration
-		add_damage(row, controller, enemy, first, damage_cache)
+		decorate_step(row, controller, enemy, first, damage_cache)
 		if d != null and not d.high_risk_cells.is_empty():
 			high_risk = true
 			fixed_area = true
@@ -45,9 +47,14 @@ func _init(controller: BattleController, enemy: BattleUnitState, damage_cache: D
 					locks.append(target)
 
 
-## 头顶、行动栏和详情页共用同一份已公开的攻击值，历史行动不按当前属性回算。
-static func add_damage(row: Dictionary, controller: BattleController, enemy: BattleUnitState, target: Variant, damage_cache: Dictionary = {}) -> void:
+## 头顶、行动栏和详情页只标识已经公开的牌面，绝不从敌人手牌猜测普通意图。
+static func decorate_step(row: Dictionary, controller: BattleController, enemy: BattleUnitState, target: Variant, damage_cache: Dictionary = {}) -> void:
 	var d := row.declaration as EnemyIntentDeclaration
+	row.motion = &"path" if row.get("approach", false) else &""
+	if d != null and d.mode == EnemyIntentDeclaration.Mode.CORE and not d.any_card and not d.card_id.is_empty():
+		var kind := CardRegistry.movement_kind(d.card_id)
+		if kind != &"":
+			row.motion = kind
 	row.damage = Vector2i.ZERO
 	row.estimate = d == null or d.mode == EnemyIntentDeclaration.Mode.NORMAL
 	if controller == null or row.category not in [EnemyIntentCategory.Type.ATTACK, EnemyIntentCategory.Type.HARVEST]:
@@ -62,6 +69,8 @@ static func add_damage(row: Dictionary, controller: BattleController, enemy: Bat
 
 func details() -> String:
 	var lines := PackedStringArray(["%s · %s" % [source.get_display_name(), headline]])
+	if movement >= 0:
+		lines.append("可移动 %d 格（普通地面，不含招式位移）" % movement)
 	if first != null:
 		lines.append("第一仇恨  " + first.get_display_name())
 	if not locks.is_empty():
@@ -75,6 +84,8 @@ func details() -> String:
 		lines.append("高危区域内命中时强化，执行时索敌" if high_risk else "已锁定区域")
 	for row in steps:
 		var line := EnemyIntentPresentation.slot_text(row)
+		if row.motion != &"":
+			line += " · 冲锋" if row.motion == &"charge" else " · 附带位移"
 		var damage: Vector2i = row.damage
 		if damage.x > 0:
 			line += " · 武器参考 %d" % damage.x if row.estimate else " · 伤害 %d" % damage.x

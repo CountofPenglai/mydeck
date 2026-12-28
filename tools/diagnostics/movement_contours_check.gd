@@ -136,9 +136,20 @@ func _test_terrain_stop_flight_and_equipment() -> void:
 	var u := c.current_unit
 	u.set_hex_cell(Vector2i(0, 0), c.map_data)
 	c.surface_state.create_advanced_surface(Vector2i(1, 0), BattleSurfaceState.Element.ICE, 1)
+	# 仅余一步，排除滑过冰面后再折返的路径。
+	u.movement_spent = 2
 	var costs := c.get_movement_costs(u)
-	_expect(costs.get(Vector2i(1, 0), -1) == 1 and not costs.has(Vector2i(2, 0)), "stopping surface allows entry but prevents traversal")
-	c.surface_state.clear()
+	var landing := Vector2i(3, 0)
+	_expect(not costs.has(Vector2i(1, 0)) and costs.get(landing, -1) == 1, "ice slides two extra cells for one paid step")
+	var route := c.get_movement_path(u, landing)
+	_expect(route == [u.cell, Vector2i(1, 0), Vector2i(2, 0), landing] and BattlePathfinder.paid_steps(u, route) == 1,
+		"ice traversal and voluntary step limit use the same paid distance")
+	_expect(c.move_unit_to_cell(u, landing) and u.cell == landing and u.movement_spent == 3, "ice preview matches actual landing")
+
+	c = _fixture()
+	c.map_data.grid_rows = 1
+	u = c.current_unit
+	u.set_hex_cell(Vector2i(0, 0), c.map_data)
 	c.surface_state.set_terrain(Vector2i(1, 0), BattleSurfaceState.Terrain.SHALLOW_WATER)
 	costs = c.get_movement_costs(u)
 	_expect(costs.get(Vector2i(2, 0), -1) == 3, "cumulative route includes intermediate terrain surcharge")

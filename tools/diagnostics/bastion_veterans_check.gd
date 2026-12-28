@@ -70,7 +70,7 @@ func _knight() -> void:
 	var u := c.current_unit
 	var t := c.player_units[0]
 	var ally := c.enemy_units[1]
-	_expect(u.get_max_health() == 68 and u.get_attack() == 9, "knight stats")
+	_expect(u.get_max_health() == 88 and u.get_attack() == 9, "knight stats")
 	var hp := t.get_current_health()
 	u.enemy_state.last_move_id = &"penitent_march"
 	_expect(_weights(c).get(&"penitent_march") == 7.5, "exact repeat penalty")
@@ -224,7 +224,7 @@ func _slash_at_landing() -> void:
 	var before := t.get_current_health()
 	var start := t.cell
 	_expect(_step(c) and before - t.get_current_health() == 16 and u.current_ap == 0, "wide center damage")
-	_expect(c.map_data.get_distance(start,t.cell) == 2 and c.enemy_units[1].get_current_health() == 22, "wide push and friendly fire")
+	_expect(c.map_data.get_distance(start,t.cell) == 2 and c.enemy_units[1].get_current_health() == c.enemy_units[1].get_max_health() - 11, "wide push and friendly fire")
 	c = _new([&"punishment_knight"], 3)
 	u = c.current_unit
 	t = c.player_units[0]
@@ -240,7 +240,7 @@ func _banner() -> void:
 	var u := c.current_unit
 	var ally := c.enemy_units[1]
 	var t := c.player_units[0]
-	_expect(u.get_max_health() == 50 and u.get_attack() == 7 and ally.get_attack() == 7 and ally.get_damage_reduction() == 0 and u.get_move_distance(c.config) == 5, "mobile aura")
+	_expect(u.get_max_health() == 65 and u.get_attack() == 7 and ally.get_attack() == 7 and ally.get_damage_reduction() == 0 and u.get_move_distance(c.config) == 5, "mobile aura")
 	var threat := t.get_threat_level()
 	t.gain_armor(8, {"controller": c})
 	_declare(c, &"banner_signal")

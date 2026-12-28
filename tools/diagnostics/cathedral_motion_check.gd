@@ -57,7 +57,12 @@ func _opening(animated: bool) -> Array:
 		result.append([action, source.cell, target.cell if target != null else BattleHexGrid.INVALID_CELL]))
 	_expect(c.start_battle(), "deployed in cathedral")
 	for i in 720:
-		if c.is_resolving_actions():
+		if c.turn_flow_state == BattleController.TurnFlowState.DISCARD_PENDING and c.resolution_runner.has_pending_hand_card_choice():
+			# 本检查中玩家只结束回合，手牌超限时照常提交弃牌选择。
+			var unit := c.current_unit
+			var excess := unit.hand.size() - unit.get_hand_limit(c.config)
+			_expect(c.resolution_runner.submit_hand_card_choice(unit.hand.slice(0, excess)), "discard excess hand")
+		elif c.is_resolving_actions():
 			if not animated:
 				break
 			var m := scene.effect_player.cathedral

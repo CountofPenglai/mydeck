@@ -3,6 +3,7 @@ class_name SpectralRelics
 
 ## 沉睡遗兵占物件位，不占角色位。每份编号只保存一个最新实体。
 ## 命令则归属骑士当轮计划，所以下轮的剑不会覆盖本轮尚未齐刺的枪。
+const HEALTH := 5
 const ROLES := [&"sword", &"sword", &"lance", &"lance", &"bolt", &"bolt", &"lance"]
 const NAMES := {&"sword": "残剑", &"lance": "断枪", &"bolt": "朽弩"}
 const RANGES := {&"sword": 2, &"lance": 6, &"bolt": 6}
@@ -92,7 +93,7 @@ static func _sleep(c: BattleController, knight: BattleUnitState, index: int, sta
 	item.owner = knight
 	item.owner_faction = knight.faction
 	item.definition.display_name = "沉睡·" + str(NAMES[role])
-	item.definition.description = "唤醒后4生命，范围%d。可与角色共格。" % int(RANGES[role])
+	item.definition.description = "唤醒后%d生命，范围%d。可与角色共格。" % [HEALTH, int(RANGES[role])]
 	if role == &"lance":
 		var age: Array = knight.enemy_state.runtime_state.get_or_add("sleeping_lances", [])
 		age.erase(index)

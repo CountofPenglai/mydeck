@@ -18,20 +18,20 @@ const ARCHETYPES := [
 ]
 
 const EXPECTED_HEALTH := {
-	&"gray_shield_guard": 33,
-	&"holy_spearman": 48,
-	&"fortress_crossbow": 23,
-	&"field_priest": 25,
-	&"punishment_knight": 68,
-	&"standard_bearer": 50,
-	&"holy_bastion_commander": 52,
-	&"creation_shard": 25,
-	&"blood_construct": 25,
+	&"gray_shield_guard": 42,
+	&"holy_spearman": 62,
+	&"fortress_crossbow": 29,
+	&"field_priest": 32,
+	&"punishment_knight": 88,
+	&"standard_bearer": 65,
+	&"holy_bastion_commander": 67,
+	&"creation_shard": 32,
+	&"blood_construct": 32,
 	&"flesh_spawn": 2,
-	&"corrupt_heart_veil": 169,
-	&"gray_bastion_paladin": 75,
-	&"triumph_statue": 50,
-	&"military_god_remains": 98,
+	&"corrupt_heart_veil": 219,
+	&"gray_bastion_paladin": 97,
+	&"triumph_statue": 65,
+	&"military_god_remains": 127,
 }
 
 var _exit_code := 0
@@ -356,8 +356,8 @@ func _test_veil_gospel() -> void:
 		_fail("gospel did not transition veil to phase two")
 	if veil.get_strength() != 6 or veil.get_agility() != 3 or veil.get_intelligence() != 1:
 		_fail("veil phase two attributes were not applied")
-	if veil.get_max_health() != 169:
-		_fail("veil phase two maximum health is not fixed at 169")
+	if veil.get_max_health() != 219:
+		_fail("veil phase two maximum health is not fixed at 219")
 	if veil.enemy_state.enemy_data.portrait.resource_path == base_portrait_path \
 			or veil.enemy_state.enemy_data.battle_sprite.resource_path == base_battle_path:
 		_fail("veil gospel did not switch both phase-two art textures")

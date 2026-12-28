@@ -51,7 +51,7 @@ func _ship() -> void:
 	c.setup(scenario)
 	var map := c.map_data
 	var boss := c.enemy_units[0]
-	_expect(preview.enemies[0].max_health == 252 and boss.get_current_health() == preview.enemies[0].max_health, "danger 12 preview and deployed health")
+	_expect(preview.enemies[0].max_health == 327 and boss.get_current_health() == preview.enemies[0].max_health, "danger 12 preview and deployed health")
 	_expect(preview.enemies[0].damage_bonus_percent == 45 and boss.enemy_state.danger_damage_bonus_percent == 45, "danger 12 preview and deployed damage")
 	_expect(map.get_layout_cells().size() == 72 and map.get_all_cells().size() == 66, "ship outline")
 	_expect(map.player_deployment_cells.size() == 10 and map.enemy_spawn_cells == [Vector2i(8, 2)], "deployment zones")
@@ -127,7 +127,7 @@ func _charge() -> void:
 	_expect(area.get("tracking", false) and area.cells.back() == Vector2i(7, 4), "charge tracks up to reef")
 	var hp := t.get_current_health()
 	_expect(_step(c) and u.cell == Vector2i(7, 4), "cross target and stop before reef")
-	_expect(u.get_current_health() == 134 and hp - t.get_current_health() == 10, "reef damage and hit")
+	_expect(u.get_current_health() == u.get_max_health() - 6 and hp - t.get_current_health() == 10, "reef damage and hit")
 	_expect(not _step(c) and u.current_ap == 2, "reef damages charger, no further attack")
 	_expect(_weights(c).get(&"abyss_charge") == 5, "repeat penalty")
 
@@ -351,7 +351,7 @@ func _feast() -> void:
 		_step(c)
 		var failed: bool = mode in ["ap", "range"]
 		_expect(EnemyMoveAuthority.available(u, CardIds.ENEMY_ABYSS_GLUTTONY) == failed, "feast limit " + mode)
-		_expect(u.get_current_health() == (140 if failed or mode == "execute" else 125), "backlash " + mode)
+		_expect(u.get_current_health() == (182 if failed or mode == "execute" else 167), "backlash " + mode)
 		_expect(t.is_death_confirmed() == (mode == "execute"), "death check " + mode)
 		if not failed:
 			_expect(u.current_ap == 1, "curse ignores abyss surcharge")

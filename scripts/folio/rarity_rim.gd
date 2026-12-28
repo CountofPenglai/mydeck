@@ -83,22 +83,26 @@ static func thumbnail(art: Texture2D) -> Texture2D:
 	return tile
 
 
-## ItemList handles scrolling, keyboard navigation and selection itself.
+## 与 ItemList 在同一次绘制中定位卡图和稀有度边框。项矩形在内容坐标中，
+## 滚动条的偏移只扣一次，半截露出的行交给列表本身裁切。
 static func frame_grid(list: ItemList) -> void:
-	var layer := Control.new()
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.clip_contents = true
-	list.add_child(layer)
-	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.draw.connect(func() -> void:
-		var viewport := Rect2(Vector2.ZERO, layer.size)
-		var icon := Vector2(list.fixed_icon_size)
-		for i in list.item_count:
-			var rect := list.get_item_rect(i, false)
-			if not viewport.intersects(rect):
-				continue
-			var p := Vector2(roundf(rect.get_center().x - icon.x*0.5), rect.position.y + floorf(list.get_theme_constant("v_separation") * 0.5))
-			draw(layer, Rect2(p, icon), int(list.get_item_metadata(i)))
-	)
-	list.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: layer.queue_redraw())
-	list.draw.connect(layer.queue_redraw)
+	list.draw.connect(_draw_grid.bind(list))
+
+
+static func grid_icon_rect(list: ItemList, index: int) -> Rect2:
+	var item := list.get_item_rect(index, false)
+	var icon := Vector2(list.fixed_icon_size)
+	var origin := Vector2(floorf(item.get_center().x - icon.x * 0.5),
+		item.position.y + floorf(list.get_theme_constant("v_separation") * 0.5))
+	var offset := Vector2(list.get_h_scroll_bar().value, list.get_v_scroll_bar().value)
+	return Rect2(origin - offset.floor(), icon)
+
+
+static func _draw_grid(list: ItemList) -> void:
+	var viewport := Rect2(Vector2.ZERO, list.size)
+	for i in list.item_count:
+		var rect := grid_icon_rect(list, i)
+		if rect.position.y >= viewport.end.y:
+			break
+		if viewport.intersects(rect):
+			draw(list, rect, int(list.get_item_metadata(i)))

@@ -81,7 +81,7 @@ func _watch() -> void:
 	var c := _new([&"gray_shield_guard", &"holy_spearman"])
 	var u := c.current_unit
 	var t := c.player_units[0]
-	_expect(u.get_max_health() == 33 and u.hand.is_empty() and u.enemy_state.deck.is_empty(), "guard setup")
+	_expect(u.get_max_health() == 42 and u.hand.is_empty() and u.enemy_state.deck.is_empty(), "guard setup")
 	ChapterTwoEnemyRules.on_battle_started(c)
 	_expect(u.get_armor_stacks() == 4 and _weights(c).keys() == [&"wall_advance"], "starts entrenched")
 	_declare(c, &"wall_advance")
@@ -258,7 +258,8 @@ func _martin_timing() -> void:
 func _spear_dash() -> void:
 	var c := EnemyReworkFixture.create([&"holy_spearman", &"gray_shield_guard"], 2)
 	var u := c.current_unit
-	u.set_hex_cell(Vector2i(1, 4), c.map_data)
+	# 圣枪兵普通移动 3 格，疾跑后共 4 格，协攻落点恰好需要疾跑。
+	u.set_hex_cell(Vector2i(3, 4), c.map_data)
 	var support := c.enemy_units[1]
 	support.set_hex_cell(Vector2i(7, 3), c.map_data)
 	var cells := [Vector2i(3, 3), Vector2i(4, 3), Vector2i(8, 4)]

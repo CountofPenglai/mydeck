@@ -17,7 +17,7 @@ static func spawn(c: BattleController, knight: BattleUnitState, index: int, cell
 	data.enemy_name = SpectralRelics.NAMES[role]
 	data.portrait = ART_BY_ROLE[role]
 	data.battle_sprite = data.portrait
-	data.base_max_health = 4
+	data.base_max_health = SpectralRelics.HEALTH
 	data.base_agility = SpectralRelics.SPEEDS[role]
 	data.base_strength = 0
 	data.base_intelligence = 0
@@ -36,7 +36,7 @@ static func spawn(c: BattleController, knight: BattleUnitState, index: int, cell
 		return null
 	state.danger_bonus_percent = 0
 	state.danger_damage_bonus_percent = 0
-	state.current_health = 4
+	state.current_health = state.get_max_health()
 	unit.combat_tags = PackedStringArray(["spectral_relic", "minion", "flying"])
 	state.runtime_state.merge({"slot": index, "role": role, "ordered": false, "owner_id": knight.unit_id})
 	return unit

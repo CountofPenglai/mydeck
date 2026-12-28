@@ -38,9 +38,12 @@ func _turn() -> void:
 	u.set_hex_cell(Vector2i(2, 4), c.map_data)
 	c.current_unit = u
 	c.turn_flow_state = BattleController.TurnFlowState.ACTIVE
+	_check(c.config.player_draw_count == 2, "turn draw unchanged")
+	for enemy in c.enemy_units:
+		_check(enemy.get_starting_hand_size(c.config) == 3 + floori(enemy.get_intelligence() / 2.0), "enemy opening hand unchanged")
 	for player in c.player_units:
-		_check(player.get_starting_hand_size(c.config) == 3 + floori(player.get_intelligence() / 2.0), "starting hand")
-		_check(player.get_hand_limit(c.config) == player.get_starting_hand_size(c.config) + 2, "hand limit")
+		_check(player.get_starting_hand_size(c.config) == 1 + floori(player.get_intelligence() / 2.0), "starting hand")
+		_check(player.get_hand_limit(c.config) == 5 + floori(player.get_intelligence() / 2.0), "hand limit")
 		_check(player.dash_gain(c.config) == floori(player.get_move_distance(c.config) * 0.5), "dash half")
 	u.gain_armor(40)
 	_check(u.get_armor_stacks() >= 40, "overflow retained")

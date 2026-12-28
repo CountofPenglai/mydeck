@@ -5,6 +5,21 @@ class_name CardRegistry
 static var _templates: Dictionary = {}
 
 static func get_card(card_id: StringName) -> CardData:
+	var template := _template(card_id)
+	if template == null:
+		return null
+	var result := _copy_value(template, {}) as CardData
+	result.bound_curse_instance = null
+	return result
+
+
+## 只读公开牌的位移类型，避免每帧为每个图标复制整张牌和效果资源。
+static func movement_kind(card_id: StringName) -> StringName:
+	var template := _template(card_id)
+	return template.get_movement_kind() if template != null else &""
+
+
+static func _template(card_id: StringName) -> CardData:
 	if not CardDefinitionIndex.PATHS.has(card_id) and not CardDefinitionIndex.DYNAMIC_IDS.has(card_id):
 		push_warning("CardRegistry: unknown card_id '%s'" % card_id)
 		return null
@@ -18,9 +33,8 @@ static func get_card(card_id: StringName) -> CardData:
 			push_error("CardRegistry: definition mismatch for %s" % card_id)
 			return null
 		_templates[card_id] = _copy_value(template, {})
-	var result := _copy_value(_templates[card_id], {}) as CardData
-	result.bound_curse_instance = null
-	return result
+	return _templates[card_id]
+
 
 static func get_all_ids() -> PackedStringArray:
 	var result := PackedStringArray(CardDefinitionIndex.PATHS.keys())

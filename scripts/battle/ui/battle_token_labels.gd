@@ -50,7 +50,7 @@ func _init(view: BattleMapView, font: Font) -> void:
 				_reserve_link(view, threat.source, threat.first)
 			for target in threat.locks:
 				_reserve_link(view, threat.source, target)
-		var extent := Vector2(327, 28)
+		var extent := BattleThreatOverlay.LEGEND_SIZE
 		for x in [safe.get_center().x - extent.x * 0.5, safe.position.x + 4, safe.end.x - extent.x - 4]:
 			var candidate := Rect2(Vector2(x, safe.position.y + 4), extent)
 			if _available(candidate, safe):

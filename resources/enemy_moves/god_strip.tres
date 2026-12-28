@@ -9,5 +9,6 @@ action_ids = PackedStringArray("enemy_135")
 inherit_from = PackedInt32Array(-1)
 base_caps = PackedInt32Array(2)
 allow_opening = false
+stand_after = true
 label = "剥夺圣盾"
 description = "【起始·驻足】移除全场每名敌人至多8点护甲，自身获得实际移除的护甲总量。将所有敌人向自身牵引3格。"

@@ -10,9 +10,7 @@ var _distances: Dictionary = {}
 func _init(controller: BattleController, unit: BattleUnitState, populate: bool = true, next_turn: bool = false) -> void:
 	if not populate:
 		return
-	var limit := -1
-	if unit.enemy_state != null and unit.enemy_state.enemy_data.voluntary_step_limit >= 0:
-		limit = maxi(0, unit.enemy_state.enemy_data.voluntary_step_limit - (0 if next_turn else unit.voluntary_steps))
+	var limit := unit.remaining_step_limit(next_turn)
 	include_settled_costs(unit, controller.config, controller._get_movement_path_costs(unit, limit), next_turn)
 
 

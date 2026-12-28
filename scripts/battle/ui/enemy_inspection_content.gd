@@ -26,13 +26,31 @@ func configure(model: Dictionary, preserve_scroll: bool) -> void:
 	_model = model
 	_reset()
 	_vitals(model.stats)
+	var target := HBoxContainer.new()
+	target.add_theme_constant_override("separation", 6)
+	if model.movement >= 0:
+		var distance := int(model.movement)
+		var walk := _label("%d 格" % distance)
+		Page.strip(walk, BattleThreatOverlay.movement_color(distance), 30)
+		walk.autowrap_mode = TextServer.AUTOWRAP_OFF
+		walk.size_flags_horizontal = SIZE_FILL
+		walk.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		walk.draw.connect(func() -> void:
+			Marks.footprints(walk, Vector2(15, walk.size.y * .5), BattleThreatOverlay.movement_color(distance)))
+		target.add_child(walk)
 	for stat in model.stats:
 		if stat.get("band") == "immediate":
 			var detail := _label("%s　%s" % [stat.label, stat.value], 14, Page.MUTED)
 			if stat.get("id") == &"target":
 				Page.strip(detail, Page.JADE, 32)
 				detail.draw.connect(func() -> void: Marks.eye(detail, Vector2(16, detail.size.y * 0.5), Page.JADE))
-			add_child(detail)
+				target.add_child(detail)
+			else:
+				add_child(detail)
+	if target.get_child_count() > 0:
+		add_child(target)
+	else:
+		target.free()
 	if model.no_turn:
 		_paragraph(model.style_text)
 	elif model.hidden:
@@ -181,8 +199,7 @@ func _step(row: Dictionary) -> void:
 
 func _draw_mark(mark: Control, row: Dictionary) -> void:
 	var y := roundf(mark.size.y * .5)
-	BattleThreatOverlay.draw_step(mark, Vector2(13, y), row.category, 1.2)
-	BattleThreatOverlay.draw_damage(mark, Vector2(28, y + 5), row)
+	BattleThreatOverlay.draw_inline(mark, Vector2(0, y), row, 1.2)
 
 
 func _more() -> void:

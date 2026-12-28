@@ -6,6 +6,7 @@ const CLOTH := preload("res://assets/art/ui/battle_hud/bookcloth.png")
 const INK := Color("102124")
 const GOLD := Color("d1ae70")
 const PAPER := Color("fff0ce")
+const WALK := Color("91d4e7")
 const THREAT := Color("96e4ea")
 const LOCK := Color("ff7862")
 const TRACKING := Color("68baff")
@@ -96,6 +97,43 @@ static func cards(canvas: CanvasItem, p: Vector2) -> void:
 	canvas.draw_rect(Rect2(p - Vector2(3, 4), Vector2(9, 11)), INK)
 	canvas.draw_rect(Rect2(p - Vector2(2, 3), Vector2(7, 9)), PAPER)
 	canvas.draw_rect(Rect2(p + Vector2(0, 0), Vector2(3, 3)), Color("916438"))
+
+
+## 足印表示尚可自主走的格数，双箭头只跟随含位移的招式。
+static func footprints(canvas: CanvasItem, p: Vector2, color := WALK, scale := 1.0) -> void:
+	for side: int in [-1, 1]:
+		var origin := p + Vector2(4.0 * side, -2.8 * side) * scale
+		var x := Vector2.RIGHT.rotated(side * 0.21) * scale
+		var y := x.orthogonal()
+		canvas.draw_colored_polygon([origin - x * 3 - y * 3, origin - x * 2 - y * 6,
+			origin + x * 2 - y * 6, origin + x * 3 - y * 3, origin + x * 2 + y,
+			origin - x * 2 + y], color)
+		canvas.draw_line(origin + y * 4.1 - x * 2, origin + y * 4.1 + x * 2, color, 3 * scale, true)
+
+
+static func advance(canvas: CanvasItem, p: Vector2, scale := 1.0) -> void:
+	for n: int in [-3, 3]:
+		var mid := p + Vector2.RIGHT * n * scale
+		canvas.draw_polyline([mid + Vector2(-2, -5) * scale, mid + Vector2(2, 0) * scale,
+			mid + Vector2(-2, 5) * scale], WALK, 2.2 * scale, true)
+
+
+## 冲锋用带速度线的横向枪锋，与普通攻击的斜剑、行走的蓝箭头区分。
+static func charge(canvas: CanvasItem, p: Vector2, scale := 1.0) -> void:
+	var x := Vector2.RIGHT * scale
+	var y := Vector2.DOWN * scale
+	for i: int in [-1, 1]:
+		var edge := p + y * i * 4
+		canvas.draw_line(edge - x * 8, edge - x * 4, GOLD, 1.4 * scale, true)
+	canvas.draw_line(p - x * 10, p + x * 6, PAPER, 1.8 * scale, true)
+	var tip := p + x * 10
+	var spine := p + x * 2
+	var top := p - x * 3 - y * 8
+	var bottom := p - x * 3 + y * 8
+	canvas.draw_colored_polygon([top, tip, spine], Color("ffca78"))
+	canvas.draw_colored_polygon([bottom, tip, spine], LOCK)
+	canvas.draw_line(top, tip, PAPER, 1.15 * scale, true)
+	canvas.draw_line(bottom, tip, Color("ff8e57"), 1.1 * scale, true)
 
 
 static func step(canvas: CanvasItem, p: Vector2, category: int) -> void:

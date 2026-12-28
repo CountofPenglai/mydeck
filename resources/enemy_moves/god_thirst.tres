@@ -9,5 +9,6 @@ action_ids = PackedStringArray("enemy_136")
 inherit_from = PackedInt32Array(-1)
 base_caps = PackedInt32Array(3)
 allow_opening = false
+stand_after = true
 label = "饥渴圣餐"
 description = "【起始·驻足】【吸血】对全场所有敌人各造成【8】点伤害。"

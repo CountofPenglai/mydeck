@@ -51,19 +51,19 @@ func _test_starter_deck_configuration() -> void:
 			"res://resources/cards/battle_slam.tres": 5,
 			"res://resources/cards/battle_charge.tres": 2,
 			"res://resources/cards/defensive_stance.tres": 1,
-			"res://resources/cards/warrior_block.tres": 2,
+			"res://resources/cards/warrior_block.tres": 4,
 		},
 		"res://resources/characters/battle_ranger_state.tres": {
 			"res://resources/cards/ranger_perilous_assault.tres": 5,
 			"res://resources/cards/ranger_followup_shot.tres": 2,
 			"res://resources/cards/ranger_shadow_passage.tres": 1,
-			"res://resources/cards/ranger_light_step.tres": 2,
+			"res://resources/cards/ranger_light_step.tres": 4,
 		},
 		"res://resources/characters/battle_druid_state.tres": {
 			"res://resources/cards/druid_verdant_strike.tres": 3,
 			"res://resources/cards/druid_moonlit_mend.tres": 3,
 			"res://resources/cards/druid_rooted_insight.tres": 2,
-			"res://resources/cards/druid_bark.tres": 2,
+			"res://resources/cards/druid_bark.tres": 4,
 		},
 	}
 	for character_path in expected_by_character:
@@ -72,8 +72,8 @@ func _test_starter_deck_configuration() -> void:
 			_fail("ADVENTURE_DIAG: missing starter character %s" % character_path)
 			continue
 		var expected: Dictionary = expected_by_character[character_path]
-		if character.deck.size() != expected.size() or character.get_deck_card_count() != 10:
-			_fail("ADVENTURE_DIAG: %s starter deck must contain only three stacks and ten cards" % character_path)
+		if character.deck.size() != expected.size() or character.get_deck_card_count() != 12:
+			_fail("ADVENTURE_DIAG: %s starter deck must contain only four stacks and twelve cards" % character_path)
 		for card_path in expected:
 			var actual_count := 0
 			for stack in character.deck:

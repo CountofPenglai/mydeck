@@ -68,7 +68,7 @@ func _link() -> void:
 	_expect(p.get_current_health() == p.get_max_health() - 5 and p.get_armor_stacks() == 3, "backlash preserves armor")
 	c.apply_damage(ally, p, 13)
 	_expect(ally.get_current_health() == ally.get_max_health() - 2, "dead member excluded")
-	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(p, p, 100)))
+	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(p, p, p.get_current_health())))
 	_expect(not ally.has_status("soul_link") and ally.get_damage_bonus() == damage - 1, "priest death ends link and bonus")
 
 

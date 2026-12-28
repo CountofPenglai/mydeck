@@ -43,7 +43,7 @@ func _fixture() -> BattleController:
 	t.set_hex_cell(Vector2i(5, 4), c.map_data)
 	b.set_hex_cell(Vector2i(6, 4), c.map_data)
 	t.threat_level_modifier = 2
-	_check(u.get_current_health() == 120 and u.get_agility() == 3 and StunStatus.resistance(u) == 4 and u.get_strength() == 6, "stats")
+	_check(u.get_current_health() == 156 and u.get_agility() == 3 and StunStatus.resistance(u) == 4 and u.get_strength() == 6, "stats")
 	return c
 
 

@@ -232,7 +232,7 @@ static func resolve_gospel(controller: BattleController, unit: BattleUnitState, 
 	unit.enemy_state.runtime_state["strength_override"] = 6
 	unit.enemy_state.runtime_state["agility_override"] = 3
 	unit.enemy_state.runtime_state["intelligence_override"] = 1
-	unit.enemy_state.runtime_state["max_health_override"] = 169
+	unit.enemy_state.runtime_state["max_health_override"] = 219
 	unit.enemy_state.runtime_state["base_damage_override"] = 5
 	unit.enemy_state.runtime_state["range_override"] = 2
 	unit.current_ap = 0

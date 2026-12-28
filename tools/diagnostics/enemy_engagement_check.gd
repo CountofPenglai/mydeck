@@ -57,7 +57,7 @@ func _test_waiting_approaches(ranged: bool) -> void:
 	var p := _plan(u)
 	var target := c.player_units[0]
 	for i in range(7):
-		u.current_ap = 4
+		u.start_turn(c.config)
 		var before := c.map_data.get_distance(u.cell, target.cell)
 		var move := EnemyOpeningMovementPlanner.choose(c, u, p)
 		if before <= u.get_attack_range():
@@ -110,9 +110,10 @@ func _test_move_into_attack() -> void:
 	var c := _fixture()
 	var u := c.enemy_units[0]
 	c.config = c.config.duplicate() as BattleConfig
-	c.config.base_movement = 1
+	# 速度 2 可以疾跑再走 1 格，正好进入近战范围并留下 2 AP 攻击。
+	c.config.base_movement = 2
 	c.config.agility_per_move_cell = 0
-	c.player_units[0].set_hex_cell(Vector2i(4, 4), c.map_data)
+	c.player_units[0].set_hex_cell(Vector2i(5, 4), c.map_data)
 	var p := _plan(u, true)
 	p.configure(PackedInt32Array([2, 1]), 1, 1)
 	u.hand.append(CardRegistry.get_card(CardIds.ENEMY_STRIKE_MELEE))

@@ -51,21 +51,45 @@ func _draw() -> void:
 	if count == 0:
 		var text := threat.headline
 		var width := MenuTheme.titles().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		var shift := 0.0
+		if threat.movement >= 0:
+			shift = BattleThreatOverlay.movement_width(threat.movement) * 0.5
+			width += shift * 2
+			BattleThreatOverlay.draw_movement(self, middle - Vector2(width * .5, 0), threat.movement)
 		for side in [-1, 1]:
 			draw_line(middle + Vector2(side * (width*.5 + 18),0), middle + Vector2(side * size.x * .4,0), Color(Marks.GOLD,.6))
-		draw_string(MenuTheme.titles(), Vector2(0, middle.y + 7), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Marks.PAPER)
+		draw_string(MenuTheme.titles(), Vector2(shift, middle.y + 7), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Marks.PAPER)
 		return
-	var pitch := minf(188.0, size.x / count)
-	var p := middle - Vector2(pitch * (count - 1) * .5, 0)
+	var lead := minf(96.0, size.x / (count + 1)) if threat.movement >= 0 else 0.0
+	var pitch := minf(188.0, (size.x - lead) / count)
+	var p := middle - Vector2((pitch * (count - 1) - lead) * .5, 0)
+	if threat.movement >= 0:
+		var center := p - Vector2((pitch + lead) * .5, 0)
+		var color := BattleThreatOverlay.movement_color(threat.movement)
+		var badge := center + Vector2.UP * 16
+		draw_circle(badge, 29, Marks.INK, true, -1, true)
+		draw_arc(badge, 29, 0, TAU, 40, color, 1.4, true)
+		var font := InspectionLeaf.reading(600)
+		var steps := str(threat.movement)
+		var width := font.get_string_size(steps, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+		Marks.footprints(self, badge - Vector2(width * .5 + 2, 0), color, 1.3)
+		draw_string(font, badge + Vector2(12 - width * .5, 8), steps, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, color)
+		draw_string(MenuTheme.titles(), center + Vector2(-lead * .5, 38), "可移动", HORIZONTAL_ALIGNMENT_CENTER, lead, 16, color)
 	for row in threat.steps:
 		var accent := Marks.GOLD if not row.fallback else Color("8a9795")
 		var badge := p + Vector2.UP * 16
 		draw_line(badge - Vector2.RIGHT * pitch * .46, badge + Vector2.RIGHT * pitch * .46, Color(accent, .57))
 		draw_circle(badge, 31, Marks.INK, true, -1, true)
 		draw_arc(badge, 31, 0, TAU, 40, accent, 1.4, true)
-		var offset := Vector2(-5, -5) if row.damage.x > 0 else Vector2.ZERO
-		BattleThreatOverlay.draw_step(self, badge + offset, row.category, 2.3)
-		BattleThreatOverlay.draw_damage(self, badge + Vector2(-8 if row.estimate else 1, 21), row)
+		var damage_width := BattleThreatOverlay.damage_width(row)
+		var offset := Vector2.UP * 10 if damage_width > 0 else Vector2.ZERO
+		var scale := 1.6 if damage_width > 0 else 2.3
+		if BattleThreatOverlay.extra_motion(row):
+			Marks.advance(self, badge + Vector2(-16, offset.y), 1.1)
+			offset.x = 7
+			scale = minf(scale, 1.85)
+		BattleThreatOverlay.draw_action(self, badge + offset, row, scale)
+		BattleThreatOverlay.draw_damage(self, badge + Vector2(-damage_width * .5, 20), row)
 		var label: String = ("备选 · " if row.fallback else "") + row.label
 		draw_string(MenuTheme.titles(), p + Vector2(6 - pitch/2, 38), label, HORIZONTAL_ALIGNMENT_CENTER, pitch - 12, 17, Marks.PAPER)
 		p.x += pitch

@@ -85,7 +85,7 @@ func _passives() -> void:
 	var c := _start()
 	var u := c.current_unit
 	var t := c.player_units[0]
-	_expect(u.get_max_health() == 75 and u.get_max_ap(c.config) == 4 and u.is_flying() and u.get_move_distance(c.config) == 5 and u.get_damage_reduction() == 2, "opening passives")
+	_expect(u.get_max_health() == 97 and u.get_max_ap(c.config) == 4 and u.is_flying() and u.get_move_distance(c.config) == 5 and u.get_damage_reduction() == 2, "opening passives")
 	_expect(not c.cathedral.altar.can_be_damaged() and c.cathedral.pillars.size() == 4, "reserved altar")
 	var hp := t.get_current_health()
 	c.perform_strike(u, t)
@@ -115,7 +115,7 @@ func _oracle(twisted: bool) -> void:
 		_break(c, 0)
 		_break(c, 2)
 		if twisted:
-			c.apply_damage(c.player_units[0], u, 38, "half", DamageContext.fixed_metadata()), []))
+			c.apply_damage(c.player_units[0], u, ceili(u.get_max_health() * .5), "half", DamageContext.fixed_metadata()), []))
 	var status := u.get_status("oracle") as OracleStatus
 	_expect(status.miracle == (CardIds.ENEMY_GOD_RAIN if twisted else CardIds.ENEMY_GOD_BLADES), "first broken + final health")
 	if twisted:
@@ -136,7 +136,7 @@ func _half_only() -> void:
 	var c := _start()
 	var u := c.current_unit
 	c.push_action_frame(BattleActionFrame.create(func():
-		c.lose_life(u, u, 38)
+		c.lose_life(u, u, ceili(u.get_max_health() * .5))
 		c.heal_unit(u, u, 10, "救援")))
 	var status := u.get_status("oracle") as OracleStatus
 	_expect(CathedralMoves.CARDS.find(status.miracle) >= 4, "crossing half by life loss triggers even if healed")
@@ -156,7 +156,7 @@ func _awakening() -> void:
 		_break(c, 1), []))
 	var u := c.enemy_units.back() as BattleUnitState
 	_expect(p.is_death_confirmed() and u != p and c.phase == BattleController.Phase.BATTLE and not c._check_battle_end(), "revive before victory")
-	_expect(u.cell == altar and u.get_current_health() == 98 and u.get_max_health() == 196 and u.get_damage_reduction() == 2 and not c.turn_order.has(u), "fresh unit, later initiative")
+	_expect(u.cell == altar and u.get_current_health() == 127 and u.get_max_health() == 254 and u.get_damage_reduction() == 2 and not c.turn_order.has(u), "fresh unit, later initiative")
 	_expect(u.enemy_state.last_move_id == &"god_fall" and u.get_max_ap(c.config) == 4, "broken wing first")
 	c._finish_enemy_decision_action(p, {"action_started": true})
 	_expect(c.current_unit == c.player_units[0], "counter death advances turn after awakening")
@@ -187,6 +187,18 @@ func _execute(id: StringName) -> void:
 		if m.move_id == id:
 			move = m
 	u.enemy_state.intent_plan = EnemyMovePlanner.commit(c, u, move, 2)
+	if id == &"paladin_press":
+		var press := BattleThreat.new(c, u)
+		_expect(press.movement == u.walk_range(c.config) and press.steps[0].motion == &"path", "approach before press")
+	var stationary := id in [&"paladin_double", &"god_wing", &"god_shield", &"god_strip", &"god_thirst"]
+	if stationary:
+		var threat := BattleThreat.new(c, u)
+		_expect(not move.allow_opening and move.stand_after and threat.movement == 0, str(id) + " no walking")
+		if id == &"paladin_double" or id == &"god_wing":
+			var motion := &"charge" if id == &"paladin_double" else &"transfer"
+			_expect(threat.steps[0].motion == motion, str(id) + " card displacement still visible")
+		else:
+			_expect(threat.steps[0].motion == &"", str(id) + " no caster displacement")
 	if id == &"god_wing":
 		_break(c, 1)
 	var ap := u.current_ap
@@ -206,6 +218,13 @@ func _execute(id: StringName) -> void:
 			_expect(u.get_current_health() == hp + 8 and t.get_current_health() == victim_hp - 8, "twisted cup")
 		_:
 			_expect(t.get_current_health() < victim_hp, str(id) + " hit")
+	if stationary:
+		var landing := u.cell
+		for i in 4:
+			if not _step(c):
+				break
+		_expect(u.cell == landing and u.enemy_state.intent_plan.is_finished(), str(id) + " no closing move")
+
 
 func _cathedral_layout() -> void:
 	var run := AdventureRunLifecycle.build_run(1196, AdventureDefinition.new())
@@ -241,7 +260,7 @@ func _cathedral_layout() -> void:
 	var boss := c.enemy_units[0]
 	c.current_unit = boss
 	ChapterTwoEnemyRules.on_battle_started(c)
-	_expect(boss.get_current_health() == 120 and boss.cell == Vector2i(5, 4), "danger zero paladin")
+	_expect(boss.get_current_health() == 155 and boss.cell == Vector2i(5, 4), "danger zero paladin")
 	_expect(c.cathedral.altar.cell == Vector2i(5, 2) and c.cathedral.altar.blocks_movement(), "altar before revival")
 	for i in 4:
 		_expect(c.cathedral.pillars[i].cell == CathedralBattle.ANCHORS[i] and c.cathedral.pillars[i].current_health == 8, "badge on anchor")
@@ -249,7 +268,7 @@ func _cathedral_layout() -> void:
 	_expect(visible.cells.has(t.cell) and visible.target == t, "press projects legal best target")
 	_kill(c)
 	var remains := c.enemy_units.back() as BattleUnitState
-	_expect(remains.get_current_health() == 156 and remains.get_max_health() == 312 and remains.cell == CathedralBattle.ALTAR, "revived health floored before doubling")
+	_expect(remains.get_current_health() == 203 and remains.get_max_health() == 406 and remains.cell == CathedralBattle.ALTAR, "revived health floored before doubling")
 	_expect(remains.get_move_distance(c.config) == 6 and remains.get_max_ap(c.config) == 4, "wing movement only")
 	c.current_unit = remains
 	var area := CathedralMoves.blades(c, remains.cell)
@@ -309,6 +328,13 @@ func _marked_grab() -> void:
 			_expect(u.current_ap == 0 and t.cell == Vector2i(10, 4), "throw across caster two cells behind")
 		_step(c)
 		_expect(u.enemy_state.intent_plan.paladin_marks.is_empty(), "temporary marks cleared")
+
+	var interrupted := _start()
+	interrupted.player_units[0].set_hex_cell(Vector2i(7, 4), interrupted.map_data)
+	_commit(interrupted, &"paladin_double")
+	interrupted.current_unit.current_ap = 0
+	var start := interrupted.current_unit.cell
+	_expect(not _step(interrupted) and interrupted.current_unit.cell == start, "interrupted charge cannot walk instead")
 
 
 func _wing_and_cups() -> void:

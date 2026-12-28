@@ -55,9 +55,9 @@ static func first_threat(c: BattleController, u: BattleUnitState) -> Variant:
 	var steps := 0
 	if u.can_start_voluntary_movement():
 		steps = u.walk_budget(c.config, not current).reach(ap - c.config.basic_attack_ap_cost)
-		var limit := u.enemy_state.enemy_data.voluntary_step_limit
+		var limit := u.remaining_step_limit(not current)
 		if limit >= 0:
-			steps = mini(steps, maxi(0, limit - (u.voluntary_steps if current else 0)))
+			steps = mini(steps, limit)
 	var reach := u.get_attack_range()
 	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
 	var candidates: Array = []

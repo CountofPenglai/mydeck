@@ -26,7 +26,7 @@ func _ready() -> void:
 
 func _test_global_balance_adjustments() -> void:
 	var fish := ChapterOneEnemyCatalog.create_enemy(&"hungry_fish", 101)
-	if fish == null or fish.get_max_health() != 18:
+	if fish == null or fish.get_max_health() != 23:
 		_fail("chapter one enemy health was not increased directly in its data")
 	elif fish.get_strength() != 2 or fish.get_agility() != 4 or fish.get_intelligence() != 2:
 		_fail("chapter one enemy base attributes were not increased directly")
@@ -34,7 +34,7 @@ func _test_global_balance_adjustments() -> void:
 		_fail("chapter one enemy weapon base damage was not increased directly")
 
 	var guard := ChapterTwoEnemyCatalog.create_enemy(&"gray_shield_guard", 102)
-	if guard == null or guard.get_max_health() != 33:
+	if guard == null or guard.get_max_health() != 42:
 		_fail("chapter two enemy health was not increased directly in its data")
 	elif guard.get_strength() != 4 or guard.get_agility() != 3 or guard.get_intelligence() != 2:
 		_fail("chapter two enemy base attributes were not increased directly")
@@ -44,7 +44,7 @@ func _test_global_balance_adjustments() -> void:
 	var training_data := load("res://resources/enemies/sample_enemy_data.tres") as EnemyData
 	var training_state := EnemyState.new()
 	training_state.enemy_data = training_data
-	if training_data == null or training_state.get_max_health() != 30 \
+	if training_data == null or training_state.get_max_health() != 39 \
 			or training_data.innate_base_damage != 5 \
 			or training_data.base_strength != 1 \
 			or training_data.base_agility != 4 \
@@ -120,9 +120,9 @@ func _test_encounter_catalog() -> void:
 
 func _test_deployment() -> void:
 	# 使用真实冒险布局和序列化后的入场数据，隔离危险度与随机受咒的额外生命。
-	var expected := {"hungry_fish": 18, "harpoon_fish": 24, "bandit_blade": 22, "bandit_bow": 18,
-		"fish_champion": 49, "fish_guard": 54, "fish_priest": 42, "phalanx": 180,
-		"drowned_hunter": 54, "sunken_anchor": 82, "high_priest": 144, "abyss_scale": 224}
+	var expected := {"hungry_fish": 23, "harpoon_fish": 31, "bandit_blade": 28, "bandit_bow": 23,
+		"fish_champion": 62, "fish_guard": 70, "fish_priest": 54, "phalanx": 234,
+		"drowned_hunter": 69, "sunken_anchor": 106, "high_priest": 140, "abyss_scale": 291}
 	var pools := {
 		AdventureEnums.EncounterTier.WEAK: ChapterOneEnemyCatalog.WEAK_ENCOUNTERS,
 		AdventureEnums.EncounterTier.MIXED: ChapterOneEnemyCatalog.MIXED_ENCOUNTERS,
@@ -186,7 +186,7 @@ func _test_tenacious_fish() -> void:
 	var fish := controller.enemy_units[0]
 	ChapterOneEnemyRules.on_battle_started(controller)
 	controller.push_action_frame(BattleActionFrame.create(func(): controller.apply_damage(null, fish, 999, "diagnostic", {"fixed_damage": true})))
-	if not fish.is_alive() or fish.get_current_health() != 1 or fish.get_max_health() != 18:
+	if not fish.is_alive() or fish.get_current_health() != 1 or fish.get_max_health() != 23:
 		_fail("hungry fish did not consume tenacity while preserving base maximum health")
 
 
@@ -258,12 +258,12 @@ func _test_abyss_scale() -> void:
 	var c := EnemyReworkFixture.create([&"abyss_scale"])
 	var boss := c.current_unit
 	ChapterOneEnemyRules.on_battle_started(c)
-	if boss.get_max_health() != 140 or boss.get_attack() != 6 or boss.get_attack_range() != 1:
+	if boss.get_max_health() != 182 or boss.get_attack() != 6 or boss.get_attack_range() != 1:
 		_fail("abyss scale baseline")
 	if not boss.hand.is_empty() or boss.enemy_state.enemy_data.moves.size() != 6:
 		_fail("abyss scale move catalog")
 	ChapterOneEnemyRules.on_turn_ended(c, boss)
-	if boss.get_current_health() != 137:
+	if boss.get_current_health() != 179:
 		_fail("abyss scale exhaustion")
 
 

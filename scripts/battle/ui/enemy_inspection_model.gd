@@ -67,7 +67,7 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	if no_turn:
 		style = "不会主动行动。受到伤害会影响圣骑的圣徽。"
 	for row in intent_rows:
-		BattleThreat.add_damage(row, c, u, threat)
+		BattleThreat.decorate_step(row, c, u, threat)
 		var d := row.declaration as EnemyIntentDeclaration
 		if d != null and not d.high_risk_cells.is_empty():
 			row.target = "高危区域 · %d 格，执行时索敌" % d.high_risk_cells.size()
@@ -89,7 +89,10 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		scheme = "潜行中"
 	if data.archetype_id == &"kraken" and c != null:
 		stats.append({"band": "immediate", "label": "存活腕足", "value": str(BattleAttackCoverage.arms(c, u).size())})
+	var movement := EnemyIntentPresentation.movement(c, u)
 	var lines := PackedStringArray(["基础数值"])
+	if movement >= 0:
+		lines.append("可移动 %d 格" % movement)
 	for stat in stats:
 		lines.append("%s：%s" % [stat.label, stat.value])
 	lines.append("战斗风格\n" + style)
@@ -144,6 +147,6 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	if p != null:
 		for step in p.forced_steps:
 			specials.append(str(step.get("label", "特性行动")))
-	return {"alerts": alerts, "no_turn": no_turn, "hidden": hidden, "title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
+	return {"movement": movement, "alerts": alerts, "no_turn": no_turn, "hidden": hidden, "title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
 		"compact_text": "潜行中" if hidden else ("无主动意图" if no_turn else EnemyIntentPresentation.compact(p)), "traits_text": traits.replace("【收尾·驻足】", "行动后留在原地。"), "plain_text": "\n".join(lines),
 		"move_summary": summary.replace("【收尾·驻足】", "行动后留在原地。"), "uses_moves": not data.moves.is_empty(), "scheme": scheme, "specials": specials, "unallocated": p != null and p.move == null and not p.execution_prepared}

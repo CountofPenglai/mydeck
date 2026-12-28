@@ -6,6 +6,20 @@ func _mobile(c: BattleController, u: BattleUnitState) -> bool:
 		and u.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": c, "phase": "action"})
 
 
+## 意图展示的普通地面预算。只计已宣告的疾跑，不搜索落点或替敌人选择路径。
+func walk_allowance(c: BattleController, u: BattleUnitState, next_turn: bool, sprint: bool) -> int:
+	if not _mobile(c, u):
+		return 0
+	var distance: int
+	if sprint:
+		var ap := u.get_max_ap(c.config) if next_turn else u.current_ap
+		distance = u.walk_budget(c.config, next_turn).reach(ap)
+	else:
+		distance = u.walk_range(c.config, next_turn)
+	var limit := u.remaining_step_limit(next_turn)
+	return mini(distance, limit) if limit >= 0 else distance
+
+
 func can_dash(c: BattleController, u: BattleUnitState) -> bool:
 	return c._can_submit_turn_action(u, "疾跑", false) and _mobile(c, u) and u.dash_distance == 0 \
 		and u.dash_gain(c.config) > 0 and u.permits_steps(1) and u.current_ap >= u.dash_cost(c.config)
@@ -92,10 +106,7 @@ func costs(c: BattleController, u: BattleUnitState) -> Dictionary:
 	var limit := u.walk_range(c.config)
 	if limit <= 0:
 		return {}
-	var steps := -1
-	if u.enemy_state != null and u.enemy_state.enemy_data.voluntary_step_limit >= 0:
-		steps = maxi(0, u.enemy_state.enemy_data.voluntary_step_limit - u.voluntary_steps)
-	var result := c._get_movement_path_costs(u, steps)
+	var result := c._get_movement_path_costs(u, u.remaining_step_limit())
 	for cell in result.keys():
 		if cell == u.cell or int(result[cell]) > limit:
 			result.erase(cell)

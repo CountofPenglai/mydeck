@@ -74,7 +74,7 @@ func _guard() -> void:
 	h.set_hex_cell(Vector2i(3, 5), c.map_data)
 	p.set_hex_cell(Vector2i(2, 5), c.map_data)
 	ChapterOneEnemyRules.on_battle_started(c)
-	_expect(h.get_max_health() == 40 and h.has_status("guard"), "guard deployment")
+	_expect(h.get_max_health() == 52 and h.has_status("guard"), "guard deployment")
 	var hp := h.get_current_health()
 	c.perform_strike_with_options(t, a, null, 0, 1.0, "范围", "", {"area_strike": true})
 	_expect(h.get_current_health() == hp and a.get_current_health() < a.get_max_health(), "area strike does not redirect")

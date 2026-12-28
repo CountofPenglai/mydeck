@@ -84,7 +84,7 @@ func _placement(c: BattleController, i: int, cell: Vector2i) -> void:
 func _deployment() -> void:
 	var c := _scene()
 	var k := c.current_unit
-	_expect(k.get_max_health() == 140 and k.get_attack() == 6 and k.get_agility() == 9 and k.get_move_distance(c.config) == 5, "panel")
+	_expect(k.get_max_health() == 182 and k.get_attack() == 6 and k.get_agility() == 9 and k.get_move_distance(c.config) == 5, "panel")
 	_expect(c.battle_objects.size() == 6, "six sleeping relics")
 	for relic in c.battle_objects:
 		_expect(not relic.blocks_movement() and not relic.blocks_line_of_sight(), "passable")
@@ -95,7 +95,7 @@ func _deployment() -> void:
 	_declare(c, &"spectral_dance")
 	var first := c.enemy_units[1]
 	_expect(first.cell != c.player_units[0].cell and first.cell_distance_to(c.player_units[0]) == 1, "relocate before warning")
-	_expect(k.current_ap == 4 and first.get_current_health() == 4 and first.is_flying() and not BattleMinionRules.blocks_victory(first), "free wake")
+	_expect(k.current_ap == 4 and first.get_current_health() == 5 and first.get_max_health() == 5 and first.is_flying() and not BattleMinionRules.blocks_victory(first), "free wake")
 	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(null, k, k.get_current_health()), [], 0, "骑士死亡"))
 	_expect(not first.is_alive() and not c.enemy_units[2].is_alive(), "death recalls all")
 
@@ -164,7 +164,7 @@ func _volley() -> void:
 	_start(c)
 	var bolt := c.enemy_units[1]
 	_expect(c.turn_order.find(bolt) == c.turn_order.find(k) + 1, "bolt follows knight")
-	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(null, bolt, 4), [], 0, "击破"))
+	c.push_action_frame(BattleActionFrame.create(func(): c.lose_life(null, bolt, bolt.get_current_health()), [], 0, "击破"))
 	var t := c.player_units[0]
 	var hp := t.get_current_health()
 	_expect(_step(c) and hp - t.get_current_health() == 8, "knight thrown strike")
