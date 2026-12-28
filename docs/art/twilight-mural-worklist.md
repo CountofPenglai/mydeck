@@ -16,6 +16,8 @@
 
 ## 主角、敌人与场景
 
+2026-12-28　主角已切换为[第二版战斗小人](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/compare.png)，见[三十六个动作姿势](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/poses.png)与[实机](twilight-unit-motion.md)。表内 12 月 15 至 16 日的棋子保留为初版对照。
+
 2026-12-26 已将三位主角、第一章十二名敌人和第二章七名敌人接入[全身动作](twilight-unit-motion.md)。半身像继续用于行动序和详情。下表保留此前取景对照，正式战场见[礁岸](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/reef.png)、[灰垒](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/formation.png)和[实机慢放](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/battle-slow.gif)。[成品路径](../../assets/art/asset_manifest.md)
 
 - [礁岸异闻](twilight-reef-enemies.md) · [上册](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/index.html) · [小尺寸检查](../../../mydeck-artifacts/screenshots/2026-12-26-shore-watch/small.png)

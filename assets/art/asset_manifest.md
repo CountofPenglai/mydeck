@@ -1,5 +1,13 @@
 # Art Asset Manifest
 
+## 三位主角第二版 · 2026-12-28
+
+[站姿与动作](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/compare.png) · [实机选段](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/party.mp4) · [原画与导出记录](../../../art_source_archive/2026-12-28/heroes/绘制记录.md) · [战斗接入](../../docs/art/twilight-unit-motion.md)
+
+- 角色数据分别绑定[阿兰](battle_units/party/warrior_alan_battle.png)、[莉娜](battle_units/party/ranger_lina_battle.png)、[米拉](battle_units/party/druid_mira_battle.png)的 512 × 512 透明站姿，原肖像绑定不变。
+- [主角图集](battle_units/party/party_poses.webp)共 36 格，1920 × 1296，单格 320 × 216，脚点 (160, 198)。三张站姿与一张图集共 777,983 字节，未计引擎导入缓存。
+- 初版三张站姿保留在原目录。旧共用图集仍供普通敌人使用，其中 18 格主角动作已停用。
+
 ## 灰垒军士长小队 · 2026-12-28
 
 [战场动作](../../docs/art/twilight-unit-motion.md) · [四人对照](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/crew.png) · [逐格预览](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/poses.png) · [原稿与导出记录](../../../art_source_archive/2026-12-28/vanguard/绘制记录.md)
@@ -35,7 +43,7 @@
 
 [动作图集](battle_units/unit_poses.webp)共 64 格，2048 × 1664，含透明通道。每格 256 × 208。原图和导出说明见[绘制记录](../../../art_source_archive/2026-12-26/unit-motion/绘制记录.md)。[动作与贴图对应表](../../scripts/battle/ui/battle_figure_art.gd)只登记已经完成的透明小人。三种在场遗兵沿用原图，按号令唤醒和出手。
 
-三人站姿沿用角色数据的原路径。[阿兰](battle_units/warrior_alan_battle.png)持剑盾，[莉娜](battle_units/ranger_lina_battle.png)保留 88% 的原版轮廓，[米拉](battle_units/druid_mira_battle.png)采用风过披肩版。
+以下为三人的初版站姿。[阿兰](battle_units/warrior_alan_battle.png)持剑盾，[莉娜](battle_units/ranger_lina_battle.png)保留 88% 的原版轮廓，[米拉](battle_units/druid_mira_battle.png)采用风过披肩版。
 
 ## 深湖与灰垒 · 2026-12-26
 

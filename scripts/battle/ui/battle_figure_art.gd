@@ -2,9 +2,11 @@ extends RefCounted
 class_name BattleFigureArt
 
 ## 正式全身画稿及其动作图集。按完整贴图路径区分换形、共用图和仍带方形背景的旧稿。
-## 每组从起手、出手开始，三位主角另有守势、步幅。贴图带透明留白，脚点与原图共用比例。
+## 普通敌人用通用图集的起手和出手，主角与精英小队各有独立图集。
 enum Style { MELEE, BOW, STAFF, SHIELD, STANDARD, RIDER, RELIC, PALADIN, REMAINS, SERGEANT, HAMMER, SENTINEL, BOMBER }
-enum Alternate { NONE = -1, KNIFE = 56, STAFF_BLOW = 58, BASH = 60, PIKE = 62 }
+enum Alternate { NONE, KNIFE, STAFF_BLOW, BASH, PIKE }
+const PARTY_FIRST := {Alternate.BASH: 0, Alternate.KNIFE: 12, Alternate.STAFF_BLOW: 24}
+const PIKE_FIRST := 62
 const ROOT := "res://assets/art/battle_units/"
 const POSES := preload("res://assets/art/battle_units/unit_poses.webp")
 const COLUMNS := 8
@@ -25,7 +27,7 @@ class Profile:
 		first = start
 		scale = factor
 		style = kind
-		hero = start >= 0 and start < 12
+		hero = PARTY_FIRST.has(other)
 		alternative = other
 		foot = Vector2(pivot, 0.84 if kind == Style.RELIC else 489.0 / 512.0)
 
@@ -55,9 +57,9 @@ static var _profiles := {
 	ROOT + "chapter_two/mural/siege_bomber_battle.png": Profile.new(-1, 1.0, 0.5, Style.BOMBER),
 	ROOT + "chapter_two/gray_bastion_paladin_battle.png": Profile.new(-1, 1.24, 0.5, Style.PALADIN),
 	ROOT + "chapter_two/military_god_remains_battle.png": Profile.new(-1, 1.55, 0.5, Style.REMAINS),
-	ROOT + "warrior_alan_battle.png": Profile.new(0, 1.04, 0.521, Style.MELEE, Alternate.BASH),
-	ROOT + "ranger_lina_battle.png": Profile.new(4, 1.0, 0.5, Style.BOW, Alternate.KNIFE),
-	ROOT + "druid_mira_battle.png": Profile.new(8, 1.0, 0.5, Style.STAFF, Alternate.STAFF_BLOW),
+	ROOT + "party/warrior_alan_battle.png": Profile.new(-1, 1.04, 0.5, Style.MELEE, Alternate.BASH),
+	ROOT + "party/ranger_lina_battle.png": Profile.new(-1, 1.0, 0.5, Style.BOW, Alternate.KNIFE),
+	ROOT + "party/druid_mira_battle.png": Profile.new(-1, 1.0, 0.5, Style.STAFF, Alternate.STAFF_BLOW),
 	ROOT + "chapter_one/hungry_fish_battle.png": Profile.new(12, 1.0, 0.48),
 	ROOT + "chapter_one/harpoon_fish_battle.png": Profile.new(14, 1.0, 0.575),
 	ROOT + "chapter_two/mural/gray_shield_guard_battle.png": Profile.new(16, 1.0, 0.416, Style.SHIELD),

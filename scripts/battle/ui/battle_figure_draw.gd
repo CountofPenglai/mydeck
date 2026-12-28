@@ -32,6 +32,10 @@ static func chest(view: BattleMapView, unit: BattleUnitState, ground: Vector2) -
 	return ground if art == null else ground - Vector2.DOWN * side(view, unit, art) * 0.39
 
 
+static func ready_stance(view: BattleMapView, unit: BattleUnitState, art: Art.Profile) -> bool:
+	return art.hero and unit == view.controller.current_unit and view.controller.phase == BattleController.Phase.BATTLE and FolioMotion.speed != 2
+
+
 static func contains(view: BattleMapView, unit: BattleUnitState, point: Vector2) -> bool:
 	var art := Art.for_unit(unit)
 	if art == null:
@@ -39,6 +43,8 @@ static func contains(view: BattleMapView, unit: BattleUnitState, point: Vector2)
 	var local := (point - view.map_to_screen(unit.position)) / side(view, unit, art)
 	if _flipped(view, unit, art):
 		local.x = -local.x
+	if ready_stance(view, unit, art):
+		return PartyPose.contains(art, local)
 	var uv := local + art.foot
 	if not Rect2(0, 0, 1, 1).has_point(uv):
 		return false
@@ -154,23 +160,21 @@ static func _base(view: BattleMapView, foot: Vector2, extent: float, team: Color
 			view.draw_polyline(diamond + PackedVector2Array([diamond[0]]), INK, 1.2, true)
 
 
-static func frame_for(art: Art.Profile, track: Motion.Track) -> int:
+static func frame_for(art: Art.Profile, track: Motion.Track, ready: bool) -> int:
+	if art.hero:
+		return PartyPose.frame(art, track, ready)
 	if track == null or art.first < 0:
 		return -1
 	match track.action:
 		Motion.Action.ATTACK:
-			var first := int(art.alternative) if track.alternate else art.first
+			var first := Art.PIKE_FIRST if track.alternate else art.first
 			return first + (0 if track.progress() < Motion.WINDUP else 1)
 		Motion.Action.GUARD, Motion.Action.BLESS:
-			if art.hero:
-				return art.first + 2
 			if art.style == Art.Style.SHIELD:
 				return art.first
 			if art.style in [Art.Style.STAFF, Art.Style.STANDARD]:
 				return art.first + (1 if track.action == Motion.Action.BLESS or art.style == Art.Style.STANDARD else 0)
 	if track.walking() and not track.forced and sin(track.stride() * PI) > -0.65:
-		if art.hero:
-			return art.first + 3
 		if art.style == Art.Style.RIDER:
 			return art.first + 1
 	return -1
@@ -191,7 +195,7 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 	var sign_x := -1.0 if flip else 1.0
 	var tint := Color(1.10, 1.08, 1.04)
 	var offset := Vector2.ZERO
-	var frame := frame_for(art, track)
+	var frame := frame_for(art, track, ready_stance(view, unit, art))
 	if squad:
 		frame = SiegePose.frame(unit, art.style, track, move)
 		if move != null:
@@ -235,9 +239,12 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 			else:
 				var hit := (t - Motion.WINDUP) / (1.0 - Motion.WINDUP)
 				offset += axis * reach * (1.0 - smoothstep(0.15, 1.0, hit))
-				if track.missile:
+				if track.missile and hit <= Motion.FLIGHT:
 					var end := chest(view, track.aim_unit, view.map_to_screen(track.aim))
-					_missile(view, foot - Vector2.DOWN * extent * 0.52, end, hit, extent, art.style)
+					var start := foot - Vector2.DOWN * extent * 0.52
+					if art.hero:
+						start = foot + (offset + PartyPose.release(art.style, sign_x)) * extent
+					_missile(view, start, end, hit, extent, art)
 		elif not acting and track.action == Motion.Action.GUARD:
 			offset.y += sin(PI * track.progress()) * 0.028
 		if track.hit_age >= 0.0 and track.hit_age < Motion.IMPACT_TIME:
@@ -269,6 +276,11 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 		texture = SiegePose.ATLAS
 		dst = Rect2(-SiegePose.FOOT * factor, SiegePose.SIZE * factor)
 		src = SiegePose.region(frame)
+	elif art.hero and frame >= 0:
+		var factor := extent / Art.UNIT
+		texture = PartyPose.ATLAS
+		dst = Rect2(-PartyPose.FOOT * factor, PartyPose.SIZE * factor)
+		src = PartyPose.region(frame)
 	elif frame >= 0:
 		var factor := extent / Art.UNIT
 		texture = Art.POSES
@@ -295,13 +307,14 @@ static func paint(view: BattleMapView, texture: Texture2D, dst: Rect2, src: Rect
 	view.draw_set_transform(Vector2.ZERO)
 
 
-static func _missile(view: BattleMapView, start: Vector2, target: Vector2, t: float, extent: float, style: Art.Style) -> void:
-	if t > Motion.FLIGHT or start.distance_to(target) < extent * 0.60:
+static func _missile(view: BattleMapView, start: Vector2, target: Vector2, t: float, extent: float, art: Art.Profile) -> void:
+	if start.distance_to(target) < extent * (0.27 if art.hero else 0.60):
 		return
 	var axis := start.direction_to(target)
-	var pos := (start + axis * extent * 0.33).lerp(target, t / Motion.FLIGHT)
-	var tail := pos - axis * extent * 0.32
-	var magic := style == Art.Style.STAFF
+	var launch := start if art.hero else start + axis * extent * 0.33
+	var pos := launch.lerp(target, t / Motion.FLIGHT)
+	var tail := pos.move_toward(start, extent * 0.32)
+	var magic := art.style == Art.Style.STAFF
 	var color := Color("aff1ca") if magic else Color("ffe7a2")
 	view.draw_line(tail, pos, Color(INK, 0.7), 3.8, true)
 	view.draw_line(tail, pos, color, 1.9, true)

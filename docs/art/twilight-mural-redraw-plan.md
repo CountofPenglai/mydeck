@@ -99,7 +99,7 @@
 
 | 职业与默认名 | 画面线索 | 进度 |
 |---|---|---|
-| 战士 · 阿兰 | 曾作为普通士兵参加圣战，幸存后却找不到归处。深朱红披风与褪色旗帜呼应，背景为他曾经服役的要塞 | [护喉甲立绘](../../../art_source_archive/2026-12-15/alan-wanderer/alan-fortress-gorget.png)和[长剑棋子](../../assets/art/battle_units/warrior_alan_battle.png)已接入，[流浪骑士设定](../../../art_source_archive/2026-12-16/alan-roadwear/alan-roadwear-model.png)归档 |
+| 战士 · 阿兰 | 曾作为普通士兵参加圣战，幸存后却找不到归处。深朱红披风与褪色旗帜呼应，背景为他曾经服役的要塞 | [护喉甲立绘](../../../art_source_archive/2026-12-15/alan-wanderer/alan-fortress-gorget.png)和[第二版剑盾棋子](../../assets/art/battle_units/party/warrior_alan_battle.png)已接入，[流浪骑士设定](../../../art_source_archive/2026-12-16/alan-roadwear/alan-roadwear-model.png)归档 |
 | 游侠 · 莉娜 | 接近游荡者，擅长生存、机械和复杂环境中的战斗。侧身回望，护目镜、硫黄围巾、补过的铜锈青蓝短披肩保留烟尘痕迹 | [湖岸工坊](../../../art_source_archive/2026-12-15/hero-color-study/lina-verdigris.png)方向已选 |
 | 德鲁伊 · 米拉 | 信奉维持自然平衡的古老教义。新稿画她在旧战场捧起一把土，发现甲虫后抬眼看向同伴 | [旧战场重绘稿](../../../art_source_archive/2026-12-15/mira-earth-study/mira-earth-10.png)已选定为人物参考，保留游戏内月光立绘与绑定 |
 

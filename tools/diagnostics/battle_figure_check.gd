@@ -72,17 +72,26 @@ func _check_art() -> void:
 		var art: Art.Profile = Art._profiles[path]
 		var idle := load(path) as Texture2D
 		expect(idle != null and idle.get_image().detect_alpha() != Image.ALPHA_NONE, path)
+		if art.hero:
+			expect(idle.get_size() == Vector2(512, 512) and absi(idle.get_image().get_used_rect().end.y - 489) <= 2, "standing feet " + path)
+			expect(Draw.frame_for(art, null, true) == Art.PARTY_FIRST[art.alternative], "ready pose " + path)
+			continue
 		if art.first < 0:
 			continue
-		for i in (4 if art.hero else 2):
+		for i in 2:
 			frames[art.first + i] = true
-		if art.alternative >= 0:
-			frames[art.alternative] = true
-			frames[art.alternative + 1] = true
-	expect(frames.size() == 64, "every pose used")
-	for i in frames:
+		if art.alternative == Art.Alternate.PIKE:
+			frames[Art.PIKE_FIRST] = true
+			frames[Art.PIKE_FIRST + 1] = true
+	expect(frames.size() == 46, "ordinary enemy poses including champion spear")
+	for i in 64: # 初版主角的 18 格已改用独立图集，原图仍可复核。
 		var opaque := img.get_region(Rect2i(Art.region(i))).get_used_rect()
 		expect(opaque.has_area() and opaque.position.x >= 4 and opaque.position.y >= 4 and opaque.end.x <= 252 and opaque.end.y == 200, "feet and gutters %d" % i)
+	var party := PartyPose.ATLAS.get_image()
+	expect(party.get_size() == Vector2i(PartyPose.SIZE * 6), "party atlas")
+	for i in 36:
+		var bounds := party.get_region(Rect2i(PartyPose.region(i))).get_used_rect()
+		expect(bounds.has_area() and bounds.position.x >= 3 and bounds.end.x <= PartyPose.SIZE.x - 3 and bounds.position.y >= 3 and absi(bounds.end.y - int(PartyPose.FOOT.y)) <= 2, "party feet and gutters %d" % i)
 	for chapter in [1, 2]:
 		var roster := EnemyMoveCatalog.CHAPTER_ONE if chapter == 1 else EnemyMoveCatalog.CHAPTER_TWO
 		for id in roster:
@@ -107,11 +116,20 @@ func _check_picking(alan: BattleUnitState) -> void:
 	var art := Art.for_unit(alan)
 	var extent := Draw.side(view, alan, art)
 	var center := view.map_to_screen(alan.position)
-	var head := center + Vector2(0.07, -0.852) * extent
+	var head := center + Vector2(0.135, -0.71) * extent
 	expect(is_equal_approx(Draw.bounds(view, alan).position.y + art.foot.y * extent, center.y), "standing pivot is at the true cell center")
 	expect(Draw.contains(view, alan, head), "head alpha")
 	expect(c.map_data.map_to_cell(view._pick_map_position(head)) == alan.cell, "unit inspection picks the head")
 	expect(not Draw.contains(view, alan, center + Vector2(0.42, -0.862) * extent), "transparent corner")
+	var idle_head := center + Vector2(0.122, -0.815) * extent
+	c.current_unit = c.player_units[1]
+	expect(_frame(alan) == -1 and _frame(c.current_unit) == 12 + PartyPose.Pose.READY, "stance follows current actor")
+	expect(Draw.contains(view, alan, idle_head), "waiting head alpha")
+	c.current_unit = alan
+	expect(not Draw.contains(view, alan, idle_head), "ready stance leaves old head position")
+	fx.figures.face(alan, Vector2.LEFT)
+	expect(Draw.contains(view, alan, center + Vector2(-0.135, -0.71) * extent), "mirrored ready silhouette")
+	fx.figures.face(alan, Vector2.RIGHT)
 	scene.input_mode = BattleScene.InputMode.MOVE
 	expect(view._pick_map_position(head).is_equal_approx(view.screen_to_map(head)), "walking still picks the ground")
 	scene.input_mode = BattleScene.InputMode.NONE
@@ -128,14 +146,16 @@ func _check_steps(alan: BattleUnitState) -> void:
 		return
 	var track := fx.figures.tracks[alan]
 	expect(track.path.size() == 3 and track.path[1] == c.map_data.cell_to_map(path[1]), "actual landing order")
-	expect(track.travel_time >= 0.24 and _frame(alan) == 3, "two steps include a readable stride")
+	expect(track.travel_time >= 0.24 and _frame(alan) == PartyPose.Pose.STEP, "two steps include a readable stride")
 	var rng_before := c.rng.state
 	c.resolution_runner.timing.paused = true
 	fx.advance(0.20)
 	expect(track.travel_age == 0.0, "menu pause freezes steps")
 	c.resolution_runner.timing.paused = false
 	c.resolution_runner.timing.speed = 2.0
-	fx.advance(track.travel_time * 0.25)
+	fx.advance(track.travel_time * 0.125)
+	expect(_frame(alan) == PartyPose.Pose.STRIDE, "second running drawing at full extension")
+	fx.advance(track.travel_time * 0.125)
 	expect(track.location(alan.position).is_equal_approx(c.map_data.cell_to_map(path[1])), "double speed exact midpoint")
 	fx.advance(0.2)
 	c.resolution_runner.timing.speed = 1.0
@@ -168,7 +188,8 @@ func _check_enemy_walk(alan: BattleUnitState, enemy: BattleUnitState) -> void:
 
 
 func _frame(u: BattleUnitState) -> int:
-	return Draw.frame_for(Art.for_unit(u), fx.figures.tracks.get(u))
+	var art := Art.for_unit(u)
+	return Draw.frame_for(art, fx.figures.tracks.get(u), Draw.ready_stance(view, u, art))
 
 
 func _check_combat(alan: BattleUnitState, target: BattleUnitState) -> void:
@@ -181,32 +202,52 @@ func _check_combat(alan: BattleUnitState, target: BattleUnitState) -> void:
 	var slam := load("res://resources/cards/battle_slam.tres").duplicate(true) as CardData
 	alan.hand.append(slam)
 	expect(c.play_card(alan, slam, [target], {"equipment_slot":"weapon"}), "play slam")
-	expect(_frame(alan) == 60 and c.resolution_runner.timing.remaining == 0.25, "slam windup without extra wait")
+	expect(_frame(alan) == PartyPose.Pose.ALT_WIND and c.resolution_runner.timing.remaining == 0.25, "slam windup without extra wait")
 	fx.advance(0.084)
-	expect(_frame(alan) == 61 and fx.figures.tracks.has(target), "slam and impact")
-	fx.advance(0.17)
-	expect(_frame(alan) == -1 and not c.is_resolving_actions(), "return to idle")
+	expect(_frame(alan) == PartyPose.Pose.ALT_STRIKE and fx.figures.tracks.has(target), "slam and impact")
+	fx.advance(0.1)
+	expect(_frame(alan) == PartyPose.Pose.ALT_RECOVER, "shield follow-through")
+	fx.advance(0.07)
+	expect(_frame(alan) == PartyPose.Pose.READY and not c.is_resolving_actions(), "return to current turn stance")
 	c.perform_strike(alan, target, null, "挥剑")
-	expect(_frame(alan) == 0, "sword and shield bash differ")
+	expect(_frame(alan) == PartyPose.Pose.WIND, "sword and shield bash differ")
 	fx.advance(0.3)
 	c.perform_strike(lina, target, null, "猎刀", "weapon")
-	expect(_frame(lina) == 56, "ranger knife")
+	expect(_frame(lina) == 12 + PartyPose.Pose.ALT_WIND, "ranger knife")
 	fx.advance(0.3)
 	c.perform_strike(lina, target, null, "短弓", "paired")
-	expect(_frame(lina) == 4, "bow even at the same distance")
+	expect(_frame(lina) == 12 + PartyPose.Pose.WIND, "bow even at the same distance")
 	fx.advance(0.08)
-	expect(_frame(lina) == 5 and fx.figures.tracks[target].hit_age < 0, "arrow in flight")
+	expect(_frame(lina) == 12 + PartyPose.Pose.STRIKE and fx.figures.tracks[target].hit_age < 0, "arrow in flight")
 	fx.advance(0.055)
 	expect(fx.figures.tracks[target].hit_age > 0, "recoil after the arrow")
 	fx.advance(0.3)
 	c.perform_strike(mira, target, null, "杖击")
-	expect(_frame(mira) == 58, "physical staff")
+	expect(_frame(mira) == 24 + PartyPose.Pose.ALT_WIND, "physical staff")
 	fx.advance(0.3)
+	c.current_unit = mira
+	mira.current_ap = 4
+	var moonlight := load("res://resources/cards/druid_moonlit_mend.tres").duplicate(true) as CardData
+	mira.hand.append(moonlight)
+	expect(c.play_card(mira, moonlight, [target], {}), "play moonlight")
+	expect(_frame(mira) == 24 + PartyPose.Pose.WIND, "moonlight winds up a spell")
+	fx.advance(0.08)
+	expect(_frame(mira) == 24 + PartyPose.Pose.STRIKE and fx.figures.tracks[target].hit_age < 0, "spell released before contact")
+	fx.advance(0.10)
+	expect(_frame(mira) == 24 + PartyPose.Pose.RECOVER, "spell follow-through")
+	fx.advance(0.12)
+	c.current_unit = alan
 	alan.set_current_health(alan.get_current_health() - 6)
-	expect(c.heal_unit(mira, alan, 4) == 4 and _frame(mira) == 10, "blessing")
+	expect(c.heal_unit(mira, alan, 4) == 4 and _frame(mira) == 24 + PartyPose.Pose.RESTORE, "blessing")
+	fx.advance(0.3)
+	alan.gain_armor(4)
+	expect(_frame(alan) == PartyPose.Pose.COVER, "guard isn't a heal")
+	fx.advance(0.3)
+	c.apply_damage(null, lina, 2, "地面", {"environmental":true})
+	expect(_frame(lina) == 12 + PartyPose.Pose.HURT, "damage response")
 	fx.advance(0.3)
 	c.apply_damage(null, target, 2, "地面", {"environmental":true})
-	expect(_frame(alan) == -1 and fx.figures.tracks.has(target), "surface has no invented attacker")
+	expect(_frame(alan) == PartyPose.Pose.READY and fx.figures.tracks.has(target), "surface has no invented attacker")
 	fx.advance(0.3)
 	c.perform_strike(target, alan)
 	expect(_frame(target) == 16, "flail")
@@ -222,7 +263,7 @@ func _check_combat(alan: BattleUnitState, target: BattleUnitState) -> void:
 	var original_speed: int = FolioMotion.speed
 	FolioMotion.speed = 2
 	c.perform_strike(alan, target)
-	expect(fx.figures.tracks.is_empty() and not fx._active.is_empty(), "reduced motion keeps feedback without figure movement")
+	expect(fx.figures.tracks.is_empty() and not fx._active.is_empty() and _frame(alan) == -1, "reduced motion keeps feedback without figure movement")
 	FolioMotion.speed = original_speed
 	fx.advance(0.3)
 	c.force_move_away(target, alan.cell, 1, alan)

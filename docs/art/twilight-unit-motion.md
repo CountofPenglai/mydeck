@@ -2,6 +2,20 @@
 
 2026-12-26　[战斗原速](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/battle.webp) · [慢放](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/battle-slow.gif) · [敌人自动回合](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/enemy-turn.png) · [绘制记录](../../../art_source_archive/2026-12-26/unit-motion/绘制记录.md)
 
+## 三位主角第二版 · 2026-12-28
+
+[新旧对照](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/compare.png) · [动作分解](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/poses.png) · [近战慢放](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/close.gif) · [十二段实机半速](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/party.mp4) · [绘制记录](../../../art_source_archive/2026-12-28/heroes/绘制记录.md)
+
+[等候时的形象](twilight-hero-reference.md)也用于布阵。轮到角色行动才切到预备姿势。防守、受击与回复各有一张画，主动移动在蹬地与跨步间交替。推拉不播跑步。普通攻击和另一种武器各有起手、接触、收势三个姿势，沿用当前出手时长。
+
+- [阿兰](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/alan.png)挥剑时把盾收向身后，盾撞时让剑锋留在后方。
+- [莉娜](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/lina.png)近战使刀，放箭时从弓把发箭，松弦后空手留在耳边，再垂弓。
+- [米拉](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/mira.png)双手持杖近战，远程从掌心发出微光。治疗和攻击各有独立手势。
+
+[布阵](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/deployment.png)、[开局全景](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/formation.png)、[两队近景](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/gate.png)与三个角色回合均取自灰垒关口正常开场。半速实机为固定站位分段录制，按每秒 48 帧采集、24 帧播放，段落首尾略停。并排动图为三次独立交锋。
+
+[图集](../../assets/art/battle_units/party/party_poses.webp)为六行六列，每人两行。前六格为预备、守势、蹬地、跨步、受击、回复，后六格为两组出手。[姿势与发射位置](../../scripts/battle/ui/party_pose.gd)按脚点对齐，转身时水平翻转。点击范围跟随等候和预备姿势，瞬间挥出的武器不会抢走邻格的选取。减少动效时使用等候姿势。
+
 ## 灰垒关口与鬼灵骑士 · 2026-12-28
 
 [四人组定稿](../enemies/PLAN.md#sergeant-rework) · [小队画稿](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/crew.png) · [32 个姿势](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/poses.png) · [战场全景](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/formation.png) · [战场近景](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/vanguard.png) · [实机选段](../../../mydeck-artifacts/screenshots/2026-12-28-vanguard/vanguard.mp4) · [原图与提示词](../../../art_source_archive/2026-12-28/vanguard/绘制记录.md)
@@ -66,7 +80,7 @@
 
 | 取景 | 动作 |
 | --- | --- |
-| [三位主角](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/party.png) | 阿兰剑斩与盾撞，莉娜放箭与近身使刀，米拉引术与挥杖。三人另有防守或祈愈、迈步的姿势。 |
+| [三位主角初版](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/party.png) | 阿兰剑斩与盾撞，莉娜放箭与近身使刀，米拉引术与挥杖。三人另有防守或祈愈、迈步的姿势。 |
 | [礁岸与深湖](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/reef-actions.png) | 十二名敌人各有起手与出手。鱼人冠军用大剑横扫，破浪突刺换枪。 |
 | [灰垒内外](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/bastion-actions.png) | 七名敌人各有起手与出手。圣枪兵血绽、刑罚骑士破封和执旗官拔剑三种变化另绘。 |
 | [鬼灵骑士与遗兵](../../../mydeck-artifacts/screenshots/2026-12-26-unit-motion/spectral.png) | 骑士连人带马向前扑出。残剑、断枪、朽弩复用原图，另有独立的唤醒和出手动作。法典留作旧稿。 |
@@ -83,6 +97,6 @@
 
 ## 补画与检查
 
-[动作图集](../../assets/art/battle_units/unit_poses.webp)共 8 行 8 列，单格 256 × 208。脚点在格内 (128, 200)，站姿画布边长对应图集中的 172 像素。每组动作的第一格是起手，第二格是出手。站姿从角色资源读取。
+[初版共用动作图集](../../assets/art/battle_units/unit_poses.webp)仍供普通敌人使用。共 8 行 8 列，单格 256 × 208。脚点在格内 (128, 200)，站姿画布边长对应图集中的 172 像素。每组动作的第一格是起手，第二格是出手。站姿从角色资源读取。
 
 新增小人时在[图集对应表](../../scripts/battle/ui/battle_figure_art.gd)登记贴图、脚点、大小和动作。换形沿用单位当前贴图。检查[播放时机](../../scripts/battle/ui/battle_figure_motion.gd)、[实际取景](../../scripts/battle/ui/battle_figure_draw.gd)和[专项检查场景](../../tools/diagnostics/battle_figure_check.tscn)，同时试一次密集站位、移动选格和敌方自动回合。
