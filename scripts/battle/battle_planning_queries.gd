@@ -26,7 +26,7 @@ func path(controller: BattleController, unit: BattleUnitState, origin: Vector2i,
 	if not _searches.has(key):
 		_searches[key] = BattlePathfinder.create_search(controller.map_data, controller.surface_state, origin,
 			func(cell: Vector2i) -> bool: return BattlePathfinder.can_traverse(controller, unit, cell),
-			protected, false, flying, unit.is_aquatic(), unit)
+			protected, false, flying, unit)
 	var search: BattlePathfinder.Search = _searches[key]
 	if not search.has_settled(destination) and not search.is_exhausted():
 		# 与逐次 find_path 相同的稳定展开顺序；只续算尚未访问的部分。

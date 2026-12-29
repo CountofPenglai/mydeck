@@ -86,19 +86,19 @@ func _check_battle(id: StringName, extent: Vector2i) -> void:
 	battle.input_mode = BattleScene.InputMode.MOVE
 	_expect(view._pick_map_position(token_edge).is_equal_approx(view.screen_to_map(token_edge)), "move picks ground, not portrait body")
 	# Every current object kind must have a visual, including transient summons.
-	var fixtures: Array[BattleObjectState] = []
+	var fixtures: Dictionary[int, BattleObjectState] = {}
 	var free_cells: Array[Vector2i] = []
 	for cell in c.map_data.get_all_cells():
 		if c.get_unit_at_cell(cell) == null and c.get_battle_object_at_cell(cell) == null and c.surface_state.get_terrain(cell) == BattleSurfaceState.Terrain.NONE:
 			free_cells.append(cell)
 	for kind in BattleObjectDefinition.Kind.values():
-		var object := BattleObjectState.create(9000 + kind, kind, free_cells[kind])
-		fixtures.append(object)
+		var object := BattleObjectState.create(9000 + kind, kind, free_cells[fixtures.size()])
+		fixtures[kind] = object
 		c.battle_objects.append(object)
 	view.invalidate_preview_cache()
 	await _settle()
 	var distinct := {}
-	for object in fixtures:
+	for object: BattleObjectState in fixtures.values():
 		_expect(renderer.object_visuals.has(object.get_instance_id()), "object kind %d has a visual" % object.definition.kind)
 		var bounds := renderer.object_screen_bounds(object)
 		_expect(bounds.has_area(), "object kind %d has projected body bounds" % object.definition.kind)

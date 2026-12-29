@@ -328,8 +328,8 @@ func _test_save_round_trip() -> void:
 	run.enemy_health_percent = 175
 	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 0, definition)
 	run.party[1].ranger_element_inventory = {0: 2, 2: 1}
-	run.party[0].curse_progress = 2
-	run.party[0].blessing_progress = 1
+	run.party[0].gain_talent_progress("curse", 3)
+	run.party[0].gain_talent_progress("blessing")
 	run.party[0].strength_bonus += 1
 	run.party[0].agility_bonus += 1
 	run.party[0].intelligence_bonus += 1
@@ -370,7 +370,7 @@ func _test_save_round_trip() -> void:
 		return
 	if int(loaded.party[1].ranger_element_inventory.get(0, 0)) != 2:
 		_fail("ADVENTURE_DIAG: ranger inventory changed during round trip")
-	if loaded.party[0].curse_progress != 2 or loaded.party[0].blessing_progress != 1:
+	if loaded.party[0].curse_progress != 1 or loaded.party[0].blessing_progress != 1 or loaded.party[0].pending_talent_routes != PackedStringArray(["curse", "curse"]):
 		_fail("ADVENTURE_DIAG: curse and blessing progress changed during round trip")
 	if loaded.floor_state == null or _floor_signature(loaded.floor_state) != _floor_signature(run.floor_state):
 		_fail("ADVENTURE_DIAG: floor state changed during round trip")
@@ -471,7 +471,7 @@ func _test_curse_map_ui() -> void:
 	var hero := template.duplicate(true) as CharacterState
 	hero.adventure_source_path = template.resource_path
 	hero.ensure_initialized()
-	hero.curse_progress = 2
+	hero.gain_talent_progress("curse", 2)
 	var heroes: Array[CharacterState] = [hero]
 	var run := PartyRunState.new()
 	run.initialize_adventure(858585, heroes, AdventureDefinition.new())

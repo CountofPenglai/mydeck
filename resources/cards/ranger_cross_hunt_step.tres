@@ -1,13 +1,13 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_cross_hunt_step.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/ranger_cross_hunt_step.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_cross_hunt_step_effect.tres" id="3"]
 [resource]
 script = ExtResource("1")
 card_id = &"ranger_001"
 card_name = "交错猎步"
 description = "你选择近战或远程组件、1 名敌人和合法落点。使用远程组件时，打击后转移至目标相邻空格，并使你本回合下一次由游侠武器牌结算的近战打击伤害 x1.5；使用近战组件时，打击后转移至距目标 2 至 3 格的空格并进入潜行。"
-card_text = "选择一种组件，对武器范围内的目标敌人造成武器伤害，随后【转移】。\n【近战】落在距目标 2 至 3 格的空格，进入潜行。\n【远程】落在目标身旁的空格。本回合下次用游侠武器牌近战攻击，伤害 ×1.5。"
+card_text = "选择一种组件，对目标敌人造成武器伤害，随后【转移】。\n【近战】落在距目标 2 至 3 格的空格，进入潜行。\n【远程】落在目标身旁的空格。本回合下次用游侠武器牌近战攻击，伤害 ×1.5。"
 artwork = ExtResource("2")
 rarity = 1
 card_class = 3

@@ -71,7 +71,8 @@ func base_damage(center: bool, count: int) -> int:
 
 func hit_metadata(card: CardData) -> Dictionary:
 	return AttackComponentRules.thrown_attack_metadata({
-		"source_card": card, "area": true, "intelligence_damage": true, "explosion": true,
+		"source_card": card, "area": true, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "explosion": true,
+		"damage_kind": CardEnums.DamageKind.FIRE,
 	})
 
 

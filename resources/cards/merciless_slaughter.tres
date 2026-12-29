@@ -1,14 +1,14 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card_data"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/merciless_slaughter.webp" id="2_scroll"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/merciless_slaughter.webp" id="2_scroll"]
 [ext_resource type="Resource" path="res://resources/cards/merciless_slaughter_effect.tres" id="3_effect"]
 
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"warrior_012"
 card_name = "无情屠杀"
-description = "对武器范围内的目标敌人造成武器伤害。若其生命值不超过当前武器基础伤害的3倍，将其消灭。若本牌击杀目标，恢复15点生命。"
+description = "对目标敌人造成武器伤害。若其生命值不超过当前武器基础伤害的3倍，将其消灭。若本牌击杀目标，恢复15点生命。"
 artwork = ExtResource("2_scroll")
 rarity = 2
 card_class = 1
@@ -26,5 +26,5 @@ has_momentum = false
 momentum_conditions = []
 has_combo = false
 combo_conditions = []
-card_text = "对武器范围内的目标敌人造成武器伤害。若其生命值不超过当前武器基础伤害的3倍，将其消灭。若本牌击杀目标，恢复15点生命。"
+card_text = "对目标敌人造成武器伤害。若其生命值不超过当前武器基础伤害的3倍，将其消灭。若本牌击杀目标，恢复15点生命。"
 resolution_rules = "打击完成后检查斩杀线。坚韧挡住打击后仍会判定斩杀，可再消耗一层坚韧。仅在确认击杀时回复一次生命。"

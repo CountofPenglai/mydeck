@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/druid_element_invocation.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/druid_rain_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"druid_030"
+card_name = "丰饶之雨"
+artwork = ExtResource("2")
+rarity = 2
+card_class = 4
+card_type = 1
+card_tags = 2
+target_type = 3
+ap_cost = 4
+effect = SubResource("Effect")
+is_druid_dual_card = true
+inverted_name = "灾厄之雨"
+inverted_ap_cost = 4
+inverted_target_type = 3
+description = "选择水或风，向目标格及周围2格施加该元素，然后为区域内所有友方角色恢复8点生命。法力共鸣4：用未选择的元素再结算一次。"
+card_text = "选择水或风，向目标格及周围2格施加该元素，然后为区域内所有友方角色恢复8点生命。法力共鸣4：用未选择的元素再结算一次。"
+resolution_rules = "先结算地表及反应，再治疗。共鸣沿用同一片区域，依次结算两次完整效果。"
+inverted_description = "选择火或土，对目标格及周围2格的所有敌人造成10点对应属性的智力伤害，然后向区域施加该元素。法力共鸣4：用未选择的元素再结算一次。"
+inverted_card_text = "选择火或土，对目标格及周围2格的所有敌人造成10点对应属性的智力伤害，然后向区域施加该元素。法力共鸣4：用未选择的元素再结算一次。"
+inverted_resolution_rules = "每段先伤害再铺地表。共鸣沿用同一片区域，前一段及其派生效果结束后再结算后一段。"
+override_range = true
+card_range = 5
+inverted_override_range = true
+inverted_card_range = 5
+resonance_cost = 4
+inverted_resonance_cost = 4
+damage_type = 2

@@ -8,10 +8,35 @@ func signature(map: BattleMapData) -> String:
 	var result := str(map.layout_rows)
 	for entry in map.terrain_cells:
 		result += str([entry.cell, entry.terrain])
+	for entry in map.element_cells:
+		result += str([entry.cell, entry.element])
 	for entry in map.object_placements:
 		result += str([entry.cell, entry.object_kind, entry.fall_direction])
 	return result
+
+func check_wind(map: BattleMapData, template: BattleMapTemplate, surfaces: BattleSurfaceState) -> void:
+	var wind: Array[Vector2i] = []
+	for entry in map.element_cells:
+		if entry.element != BattleSurfaceState.Element.AIR:
+			continue
+		var cell := entry.cell
+		wind.append(cell)
+		check(template.terrain_candidates.has(cell) and not template.protected_cells.has(cell), "wind on open ground")
+		check(not map.is_player_deployment_cell(cell) and not map.is_enemy_spawn_cell(cell), "wind outside spawns")
+		check(surfaces.get_terrain(cell) == BattleSurfaceState.Terrain.NONE, "wind does not overwrite terrain")
+		check(surfaces.get_base_element(cell) == BattleSurfaceState.Element.AIR, "wind present at battle start")
+	if template.chapter == 1:
+		check(wind.size() in [1, 2], "one or two wind cells per reef battle")
+		if wind.size() == 2:
+			check(BattleHexGrid.distance(wind[0], wind[1]) > 1, "wind cells are scattered")
+		for entry in map.object_placements:
+			check(entry.object_kind == BattleObjectDefinition.Kind.WATER_CISTERN, "only cisterns on reef")
+			check(not wind.has(entry.cell), "wind is walkable")
+	else:
+		check(wind.is_empty(), "no scattered wind in the bastion")
+
 func _ready() -> void:
+	check(not BattleObjectDefinition.is_map_obstacle(2), "retired object id rejected")
 	var exists := ResourceLoader.exists("res://scripts/battle/battle_map_template_service.gd")
 	check(exists, "template service exists")
 	if exists:
@@ -50,6 +75,7 @@ func _ready() -> void:
 				scenario.set("authored_enemy_spawn_cells", spawn.cells)
 				var c := BattleController.new()
 				c.setup(scenario)
+				check_wind(map, template, c.surface_state)
 				check(c.enemy_units.size() == enemies.size(), "all enemies spawned")
 				if seed_value == 63:
 					while enemies.size() <= map.enemy_spawn_cells.size():

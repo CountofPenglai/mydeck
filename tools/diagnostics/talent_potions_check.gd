@@ -56,7 +56,7 @@ func _camp(full: bool) -> void:
 			hero = member
 	var id := hero.adventure_character_id
 	hero.learned_talents = PackedStringArray(["kick", "initiative", "frenzy"])
-	hero.curse_progress = 3
+	hero.gain_talent_progress("curse", 2)
 	hero.ranger_element_inventory = {1: 3, 2: 4, 3: 4, 4: 4}
 	var stone := AdventurePotionService.find_recipe(&"stone")
 	var opt := {"recipe": "blast"}

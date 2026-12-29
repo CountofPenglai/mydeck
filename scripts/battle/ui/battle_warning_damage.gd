@@ -62,8 +62,8 @@ static func amounts(c: BattleController, warning: Dictionary, intent_damage: Dic
 				for center in d.target_cells:
 					if c.map_data.get_distance(center, cell) <= 1:
 						amount += base
-			CardIds.ENEMY_SIEGE_FIRE, CardIds.ENEMY_SIEGE_FRAGMENT:
-				amount = c.surface_state.water_damage(cell, amount, {"explosion": true})
+			CardIds.ENEMY_SIEGE_FIRE:
+				amount = c.surface_state.water_damage(cell, amount, {"explosion": true, "damage_kind": CardEnums.DamageKind.FIRE})
 		values[cell] = maxi(0, amount)
 	return values
 

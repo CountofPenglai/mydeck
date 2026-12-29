@@ -109,10 +109,12 @@ func _test_rare_form_cycle() -> void:
 	f = _fixture("druid_wild_shape", true)
 	f.u.set_current_health(10)
 	f.u.gain_temporary_mana(3)
+	var draw := CardRegistry.get_card(CardIds.DRUID_ROCKFALL)
+	f.u.draw_pile.append(draw)
 	_expect(f.c.play_card(f.u, f.card, []), "return instinct must play")
 	_expect(not f.u.is_druid_transformed(), "return instinct must return to human")
-	_expect(f.u.get_current_health() == 16 and f.u.get_available_mana() == 3, "return heals six without mana fee or grant")
-	_expect(f.u.hand.is_empty() and f.u.discard_pile.has(f.card), "return does not draw and discards despite form change")
+	_expect(f.u.get_current_health() == 18 and f.u.get_available_mana() == 3, "return heals eight without mana fee or grant")
+	_expect(f.u.hand == [draw] and f.u.discard_pile.has(f.card), "return draws and discards despite form change")
 
 
 func _test_stored_mana_hud() -> void:

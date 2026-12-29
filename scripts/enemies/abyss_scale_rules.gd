@@ -52,7 +52,7 @@ static func is_deck_tile(map: BattleMapData, cell: Vector2i, terrain: int) -> bo
 static func sink(c: BattleController, u: BattleUnitState, cells: Array[Vector2i]) -> void:
 	for cell in cells:
 		if is_deck(c, cell):
-			c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
+			c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS, false)
 			if not c.surface_state.is_water(cell):
 				c.apply_base_surface_element(cell, BattleSurfaceState.Element.WATER, {"source": u})
 

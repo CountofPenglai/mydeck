@@ -595,8 +595,8 @@ func _refresh_curse_zone_modal() -> void:
 	_add_curse_hero_selector()
 	var overview := MenuTheme.label("", 19)
 	overview.add_theme_color_override("font_color", MenuTheme.ACCENT)
-	overview.text = "诅咒进度 %d　祝福进度 %d　已生效的报 %d" % [
-		hero.curse_progress, hero.blessing_progress, hero.get_active_curses().size()]
+	overview.text = "诅咒进度 %d　祝福进度 %d　天赋待选 %d 层　已生效的报 %d" % [
+		hero.curse_progress, hero.blessing_progress, hero.pending_talent_routes.size(), hero.get_active_curses().size()]
 	modal_body.add_child(overview)
 	var rules := Label.new()
 	rules.text = "打出业，战后全队腐化 +1。祭坛净化未打出的业，全队腐化 −1。\n报留在诅咒区，只在本图的后续战斗生效。"

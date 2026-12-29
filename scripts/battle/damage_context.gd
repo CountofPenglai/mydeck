@@ -36,6 +36,37 @@ func reduce_amount(value: int) -> int:
 	return reduction
 
 
+## 地表编号和伤害属性编号不通用。只有指定按元素造成伤害的效果才调用此映射。
+static func element_kind(element: int) -> int:
+	match element:
+		BattleSurfaceState.Element.FIRE, BattleSurfaceState.Element.LAVA:
+			return CardEnums.DamageKind.FIRE
+		BattleSurfaceState.Element.WATER:
+			return CardEnums.DamageKind.WATER
+		BattleSurfaceState.Element.EARTH:
+			return CardEnums.DamageKind.EARTH
+		BattleSurfaceState.Element.AIR:
+			return CardEnums.DamageKind.AIR
+	return CardEnums.DamageKind.SPELL
+
+
+## 最终属性只取一个。武器主副手各自解析，铺设地表的元素标签不参与推断。
+static func resolve_kind(tags: Dictionary) -> int:
+	if tags.has("damage_kind"):
+		return tags.damage_kind
+	var card := tags.get("source_card") as CardData
+	if card != null:
+		var override := card.inverted_damage_kind if tags.get("inverted", false) else card.damage_kind
+		if override >= 0:
+			return override
+	var weapon := tags.get("damage_weapon") as EquipmentData
+	if weapon != null and weapon.damage_kind >= 0:
+		return weapon.damage_kind
+	var fallback := card.damage_type if card != null else CardEnums.DamageType.STRENGTH
+	var calculation := int(tags.get("resolved_damage_type", tags.get("damage_type", fallback)))
+	return CardEnums.DamageKind.SPELL if calculation == CardEnums.DamageType.INTELLIGENCE else CardEnums.DamageKind.PHYSICAL
+
+
 ## 固定伤害跳过来源属性／增伤，仍走目标减伤、抵挡与护甲。
 static func fixed_metadata(extra: Dictionary = {}) -> Dictionary:
 	return extra.merged({"fixed_damage": true}, true)
@@ -62,7 +93,11 @@ static func scale_outgoing(value: int, attacker: BattleUnitState, tags: Dictiona
 func apply_battle_modifiers() -> void:
 	amount = scale_outgoing(amount, source, metadata.merged({"target": target}))
 	metadata["danger_scaled"] = source != null and source.enemy_state != null and source.enemy_state.danger_damage_bonus_percent > 0
-	amount = controller.surface_state.water_damage(target.cell, amount, metadata)
+	metadata.damage_kind = resolve_kind(metadata)
+	if metadata.damage_kind == CardEnums.DamageKind.FIRE and amount > 0:
+		amount += DruidTwinTreesEffect.fire_vulnerability(target)
+		var surfaces: BattleSurfaceState = metadata.get("preview_surfaces", controller.surface_state)
+		amount = surfaces.water_damage(target.cell, amount, metadata)
 
 
 func apply_reduction() -> void:

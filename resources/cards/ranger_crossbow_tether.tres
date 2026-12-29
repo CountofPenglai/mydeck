@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_crossbow_tether.webp" id="2_art"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/ranger_crossbow_tether.webp" id="2_art"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_crossbow_tether_effect.tres" id="3_effect"]
 
 [resource]
 script = ExtResource("1_card")
 card_id = &"ranger_002"
 card_name = "弩索牵引"
-description = "【远程】对武器范围内的目标敌人造成武器伤害。若目标存活，将其向你牵引2格。若你的连击计数不低于3，本次牵引的碰撞伤害+3。"
-card_text = "【远程】对武器范围内的目标敌人造成武器伤害。若目标存活，将其向你牵引2格。若你的连击计数不低于3，本次牵引的碰撞伤害+3。"
+description = "【远程】对目标敌人造成武器伤害。若目标存活，将其向你牵引2格。若你的连击计数不低于3，本次牵引的碰撞伤害+3。"
+card_text = "【远程】对目标敌人造成武器伤害。若目标存活，将其向你牵引2格。若你的连击计数不低于3，本次牵引的碰撞伤害+3。"
 resolution_rules = "使用远程配件的实际射程。打击及其派生效果结算后，若目标存活，将其向你牵引2格。出牌前连击计数不低于3时，仅本次牵引直接造成的碰撞伤害+3。"
 artwork = ExtResource("2_art")
 rarity = 0

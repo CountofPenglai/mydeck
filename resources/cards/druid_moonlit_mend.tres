@@ -1,14 +1,14 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card_data"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/druid_moonlit_mend_card.png" id="2_scroll"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/druid_moonlit_mend_card.webp" id="2_scroll"]
 [ext_resource type="Resource" path="res://resources/cards/druid_moonlit_mend_effect.tres" id="3_effect"]
 
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"druid_009"
-description = "【远程】对武器范围＋1格内的目标敌人造成【1】＋武器伤害。\n法力共鸣1：本次攻击额外获得＋2伤害加值。"
-card_text = "【远程】对武器范围＋1格内的目标敌人造成【1】＋武器伤害。\n法力共鸣1：本次攻击额外获得＋2伤害加值。"
+description = "【远程】对目标敌人造成【1】＋武器伤害。\n法力共鸣1：本次攻击额外获得＋2伤害加值。"
+card_text = "【远程】对目标敌人造成【1】＋武器伤害。\n法力共鸣1：本次攻击额外获得＋2伤害加值。"
 resolution_rules = "按当前武器计算伤害。近战武器也可发起远程施法，仍受视线和致盲限制。"
 card_name = "月光"
 artwork = ExtResource("2_scroll")
@@ -23,8 +23,8 @@ ap_cost = 1
 effect = ExtResource("3_effect")
 is_druid_dual_card = true
 inverted_name = "暗月"
-inverted_description = "【远程】对武器范围＋2格内的目标敌人造成【4】＋武器伤害。\n法力共鸣1：本次攻击额外获得＋4伤害加值。"
-inverted_card_text = "【远程】对武器范围＋2格内的目标敌人造成【4】＋武器伤害。\n法力共鸣1：本次攻击额外获得＋4伤害加值。"
+inverted_description = "【远程】对目标敌人造成【4】＋武器伤害。\n法力共鸣1：本次攻击额外获得＋4伤害加值。"
+inverted_card_text = "【远程】对目标敌人造成【4】＋武器伤害。\n法力共鸣1：本次攻击额外获得＋4伤害加值。"
 inverted_resolution_rules = "按当前武器计算伤害。近战武器也可发起远程施法，仍受视线和致盲限制。"
 inverted_ap_cost = 2
 inverted_target_type = 1

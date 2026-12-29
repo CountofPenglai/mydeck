@@ -148,6 +148,6 @@ func _awaken(c: BattleController, u: BattleUnitState, card: CardData, center: Ve
 	area.assign(c.map_data.get_cells_in_range(center, 1))
 	var base := 6 if c.druid_element_rules.has_creation(element) else 8
 	for enemy in BattleHexLines.opponents(c, u, area):
-		DruidSpellDamage.deal(c, u, enemy, card, base, "唤灵")
+		DruidSpellDamage.deal(c, u, enemy, card, base, "唤灵", DamageContext.element_kind(element))
 		if enemy.is_alive():
 			c.druid_element_rules.apply_creation(enemy, element, {"source":u, "source_cell":u.cell if enemy.cell == center else center})

@@ -35,6 +35,8 @@ const MUTATION_FIELD_LABELS: Dictionary = {
 @export_flags("Physical", "Magical", "移动", "转移", "冲锋") var card_tags: int = 0
 @export_flags("Fire", "Water", "Earth", "Air") var element_tags: int = 0
 @export_enum("力量", "敏捷", "智力", "武器", "固定") var damage_type: int = CardEnums.DamageType.STRENGTH
+@export_enum("自动:-1", "物理:0", "法术:1", "水:2", "火:3", "土:4", "气:5") var damage_kind: int = -1
+@export_enum("自动:-1", "物理:0", "法术:1", "水:2", "火:3", "土:4", "气:5") var inverted_damage_kind: int = -1
 @export_enum("无需目标", "单体", "多目标", "指定范围", "自身", "全体") var target_type: int = CardEnums.TargetType.NONE
 @export_range(0, 99, 1) var ap_cost: int = 2
 @export_enum("标准", "附赠") var play_timing: int = CardEnums.PlayTiming.NORMAL
@@ -619,11 +621,16 @@ func get_resolution_rules_for_context(context: Dictionary = {}) -> String:
 	var rules := resolution_rules
 	if _is_inverted_context(context) and not inverted_resolution_rules.strip_edges().is_empty():
 		rules = inverted_resolution_rules
+	var owner := context.get("user") as BattleUnitState
+	if card_id == CardIds.DRUID_TWIN_TREES and owner != null and owner.enchant_zone.has(self) and not _is_inverted_context(context):
+		rules += "\n当前 X = %d。" % owner.get_card_runtime_state(self, false).growth
 	var kind := guidance(context)
 	if kind != Guidance.NONE:
-		rules += "\n晨光指引与月影化形每场战斗各可成功检索1次。换形不受次数限制。"
 		var user := context.get("user") as BattleUnitState
-		if user != null and not DruidGuidance.can_retrieve(user, kind):
+		rules += "\n晨光指引与月影化形%s各可成功检索1次。换形不受次数限制。" % DruidGuidance.search_period_label(user)
+		if user != null and DruidGuidance.search_cost(user, kind) > 0:
+			rules += "免费次数已用完，可支付2点法力检索。"
+		elif user != null and not DruidGuidance.can_retrieve(user, kind):
 			rules += "本牌面的检索次数已用完。"
 	return rules
 

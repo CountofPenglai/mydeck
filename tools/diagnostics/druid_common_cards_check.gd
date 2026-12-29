@@ -122,9 +122,11 @@ func _test_root_strike() -> void:
 				f.enemy.gain_armor(100, {})
 			var hp: int = f.enemy.get_current_health()
 			var profile: StrikeProfile = f.u.build_strike_profile_object("weapon")
-			var expected := profile.primary_base_damage + profile.primary_damage_bonus + (2 if rooted else 0)
+			var expected := profile.primary_base_damage + profile.primary_damage_bonus + (7 if rooted else 0)
+			var preview := BattleDamagePreview.single({"controller": f.c, "user": f.u, "card": f.card, "equipment_slot": "weapon"}, f.enemy)
 			_expect(f.c.play_card(f.u, f.card, [f.enemy], {"equipment_slot": "weapon"}), "root strike plays")
-			_expect(f.u.get_available_mana() == (1 if rooted else 0), "root snapshot determines mana including kill/absorb")
+			_expect(f.u.get_available_mana() == 0, "root strike never grants mana, including kill/absorb")
+			_expect(preview != null and preview.health == f.enemy.get_current_health(), "root strike preview matches the hit")
 			if mode == "normal":
 				_expect(hp - f.enemy.get_current_health() == expected, "root snapshot determines damage")
 				_expect(f.enemy.has_status("druid_root"), "living target retains or gains root")
@@ -132,6 +134,7 @@ func _test_root_strike() -> void:
 				_expect(not f.enemy.is_alive(), "strike kills low-health target")
 			elif mode == "armor":
 				_expect(f.enemy.get_current_health() == hp, "armor absorbs all health damage")
+				_expect(f.enemy.has_status("druid_root"), "armor does not prevent applying root")
 
 func _movement_fixture(inverse: bool) -> Dictionary:
 	var f := DruidExpansionFixture.make("druid_wild_pounce", inverse)

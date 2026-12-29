@@ -4,6 +4,7 @@ var failures := 0
 
 
 func _ready() -> void:
+	_sun_moon()
 	_orbit()
 	_unity()
 	_burn()
@@ -24,6 +25,51 @@ func _fixture(key: String, talent: String) -> Dictionary:
 	f.u.turn_serial = 1
 	f.u.character_state.learned_talents = PackedStringArray([talent])
 	return f
+
+
+func _sun_moon() -> void:
+	var f := _fixture("druid_wild_shape", "sun_moon")
+	var u: BattleUnitState = f.u
+	var c: BattleController = f.c
+	var runner := c.resolution_runner
+	var first: CardData = f.card
+	var second := CardRegistry.get_card(CardIds.DRUID_WILD_SHAPE)
+	var third := CardRegistry.get_card(CardIds.DRUID_WILD_SHAPE)
+	var moon := CardData.Guidance.MOON
+	var dawn := CardData.Guidance.DAWN
+	var human_range := u.get_attack_range()
+	u.character_state.learned_talents.clear()
+	_check(human_range == u.get_attack_range(), "sun moon does not extend human reach")
+	u.character_state.learned_talents.append("sun_moon")
+	u.discard_pile.append(second)
+	_check(c.play_card(u, first, []), "moon starts a search")
+	var choice := runner.get_pending_hand_card_choice() as BattleCardChoiceState
+	_check(choice != null and "每个自身回合" in choice.prompt, "search prompt reflects talent")
+	_check(runner.submit_hand_card_choice([second]), "moon retrieves dawn")
+	_check(not DruidGuidance.can_retrieve(u, moon) and DruidGuidance.can_retrieve(u, dawn), "dawn and moon have separate limits")
+	var bonus := BattleTalentRules.damage_bonus(u)
+	var reduction := u.get_damage_reduction()
+	u.character_state.learned_talents.clear()
+	_check(bonus == BattleTalentRules.damage_bonus(u) and reduction == u.get_damage_reduction(), "sun moon does not modify beast damage or protection")
+	u.character_state.learned_talents.append("sun_moon")
+	u.draw_pile.append(CardRegistry.get_card(CardIds.DRUID_ROCKFALL))
+	u.draw_pile.append(CardRegistry.get_card(CardIds.DRUID_ROCKFALL))
+	u.draw_pile.append(CardRegistry.get_card(CardIds.DRUID_ROCKFALL))
+	_check(c.play_card(u, second, []) and runner.submit_hand_card_choice([first]), "dawn retrieves moon")
+	var rules := first.get_resolution_rules_for_context({"user": u})
+	_check("每个自身回合各可成功检索1次" in rules and "已用完" in rules, "spent search in detailed rules")
+	_check(c.play_card(u, first, []) and u.is_druid_transformed() and not runner.has_pending_hand_card_choice(), "same turn moon changes form without searching")
+	u.hand.append(third)
+	_check(c.play_card(u, third, []) and not u.is_druid_transformed() and not runner.has_pending_hand_card_choice(), "different card shares spent dawn")
+	f.enemy.start_turn(c.config)
+	_check(not DruidGuidance.can_retrieve(u, moon) and not DruidGuidance.can_retrieve(u, dawn), "other turns do not refresh searches")
+	u.start_turn(c.config)
+	_check(DruidGuidance.can_retrieve(u, moon) and DruidGuidance.can_retrieve(u, dawn), "both refresh on next own turn")
+	_check("已用完" not in first.get_resolution_rules_for_context({"user": u}), "rules reflect refresh")
+	var next := CardRegistry.get_card(CardIds.DRUID_WILD_SHAPE)
+	u.hand.append(next)
+	_check(c.play_card(u, next, []) and runner.submit_hand_card_choice([first]), "moon searches again")
+	_check(c.play_card(u, first, []) and runner.submit_hand_card_choice([second]), "dawn searches again")
 
 
 func _orbit() -> void:
@@ -64,8 +110,9 @@ func _unity() -> void:
 	var face := {"druid_orientation":CardEnums.DruidOrientation.INVERTED}
 	u.character_state.learned_talents.append("blood_moon")
 	u.draw_pile.append(moon)
+	u.draw_pile.append(CardRegistry.get_card(CardIds.DRUID_ROCKFALL))
 	u.set_current_health(10)
-	_check(c.play_card(u, f.card, [], face) and u.get_current_health() == 16, "inverse in human form")
+	_check(c.play_card(u, f.card, [], face) and u.get_current_health() == 18, "inverse in human form")
 	_check(not u.is_druid_transformed() and c.resolution_runner.submit_hand_card_choice([moon]), "no change still fetches")
 	_check(u.get_available_mana() == 0 and u.hand.has(moon), "no phantom form trigger")
 	u.character_state.learned_talents.clear()

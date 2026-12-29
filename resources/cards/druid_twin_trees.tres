@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/druid_overgrowth_graft.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/druid_twin_trees_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"druid_031"
+card_name = "生命之树"
+artwork = ExtResource("2")
+rarity = 2
+card_class = 4
+card_type = 2
+card_tags = 2
+target_type = 0
+ap_cost = 2
+effect = SubResource("Effect")
+is_druid_dual_card = true
+inverted_name = "灰烬之树"
+inverted_ap_cost = 2
+inverted_target_type = 0
+description = "【附魔】具有【根系】的友方角色伤害加值＋X，在其回合开始时恢复X点生命。X初始为1。你的回合结束时，水或风元素地表上每有1名具有【根系】的角色，X增加1，最高为5。"
+card_text = "【附魔】具有【根系】的友方角色伤害加值＋X，在其回合开始时恢复X点生命。X初始为1。你的回合结束时，水或风元素地表上每有1名具有【根系】的角色，X增加1，最高为5。"
+resolution_rules = "成长统计双方角色。每张生命之树独立成长，受益者随根系实时变化。附魔期间保持打出时的牌面。"
+inverted_description = "【附魔】具有【根系】的敌人伤害加值－2，受到的火属性伤害＋3。你的回合结束时，向这些敌人所在格施加火元素。"
+inverted_card_text = "【附魔】具有【根系】的敌人伤害加值－2，受到的火属性伤害＋3。你的回合结束时，向这些敌人所在格施加火元素。"
+inverted_resolution_rules = "根系消失即不再受影响。每张附魔独立生效，附魔期间保持打出时的牌面。"

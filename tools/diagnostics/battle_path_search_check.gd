@@ -28,7 +28,10 @@ func _ready() -> void:
 		surfaces.set_terrain(Vector2i(1, 0), BattleSurfaceState.Terrain.ABYSS)
 		surfaces.set_terrain(Vector2i(2, 0), BattleSurfaceState.Terrain.ABYSS)
 		path = script.call("find_path", map, surfaces, Vector2i.ZERO, Vector2i(3, 0), Callable())
-		check(script.call("get_path_cost", path, surfaces) == 4, "entering consecutive water costs one additional step")
+		check(script.call("get_path_cost", path, surfaces) == 3, "no water surcharge")
+		for x in [1, 2]:
+			surfaces.set_base_element(Vector2i(x, 0), BattleSurfaceState.Element.EARTH)
+		check(script.call("get_path_cost", path, surfaces) == 4, "consecutive mud costs one additional step")
 		surfaces.clear()
 		surfaces.create_advanced_surface(Vector2i(1, 0), BattleSurfaceState.Element.ICE, 1)
 		var stop_map := BattleTemplateFixtures.map_from_rows(PackedStringArray(["...."]))

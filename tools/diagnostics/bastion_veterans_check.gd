@@ -139,7 +139,7 @@ func _push_surfaces() -> void:
 	c.surface_state.set_base_element(Vector2i(5, 4), BattleSurfaceState.Element.EARTH)
 	_declare(c, &"penitent_ride")
 	u.enemy_state.intent_plan.opening_movement_started = true
-	_expect(_step(c) and t.cell == Vector2i(9, 4) and u.cell == Vector2i(8, 4), "earth deducted once for the entire plow")
+	_expect(_step(c) and t.cell == Vector2i(10, 4) and u.cell == Vector2i(9, 4), "mud never shortens forced movement")
 	c = _new([&"punishment_knight"], 3)
 	u = c.current_unit
 	t = c.player_units[0]

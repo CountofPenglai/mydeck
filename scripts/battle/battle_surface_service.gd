@@ -70,6 +70,13 @@ static func preview(c: BattleController, applications: Array[Dictionary]) -> Bat
 
 
 ## 出牌前在临时地表逐次投放，与正式结算共用传播、方向与爆燃计数。
+## 按相同格序模拟一轮铺设。组合效果可用副本读取下一段伤害发生时的地表。
+static func preview_wave(c: BattleController, surfaces: BattleSurfaceState, batch: Batch,
+		cells: Array[Vector2i], element: int, request: Dictionary) -> void:
+	for point in cells:
+		_propagate(c, surfaces, batch, point, [element], request, false)
+
+
 static func preview_card(c: BattleController, user: BattleUnitState, card: CardData, targets: Array, context: Dictionary) -> Batch:
 	var batch := Batch.new()
 	if user == null or card == null:
@@ -80,16 +87,22 @@ static func preview_card(c: BattleController, user: BattleUnitState, card: CardD
 	var bottle := card.effect is RangerExoticBottleCardEffect and not targets.is_empty() and targets[0] is Vector2i
 	var breath := card.effect is FlameBreathEffect and not targets.is_empty() and targets[0] is Vector2i
 	var zone := (card.effect is CallWindEffect or card.effect is WeaponZoneEffect) and not targets.is_empty() and targets[0] is Vector2i
-	if not (invocation or bottle or breath or infused or zone):
+	var rain := card.effect is DruidRainEffect and not targets.is_empty() and targets[0] is Vector2i
+	if not (invocation or bottle or breath or infused or zone or rain):
 		return batch
 	var surfaces := c.surface_state.preview_copy()
 	var request := {"source": user, "source_cell": user.cell, "surface_direction": context.get("surface_direction", -1)}
-	if zone:
+	if rain:
+		var data := context.merged({"controller": c, "user": user, "card": card})
+		var effect := card.effect as DruidRainEffect
+		var cells := effect.preview_affected_cells(data, targets[0])
+		for element in effect.elements(data):
+			preview_wave(c, surfaces, batch, cells, element, request)
+	elif zone:
 		var data := context.merged({"controller": c, "user": user, "card": card})
 		var element := E.AIR if card.effect is CallWindEffect else (card.effect as WeaponZoneEffect).surface_element(data)
 		if element != E.NONE:
-			for point in card.effect.preview_affected_cells(data, targets[0]):
-				_propagate(c, surfaces, batch, point, [element], request, false)
+			preview_wave(c, surfaces, batch, card.effect.preview_affected_cells(data, targets[0]), element, request)
 	elif invocation:
 		var data := context.merged({"controller": c, "user": user, "card": card})
 		var effect := card.effect as DruidElementInvocationCardEffect
@@ -244,10 +257,10 @@ static func _settle_ignition(c: BattleController, batch: Batch) -> void:
 	var damage := batch.ignition_damage()
 	for unit: BattleUnitState in batch.victims:
 		if unit.can_receive_pending_effects() and not c.druid_element_rules.is_surface_protected(unit):
-			c.apply_environment_damage(unit, damage, "爆燃", {"explosion": true, "surface_origin": true})
+			c.apply_environment_damage(unit, damage, "爆燃", {"explosion": true, "damage_kind": CardEnums.DamageKind.FIRE, "surface_origin": true})
 	for obj: BattleObjectState in batch.objects:
 		if obj.can_be_damaged():
-			c.apply_object_damage(null, obj, damage, "爆燃", {"environmental": true, "explosion": true})
+			c.apply_object_damage(null, obj, damage, "爆燃", {"environmental": true, "explosion": true, "damage_kind": CardEnums.DamageKind.FIRE})
 
 
 static func _touch_fire(c: BattleController, point: Vector2i, source: BattleUnitState, origin: Vector2i) -> void:
@@ -282,7 +295,7 @@ static func entry(c: BattleController, unit: BattleUnitState, cell: Vector2i) ->
 
 static func _lava(c: BattleController, unit: BattleUnitState, cell: Vector2i) -> void:
 	if not unit.is_flying() and c.surface_state.is_terrain_effective(cell, BattleSurfaceState.Terrain.MAGMA_FISSURE):
-		c.apply_environment_damage(unit, 3, "岩浆裂隙")
+		c.apply_environment_damage(unit, 3, "岩浆裂隙", {"damage_kind": CardEnums.DamageKind.FIRE})
 	if c.surface_state.get_ground_effect(cell) == E.LAVA:
 		c.druid_element_rules.apply_creation(unit, E.LAVA, {})
 
@@ -290,6 +303,8 @@ static func _lava(c: BattleController, unit: BattleUnitState, cell: Vector2i) ->
 static func start_turn(c: BattleController, unit: BattleUnitState) -> void:
 	if unit != null and unit.can_receive_pending_effects():
 		_lava(c, unit, unit.cell)
+		if c.surface_state.has_base(unit.cell, E.EARTH):
+			c.druid_element_rules.apply_creation(unit, E.EARTH, {})
 
 
 static func end_turn(c: BattleController, unit: BattleUnitState) -> void:
@@ -304,6 +319,4 @@ static func end_round(c: BattleController) -> void:
 
 
 static func start_round(c: BattleController) -> void:
-	var restored := c.surface_state.advance_round(c.battle_round)
-	for cell: Vector2i in restored:
-		_creation(c, cell, restored[cell], {})
+	c.surface_state.advance_round(c.battle_round)

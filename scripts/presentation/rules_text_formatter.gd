@@ -20,12 +20,20 @@ static func card_sections(card: CardData, context: Dictionary = {}) -> Dictionar
 	if card == null:
 		return {"facts": "", "body": "", "runtime": ""}
 	var traits := card_traits(card, context)
+	var both_faces := card.is_druid_dual_card and not context.has("druid_orientation") and context.get("user") == null
+	if both_faces:
+		var inverse := card_traits(card, {"druid_orientation": CardEnums.DruidOrientation.INVERTED})
+		if traits.range != inverse.range:
+			traits.range = "正位 %s／逆位 %s" % [
+				traits.range if traits.range else "见牌面",
+				inverse.range if inverse.range else "见牌面",
+			]
 	var facts := _header_text(traits)
 	var tags := _card_tag_line(card, context)
 	if not tags.is_empty():
 		facts += "\n" + tags
 	var body := card.get_description_for_context(context).strip_edges()
-	if card.is_druid_dual_card and not context.has("druid_orientation") and context.get("user") == null:
+	if both_faces:
 		body = "正位\n%s\n\n逆位\n%s" % [
 			card.get_description_for_context({"druid_orientation": CardEnums.DruidOrientation.UPRIGHT}),
 			card.get_description_for_context({"druid_orientation": CardEnums.DruidOrientation.INVERTED}),
@@ -243,8 +251,6 @@ static func format_battle_object(object_state: BattleObjectState) -> String:
 	if blocking.is_empty():
 		blocking.append("不阻挡移动或视线")
 	lines.append("阻挡：%s" % "、".join(blocking))
-	if definition.persistent_element != BattleSurfaceState.Element.NONE:
-		lines.append("永久元素源：%s" % BattleSurfaceState.label(definition.persistent_element))
 	if not definition.description.strip_edges().is_empty():
 		lines.append("")
 		lines.append(definition.description.strip_edges())
@@ -288,7 +294,8 @@ static func card_traits(card: CardData, context: Dictionary) -> Dictionary:
 	return {
 		"rarity": card.get_rarity_label(), "profession": card.get_class_label(),
 		"kind": card.get_card_type_label(), "ap": ap_cost, "target": CardEnums.target_label(target_type),
-		"range": _card_range_label(card, context, target_type), "damage": card.get_damage_type_label()
+		"range": _card_range_label(card, context, target_type), "damage": card.get_damage_type_label(),
+		"damage_kind": card.inverted_damage_kind if card._is_inverted_context(context) else card.damage_kind,
 	}
 
 
@@ -296,35 +303,62 @@ static func _header_text(traits: Dictionary) -> String:
 	var fields := PackedStringArray([traits.rarity, traits.profession, traits.kind, "%d AP" % traits.ap, traits.target])
 	if not traits.range.is_empty():
 		fields.append(traits.range)
-	fields.append("%s类型" % traits.damage)
+	fields.append("%s计算" % traits.damage)
+	if traits.damage_kind >= 0:
+		fields.append("%s属性" % ["物理", "法术", "水", "火", "土", "气"][traits.damage_kind])
 	return " | ".join(fields)
 
 
 static func _card_range_label(card: CardData, context: Dictionary, target_type: int) -> String:
-	if target_type in [CardEnums.TargetType.NONE, CardEnums.TargetType.SELF]:
-		return "无需范围"
-	var user = context.get("user")
 	var inverted := card._is_inverted_context(context)
 	var fixed := card.inverted_override_range if inverted else card.override_range
-	# 自选落点的效果在正文说明距离，不能从持有的武器推算。
-	if not fixed and card.effect != null:
-		if target_type == CardEnums.TargetType.AREA and card.effect.provides_area_target_cells():
+	var effect := card.effect
+	# 多段牌标明每段的距离来源，避免将移动距离或友军射程写成本人的攻击范围。
+	if card.card_id in [CardIds.SKY_STRIKE, CardIds.ENEMY_GUARD_COVER, CardIds.ENEMY_SIEGE_CHARGE]:
+		return "移动 %d／攻击 武器范围" % card.card_range
+	if card.card_id == CardIds.CURSE_INDUSTRY_POSSESSION or (card.card_id == CardIds.DRUID_SPIRIT_PACT and not inverted):
+		return "目标 %d／攻击 目标的武器范围" % card.card_range
+	if effect is RangerHuntMomentCardEffect:
+		return "武器范围（远程 +%d）" % effect.crossbow_range_bonus
+	if effect is BarbaricBrawlCardEffect:
+		return "武器范围（余势 +%d）" % effect.momentum_range_bonus
+	if effect is GatherMomentumWhirlwindCardEffect:
+		return "余势 武器范围 +%d" % effect.attack_range_bonus
+	if effect is DruidRampartEffect and inverted:
+		return "武器范围 ·【半圆】"
+	if effect is DruidElementInvocationCardEffect and not inverted:
+		return "攻击 武器范围"
+	if target_type in [CardEnums.TargetType.NONE, CardEnums.TargetType.SELF]:
+		if card.has_momentum and card.get_target_type_for_mode(CardEnums.CardPlayMode.MOMENTUM, context) == CardEnums.TargetType.SINGLE:
+			return "余势 武器范围"
+		# 这两种攻击在结算中才确定受击者。
+		if card.card_id == CardIds.ENEMY_HOLY_SWEEP or (card.card_id == CardIds.DRUID_WELLSPRING_RETURN and inverted):
+			return "武器范围"
+		return "无需范围"
+	if not fixed and effect != null:
+		# 陷阱等自选落点不使用武器距离。扇形攻击和落石按当前牌面计算。
+		if target_type == CardEnums.TargetType.AREA and effect.provides_area_target_cells() and not effect is WeaponZoneEffect:
 			return ""
-		if user == null and card.get_card_tags(context) & CardEnums.CardTag.CHARGE:
+		if context.get("user") == null and card.get_card_tags(context) & CardEnums.CardTag.CHARGE:
 			return ""
-	if user != null:
-		var slot := str(context.get("equipment_slot", ""))
-		if slot.is_empty() and card.effect != null:
-			slot = card.effect.get_fixed_equipment_slot(context)
-		return "范围 %d" % card.get_effective_range(user, slot, context)
-	if inverted and card.inverted_override_range:
-		return "固定范围 %d" % card.inverted_card_range
-	if not inverted and card.override_range:
-		return "固定范围 %d" % card.card_range
+	var user = context.get("user")
+	if user == null and fixed:
+		return "固定范围 %d" % (card.inverted_card_range if inverted else card.card_range)
+	var slot := str(context.get("equipment_slot", ""))
+	if slot.is_empty() and effect != null:
+		slot = effect.get_fixed_equipment_slot(context)
+	var reach := card.get_effective_range(user, slot, context) if user != null else 0
+	if fixed or card.get_card_tags(context) & CardEnums.CardTag.CHARGE:
+		return "范围 %d" % reach
 	var modifier := card.inverted_range_modifier if inverted else card.range_modifier
-	if modifier == 0:
-		return "武器范围"
-	return "武器范围 %s%d" % ["+" if modifier > 0 else "", modifier]
+	if modifier != 0:
+		return "范围 %d（武器%+d）" % [reach, modifier] if user != null else "武器范围 %+d" % modifier
+	var label := "远程配件射程" if effect is RangerExoticBottleCardEffect else "武器范围"
+	if user != null:
+		label += " %d" % reach
+	if card.card_id in [CardIds.WARRIOR_TURNING_SLASH, CardIds.ATTACK_DEFENSE_DANCE]:
+		label += "（切换后重算）"
+	return label
 
 
 static func _card_tag_line(card: CardData, context: Dictionary) -> String:

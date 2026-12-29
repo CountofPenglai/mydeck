@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/druid_spirit_whisper.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/druid_twilight_song_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"druid_028"
+card_name = "暮歌"
+artwork = ExtResource("2")
+rarity = 1
+card_class = 4
+card_type = 2
+card_tags = 2
+target_type = 0
+ap_cost = 1
+effect = SubResource("Effect")
+is_druid_dual_card = true
+inverted_name = "晨歌"
+inverted_ap_cost = 1
+inverted_target_type = 0
+description = "【附魔】你的【晨光指引】或【月影化形】检索次数用尽后，仍可支付2点法力进行检索。月影化形。"
+card_text = "【附魔】你的【晨光指引】或【月影化形】检索次数用尽后，仍可支付2点法力进行检索。月影化形。"
+resolution_rules = "优先使用免费次数。额外检索仅在取牌成功时支付，跳过或无牌不支付。多个同名附魔不叠加。"
+inverted_description = "【附魔】你的【晨光指引】或【月影化形】检索次数用尽后，仍可支付2点法力进行检索。晨光指引。"
+inverted_card_text = "【附魔】你的【晨光指引】或【月影化形】检索次数用尽后，仍可支付2点法力进行检索。晨光指引。"
+inverted_resolution_rules = "优先使用免费次数。额外检索仅在取牌成功时支付，跳过或无牌不支付。多个同名附魔不叠加。"
+upright_guidance = 2
+inverted_guidance = 1

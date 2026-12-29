@@ -4,8 +4,7 @@ class_name BattleObjectDefinition
 enum Kind {
 	EXPLOSIVE_BARREL,
 	WATER_CISTERN,
-	WIND_TOTEM,
-	UNSTABLE_PILLAR,
+	UNSTABLE_PILLAR = 3, # 地图按编号存储物件，编号 2 已停用。
 	RUBBLE,
 	ELEMENTAL_TRAP,
 	KRAKEN_ARM,
@@ -18,6 +17,7 @@ enum Kind {
 	LAKE_ANCHOR,
 	LITTLE_CHALICE,
 	CHAPEL_PEW,
+	ROCK_WALL,
 }
 
 @export var kind: int = Kind.EXPLOSIVE_BARREL
@@ -32,18 +32,21 @@ enum Kind {
 @export var military_barrel := false
 @export var targetable: bool = true
 @export var destructible: bool = true
-@export var persistent_element: int = BattleSurfaceState.Element.NONE
+@export var initial_element: int = BattleSurfaceState.Element.NONE
 @export var map_color: Color = Color(0.7, 0.7, 0.7)
 
 
 static func is_map_obstacle(value: int) -> bool:
-	return (value >= Kind.EXPLOSIVE_BARREL and value <= Kind.RUBBLE) or value in [Kind.SACRED_PILLAR, Kind.SLEEPING_REMAINS, Kind.CHAPEL_PEW]
+	return value in [
+		Kind.EXPLOSIVE_BARREL, Kind.WATER_CISTERN, Kind.UNSTABLE_PILLAR, Kind.RUBBLE,
+		Kind.SACRED_PILLAR, Kind.SLEEPING_REMAINS, Kind.CHAPEL_PEW,
+	]
 
 
 static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 	var definition := BattleObjectDefinition.new()
 	definition.kind = object_kind
-	definition.movable = object_kind in [Kind.EXPLOSIVE_BARREL, Kind.WATER_CISTERN, Kind.WIND_TOTEM]
+	definition.movable = object_kind in [Kind.EXPLOSIVE_BARREL, Kind.WATER_CISTERN]
 	match object_kind:
 		Kind.SACRED_PILLAR, Kind.SLEEPING_REMAINS:
 			var altar := object_kind == Kind.SLEEPING_REMAINS
@@ -56,6 +59,15 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.blocks_line_of_sight = true
 			definition.tall = true
 			definition.map_color = Color("767070") if altar else Color("dba83e")
+		Kind.ROCK_WALL:
+			definition.display_name = "岩墙"
+			definition.description = "不可破坏，阻挡移动与视线。施术者下个回合结束时消失。"
+			definition.targetable = false
+			definition.destructible = false
+			definition.tall = true
+			definition.allows_flying_over = false
+			definition.blocks_line_of_sight = true
+			definition.map_color = Color("94704c")
 		Kind.CHAPEL_PEW:
 			definition.display_name = "长椅"
 			definition.blocks_line_of_sight = true
@@ -92,13 +104,6 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.max_health = 5
 			definition.blocks_line_of_sight = true
 			definition.map_color = Color(0.08, 0.44, 0.68)
-		Kind.WIND_TOTEM:
-			definition.display_name = "\u98ce\u8680\u56fe\u817e"
-			definition.description = "存活时在本格提供永久风元素源。被摧毁时，尝试将每名相邻单位沿远离图腾的方向强制移动 1 格，并向本格及相邻格施加风元素；没有合法落点的单位留在原格。"
-			definition.max_health = 5
-			definition.blocks_line_of_sight = false
-			definition.persistent_element = BattleSurfaceState.Element.AIR
-			definition.map_color = Color(0.55, 0.78, 0.82)
 		Kind.UNSTABLE_PILLAR:
 			definition.allows_flying_over = false
 			definition.display_name = "\u4e0d\u7a33\u5899\u67f1"
@@ -109,11 +114,11 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.map_color = Color(0.48, 0.45, 0.41)
 		Kind.RUBBLE:
 			definition.display_name = "\u5efa\u7b51\u6b8b\u9ab8"
-			definition.description = "存活时在本格提供永久土元素源；被摧毁时移除该元素源。"
+			definition.description = "出现时在本格留下土元素。"
 			definition.max_health = 5
 			definition.blocks_line_of_sight = true
 			definition.tall = true
-			definition.persistent_element = BattleSurfaceState.Element.EARTH
+			definition.initial_element = BattleSurfaceState.Element.EARTH
 			definition.map_color = Color(0.38, 0.36, 0.31)
 		Kind.LAKE_ANCHOR:
 			definition.display_name = "沉湖巨锚"

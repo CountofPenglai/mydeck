@@ -107,3 +107,18 @@ static func sector_toward(map: BattleMapData, origin: Vector2i, goal: Vector2i, 
 		if axis.dot(bearing) >= 0.5 - 0.00001 and clear_ray(map, origin, cell):
 			result.append(cell)
 	return result
+
+
+## 轴坐标两基向量夹角60°。返回点积的两倍，半圆边界和同向击退排序均用整数比较。
+static func depth_along(origin: Vector2i, cell: Vector2i, axis: Vector2i) -> int:
+	var delta := BattleHexGrid.offset_to_axial(cell) - BattleHexGrid.offset_to_axial(origin)
+	return delta.x * (2 * axis.x + axis.y) + delta.y * (axis.x + 2 * axis.y)
+
+
+static func semicircle(map: BattleMapData, origin: Vector2i, direction: int, radius: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var axis := BattleHexGrid.AXIAL_DIRECTIONS[direction]
+	for cell in map.get_cells_in_range(origin, radius):
+		if cell != origin and depth_along(origin, cell, axis) >= 0 and clear_ray(map, origin, cell):
+			result.append(cell)
+	return result

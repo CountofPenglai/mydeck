@@ -1,7 +1,7 @@
 extends RefCounted
 class_name AdventureTalentService
 
-## 界面只提交层号、路线及永久实例编号。草稿重新验证所有条件，保存失败不花进度。
+## 界面只提交层号、路线及永久实例编号。草稿重新验证所有条件，保存失败保留待选分支。
 static func learn(session: AdventureSessionService, hero_id: String, tier: int, key: String, route: String, options: Dictionary = {}) -> bool:
 	if session == null or session._loadout_change_is_blocked() or session.pending_battle_scenario != null:
 		return false
@@ -21,10 +21,7 @@ static func learn(session: AdventureSessionService, hero_id: String, tier: int, 
 		hero.learned_talents.append(key)
 		if key == "cycle_ritual":
 			hero.ritual_choices += 1
-		if route == "curse":
-			hero.curse_progress = 0
-		else:
-			hero.blessing_progress = 0
+		hero.pending_talent_routes.remove_at(0)
 		return true)
 
 

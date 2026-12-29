@@ -45,24 +45,46 @@ func _progress() -> void:
 	var hero := s.current_run.party[0]
 	var id := hero.adventure_character_id
 	var rows := TalentCatalog.tree(hero)
-	hero.curse_progress = 4
-	hero.blessing_progress = 5
-	_check(TalentCatalog.routes(hero, 0, rows[0][1]).size() == 2, "common accepts both routes")
-	_check(not AdventureTalentService.learn(s, id, 0, "taunt", "blessing"), "wrong side")
+	_check(TalentCatalog.COSTS == [1, 1, 2, 2, 3, 3], "costs")
+	_check(not AdventureTalentService.learn(s, id, 0, "kick", "curse"), "no free layer")
+	hero.gain_talent_progress("curse")
+	hero.gain_talent_progress("blessing")
+	_check(hero.pending_talent_routes == PackedStringArray(["curse", "blessing"]) and hero.learned_talents.is_empty(), "unlock in earned order")
+	_check(hero.curse_progress == 0 and hero.blessing_progress == 0, "paid on unlock")
+	_check(TalentCatalog.routes(hero, 0, "kick") == PackedStringArray(["curse"]) and TalentCatalog.unlocked(hero, 1, "protection"), "locked branches")
+	_check(not AdventureTalentService.learn(s, id, 0, "swap", "blessing"), "opposite side locked")
+	_check(not AdventureTalentService.learn(s, id, 0, "kick", "blessing"), "common cannot switch route")
+	_check(not AdventureTalentService.learn(s, id, 1, "protection", "blessing"), "no skipping")
+	hero.gain_talent_progress("blessing")
+	hero.gain_talent_progress("curse")
+	_check(TalentCatalog.unlocked_count(hero) == 2, "no combining partial progress")
+	hero.gain_talent_progress("curse", 4)
+	_check(hero.curse_progress == 1 and hero.blessing_progress == 1 and TalentCatalog.unlocked_count(hero) == 4, "two paid layers and remainder")
+	hero.gain_talent_progress("blessing", 2)
+	var expected := PackedStringArray(["curse", "blessing", "curse", "curse", "blessing"])
+	_check(hero.pending_talent_routes == expected and hero.blessing_progress == 0, "opposite progress retained")
+	var pending := JSON.parse_string(JSON.stringify(store._serialize_run(s.current_run))) as Dictionary
+	s.current_run = store._deserialize_run(pending)
+	hero = s.current_run.party[0]
+	_check(hero.pending_talent_routes == expected and hero.curse_progress == 1, "reload before learning")
+	for invalid in [[], ["curse", "common"], ["curse", "curse", "curse", "curse", "curse", "blessing", "curse"]]:
+		var broken := pending.duplicate(true)
+		broken.party[0].pending_talent_routes = invalid
+		_check(AdventureSaveSchema.get_payload_status(broken) == AdventureSaveSchema.PayloadStatus.CORRUPT, "invalid branch or unspent threshold")
 	s.pending_battle_scenario = BattleScenario.new()
-	_check(not AdventureTalentService.learn(s, id, 0, "swap", "blessing"), "battle blocked")
+	_check(not AdventureTalentService.learn(s, id, 0, "taunt", "curse"), "battle blocked")
 	s.pending_battle_scenario = null
+	s.current_run.adventure_flags["pending_reward"] = {"settled": false, "cards": [], "max_cards": 0}
+	_check(not AdventureTalentService.learn(s, id, 0, "taunt", "curse"), "pending reward blocked")
+	s.current_run.adventure_flags.erase("pending_reward")
 	store.reject = true
-	_check(not AdventureTalentService.learn(s, id, 0, "swap", "blessing") and hero.blessing_progress == 5 and hero.learned_talents.is_empty(), "rollback")
+	_check(not AdventureTalentService.learn(s, id, 0, "taunt", "curse") and hero.pending_talent_routes == expected and hero.learned_talents.is_empty(), "rollback")
 	store.reject = false
 	_check(AdventureTalentService.learn(s, id, 0, rows[0][1], "curse"), "common")
-	_check(hero.curse_progress == 0 and hero.blessing_progress == 5 and TalentCatalog.ready(hero, "blessing"), "clear overflow only and advance")
-	_check(not AdventureTalentService.learn(s, id, 0, "swap", "blessing"), "stale")
+	_check(hero.curse_progress == 1 and TalentCatalog.ready(hero, "blessing"), "no second payment")
+	_check(not AdventureTalentService.learn(s, id, 0, "taunt", "curse"), "stale")
 	_check(AdventureTalentService.learn(s, id, 1, rows[1][2], "blessing"), "advance again")
-	hero.curse_progress = 3
-	hero.blessing_progress = 3
-	_check(AdventureTalentService.learn(s, id, 2, rows[2][1], "curse"), "tier two costs one")
-	hero.curse_progress = 3
+	_check(AdventureTalentService.learn(s, id, 2, rows[2][1], "curse"), "third queued choice")
 	var cards := AdventureTalentService.eligible_cards(hero).keys()
 	var opts := {"source": cards[0], "targets": [cards[1], cards[1]]}
 	_check(not AdventureTalentService.learn(s, id, 3, "forbidden_copy", "curse", opts) and hero.deck[1].stack_id == cards[1], "duplicate target")
@@ -71,6 +93,10 @@ func _progress() -> void:
 	_check(hero.deck[0].stack_id == cards[0] and hero.deck[1].stack_id not in cards and hero.deck[2].stack_id != hero.deck[1].stack_id, "instance IDs")
 	var loaded := store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
 	_check(loaded != null and loaded.party[0].learned_talents.size() == 4 and TalentCatalog.ready(loaded.party[0], "blessing"), "roundtrip")
+	hero.gain_talent_progress("curse", 2)
+	_check(AdventureTalentService.learn(s, id, 4, rows[4][2], "blessing") and AdventureTalentService.learn(s, id, 5, rows[5][0], "curse"), "final layers")
+	hero.gain_talent_progress("curse", 3)
+	_check(hero.pending_talent_routes.is_empty() and TalentCatalog.unlocked_count(hero) == 6, "no seventh tier")
 	s.free()
 
 
@@ -83,9 +109,9 @@ func _opening() -> void:
 	var ids := {}
 	for stack in copies:
 		ids[stack.stack_id] = true
-	_check(copies.size() == 5 and ids.size() == 5, "five distinct initial cards")
+	_check(copies.size() == 4 and ids.size() == 4, "four distinct initial attacks")
 	hero.learned_talents = PackedStringArray(["swap", "protection", TalentCatalog.tree(hero)[2][1]])
-	hero.blessing_progress = 3
+	hero.gain_talent_progress("blessing", 2)
 	var id := hero.deck[0].stack_id
 	_check(AdventureTalentService.learn(s, hero.adventure_character_id, 3, "revelation", "blessing", {"source": id}), "bind")
 	hero.remove_permanent_card(hero.deck[1])

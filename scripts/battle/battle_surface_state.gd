@@ -1,7 +1,7 @@
 extends RefCounted
 class_name BattleSurfaceState
 
-## 仅管理有效地表、永久供给与持续时间。生成伤害和传播由 BattleSurfaceService 结算。
+## 仅管理初始地表、临时地表与持续时间。生成伤害和传播由 BattleSurfaceService 结算。
 signal state_changed(cell: Vector2i)
 
 enum Element {
@@ -45,7 +45,8 @@ const REACTION_ORDER: Array[int] = [
 	Element.STEAM, Element.ICE, Element.POISON_BOG,
 	Element.IGNITION, Element.BLAZE, Element.SANDSTORM,
 ]
-const SANDSTORM_ROUNDS := 2
+## 按战斗轮统一计时。开局预置地表不使用这个期限。
+const SURFACE_ROUNDS := 3
 const SLIDE_STEPS := 2
 const SLIDES_PER_MOVE := 1
 
@@ -71,20 +72,10 @@ func setup(map_data: BattleMapData) -> void:
 	for entry in map_data.element_cells:
 		if entry == null or not map_data.is_valid_cell(entry.cell):
 			continue
-		if entry.element == Element.LAVA:
-			create_advanced_surface(entry.cell, Element.LAVA, 1)
-			continue
-		if not BASE_ELEMENTS.has(entry.element):
-			continue
-		if not entry.renewable:
-			add_residue(entry.cell, entry.element, 0, true)
-			continue
-		add_persistent_source(
-			entry.cell,
-			entry.element,
-			"legacy:%d:%d:%d" % [entry.cell.x, entry.cell.y, entry.element],
-			"map"
-		)
+		if entry.element in ADVANCED_ELEMENTS:
+			create_advanced_surface(entry.cell, entry.element, 0, true)
+		elif entry.element in BASE_ELEMENTS:
+			set_base_element(entry.cell, entry.element)
 
 
 func clear() -> void:
@@ -93,31 +84,21 @@ func clear() -> void:
 	_next_source_serial = 1
 
 
-func set_terrain(cell: Vector2i, terrain: int) -> bool:
+func set_terrain(cell: Vector2i, terrain: int, initial := true) -> bool:
 	if not _is_valid_cell(cell) or terrain < Terrain.NONE or terrain > Terrain.ABYSS:
 		return false
 	var state: Dictionary = _get_or_create_cell(cell)
 	var previous := int(state.get("terrain", Terrain.NONE))
 	if previous == terrain:
 		return false
-	var sources: Array = state.get("sources", []) as Array
-	for index in range(sources.size() - 1, -1, -1):
-		var source: Dictionary = sources[index] as Dictionary
-		if str(source.get("kind", "")) == "terrain":
-			sources.remove_at(index)
-	var terrain_element := _element_for_terrain(terrain)
-	if terrain_element != Element.NONE:
-		sources.append({
-			"id": "terrain:%d:%d" % [cell.x, cell.y],
-			"element": terrain_element,
-			"kind": "terrain",
-			"covered": not (state.ground as Dictionary).is_empty() or not (state.air as Dictionary).is_empty() or not (state.residues as Dictionary).is_empty(),
-		})
-	state["terrain"] = terrain
-	state["sources"] = sources
+	state.terrain = terrain
 	_store_or_erase(cell, state)
+	if initial:
+		var element := _element_for_terrain(terrain)
+		if element != Element.NONE:
+			set_base_element(cell, element)
 	state_changed.emit(cell)
-	return previous != terrain
+	return true
 
 
 func get_terrain(cell: Vector2i) -> int:
@@ -135,50 +116,6 @@ func is_terrain_effective(cell: Vector2i, terrain: int = -1) -> bool:
 	return current != Terrain.NONE if terrain < 0 else current == terrain
 
 
-func add_persistent_source(
-	cell: Vector2i,
-	element: int,
-	source_id: String = "",
-	source_kind: String = "effect"
-) -> String:
-	if not _is_valid_cell(cell) or not BASE_ELEMENTS.has(element):
-		return ""
-	var actual_id := source_id
-	if actual_id.is_empty():
-		actual_id = "source:%d" % _next_source_serial
-		_next_source_serial += 1
-	var state: Dictionary = _get_or_create_cell(cell)
-	var sources: Array = state.get("sources", []) as Array
-	for value in sources:
-		var source: Dictionary = value as Dictionary
-		if str(source.get("id", "")) == actual_id:
-			source["element"] = element
-			source["kind"] = source_kind
-			_store_or_erase(cell, state)
-			state_changed.emit(cell)
-			return actual_id
-	sources.append({"id": actual_id, "element": element, "kind": source_kind,
-		"covered": not (state.ground as Dictionary).is_empty() or not (state.air as Dictionary).is_empty()})
-	state["sources"] = sources
-	_store_or_erase(cell, state)
-	state_changed.emit(cell)
-	return actual_id
-
-
-func remove_persistent_source(cell: Vector2i, source_id: String) -> bool:
-	var state: Dictionary = _get_cell(cell)
-	var sources: Array = state.get("sources", []) as Array
-	for index in range(sources.size() - 1, -1, -1):
-		var source: Dictionary = sources[index] as Dictionary
-		if str(source.get("id", "")) == source_id:
-			sources.remove_at(index)
-			state["sources"] = sources
-			_store_or_erase(cell, state)
-			state_changed.emit(cell)
-			return true
-	return false
-
-
 func add_residue(cell: Vector2i, element: int, current_round: int, until_consumed := false) -> bool:
 	if not _is_valid_cell(cell) or not BASE_ELEMENTS.has(element):
 		return false
@@ -192,7 +129,7 @@ func add_residue(cell: Vector2i, element: int, current_round: int, until_consume
 			"kind": "residue",
 		}
 		_next_source_serial += 1
-	entry["expires_round"] = -1 if until_consumed or entry.get("expires_round", 0) == -1 else current_round + 3
+	entry["expires_round"] = -1 if until_consumed or entry.get("expires_round", 0) == -1 else current_round + SURFACE_ROUNDS
 	residues[element] = entry
 	state["residues"] = residues
 	_store_or_erase(cell, state)
@@ -271,26 +208,24 @@ func apply_base_elements(cell: Vector2i, incoming: Array, current_round: int) ->
 
 func _consume_base(state: Dictionary, element: int) -> void:
 	(state.residues as Dictionary).erase(element)
-	for source: Dictionary in state.sources:
-		if source.element == element:
-			source.covered = true
 
 
-func create_advanced_surface(cell: Vector2i, element: int, current_round: int) -> void:
+func create_advanced_surface(cell: Vector2i, element: int, current_round: int, initial := false) -> void:
 	if not _is_valid_cell(cell) or not ADVANCED_ELEMENTS.has(element):
 		return
 	var state: Dictionary = _get_or_create_cell(cell)
-	var duration := SANDSTORM_ROUNDS if element == Element.SANDSTORM else 2 if element == Element.STEAM else 3
 	var channel := get_channel_for_element(element)
 	var key := "ground" if channel == Channel.GROUND else "air"
 	var current: Dictionary = state.get(key, {}) as Dictionary
+	var expires := -1 if initial else current_round + SURFACE_ROUNDS
 	if int(current.get("element", Element.NONE)) == element:
-		current["expires_round"] = current_round + duration
+		if current.expires_round >= 0:
+			current.expires_round = expires
 	else:
 		current = {
 			"id": "effect:%d" % _next_source_serial,
 			"element": element,
-			"expires_round": current_round + duration,
+			"expires_round": expires,
 			"kind": "advanced",
 		}
 		_next_source_serial += 1
@@ -311,7 +246,7 @@ func get_air_effect(cell: Vector2i) -> int:
 	return int(effect.get("element", Element.NONE))
 
 
-## 【移除地表】清除实际覆盖格上的元素来源、残留与地表效果，保留地形和占格物件。
+## 【移除地表】清除实际覆盖格上的基础元素与反应地表，保留地形和占格物件。
 func remove_surfaces(cells: Array[Vector2i]) -> void:
 	for cell in cells:
 		clear_elements(cell)
@@ -323,7 +258,6 @@ func clear_elements(cell: Vector2i) -> void:
 		return
 	state["ground"] = {}
 	state["air"] = {}
-	state["sources"] = []
 	state["residues"] = {}
 	_store_or_erase(cell, state)
 	state_changed.emit(cell)
@@ -345,28 +279,17 @@ func get_base_element(cell: Vector2i) -> int:
 	return elements[0] if not elements.is_empty() else Element.NONE
 
 
+## 布图时放入的元素没有倒计时，但与临时地表走同一套消耗逻辑。战斗中用 apply_base_elements。
 func set_base_element(cell: Vector2i, element: int) -> void:
-	if not _is_valid_cell(cell) or not BASE_ELEMENTS.has(element):
-		return
-	var state: Dictionary = _get_or_create_cell(cell)
-	state["sources"] = []
-	state["residues"] = {}
-	add_persistent_source(
-		cell,
-		element,
-		"legacy:%d:%d" % [cell.x, cell.y],
-		"legacy"
-	)
+	if _is_valid_cell(cell) and BASE_ELEMENTS.has(element):
+		var state := _get_or_create_cell(cell)
+		state.residues = {}
+		add_residue(cell, element, 0, true)
 
 
 func get_reaction_elements(cell: Vector2i) -> Array[int]:
 	var result: Array[int] = []
 	var state: Dictionary = _get_cell(cell)
-	for value in state.get("sources", []) as Array:
-		var source: Dictionary = value as Dictionary
-		if bool(source.get("covered", false)):
-			continue
-		_append_base_element(result, int(source.get("element", Element.NONE)))
 	var residues: Dictionary = state.get("residues", {}) as Dictionary
 	for element in BASE_ELEMENTS:
 		if residues.has(element):
@@ -386,12 +309,6 @@ func get_readable_elements(cell: Vector2i) -> Array[int]:
 func get_collectible_entries(cell: Vector2i, collector_id: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var state: Dictionary = _get_cell(cell)
-	for value in state.get("sources", []) as Array:
-		var source: Dictionary = value as Dictionary
-		if bool(source.get("covered", false)):
-			continue
-		if not _collected_sources.has(_collection_key(collector_id, str(source.get("id", "")))):
-			result.append(source.duplicate(true))
 	var residues: Dictionary = state.get("residues", {}) as Dictionary
 	for element in BASE_ELEMENTS:
 		if residues.has(element):
@@ -445,8 +362,7 @@ func commit_collection(
 		state_changed.emit(cell)
 
 
-func advance_round(current_round: int) -> Dictionary:
-	var restored := {}
+func advance_round(current_round: int) -> void:
 	var changed_cells: Array[Vector2i] = []
 	for cell_value in _cells.keys():
 		var cell: Vector2i = cell_value
@@ -466,19 +382,11 @@ func advance_round(current_round: int) -> Dictionary:
 				residues.erase(element_value)
 				changed = true
 		state["residues"] = residues
-		if state.air.is_empty() and state.ground.is_empty() and residues.is_empty() and get_reaction_elements(cell).is_empty():
-			for source: Dictionary in state.sources:
-				if bool(source.get("covered", false)):
-					source.covered = false
-					restored[cell] = source.element
-					changed = true
-					break
 		_store_or_erase(cell, state)
 		if changed:
 			changed_cells.append(cell)
 	for cell in changed_cells:
 		state_changed.emit(cell)
-	return restored
 
 
 ## 预览只复制地表数据，不执行战斗事件或访问随机序列。
@@ -491,10 +399,7 @@ func preview_copy() -> BattleSurfaceState:
 
 
 func water_damage(cell: Vector2i, amount: int, metadata: Dictionary) -> int:
-	if not is_water(cell):
-		return amount
-	var card := metadata.get("source_card") as CardData
-	if metadata.get("fire", false) or metadata.get("explosion", false) or (card != null and (card.element_tags & CardEnums.ElementTag.FIRE) != 0):
+	if is_water(cell) and DamageContext.resolve_kind(metadata) == CardEnums.DamageKind.FIRE:
 		return floori(float(amount) * 0.5)
 	return amount
 
@@ -512,11 +417,11 @@ func is_water(cell: Vector2i) -> bool:
 	return get_ground_effect(cell) == Element.NONE and has_base(cell, Element.WATER)
 
 
-func get_movement_cost(cell: Vector2i, previous: Vector2i = BattleHexGrid.INVALID_CELL, aquatic := false, protected := false) -> int:
+func get_movement_cost(cell: Vector2i, previous: Vector2i = BattleHexGrid.INVALID_CELL, protected := false) -> int:
 	var cost := 1
 	if not protected and get_ground_effect(cell) == Element.POISON_BOG:
 		cost += 1
-	elif not aquatic and is_water(cell) and not is_water(previous):
+	elif not protected and has_base(cell, Element.EARTH) and not has_base(previous, Element.EARTH):
 		cost += 1
 	if _map_data != null and _map_data.is_high_ground(cell) and not _map_data.is_high_ground(previous):
 		cost += 1
@@ -548,10 +453,6 @@ func wind_range_bonus(cell: Vector2i) -> int:
 	return int(has_base(cell, Element.AIR))
 
 
-func get_damage_reduction(cell: Vector2i, _is_ranged := false) -> int:
-	return int(has_base(cell, Element.EARTH))
-
-
 func get_component_elements(element: int) -> Array[int]:
 	var result: Array[int] = []
 	match element:
@@ -581,7 +482,6 @@ func get_cell_snapshot(cell: Vector2i) -> Dictionary:
 		"ground_effect_state": (state.get("ground", {}) as Dictionary).duplicate(true),
 		"air_effect": get_air_effect(cell),
 		"air_effect_state": (state.get("air", {}) as Dictionary).duplicate(true),
-		"persistent_sources": (state.get("sources", []) as Array).duplicate(true),
 		"residues": (state.get("residues", {}) as Dictionary).duplicate(true),
 		"readable_elements": get_readable_elements(cell),
 	}
@@ -649,7 +549,7 @@ static func terrain_label(terrain: int) -> String:
 static func terrain_description(terrain: int) -> String:
 	match terrain:
 		Terrain.SHALLOW_WATER, Terrain.ABYSS:
-			return "每轮开始时，若该格无其他元素或地表，恢复水元素。"
+			return "初始水元素被消耗后不再恢复。"
 		Terrain.MAGMA_FISSURE:
 			return "无地面效果覆盖时，非飞行单位进入或在本格开始回合时受到 3 点环境伤害。"
 		_:
@@ -661,9 +561,9 @@ static func element_description(element: int) -> String:
 		Element.FIRE:
 			return "生成、进入或在本格结束自身回合时受到 2 点环境伤害。生成及轮末对可破坏物件造成 2 点环境伤害。"
 		Element.WATER:
-			return "从非水格进入时多消耗 1 格移动距离，水生、飞行、强制移动、冲锋和转移除外。火焰和爆炸伤害减半。"
+			return "受到的火属性伤害减半，获得的治疗提高50%，向下取整。"
 		Element.EARTH:
-			return "伤害减免 +1。从本格开始的强制移动距离减少 1 格。"
+			return "泥坑生成和自身回合开始时施加1层缓慢，同一自身回合不重复。从非土格步行进入多消耗1格移动距离。飞行或免疫地表时不受影响。"
 		Element.AIR:
 			return "远程射程和远程伤害各＋1。在风元素格上开始自身回合时，获得1格额外移动距离。"
 		Element.STEAM:
@@ -712,7 +612,6 @@ func _get_or_create_cell(cell: Vector2i) -> Dictionary:
 		"terrain": Terrain.NONE,
 		"ground": {},
 		"air": {},
-		"sources": [],
 		"residues": {},
 	}
 	_cells[cell] = state
@@ -727,10 +626,9 @@ func _store_or_erase(cell: Vector2i, state: Dictionary) -> void:
 	var terrain := int(state.get("terrain", Terrain.NONE))
 	var ground: Dictionary = state.get("ground", {}) as Dictionary
 	var air: Dictionary = state.get("air", {}) as Dictionary
-	var sources: Array = state.get("sources", []) as Array
 	var residues: Dictionary = state.get("residues", {}) as Dictionary
 	if terrain == Terrain.NONE and ground.is_empty() and air.is_empty() \
-			and sources.is_empty() and residues.is_empty():
+			and residues.is_empty():
 		_cells.erase(cell)
 	else:
 		_cells[cell] = state

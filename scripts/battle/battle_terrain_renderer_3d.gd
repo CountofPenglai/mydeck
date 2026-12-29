@@ -22,7 +22,7 @@ const OBJECT_MODELS := {
 	BattleObjectDefinition.Kind.BATTLE_STANDARD: "war_banner",
 	BattleObjectDefinition.Kind.EXPLOSIVE_BARREL: "explosive_barrel",
 	BattleObjectDefinition.Kind.WATER_CISTERN: "reef_water_cistern",
-	BattleObjectDefinition.Kind.WIND_TOTEM: "wind_totem",
+	BattleObjectDefinition.Kind.ROCK_WALL: "reef_rock_cluster",
 	BattleObjectDefinition.Kind.UNSTABLE_PILLAR: "bastion_broken_pillar",
 	BattleObjectDefinition.Kind.RUBBLE: "bastion_rubble",
 	BattleObjectDefinition.Kind.ELEMENTAL_TRAP: "elemental_trap",

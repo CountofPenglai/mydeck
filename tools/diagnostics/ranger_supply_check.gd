@@ -23,7 +23,7 @@ func check_drops() -> void:
 	var before := c.rng.state
 	RangerKillRules.on_confirmed_death(c, enemy, {"source": ally})
 	check(c.rng.state == before and ranger.ranger_state.get_element_total() == 0, "无候选不消耗随机数")
-	c.surface_state.add_persistent_source(Vector2i.ZERO, BattleSurfaceState.Element.FIRE, "test", "fire")
+	c.surface_state.set_base_element(Vector2i.ZERO, BattleSurfaceState.Element.FIRE)
 	c.apply_damage(ally, enemy, enemy.get_max_health() + 100, "测试", DamageContext.fixed_metadata())
 	check(ranger.ranger_state.get_element_total() == 0, "统一死亡检查前不掉落")
 	c.resolve_effect_queue()

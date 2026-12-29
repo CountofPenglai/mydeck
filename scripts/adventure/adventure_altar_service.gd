@@ -13,8 +13,11 @@ static func health_cost(number: int) -> int:
 	return 3 * number
 
 
-static func purification_preview(run: PartyRunState) -> String:
-	return "个人净化进度 +1，全队腐化 %d → %d" % [run.corruption, maxi(0, run.corruption - 1)]
+static func purification_preview(run: PartyRunState, hero: CharacterState = null) -> String:
+	var gain := "个人净化进度 +1"
+	if hero != null and hero.blessing_progress + 1 == TalentCatalog.next_cost(hero):
+		gain = "解锁第 %d 层祝福与通用天赋" % TalentCatalog.unlocked_count(hero)
+	return "%s，全队腐化 %d → %d" % [gain, run.corruption, maxi(0, run.corruption - 1)]
 
 
 static func next_number(room: AdventureRoomState) -> int:
@@ -78,7 +81,7 @@ static func quote(run: PartyRunState, mode: String, hero_id: String, curse_id :=
 				bill = "%s 下一场战斗最大 AP −1" % payer.get_character_name()
 			_:
 				return _fail("未知的净化方式。")
-	return {"ok": true, "message": "%s 移除「%s之业」。%s。%s。" % [hero.get_character_name(), curse.get_display_name(), bill, purification_preview(run)], "hp": hp}
+	return {"ok": true, "message": "%s 移除「%s之业」。%s。%s。" % [hero.get_character_name(), curse.get_display_name(), bill, purification_preview(run, hero)], "hp": hp}
 
 
 static func execute(session: AdventureSessionService, mode: String, hero_id: String, curse_id: String, payer_id: String, floor_index: int, number: int) -> Dictionary:
@@ -122,7 +125,7 @@ static func _apply(session: AdventureSessionService, mode: String, hero_id: Stri
 		if payer.learned_talents.has(RITUAL):
 			payer.ritual_choices += 1
 	hero.curse_instances.erase(hero.find_curse_instance(curse_id))
-	hero.blessing_progress += 1
+	hero.gain_talent_progress("blessing")
 	run.corruption -= 1
 	room.runtime_data["purifications"] = number
 	return result

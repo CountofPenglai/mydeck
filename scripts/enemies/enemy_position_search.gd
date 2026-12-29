@@ -27,7 +27,7 @@ func _init(c: BattleController, u: BattleUnitState, serial: int, profile: EnemyA
 	_costs.include_settled_costs(u, c.config, {u.cell: 0})
 	_search = BattlePathfinder.create_search(c.map_data, c.surface_state, u.cell,
 		func(cell: Vector2i) -> bool: return BattlePathfinder.can_traverse(c, u, cell),
-		c.druid_element_rules.is_surface_protected(u), false, u.is_flying(), u.is_aquatic(), u)
+		c.druid_element_rules.is_surface_protected(u), false, u.is_flying(), u)
 
 func candidate_origins(_move_ap_budget: int) -> Array[Vector2i]:
 	var result: Array[Vector2i] = [_u.cell]

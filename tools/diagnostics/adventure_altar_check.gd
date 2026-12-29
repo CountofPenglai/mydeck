@@ -74,9 +74,19 @@ func _test_corruption() -> void:
 	var hero := run.party[0]
 	var curse := hero.acquire_curse(CurseCatalog.find("blood"))
 	var quote := Altar.quote(run, "normal", hero.adventure_character_id, curse.instance_id)
-	_check(quote.ok and quote.message.contains("0 → 0"), "preview at lower bound")
-	_check(Altar.execute(session, "normal", hero.adventure_character_id, curse.instance_id, "", 0, 1).ok and run.corruption == 0 and hero.blessing_progress == 1, "purify at zero")
+	_check(quote.ok and quote.message.contains("0 → 0") and quote.message.contains("解锁第 0 层") and hero.pending_talent_routes.is_empty(), "preview without unlocking")
+	_check(Altar.execute(session, "normal", hero.adventure_character_id, curse.instance_id, "", 0, 1).ok and run.corruption == 0 and hero.blessing_progress == 0 and TalentCatalog.ready(hero, "blessing"), "purify at zero")
 	_check(scene.corruption_label.text == "低腐化 0/10" and scene.detail_body.text.contains("0 → 0"), "map refresh at zero")
+	# 净化先开祝福，再打出两张业，锁定后一层的诅咒并保留 1 点余量。
+	var result := BattleResult.new()
+	result.victory = true
+	for i in 2:
+		hero.acquire_curse(CurseCatalog.find("blood"))
+	var remote := hero.duplicate(true) as CharacterState
+	for curse_card in remote.curse_instances:
+		curse_card.transform_to_report()
+	result.hero_states.append(remote)
+	_check(AdventureBattlePartyCommit.apply(run, result) and hero.curse_progress == 1, "two plays with bonus point")
 	run.corruption = 7
 	run.adventure_flags.interfloor_camp = true
 	_check(session.enter_next_floor() and run.floor_index == 1 and run.corruption == 7, "corruption crosses chapters")
@@ -84,6 +94,12 @@ func _test_corruption() -> void:
 	scene.free()
 	var restored := store._deserialize_run(JSON.parse_string(JSON.stringify(store.saved)))
 	_check(restored != null and restored.corruption == 7 and restored.corruption_band() == PartyRunState.CorruptionBand.HIGH, "saved high corruption")
+	session.current_run = restored
+	var member := restored.party[0]
+	var id := member.adventure_character_id
+	_check(member.pending_talent_routes == PackedStringArray(["blessing", "curse"]) and member.curse_progress == 1, "branch order and balance survive chapter change")
+	_check(AdventureTalentService.learn(session, id, 0, "swap", "blessing") and AdventureTalentService.learn(session, id, 1, "bloodlust", "curse"), "two choices after reload")
+	_check(member.curse_progress == 1 and member.pending_talent_routes.is_empty(), "both choices leave remainder intact")
 	session.free()
 
 
@@ -118,7 +134,7 @@ func _test_purify() -> void:
 	var rng := run.random_streams.to_dict()
 	_check(not Altar.execute(session, "normal", id, instances[5], "", 0, 1).ok, "report protected")
 	store.reject = true
-	_check(not Altar.execute(session, "normal", id, instances[0], "", 0, 1).ok and hero.current_health == hp and hero.curse_instances.size() == 6 and run.corruption == 5, "save rollback")
+	_check(not Altar.execute(session, "normal", id, instances[0], "", 0, 1).ok and hero.current_health == hp and hero.curse_instances.size() == 6 and hero.pending_talent_routes.is_empty() and run.corruption == 5, "save rollback")
 	store.reject = false
 	hero.current_health = 3
 	_check(not Altar.execute(session, "normal", id, instances[0], "", 0, 1).ok, "lethal cost")
@@ -133,14 +149,14 @@ func _test_purify() -> void:
 	_check(hero.current_health == hp - 9 and druid.get_max_health() == max_hp - 4 and druid.current_health == max_hp - 4 and run.floor_state.danger == 0, "replace entire bill")
 	_check(not Altar.execute(session, "sacrifice", id, instances[3], payer, 0, 4).ok and run.random_streams.to_dict() == rng, "shared limit and no rolls")
 	_check(Altar.execute(session, "normal", id, instances[3], "", 0, 4).ok, "fourth")
-	_check(hero.current_health == hp - 21 and hero.blessing_progress == 4 and run.corruption == 1, "escalating health only")
+	_check(hero.current_health == hp - 21 and hero.blessing_progress == 0 and hero.pending_talent_routes == PackedStringArray(["blessing", "blessing", "blessing"]) and run.corruption == 1, "escalating health only")
 	_check(hero.deck.size() == deck and run.floor_state.danger == 0 and run.floor_state.curse_countdowns.is_empty(), "no junk or danger")
 	druid.learned_talents = PackedStringArray(["kick", "inspiration", "regrowth", Altar.RITUAL])
 	_check(Altar.execute(session, "backlash", id, instances[4], payer, 0, 5).ok, "ritual")
 	var restored := store._deserialize_run(store.saved)
 	_check(restored.corruption == 0 and restored.random_streams.to_dict() == rng, "ritual lowers corruption without a roll")
 	_check(Altar.next_number(restored.floor_state.get_current_room()) == 6 and Altar.alternatives_left(restored, restored.floor_state.get_current_room()) == 0, "saved uses")
-	_check(druid.next_battle_ap_penalty == 1 and druid.ritual_choices == 1 and hero.blessing_progress == 5, "ritual benefits")
+	_check(druid.next_battle_ap_penalty == 1 and druid.ritual_choices == 1 and hero.blessing_progress == 1 and druid.pending_talent_routes.is_empty(), "ritual benefits")
 	var scenario := load("res://resources/battle/sample_battle_scenario.tres").duplicate(true) as BattleScenario
 	scenario.players.assign([druid])
 	var c := BattleController.new()

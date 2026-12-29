@@ -92,11 +92,11 @@ func _ready() -> void:
 			var druid_view := scene.modal_body.find_child("AdventureDeckView", true, false)
 			var druid_detail := druid_view.get("detail") as CardInspectionContent
 			_check(druid_detail.size.x == BattleTheme.DETAIL_WIDTH, "hero switching changes deck detail width")
-			_check(druid_detail.main_rules.text.contains("4点"), "dual card does not open on the upright face")
+			_check_moonlight_face(druid_detail, moonlight.card_data, CardEnums.DruidOrientation.UPRIGHT)
 			druid_detail.face_button.pressed.emit()
-			_check(druid_detail.title.text == moonlight.card_data.inverted_name and druid_detail.main_rules.text.contains("6点智力伤害"), "dual card cannot show inverted rules")
+			_check_moonlight_face(druid_detail, moonlight.card_data, CardEnums.DruidOrientation.INVERTED)
 			druid_detail.face_button.pressed.emit()
-			_check(druid_detail.main_rules.text.contains("4点"), "dual card cannot return to upright rules")
+			_check_moonlight_face(druid_detail, moonlight.card_data, CardEnums.DruidOrientation.UPRIGHT)
 		_check(before == [hero.deck, card_stack.count, hero.card_adventure_modifiers, scene.run_state.random_streams.get_stream(&"shop").state, scene.run_state.gold], "deck inspection changed run data")
 		_find_button(scene.modal_layer, "关闭").pressed.emit()
 		_check(not scene.modal_layer.visible, "deck close did not return to map")
@@ -148,6 +148,15 @@ func _ready() -> void:
 		for failure in failures:
 			push_error("ADVENTURE_PLAYER_UI_CHECK: " + failure)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _check_moonlight_face(detail: CardInspectionContent, card: CardData, orientation: CardEnums.DruidOrientation) -> void:
+	var context := {"druid_orientation": orientation}
+	var title := card.get_display_name_for_context(context)
+	var rules := card.get_description_for_context(context).strip_edges()
+	_check(detail.title.text == title, "deck shows the wrong face for " + title)
+	_check(not rules.is_empty() and detail.main_rules.text == rules, "deck shows the wrong rules for " + title)
+	_check(card.artwork != null and detail.face.artwork.texture == card.artwork, "deck shows the wrong artwork for " + title)
 
 
 func _find_button(root: Node, label: String) -> Button:

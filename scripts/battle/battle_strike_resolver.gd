@@ -93,7 +93,10 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	var primary_weapon_damage := int(options.get("primary_base_damage_override", profile.primary_base_damage))
 	var primary_base_damage := maxi(0, primary_weapon_damage + profile.primary_damage_bonus + damage_modifier)
 	var primary_damage := _apply_damage_multiplier(primary_base_damage, resolved_multiplier)
+	var card := source as CardData
+	var inverted := card != null and card._is_inverted_context(area.face if area != null else {"user": attacker})
 	var damage_metadata := {
+		"damage_weapon": profile.primary_equipment, "inverted": inverted,
 		"strike_equipment": profile_context.strike_equipment,
 		"strike_id": profile_context.strike_id,
 		"attack_action_id": profile_context.attack_action_id,
@@ -124,6 +127,7 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 			"counterattack": options.get("counterattack", false),
 			"range_type": profile.primary_range_type,
 			"equipment_slot": "off",
+			"damage_weapon": profile.offhand_equipment, "inverted": inverted,
 			"resolved_damage_type": profile.offhand_damage_type,
 			"fixed_damage": profile.offhand_damage_type == CardEnums.DamageType.FIXED,
 			"strike_motion": BattleStrikeFeedback.resolve_motion(source, profile.offhand_equipment, profile.primary_range_type),

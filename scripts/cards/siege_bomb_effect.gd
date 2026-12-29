@@ -79,7 +79,7 @@ func _detonate(context: Dictionary, cell: Vector2i) -> void:
 		var t := c.get_unit_at_cell(hit)
 		if t != null:
 			var damage := 6 if not fire and hit == cell else 4
-			c.apply_damage(u, t, damage, card.card_name, {"source_card": card, "fixed_damage": true, "area": true, "explosion": true, "attack": true})
+			c.apply_damage(u, t, damage, card.card_name, {"damage_kind": CardEnums.DamageKind.FIRE if fire else CardEnums.DamageKind.PHYSICAL, "source_card": card, "fixed_damage": true, "area": true, "explosion": true, "attack": true})
 	if fire:
 		c.apply_base_surface_element(cell, BattleSurfaceState.Element.FIRE, {"source": u, "source_cell": u.cell, "volley": true})
 

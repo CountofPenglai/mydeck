@@ -11,7 +11,7 @@ static func configure(obj: BattleObjectState) -> void:
 static func explode(c: BattleController, obj: BattleObjectState, action_id: int) -> void:
 	var cells := c.map_data.get_cells_in_range(obj.cell, 2)
 	c._sort_cells_stably(cells)
-	var meta := {"explosion": true, "environmental": true, "source_cell": obj.cell, "action_id": action_id, "barrel_id": obj.object_id}
+	var meta := {"explosion": true, "damage_kind": CardEnums.DamageKind.FIRE, "environmental": true, "source_cell": obj.cell, "action_id": action_id, "barrel_id": obj.object_id}
 	var victims := {}
 	for cell in cells:
 		var damage := (10 if c.map_data.get_distance(cell, obj.cell) <= 1 else 6) + obj.explosion_bonus

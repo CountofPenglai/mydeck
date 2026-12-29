@@ -50,7 +50,7 @@ func _test_persistent_lifecycle() -> void:
 	if remote.commit_curse_state_to(hero) != 1 or a.report_active or not b.report_active:
 		_fail("wrong instance committed")
 	hero.end_map_reports()
-	if hero.curse_progress != 1 or not hero.get_active_curses().is_empty() or hero.create_industry_cards().size() != 1:
+	if hero.curse_progress != 0 or not TalentCatalog.ready(hero, "curse") or not hero.get_active_curses().is_empty() or hero.create_industry_cards().size() != 1:
 		_fail("map changed ownership or progress")
 	if remote.commit_curse_state_to(hero) != 0 or b.report_active:
 		_fail("old report reactivated")
@@ -87,18 +87,32 @@ func _test_battle_projection() -> void:
 		return
 	if u.get_agility() != agi or hero.create_industry_cards().size() != 2 or run.corruption != 5:
 		_fail("premature report or permanent mutation")
+	if u.character_state.pending_talent_routes != PackedStringArray(["curse"]) or not hero.pending_talent_routes.is_empty():
+		_fail("first layer belongs to battle copy")
+	var second := cards[0] as CardData
+	u.draw_pile.erase(second)
+	u.hand.append(second)
+	var earned := PackedStringArray(["curse", "curse"])
+	if not c.play_card(u, second, []) or u.character_state.pending_talent_routes != earned or not u.character_state.learned_talents.is_empty():
+		_fail("second curse queues second unlock without learning")
+	if not hero.pending_talent_routes.is_empty() or run.corruption != 5:
+		_fail("battle preview changed permanent progress")
+	var restart := BattleController.new()
+	restart.setup(scenario)
+	if not restart.player_units[0].character_state.pending_talent_routes.is_empty():
+		_fail("uncommitted unlock survived restart")
 	if not AdventureBattlePartyCommit.apply(run, BattleResult.from_controller(c, true)):
 		_fail("commit failed")
-	if hero.curse_progress != 1 or hero.get_agility() != agi - 2 or run.corruption != 6:
+	if hero.pending_talent_routes != earned or hero.curse_progress != 0 or hero.get_agility() != agi - 4 or run.corruption != 7:
 		_fail("report missing after battle")
 	if run.floor_state.danger != 3 or not run.floor_state.curse_countdowns.is_empty():
 		_fail("played curse crossed a danger threshold")
-	if not AdventureBattlePartyCommit.apply(run, BattleResult.from_controller(c, true)) or run.corruption != 6:
+	if not AdventureBattlePartyCommit.apply(run, BattleResult.from_controller(c, true)) or run.corruption != 7 or hero.pending_talent_routes != earned:
 		_fail("same report counted twice")
 	var fresh := BattleController.new()
 	fresh.setup(scenario)
 	fresh.player_units[0].prepare_battle_deck(fresh.rng)
-	if fresh.player_units[0].curse_zone.size() != 1 or fresh.player_units[0].get_curse_damage_reduction() != 1:
+	if fresh.player_units[0].curse_zone.size() != 2 or fresh.player_units[0].get_curse_damage_reduction() != 2:
 		_fail("report missing next battle")
 
 
@@ -115,7 +129,7 @@ func _test_party_corruption() -> void:
 	if not AdventureBattlePartyCommit.apply(run, result) or run.corruption != 10 or run.floor_state.danger != 0:
 		_fail("party corruption did not cap at ten")
 	for hero in run.party:
-		if hero.curse_progress != 1:
+		if hero.curse_progress != 0 or not TalentCatalog.ready(hero, "curse"):
 			_fail("cap blocked personal progress")
 
 

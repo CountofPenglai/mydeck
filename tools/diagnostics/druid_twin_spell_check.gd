@@ -12,8 +12,10 @@ func _ready() -> void:
 		var another := CardRegistry.get_card(match_id)
 		u.discard_pile.append(another)
 		u.draw_pile.append(wanted)
+		if inverse:
+			u.draw_pile.append(CardRegistry.get_card(CardIds.DRUID_ROCKFALL))
 		_expect(f.c.play_card(u, f.card, []), "play")
-		_expect(u.current_ap == 9 and u.is_druid_transformed() != inverse, "paid and forced switch")
+		_expect(u.current_ap == (9 if inverse else 10) and u.is_druid_transformed() != inverse, "paid and forced switch")
 		_expect(not runner.submit_hand_card_choice([f.card]), "cannot retrieve source")
 		var chosen := wanted if inverse else another
 		_expect(runner.submit_hand_card_choice([chosen]), "opposite from either pile")
@@ -35,6 +37,8 @@ func _test_search_limits() -> void:
 	_expect(DruidGuidance.can_retrieve(u, moon), "empty search leaves moon available")
 	var other := CardRegistry.get_card(CardIds.DRUID_WILD_SHAPE)
 	u.hand.append(other)
+	u.draw_pile.append(CardRegistry.get_card(CardIds.DRUID_ROCKFALL))
+	u.draw_pile.append(CardRegistry.get_card(CardIds.DRUID_ROCKFALL))
 	_expect(c.play_card(u, other, []) and runner.has_pending_hand_card_choice(), "optional dawn search")
 	runner.cancel_pending_hand_card_choice()
 	_expect(not u.is_druid_transformed() and DruidGuidance.can_retrieve(u, dawn), "cancel leaves dawn available")

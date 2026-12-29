@@ -2,7 +2,7 @@ extends RefCounted
 class_name BattleForcedMovement
 
 ## 按同一方向逐格推进，等落点或碰撞的派生效果结算后再执行下一步。
-static func start(c: BattleController, unit: BattleUnitState, reference: Vector2i, steps: int, source: BattleUnitState, away: bool, collision_bonus: int = 0) -> int:
+static func start(c: BattleController, unit: BattleUnitState, reference: Vector2i, steps: int, source: BattleUnitState, away: bool, collision_bonus: int = 0, wall_bonus := 0) -> int:
 	if c == null or unit == null or c.map_data == null or steps <= 0 or unit.cell == reference:
 		return 0
 	if c.should_cancel_hostile_effect(source, unit, "强制移动"):
@@ -13,7 +13,7 @@ static func start(c: BattleController, unit: BattleUnitState, reference: Vector2
 	steps = distance(c, unit, steps)
 	if steps <= 0:
 		return 0
-	var state := {"push_or_pull": true, "unit": unit, "source": source, "direction": direction, "remaining": steps, "moved": 0, "start": unit.cell, "bonus": collision_bonus, "slides": 0, "sliding": 0}
+	var state := {"push_or_pull": true, "unit": unit, "source": source, "direction": direction, "remaining": steps, "moved": 0, "start": unit.cell, "bonus": collision_bonus, "wall_bonus": wall_bonus, "slides": 0, "sliding": 0}
 	var run := func(): _step(c, state)
 	if c.resolution_runner.action_active:
 		run.call()
@@ -53,9 +53,9 @@ static func next_cell(cell: Vector2i, direction: Vector2i) -> Vector2i:
 	return BattleHexGrid.axial_to_offset(BattleHexGrid.offset_to_axial(cell) + direction)
 
 
-## 土只在原始强制位移开始时取一次，滑行是免费附加段。
-static func distance(c: BattleController, unit: BattleUnitState, steps: int) -> int:
-	return maxi(0, steps + BattleReportRules.count(unit, "ascension") - int(c.surface_state.has_base(unit.cell, BattleSurfaceState.Element.EARTH)))
+## 强制移动与普通步行分开计距，滑行是免费附加段。
+static func distance(_c: BattleController, unit: BattleUnitState, steps: int) -> int:
+	return maxi(0, steps + BattleReportRules.count(unit, "ascension"))
 
 
 static func enters_ice(c: BattleController, unit: BattleUnitState, cell: Vector2i) -> bool:
@@ -99,26 +99,43 @@ static func projected_push(c: BattleController, target: BattleUnitState, origin:
 
 
 static func _project(c: BattleController, target: BattleUnitState, origin: Vector2i, steps: int, source: BattleUnitState, away: bool) -> Vector2i:
+	return project_direction(c, target, direction_to(target.cell, origin, away), steps, {"origin": origin, "source": source})
+
+
+## 预览共享方向、障碍、冰面和陷阱判定。群体击退仅改写传入的占格快照，不移动真实单位。
+static func project_direction(c: BattleController, target: BattleUnitState, direction: Vector2i, steps: int, preview: Dictionary) -> Vector2i:
 	var cell := target.cell
-	var direction := direction_to(cell, origin, away)
+	var origin: Vector2i = preview.get("origin", BattleHexGrid.INVALID_CELL)
+	var source := preview.get("source") as BattleUnitState
 	var remaining := distance(c, target, steps)
 	var slides := 0
 	var sliding := 0
 	while remaining > 0:
 		remaining -= 1
 		var next := next_cell(cell, direction)
-		if next == origin or not c.map_data.is_valid_cell(next) or BattleElevation.blocks_push(c, cell, next):
+		if preview.has("origin") and next == origin:
 			break
 		var object := c.get_battle_object_at_cell(next)
-		if object != null and object.blocks_movement() and not object.can_be_damaged():
+		if hits_wall(c, cell, next, object):
+			preview.wall = true
+			preview.sliding = sliding > 0
 			break
-		for occupant in c.units:
-			if occupant == target or not occupant.is_deployed or not occupant.can_receive_pending_effects():
-				continue
-			if occupant == source and origin != source.cell:
-				continue
-			if occupant.get_occupied_cells().has(next):
-				return cell
+		if preview.has("occupied"):
+			if object != null and object.blocks_movement() and not preview.broken.has(object):
+				preview.broken[object] = true
+				preview.impacts += 1
+			if preview.occupied.has(next):
+				preview.impacts += 1
+				preview.other = preview.occupied[next]
+				break
+		else:
+			for occupant in c.units:
+				if occupant == target or not occupant.is_deployed or not occupant.can_receive_pending_effects():
+					continue
+				if occupant == source and origin != source.cell:
+					continue
+				if occupant.get_occupied_cells().has(next):
+					return cell
 		if c.trap_controller.enters_snare(target, cell, next):
 			return next
 		cell = next
@@ -131,6 +148,11 @@ static func _project(c: BattleController, target: BattleUnitState, origin: Vecto
 	return cell
 
 
+static func hits_wall(c: BattleController, cell: Vector2i, next: Vector2i, obj: BattleObjectState) -> bool:
+	return not c.map_data.is_valid_cell(next) or BattleElevation.blocks_push(c, cell, next) \
+		or (obj != null and obj.blocks_movement() and not obj.can_be_damaged())
+
+
 static func _step(c: BattleController, state: Dictionary) -> void:
 	var unit: BattleUnitState = state.unit
 	if unit == null or not unit.is_alive() or not unit.is_deployed or int(state.remaining) <= 0:
@@ -141,7 +163,9 @@ static func _step(c: BattleController, state: Dictionary) -> void:
 		next = next_cell(next, state.direction)
 	var object := c.get_battle_object_at_cell(next)
 	var bonus := 0 if int(state.sliding) > 0 else int(state.bonus)
-	if BattleElevation.blocks_push(c, unit.cell, next):
+	if hits_wall(c, unit.cell, next, object):
+		if int(state.sliding) == 0:
+			bonus += int(state.get("wall_bonus", 0))
 		c.apply_damage(state.source, unit, 6 + bonus, "碰撞", {"fixed_damage": true, "collision_damage": true})
 		_continue(c, state, true)
 		return
@@ -149,10 +173,6 @@ static func _step(c: BattleController, state: Dictionary) -> void:
 		c.apply_damage(state.source, unit, 4 + bonus, "碰撞", {"fixed_damage": true, "collision_damage": true})
 		c.apply_object_damage(state.source, object, object.current_health, "碰撞", {"environmental": true, "source_cell": unit.cell})
 		_continue(c, state, false)
-		return
-	if not c.map_data.is_valid_cell(next) or (object != null and object.blocks_movement()):
-		c.apply_damage(state.source, unit, 6 + bonus, "碰撞", {"fixed_damage": true, "collision_damage": true})
-		_continue(c, state, true)
 		return
 	# 仅实际尝试进入已占格时互撞。施力来源的首次接触由招式自身结算。
 	var other := c.get_unit_at_cell(next)

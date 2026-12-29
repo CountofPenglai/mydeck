@@ -142,7 +142,7 @@ func _check_curse_atomicity() -> void:
 	_check(store._serialize_run(run) == before, "rollback includes danger, reports and random cursor")
 	store.reject = false
 	_check(AdventureRunCommand.execute(session, operation), "retry succeeds")
-	_check(hero.curse_progress == 1 and run.corruption == 6 and run.floor_state.danger == 5 and run.floor_state.curse_countdowns.is_empty(), "one corruption, no danger")
+	_check(hero.curse_progress == 0 and hero.pending_talent_routes == PackedStringArray(["curse"]) and run.corruption == 6 and run.floor_state.danger == 5 and run.floor_state.curse_countdowns.is_empty(), "one corruption, no danger")
 	_check(hero.curse_instances[1].report_active and hero.create_industry_cards().size() == 1, "same-name copy remains")
 	before = store._serialize_run(run)
 	_check(AdventureRunCommand.execute(session, operation) and store._serialize_run(run) == before, "duplicate commit adds nothing")

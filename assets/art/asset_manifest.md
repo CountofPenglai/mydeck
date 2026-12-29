@@ -1,5 +1,146 @@
 # Art Asset Manifest
 
+## 游侠的准备与灵感 · 2026-12-29
+
+[四张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/four.png) · [战斗手牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/hand.png) · [潜行与免费连击](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/states.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/pick-pair.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/ranger-inspiration/绘制记录.md)
+
+四张奖励牌各用一份 512 × 512 WebP，均启用多级缩小纹理。新插图共 285,324 字节。三张不再使用的旧草图共 30,188 字节，已连同导入设置移至[项目外归档](../../../art_source_archive/2026-12-29/ranger-inspiration/retired/)。项目内插图净增 255,136 字节，未计导入设置与引擎缓存。
+
+| 牌名 | 游戏插画 | 取景 |
+|---|---|---|
+| [终猎宣告](../../resources/cards/ranger_final_hunt_declaration.tres) | [ranger_final_hunt_declaration.webp](cards/tactical/ranger_final_hunt_declaration.webp) | 刃中灰垒 |
+| [无处不猎](../../resources/cards/ranger_no_place_to_hunt.tres) | [ranger_no_place_to_hunt.webp](cards/tactical/ranger_no_place_to_hunt.webp) | 梁上猎手 |
+| [透支灵感](../../resources/cards/ranger_overdrawn_inspiration.tres) | [ranger_overdrawn_inspiration.webp](cards/tactical/ranger_overdrawn_inspiration.webp) | 烛火四页 |
+| [潜踪整备](../../resources/cards/ranger_stealth_preparation.tres) | [ranger_stealth_preparation.webp](cards/tactical/ranger_stealth_preparation.webp) | 灯下藏矢 |
+
+[《潜踪整备》旧草图](cards/sketches/ranger_stealth_preparation.webp)仍供[《预判》](../../resources/cards/ranger_prediction.tres)和[《唤风》](../../resources/cards/ranger_call_wind.tres)使用。本次只替换四张牌的插画，未改变卡牌效果或投放范围。
+
+## 游侠的物件与猎场 · 2026-12-29
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/five.png) · [棋盘机关与卡图](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/devices.png) · [战斗手牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/hand.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/pick-pair.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/ranger-traps/绘制记录.md)
+
+五张奖励牌各用一份 512 × 512 WebP，均启用多级缩小纹理。插图共 420,770 字节，替换的五张旧草图共 38,896 字节，已连同导入设置移至[项目外归档](../../../art_source_archive/2026-12-29/ranger-traps/retired/)。项目内插图净增 381,874 字节，未计导入设置与引擎缓存。
+
+| 牌名 | 游戏插画 | 取景 |
+|---|---|---|
+| [异域爆瓶](../../resources/cards/ranger_exotic_bottle.tres) | [ranger_exotic_bottle.webp](cards/tactical/ranger_exotic_bottle.webp) | 水火破瓶 |
+| [异域诱饵](../../resources/cards/ranger_exotic_sampling.tres) | [ranger_exotic_sampling.webp](cards/tactical/ranger_exotic_sampling.webp) | 浅湾金饵 |
+| [百味齐备](../../resources/cards/ranger_full_flavor.tres) | [ranger_full_flavor.webp](cards/tactical/ranger_full_flavor.webp) | 第四瓶 |
+| [猎场封锁](../../resources/cards/ranger_hunting_ground_lockdown.tres) | [ranger_hunting_ground_lockdown.webp](cards/tactical/ranger_hunting_ground_lockdown.webp) | 城门震荡 |
+| [守候猎物](../../resources/cards/ranger_waiting_prey.tres) | [ranger_waiting_prey.webp](cards/tactical/ranger_waiting_prey.webp) | 绊索未动 |
+
+三种机关分别沿用[战场模型](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/traps-3d.png)的方盘晶石、青蓝圆盘和双桩绊索。五张牌仅替换插画，卡牌效果与奖励范围不变。
+
+## 游侠的目标与时机 · 2026-12-29
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/five.png) · [战斗手牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/hand.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/pick-pair.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/ranger-timing/绘制记录.md)
+
+四张奖励牌和一张连击临时牌各用一份 512 × 512 WebP，均启用多级缩小纹理。插图共 380,178 字节，替换的五张旧草图共 47,260 字节，已连同导入设置移至[项目外归档](../../../art_source_archive/2026-12-29/ranger-timing/retired/)。项目内插图净增 332,918 字节，未计导入设置与引擎缓存。
+
+| 牌名 | 游戏插画 | 取景 |
+|---|---|---|
+| [弩索牵引](../../resources/cards/ranger_crossbow_tether.tres) | [ranger_crossbow_tether.webp](cards/tactical/ranger_crossbow_tether.webp) | 离弦索钩 |
+| [绝处续弦](../../resources/cards/ranger_desperate_string.tres) | [ranger_desperate_string.webp](cards/tactical/ranger_desperate_string.webp) | 拱门下续弦 |
+| [猎杀时刻](../../resources/cards/ranger_hunt_moment.tres) | [ranger_hunt_moment.webp](cards/tactical/ranger_hunt_moment.webp) | 红日伏击 |
+| [三相解剖](../../resources/cards/ranger_tri_phase_dissection.tres) | [ranger_tri_phase_dissection.webp](cards/tactical/ranger_tri_phase_dissection.webp) | 三刀断索 |
+| [翻滚](../../resources/cards/ranger_roll.tres) | [ranger_roll.webp](cards/tactical/ranger_roll.webp) | 枪下翻滚 |
+
+[两张《弩索牵引》](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/tether.png)共用一张图。游侠牌 `ranger_002` 和[流寇弩手牌](../../scripts/cards/dynamic_card_factory.gd) `enemy_022` 仍各自结算。《猎杀时刻》由连击满 10 生成。《翻滚》改用独立插画。
+
+## 游侠的位移与追击 · 2026-12-29
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/five.png) · [战斗手牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/hand.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/pick-pair.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/ranger-pursuit/绘制记录.md)
+
+五张游侠奖励牌各用一份 512 × 512 WebP，均启用多级缩小纹理。插图共 368,492 字节。四张旧草图共 29,298 字节，已连同导入设置移至[项目外归档](../../../art_source_archive/2026-12-29/ranger-pursuit/retired/)。[翻滚](../../resources/cards/ranger_roll.tres)当时沿用的[交错猎步旧稿](../../../art_source_archive/2026-12-29/ranger-timing/retired/ranger_cross_hunt_step.webp)已在下一组归档。项目内插图净增 339,194 字节，未计导入设置与引擎缓存。
+
+| 牌名 | 游戏插画 | 取景 |
+|---|---|---|
+| [交错猎步](../../resources/cards/ranger_cross_hunt_step.tres) | [ranger_cross_hunt_step.webp](cards/tactical/ranger_cross_hunt_step.webp) | 栈桥错身 |
+| [双相猎影](../../resources/cards/ranger_dual_phase_hunt.tres) | [ranger_dual_phase_hunt.webp](cards/tactical/ranger_dual_phase_hunt.webp) | 镜中刀箭 |
+| [回锋不止](../../resources/cards/ranger_relentless_backslash.tres) | [ranger_relentless_backslash.webp](cards/tactical/ranger_relentless_backslash.webp) | 回转刀光 |
+| [无缝追击](../../resources/cards/ranger_seamless_pursuit.tres) | [ranger_seamless_pursuit.webp](cards/tactical/ranger_seamless_pursuit.webp) | 一箭破箭 |
+| [踏境追刃](../../resources/cards/ranger_surface_pursuit.tres) | [ranger_surface_pursuit.webp](cards/tactical/ranger_surface_pursuit.webp) | 冰面追刃 |
+
+## 战士的准备与共用牌 · 2026-12-29
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/five.png) · [双职业手牌](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/shared.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/pick-pair.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/warrior-preparation/绘制记录.md)
+
+四张战士牌和一张双职业共用牌各使用一份 512 × 512 WebP，均启用多级缩小纹理。五张插画共 333,830 字节，原有五张草图共 37,032 字节，已连同导入设置移入[项目外归档](../../../art_source_archive/2026-12-29/warrior-preparation/retired/)。项目内插图净增 296,798 字节，未计导入设置与引擎缓存。
+
+| 牌名 | 游戏插画 | 取景 |
+|---|---|---|
+| [披坚执锐](../../resources/cards/armed_and_armored.tres) | [armed_and_armored.webp](cards/tactical/armed_and_armored.webp) | 晨光里的剑甲 |
+| [临阵怒喝](../../resources/cards/battle_cry.tres) | [battle_cry.webp](cards/tactical/battle_cry.webp) | 怒喝惊鸦 |
+| [预演](../../resources/cards/rehearsal.tres) | [rehearsal.webp](cards/tactical/rehearsal.webp) | 帐中木兵 |
+| [临阵换装](../../resources/cards/warrior_field_refit.tres) | [warrior_field_refit.webp](cards/tactical/warrior_field_refit.webp) | 架间取剑 |
+| [藏锋再起](../../resources/cards/hidden_blade_again.tres) | [hidden_blade_again.webp](cards/tactical/hidden_blade_again.webp) | 落叶藏锋 |
+
+《藏锋再起》沿用 `neutral_017`，在[战士和游侠的稀有牌图鉴](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/shared-catalog.png)各出现一次。两处都读取 `hidden_blade_again.webp`。
+
+## 战士的冲击与乱战 · 2026-12-29
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/five.png) · [战斗手牌](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/hand.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/pick-pair.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/warrior-melee/绘制记录.md)
+
+五张战士奖励牌使用独立的 512 × 512 WebP，均启用多级缩小纹理。插图共 361,848 字节，四张旧草图已移入[项目外归档](../../../art_source_archive/2026-12-29/warrior-melee/retired/)。项目内的插图文件净增 332,162 字节，未计导入设置和引擎缓存。
+
+| 牌名 | 游戏插画 | 取景 |
+|---|---|---|
+| [野蛮斗殴](../../resources/cards/barbaric_brawl.tres) | [barbaric_brawl.webp](cards/tactical/barbaric_brawl.webp) | 码头斗殴 |
+| [浴血奋战](../../resources/cards/bloodied_battle.tres) | [bloodied_battle.webp](cards/tactical/bloodied_battle.webp) | 半轮落日 |
+| [凿阵一击](../../resources/cards/breaching_strike.tres) | [breaching_strike.webp](cards/tactical/breaching_strike.webp) | 盾墙破口 |
+| [无情屠杀](../../resources/cards/merciless_slaughter.tres) | [merciless_slaughter.webp](cards/tactical/merciless_slaughter.webp) | 月下回流 |
+| [转锋斩](../../resources/cards/warrior_turning_slash.tres) | [warrior_turning_slash.webp](cards/tactical/warrior_turning_slash.webp) | 麦浪换刃 |
+
+[《浴血连斩》](../../resources/cards/warrior_blood_flurry.tres)仍使用[原《浴血奋战》草图](cards/sketches/bloodied_battle.webp)。
+
+## 战士的攻守变化 · 2026-12-29
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/five.png) · [战斗手牌](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/hand.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/pick-pair.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/warrior-exchange/绘制记录.md)
+
+本批五张战士奖励牌采用 512 × 512 WebP，开启多级缩小纹理。五张新插图合计 421,328 字节。原三张草图与旧版《蓄势/回旋斩》移入[美术归档](../../../art_source_archive/2026-12-29/warrior-exchange/retired/)后，项目中的插图文件减少 2,513,604 字节，未计导入设置与引擎缓存。
+
+| 牌名 | 游戏插画 | 取景 |
+|---|---|---|
+| [攻守轮舞](../../resources/cards/attack_defense_dance.tres) | [attack_defense_dance.webp](cards/tactical/attack_defense_dance.webp) | 错身换刃 |
+| [进退有势](../../resources/cards/warrior_advance_retreat.tres) | [warrior_advance_retreat.webp](cards/tactical/warrior_advance_retreat.webp) | 踏浪回防 |
+| [护势追击](../../resources/cards/warrior_defensive_pursuit.tres) | [warrior_defensive_pursuit.webp](cards/tactical/warrior_defensive_pursuit.webp) | 卸甲出拳 |
+| [穿心投掷](../../resources/cards/sentinel_strike.tres) | [sentinel_strike.webp](cards/tactical/sentinel_strike.webp) | 越墙飞斧 |
+| [蓄势/回旋斩](../../resources/cards/gather_momentum_whirlwind.tres) | [gather_momentum_whirlwind.webp](cards/tactical/gather_momentum_whirlwind.webp) | 雨中旋斩 |
+
+《穿心投掷》沿用原《哨卫打击》的资源名 `sentinel_strike` 与编号 `warrior_015`。[原《护势追击》草图](cards/sketches/warrior_defensive_pursuit.webp)仍供[《招架》](../../resources/cards/warrior_parry.tres)使用。
+
+## 战士的防守与坚韧 · 2026-12-29
+
+[五幅成图](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/five.png) · [战斗手牌](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/hand.png) · [奖励选择](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/pick-pair.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/warrior-guard/绘制记录.md)
+
+五张战士奖励牌改用独立壁画插图，均为 512 × 512 WebP，开启多级缩小纹理，共 337,512 字节，未计引擎导入缓存。卡图以阿兰服役过的要塞为取景参考，保留要塞名称与位置的留白。
+
+| 牌名 | 游戏插画 | 取景 |
+|---|---|---|
+| [坚守](../../resources/cards/stand_firm.tres) | [stand_firm.webp](cards/tactical/stand_firm.webp) | 箭雨下的背影 |
+| [铁壁不移](../../resources/cards/stand_immovable.tres) | [stand_immovable.webp](cards/tactical/stand_immovable.webp) | 紧闭的铁闸 |
+| [守势未尽](../../resources/cards/warrior_unfinished_guard.tres) | [warrior_unfinished_guard.webp](cards/tactical/warrior_unfinished_guard.webp) | 重新举起的残旗 |
+| [伤铸壁垒](../../resources/cards/wound_forged_bulwark.tres) | [wound_forged_bulwark.webp](cards/tactical/wound_forged_bulwark.webp) | 胸甲上的金痕 |
+| [百折不饶](../../resources/cards/relentless.tres) | [relentless.webp](cards/tactical/relentless.webp) | 重合的断剑 |
+
+《耸肩》仍用[原《坚守》草图](cards/sketches/stand_firm.webp)，《当关》仍用[原《守势未尽》草图](cards/sketches/warrior_unfinished_guard.webp)。其余三张旧草图连同导入设置已移入[项目外归档](../../../art_source_archive/2026-12-29/warrior-guard/retired-sketches/)。
+
+## 三职业起始牌补绘 · 2026-12-29
+
+[十二张插画](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/collection.png) · [实机手牌](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/hands.png) · [德鲁伊正逆位](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/faces.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/starter-murals/绘制记录.md)
+
+本批补齐五种起始牌。三人各有四种基础牌，共十二张独立插画。德鲁伊同一张牌的正逆位共用一幅画。五张 WebP 均为 512 × 512，启用多级缩小纹理，合计 313,672 字节，未计引擎导入缓存。
+
+| 牌名 | 游戏插画 | 画面重点 |
+|---|---|---|
+| [格挡](../../resources/cards/warrior_block.tres) | [warrior_block.webp](cards/tactical/warrior_block.webp) | 只画斧刃咬住铜边的瞬间，和《防御架势》盾上露眼的构图区分。 |
+| [尽程一矢](../../resources/cards/ranger_farthest_arrow.tres) | [ranger_farthest_arrow.webp](cards/tactical/ranger_farthest_arrow.webp) | 第三稿放大前景箭镞，远处屋脊只留弓手的剪影。 |
+| [轻身](../../resources/cards/ranger_light_step.tres) | [ranger_light_step.webp](cards/tactical/ranger_light_step.webp) | 用明亮的天空衬出靴底和缆索的接点，与暗处的《猎影穿行》区分。 |
+| [月光／暗月](../../resources/cards/druid_moonlit_mend.tres) | [druid_moonlit_mend_card.webp](cards/tactical/druid_moonlit_mend_card.webp) | 弯月与暗面合成一轮，双手围出法术范围。米拉的立绘保持独立。 |
+| [树皮术／厚皮](../../resources/cards/druid_bark.tres) | [druid_bark.webp](cards/tactical/druid_bark.webp) | 前臂的树皮层层咬合，金色树液和新芽提示恢复。 |
+
+原版[箭图](cards/tactical/ranger_farthest_arrow.png)仍供《连珠箭》和《分裂射击》使用。[旧月光卡图](cards/tactical/druid_moonlit_mend_card.png)仍供第一章敌人使用。[米拉立绘](portraits/druid_mira_moonlight.png)不变。
+
 ## 三位主角第二版 · 2026-12-28
 
 [站姿与动作](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/compare.png) · [实机选段](../../../mydeck-artifacts/screenshots/2026-12-28-heroes/party.mp4) · [原画与导出记录](../../../art_source_archive/2026-12-28/heroes/绘制记录.md) · [战斗接入](../../docs/art/twilight-unit-motion.md)
@@ -137,7 +278,7 @@ The eight starter cards and the persistent movement action were checked together
 - Project-external originals: `../art_source_archive/2026-10-04/` (relative to the project root). `generation_sources/` holds 35 generated `_raw` originals; `before_resize/` holds 28 enemy portrait originals and their import settings. This archive is outside Git and is not included in a push.
 - Enemy detail portraits are now 512×768, downsampled deterministically from 1024×1536 with unchanged aspect ratio and PNG channel type. Battle sprites and player portraits are unchanged.
 - 28 unused drafts/legacy assets (including one HTML preview) and their import files were deleted after runtime-path/UID checks. They remain recoverable from the source Git commit recorded in [the exact cleanup manifest](../../docs/art/archive-2026-10-04.json).
-- **Moonlight original is exclusively the druid portrait:** `portraits/druid_mira_moonlight.png` remains byte-identical at 1254×1254. Its redundant former `cards/tactical/druid_moonlit_mend.png` copy was removed. The Moonlight card continues to use the separate `cards/tactical/druid_moonlit_mend_card.png`; the portrait is not its runtime artwork or source binding.
+- **Moonlight original is exclusively the druid portrait:** `portraits/druid_mira_moonlight.png` remains byte-identical at 1254×1254. Its redundant former `cards/tactical/druid_moonlit_mend.png` copy was removed. The original separate card image remains in use for enemy Moonlight. The 2026-12-29 player card uses `cards/tactical/druid_moonlit_mend_card.webp`.
 - Dynamic overworld symbols and all active assets remain. Earlier unused player portraits are retained under the previous explicit preservation instruction.
 - The sections below preserve historical generation context; paths listed there may have been archived or removed. The cleanup manifest, current resource bindings, and this section take precedence.
 
@@ -156,10 +297,10 @@ Created with the built-in image generator. Exact prompts, edit inputs and origin
 | `cards/tactical/battle_slam.png` | 猛击 — `resources/cards/battle_slam.tres` |
 | `cards/tactical/defensive_stance.png` | 防御架势 — `resources/cards/defensive_stance.tres` |
 | `cards/tactical/battle_charge.png` | 冲锋 — `resources/cards/battle_charge.tres` |
-| `cards/tactical/gather_momentum_whirlwind.png` | 蓄势/回旋斩 — `resources/cards/gather_momentum_whirlwind.tres` |
-| `cards/tactical/ranger_farthest_arrow.png` | 尽程一矢 — `resources/cards/ranger_farthest_arrow.tres` |
+| [旧版 gather_momentum_whirlwind.png](../../../art_source_archive/2026-12-29/warrior-exchange/retired/gather_momentum_whirlwind.png) | 《蓄势/回旋斩》已在 2026-12-29 换成[俯视旋斩](cards/tactical/gather_momentum_whirlwind.webp) |
+| `cards/tactical/ranger_farthest_arrow.png` | 旧版《尽程一矢》，现供《连珠箭》《分裂射击》使用 |
 | `portraits/druid_mira_moonlight.png` | Original Moonlight illustration; exclusively the druid portrait, not card artwork |
-| `cards/tactical/druid_moonlit_mend_card.png` | 512×512 independent 月光/暗月 card — `resources/cards/druid_moonlit_mend.tres` |
+| `cards/tactical/druid_moonlit_mend_card.png` | 旧版《月光／暗月》，现供第一章敌人的 `ENEMY_CH1_MOONLIGHT` 使用 |
 | `cards/tactical/movement.png` | Persistent movement UI action; not a gameplay card or deck entry |
 | `battlefields/ruined_keep_courtyard_tactical.png` | 1536×1024 edited keep battlefield: muted gray-green, quieter ground, preserved ruin composition; sample map and ruined-keep prototype |
 
@@ -236,4 +377,4 @@ The 2026-07-31 battle HUD source generations are stored in:
 
 2026-10-03 用户追加选择：月光插画作为德鲁伊米拉的角色大图，且“月光的立绘版本不改”。原 PNG 逐字节复制为独立 `portraits/druid_mira_moonlight.png`（1254×1254），`resources/characters/sample_druid_data.tres` 的 `portrait` 使用此文件。角色详情、行动序、底栏与地图头像保持同一身份；以后卡图调整不能修改这张立绘，旧 `portraits/druid_mira_portrait.png` 也保留。
 
-卡图制作标准（用户最终确认）：突出关键动作，次要服装、背景和杂物可简化或适度虚化；保持自然手绘，不采用大色块风格要求。月光卡图使用独立初版双手与月牙构图，整图等比缩到 512×512，保存为 `cards/tactical/druid_moonlit_mend_card.png`，卡牌资源单独引用；月光立绘原图不改。小卡与详情均完整等比显示插画，按 84×112 的动作辨识度验收。
+卡图制作标准（用户最终确认）：突出关键动作，次要服装、背景和杂物可简化或适度虚化；保持自然手绘，不采用大色块风格要求。早期《月光》卡图采用双手与月牙构图，整图等比缩到 512×512，保存为 `cards/tactical/druid_moonlit_mend_card.png`，现由敌方《月光》引用；月光立绘原图不改。小卡与详情均完整等比显示插画，按 84×112 的动作辨识度验收。

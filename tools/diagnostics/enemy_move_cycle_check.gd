@@ -161,7 +161,7 @@ func _test_landing_surcharge() -> void:
 	c.config.agility_per_move_cell = 0
 	t.set_hex_cell(Vector2i(9, 4), c.map_data)
 	var plan := _declare(c, &"blade_pursuit")
-	# 水格只增加入水移动费。恰能到达岸边的目标退后一格后，需要额外一步。
+	# 经过水格不减速。再把落脚位置换成泥坑，对照疾跑能否追到。
 	for cell in BattleHexGrid.neighbors(t.cell):
 		c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
 	var costs := EnemyMovementCosts.new(c, u, true, true)
@@ -170,7 +170,12 @@ func _test_landing_surcharge() -> void:
 	t.set_hex_cell(Vector2i(10, 4), c.map_data)
 	for cell in BattleHexGrid.neighbors(t.cell):
 		c.surface_state.set_terrain(cell, BattleSurfaceState.Terrain.ABYSS)
-	_check(EnemyMovePosition.opening(c, u, plan.move) == null, "one extra water step exceeds dash reach")
+	_check(EnemyMovePosition.opening(c, u, plan.move) != null, "no water surcharge")
+	for cell in BattleHexGrid.neighbors(t.cell):
+		c.surface_state.set_base_element(cell, BattleSurfaceState.Element.EARTH)
+	_check(EnemyMovePosition.opening(c, u, plan.move) == null, "extra mud step exceeds dash reach")
+	for cell in BattleHexGrid.neighbors(t.cell):
+		c.surface_state.set_base_element(cell, BattleSurfaceState.Element.WATER)
 	t.set_hex_cell(Vector2i(9, 4), c.map_data)
 	var hp := t.get_current_health()
 	_check(plan.sprint_followup and _next(c) and u.current_ap == 2 and u.dash_distance == 2, "dash paid before movement")

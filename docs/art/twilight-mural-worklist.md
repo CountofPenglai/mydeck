@@ -1,10 +1,18 @@
 # 黄昏带重绘清单
 
-[返回制作计划](twilight-mural-redraw-plan.md) · [三位主角的设定与视觉锚点](twilight-hero-reference.md) · 2026-12-17 工作区快照，2026-12-27 更新起始牌取景。按[正式图鉴](../../resources/card_catalog.tres)、[冒险奖励](../../resources/adventure_reward_catalog.tres)、[诅咒目录](../../scripts/curses/curse_catalog.gd)及实际起始牌组核对。资源文件名和链接用于定位，旧图供查现状。
+[返回制作计划](twilight-mural-redraw-plan.md) · [三位主角的设定与视觉锚点](twilight-hero-reference.md) · 2026-12-17 建表，2026-12-29 更新起始牌与插画。按[正式图鉴](../../resources/card_catalog.tres)、[冒险奖励](../../resources/adventure_reward_catalog.tres)、[诅咒目录](../../scripts/curses/curse_catalog.gd)及实际起始牌组核对。资源文件名和链接用于定位，旧图供查现状。
 
 **读表方法**　状态从“待画”依次改为“草图通过、成图通过、小图通过、实机通过”。需要返工时直接写明原因。角色与敌人的进度按详情像和战斗棋子分别登记。正式替换时补成品路径与验收截图。扩充前先核对新增、下架和共用绑定。
 
-## 数量与范围
+## 2026-12-29 起始牌
+
+按[当前牌组](../card_lists/README.md#起始牌组)核对，三职业各 12 张、4 种，共 12 幅独立卡图。米拉的同一张牌正逆位共用一幅画。《尽程一矢》列入起始牌，《衔尾射击》移入奖励牌。
+
+[三职业手牌](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/hands.png) · [每人 12 张同屏试排](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/full-hands.png) · [隐藏牌名与灰度对照](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/readability.png) · [正逆位](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/faces.png) · [本批原画与提示词](../../../art_source_archive/2026-12-29/starter-murals/绘制记录.md)
+
+## 建表时的数量与范围
+
+下表保留最初的分批依据。卡牌数量和获取方式以[当前图鉴清单](../card_lists/README.md)为准。
 
 | 口径 | 数量与处理 |
 |---|---|
@@ -74,28 +82,31 @@
 
 每行一张图鉴牌。点击名称核对正式内容，点击旧图检查是否需要重构。双面牌两名并列。起手数量由[战士](../../resources/characters/battle_warrior_state.tres)、[游侠](../../resources/characters/battle_ranger_state.tres)、[德鲁伊](../../resources/characters/battle_druid_state.tres)的实际牌组读取。
 
-### 第一批　礁岸试制（3）
+### 第一批　战士起始牌（4）
 
-三张战士起始牌与独立的移动牌已完成[手牌同屏检查](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/hand-strip-1920x1080.png)和[灰度无牌名对照](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/no-labels-1280x720.png)。两组人物图见上表。
+初版三张战士起始牌与独立的移动牌已完成[手牌同屏检查](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/hand-strip-1920x1080.png)和[灰度无牌名对照](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/no-labels-1280x720.png)。两组人物图见上表。
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
 | warrior_006 | [猛击](../../resources/cards/battle_slam.tres) | 初始 ×5 | [盾内侧修订 · 512×512](../../assets/art/cards/tactical/battle_slam.png) | 保留第一版构图，仅重绘盾内侧。[五张重复牌与其余动作同屏](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/hand-1280x720.png)实机通过 |
 | warrior_004 | [冲锋](../../resources/cards/battle_charge.tres) | 初始 ×2 | [迎面冲锋 · 512×512](../../assets/art/cards/tactical/battle_charge.png) | 保留游戏旧图的低身迎面冲刺。[手牌与详情](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/detail-battle_charge-1920x1080.png)实机通过 |
-| warrior_009 | [防御架势](../../resources/cards/defensive_stance.tres) | 初始 ×1 | [圆盾近景 · 512×512](../../assets/art/cards/tactical/defensive_stance.png) | 盾缘上方露出双眼，避开费用角标。[手牌与详情](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/detail-defensive_stance-1920x1080.png)实机通过 |
+| warrior_009 | [防御架势](../../resources/cards/defensive_stance.tres) | 初始 ×2 | [圆盾近景 · 512×512](../../assets/art/cards/tactical/defensive_stance.png) | 盾缘上方露出双眼，避开费用角标。[手牌与详情](../../../mydeck-artifacts/screenshots/2026-12-15-starter-actions/detail-defensive_stance-1920x1080.png)实机通过 |
+| warrior_024 | [格挡](../../resources/cards/warrior_block.tres) | 初始 ×3 | [盾缘接斧](../../assets/art/cards/tactical/warrior_block.webp) | 只画斧刃咬住铜边的瞬间，和《防御架势》盾上露眼的构图区分。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/catalog-warrior_block-1280.png) |
 
-### 第二批　莉娜与米拉的起始牌（6）
+### 第二批　莉娜与米拉的起始牌（8）
 
 按角色分别排在手里。德鲁伊每张同时检查两面，月光卡图和米拉立绘各自独立。
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| ranger_015 | [险步突袭](../../resources/cards/ranger_perilous_assault.tres) | 初始 ×5 | [卡图](../../assets/art/cards/tactical/ranger_perilous_assault.webp) | 选用[断栈桥稿](../../../art_source_archive/2026-12-16/hero-release/ranger_perilous_assault.png)，已接入[礁岸实机](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png) |
-| ranger_024 | [衔尾射击](../../resources/cards/ranger_followup_shot.tres) | 初始 ×2 | [卡图](../../assets/art/cards/tactical/ranger_followup_shot.webp) | 选用[暮色稿](../../../art_source_archive/2026-12-16/lina-followup/ranger_followup_shot_sky.png)，已接入[满手牌](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/ranger-1280x720.png) |
-| ranger_018 | [猎影穿行](../../resources/cards/ranger_shadow_passage.tres) | 初始 ×1 | [壁画成图](../../assets/art/cards/tactical/ranger_shadow_passage.webp) | 已选[第二版冷云稿 · 512 × 512](../../../art_source_archive/2026-12-16/lina-shadow-passage/ranger_shadow_passage_indigo.png)。深蓝云层衬出莉娜的黄围巾。[两稿与手牌对照](../../../art_source_archive/2026-12-16/lina-shadow-passage/绘制记录.md)。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-17-folio/ranger-1280x720.png) |
-| druid_017 | [野性觉醒／兽形猛击](../../resources/cards/druid_verdant_strike.tres) | 初始 ×5 | [壁画成图](../../assets/art/cards/tactical/druid_verdant_strike.webp) | 已选[第二版迎风 · 512 × 512](../../../art_source_archive/2026-12-16/mira-wild-awakening/druid_verdant_strike_wind.png)。[正逆位手牌和详情](../../../mydeck-artifacts/screenshots/2026-12-16-mira-wild-awakening/wind-dual.png)均已试排。[取景对照](../../../art_source_archive/2026-12-16/mira-wild-awakening/绘制记录.md)。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-17-folio/druid-1280x720.png) |
-| druid_009 | [月光／暗月](../../resources/cards/druid_moonlit_mend.tres) | 初始 ×2 | [旧插图](../../assets/art/cards/tactical/druid_moonlit_mend_card.png) | 卡图独立 |
-| druid_013 | [根系洞察／倒生灵感](../../resources/cards/druid_rooted_insight.tres) | 初始 ×1 | [卡图](../../assets/art/cards/tactical/druid_rooted_insight.webp) | [根系原画](../../../art_source_archive/2026-12-27/battle-relief/insight.png)已接入[米拉手牌](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/druid-1280x720.png) |
+| ranger_015 | [险步突袭](../../resources/cards/ranger_perilous_assault.tres) | 初始 ×4 | [卡图](../../assets/art/cards/tactical/ranger_perilous_assault.webp) | 选用[断栈桥稿](../../../art_source_archive/2026-12-16/hero-release/ranger_perilous_assault.png)，已接入[礁岸实机](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png) |
+| ranger_007 | [尽程一矢](../../resources/cards/ranger_farthest_arrow.tres) | 初始 ×3 | [飞越港湾](../../assets/art/cards/tactical/ranger_farthest_arrow.webp) | 第三稿放大前景箭镞，远处屋脊只留弓手的剪影。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/catalog-ranger_farthest_arrow-1280.png) |
+| ranger_018 | [猎影穿行](../../resources/cards/ranger_shadow_passage.tres) | 初始 ×2 | [壁画成图](../../assets/art/cards/tactical/ranger_shadow_passage.webp) | 已选[第二版冷云稿 · 512 × 512](../../../art_source_archive/2026-12-16/lina-shadow-passage/ranger_shadow_passage_indigo.png)。深蓝云层衬出莉娜的黄围巾。[两稿与手牌对照](../../../art_source_archive/2026-12-16/lina-shadow-passage/绘制记录.md)。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-17-folio/ranger-1280x720.png) |
+| ranger_025 | [轻身](../../resources/cards/ranger_light_step.tres) | 初始 ×3 | [踏索借力](../../assets/art/cards/tactical/ranger_light_step.webp) | 用明亮的天空衬出靴底和缆索的接点，与暗处的《猎影穿行》区分。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/catalog-ranger_light_step-1280.png) |
+| druid_009 | [月光／暗月](../../resources/cards/druid_moonlit_mend.tres) | 初始 ×4 | [双手托月](../../assets/art/cards/tactical/druid_moonlit_mend_card.webp) | 弯月与暗面合成一轮，双手围出法术范围。米拉的立绘保持独立。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/catalog-druid_moonlit_mend_card-1280.png) |
+| druid_017 | [野性觉醒／兽形猛击](../../resources/cards/druid_verdant_strike.tres) | 初始 ×2 | [壁画成图](../../assets/art/cards/tactical/druid_verdant_strike.webp) | 已选[第二版迎风 · 512 × 512](../../../art_source_archive/2026-12-16/mira-wild-awakening/druid_verdant_strike_wind.png)。[正逆位手牌和详情](../../../mydeck-artifacts/screenshots/2026-12-16-mira-wild-awakening/wind-dual.png)均已试排。[取景对照](../../../art_source_archive/2026-12-16/mira-wild-awakening/绘制记录.md)。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-17-folio/druid-1280x720.png) |
+| druid_013 | [根系洞察／倒生灵感](../../resources/cards/druid_rooted_insight.tres) | 初始 ×2 | [卡图](../../assets/art/cards/tactical/druid_rooted_insight.webp) | [根系原画](../../../art_source_archive/2026-12-27/battle-relief/insight.png)已接入[米拉手牌](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/druid-1280x720.png) |
+| druid_023 | [树皮术／厚皮](../../resources/cards/druid_bark.tres) | 初始 ×4 | [木甲萌芽](../../assets/art/cards/tactical/druid_bark.webp) | 前臂的树皮层层咬合，金色树液和新芽提示恢复。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-starter-murals/catalog-druid_bark-1280.png) |
 
 ### 第三批 · 1　兼爱与礁岸挂毯（1）
 
@@ -131,98 +142,127 @@
 
 ### 第四批 · 1　战士的防守与坚韧（5）
 
-与防御架势并排，检查姿态、局部和主体方向是否过于相像。
+2026-12-29 已接入五张奖励牌。与《防御架势》《格挡》同屏检查了握盾朝向、持剑动作和费用遮挡。另用 12 张重叠手牌试排，未调整手牌上限。
+
+[手牌与重叠试排](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/hands.png) · [无牌名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/details.png) · [奖励选择](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/pick-pair.png) · [绘制记录](../../../art_source_archive/2026-12-29/warrior-guard/绘制记录.md)
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| warrior_014 | [百折不饶](../../resources/cards/relentless.tres) | 奖励 | [草图](../../assets/art/cards/sketches/relentless.webp) | 待画 |
-| warrior_016 | [坚守](../../resources/cards/stand_firm.tres) | 奖励 | [草图](../../assets/art/cards/sketches/stand_firm.webp) | 待画 |
-| warrior_017 | [铁壁不移](../../resources/cards/stand_immovable.tres) | 奖励 | [草图](../../assets/art/cards/sketches/stand_immovable.webp) | 待画 |
-| warrior_022 | [守势未尽](../../resources/cards/warrior_unfinished_guard.tres) | 奖励 | [草图](../../assets/art/cards/sketches/warrior_unfinished_guard.webp) | 待画 |
-| warrior_023 | [伤铸壁垒](../../resources/cards/wound_forged_bulwark.tres) | 奖励 | [草图](../../assets/art/cards/sketches/wound_forged_bulwark.webp) | 待画 |
+| warrior_014 | [百折不饶](../../resources/cards/relentless.tres) | 奖励 | [重合的断剑](../../assets/art/cards/tactical/relentless.webp) | 长剑横出画外，错开的断片在冷光中回到剑身，呼应放逐牌回到牌库后的反击。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/catalog-relentless-1280.png) |
+| warrior_016 | [坚守](../../resources/cards/stand_firm.tres) | 奖励 | [箭雨下的背影](../../assets/art/cards/tactical/stand_firm.webp) | 从阿兰身后看左手握住盾内横柄，箭止于盾外。握把和箭羽避开费用角标。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/catalog-stand_firm-1280.png) |
+| warrior_017 | [铁壁不移](../../resources/cards/stand_immovable.tres) | 奖励 | [紧闭的铁闸](../../assets/art/cards/tactical/stand_immovable.webp) | 仰看门楼。两侧石墙的金属包边呼应胸甲，门后的暖光衬出封闭的铁闸。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/catalog-stand_immovable-1280.png) |
+| warrior_022 | [守势未尽](../../resources/cards/warrior_unfinished_guard.tres) | 奖励 | [重新举起的残旗](../../assets/art/cards/tactical/warrior_unfinished_guard.webp) | 取城头红旗的近景。旗杆已经折断，握旗的手仍在向上发力。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/catalog-warrior_unfinished_guard-1280.png) |
+| warrior_023 | [伤铸壁垒](../../resources/cards/wound_forged_bulwark.tres) | 奖励 | [胸甲上的金痕](../../assets/art/cards/tactical/wound_forged_bulwark.webp) | 金属沿胸甲的斜裂口凝结。伤痕与披风扣错开，保留护喉甲和两侧肩甲。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-guard/catalog-wound_forged_bulwark-1280.png) |
 
 ### 第四批 · 2　战士的攻守变化（5）
 
-一次只画一个核心时刻。长名称另查两行标题下的图窗。
+2026-12-29 已接入五张奖励牌。按[现行图鉴](../card_lists/README.md)将原《哨卫打击》记为《穿心投掷》。与《猛击》《坚守》同屏试排，核对费用与不可用标记下的动作。两档分辨率下，《蓄势/回旋斩》标题均为一行，插图保留完整高度。
+
+[手牌与零 AP](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/hands.png) · [持盾与出拳取景](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/poses.png) · [遮名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/details.png) · [选牌试排](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/pick-pair.png) · [绘制记录](../../../art_source_archive/2026-12-29/warrior-exchange/绘制记录.md)
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| warrior_002 | [攻守轮舞](../../resources/cards/attack_defense_dance.tres) | 奖励 | [草图](../../assets/art/cards/sketches/attack_defense_dance.webp) | 待画 |
-| warrior_018 | [进退有势](../../resources/cards/warrior_advance_retreat.tres) | 奖励 | [草图](../../assets/art/cards/sketches/warrior_advance_retreat.webp) | 待画 |
-| warrior_019 | [护势追击](../../resources/cards/warrior_defensive_pursuit.tres) | 奖励 | [草图](../../assets/art/cards/sketches/warrior_defensive_pursuit.webp) | 待画 |
-| warrior_015 | [哨卫打击](../../resources/cards/sentinel_strike.tres) | 奖励 | [草图](../../assets/art/cards/sketches/sentinel_strike.webp) | 待画 |
-| warrior_010 | [蓄势/回旋斩](../../resources/cards/gather_momentum_whirlwind.tres) | 奖励 | [旧插图](../../assets/art/cards/tactical/gather_momentum_whirlwind.png) | 待画 |
+| warrior_002 | [攻守轮舞](../../resources/cards/attack_defense_dance.tres) | 奖励 | [错身换刃](../../assets/art/cards/tactical/attack_defense_dance.webp) | 砍山刀与圣礼直剑反向掠过。暖红和深青分开两件武器，尖端避开牌框。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/catalog-attack_defense_dance-1280.png) |
+| warrior_018 | [进退有势](../../resources/cards/warrior_advance_retreat.tres) | 奖励 | [踏浪回防](../../assets/art/cards/tactical/warrior_advance_retreat.webp) | 阿兰前脚滑步、后脚撑地。左手将圆盾送到身前，右手的剑收在盾外。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/catalog-warrior_advance_retreat-1280.png) |
+| warrior_019 | [护势追击](../../resources/cards/warrior_defensive_pursuit.tres) | 奖励 | [卸甲出拳](../../assets/art/cards/tactical/warrior_defensive_pursuit.webp) | 用护臂上飞出的金色甲片表现超额护甲转化成伤害。眉眼避开右上角的不可用标记。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/catalog-warrior_defensive_pursuit-1280.png) |
+| warrior_015 | [穿心投掷](../../resources/cards/sentinel_strike.tres) | 奖励 | [越墙飞斧](../../assets/art/cards/tactical/sentinel_strike.webp) | 近处画脱手的烬铁巨斧，远处保留投掷者和断墙。卡图借巨斧示意越障，实战按当前武器结算。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/catalog-sentinel_strike-1280.png) |
+| warrior_010 | [蓄势/回旋斩](../../resources/cards/gather_momentum_whirlwind.tres) | 奖励 | [雨中旋斩](../../assets/art/cards/tactical/gather_momentum_whirlwind.webp) | 从上方看阿兰踏住湿石转体。弧光从剑尖延伸，披风和碎木交代旋转方向与打击范围。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-exchange/catalog-gather_momentum_whirlwind-1280.png) |
 
 ### 第四批 · 3　战士的冲击与乱战（5）
 
-先看无特效草图，确认每张的主体和重心能单独认出。
+2026-12-29 已接入五张奖励牌。用实际手牌试排，调整了《凿阵一击》的面甲和《转锋斩》的刀尖位置。《凿阵一击》与《无情屠杀》用同一种灰垒头盔串起破阵与战后两幕。
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/five.png) · [常态、零 AP 与重叠](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/hands.png) · [取景对照](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/poses.png) · [遮名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/details.png) · [选牌试排](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/pick-pair.png) · [绘制记录](../../../art_source_archive/2026-12-29/warrior-melee/绘制记录.md)
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| warrior_003 | [野蛮斗殴](../../resources/cards/barbaric_brawl.tres) | 奖励 | [草图](../../assets/art/cards/sketches/barbaric_brawl.webp) | 待画 |
-| warrior_007 | [浴血奋战](../../resources/cards/bloodied_battle.tres) | 奖励 | [草图](../../assets/art/cards/sketches/bloodied_battle.webp) | 待画 |
-| warrior_008 | [凿阵一击](../../resources/cards/breaching_strike.tres) | 奖励 | [草图](../../assets/art/cards/sketches/breaching_strike.webp) | 待画 |
-| warrior_012 | [无情屠杀](../../resources/cards/merciless_slaughter.tres) | 奖励 | [草图](../../assets/art/cards/sketches/merciless_slaughter.webp) | 待画 |
-| warrior_021 | [转锋斩](../../resources/cards/warrior_turning_slash.tres) | 奖励 | [草图](../../assets/art/cards/sketches/warrior_turning_slash.webp) | 待画 |
+| warrior_003 | [野蛮斗殴](../../resources/cards/barbaric_brawl.tres) | 奖励 | [码头斗殴](../../assets/art/cards/tactical/barbaric_brawl.webp) | 阿兰抓住两条绳索，让饥饿鱼人和鱼人猎手迎头相撞。青绿和紫红分开两张侧脸。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/catalog-barbaric_brawl-1280.png) |
+| warrior_007 | [浴血奋战](../../resources/cards/bloodied_battle.tres) | 奖励 | [半轮落日](../../assets/art/cards/tactical/bloodied_battle.webp) | 用嘴角和手套上的血迹交代负伤。阿兰擦过嘴角后露出笑意，身后半轮落日呼应半血加伤。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/catalog-bloodied_battle-1280.png) |
+| warrior_008 | [凿阵一击](../../resources/cards/breaching_strike.tres) | 奖励 | [盾墙破口](../../assets/art/cards/tactical/breaching_strike.webp) | 砍山刀压开灰垒盾卫的大盾，亮光打在暴露的胸甲上。面甲下移，避开费用。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/catalog-breaching_strike-1280.png) |
+| warrior_012 | [无情屠杀](../../resources/cards/merciless_slaughter.tres) | 奖励 | [月下回流](../../assets/art/cards/tactical/merciless_slaughter.webp) | 空盔沉在水边，红光从水面沿直剑回到手边，表现击杀回血。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/catalog-merciless_slaughter-1280.png) |
+| warrior_021 | [转锋斩](../../resources/cards/warrior_turning_slash.tres) | 奖励 | [麦浪换刃](../../assets/art/cards/tactical/warrior_turning_slash.webp) | 直剑留下冷色残影，砍山刀扫断麦穗。刀尖避开不可用标记。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-melee/catalog-warrior_turning_slash-1280.png) |
 
 ### 第四批 · 4　战士的准备与共用牌（5）
 
-藏锋再起在战士、游侠图鉴各检查一次，只交一份图。
+2026-12-29 已接入五张奖励牌。按手牌费用和不可用标记调整取景，另在奖励页复查《预演》的剑影和《藏锋再起》的刀尖。[战士和游侠的稀有牌筛选](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/shared-catalog.png)各显示一次《藏锋再起》，游戏只收录一份插图。
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/five.png) · [双职业手牌](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/shared.png) · [常态、零 AP 和重叠](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/hands.png) · [取景对照](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/poses.png) · [遮名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/details.png) · [奖励页裁切对照](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/margins.png) · [绘制记录](../../../art_source_archive/2026-12-29/warrior-preparation/绘制记录.md)
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| warrior_001 | [披坚执锐](../../resources/cards/armed_and_armored.tres) | 奖励 | [草图](../../assets/art/cards/sketches/armed_and_armored.webp) | 待画 |
-| warrior_005 | [临阵怒喝](../../resources/cards/battle_cry.tres) | 奖励 | [草图](../../assets/art/cards/sketches/battle_cry.webp) | 待画 |
-| warrior_013 | [预演](../../resources/cards/rehearsal.tres) | 奖励 | [草图](../../assets/art/cards/sketches/rehearsal.webp) | 待画 |
-| warrior_020 | [临阵换装](../../resources/cards/warrior_field_refit.tres) | 奖励 | [草图](../../assets/art/cards/sketches/warrior_field_refit.webp) | 待画 |
-| neutral_017 | [藏锋再起](../../resources/cards/hidden_blade_again.tres) | 奖励 | [草图](../../assets/art/cards/sketches/hidden_blade_again.webp) | 双职业共用 |
+| warrior_001 | [披坚执锐](../../resources/cards/armed_and_armored.tres) | 奖励 | [晨光里的剑甲](../../assets/art/cards/tactical/armed_and_armored.webp) | 直剑斜放在阿兰卸下的胸甲上。晨光照出修补过的凹痕，朱红披风和日轮扣留在一旁。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/catalog-armed_and_armored-1280.png) |
+| warrior_005 | [临阵怒喝](../../resources/cards/battle_cry.tres) | 奖励 | [怒喝惊鸦](../../assets/art/cards/tactical/battle_cry.webp) | 侧面近景保留阿兰的右眉旧伤。用扯开的旗尾和受惊的飞鸟交代声音传出的方向。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/catalog-battle_cry-1280.png) |
+| warrior_013 | [预演](../../resources/cards/rehearsal.tres) | 奖励 | [帐中木兵](../../assets/art/cards/tactical/rehearsal.webp) | 木兵立在地图上，烛光把它放大成帐壁上的战士。背面可见左手扣住盾内横柄，右手平举木剑。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/catalog-rehearsal-1280.png) |
+| warrior_020 | [临阵换装](../../resources/cards/warrior_field_refit.tres) | 奖励 | [架间取剑](../../assets/art/cards/tactical/warrior_field_refit.webp) | 从兵器架内向外看。阿兰压低身子，右手握住剑柄，目光仍盯着来敌。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/catalog-warrior_field_refit-1280.png) |
+| neutral_017 | [藏锋再起](../../resources/cards/hidden_blade_again.tres) | 奖励 | [落叶藏锋](../../assets/art/cards/tactical/hidden_blade_again.webp) | 暗处挑起一柄短刃，用一片红叶衬出冷亮的刃口。战士、游侠共用同一幅画。[战士图鉴](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/catalog-hidden_blade_again-1280.png) · [游侠图鉴](../../../mydeck-artifacts/screenshots/2026-12-29-warrior-preparation/catalog-ranger-hidden_blade_again-1280.png)实机通过 |
 
 ### 第四批 · 5　游侠的位移与追击（5）
 
-检查前景人物和背景方向，避免与移动牌混淆。
+2026-12-29 五张游侠奖励牌已接入。用俯视的栈桥和贴近冰面的侧视区分两张动作牌。两幅武器特写分别突出折返的刀光和追上的箭。《双相猎影》把攻守两次重入潜行的机会画在两片护目镜里。[翻滚](../../resources/cards/ranger_roll.tres)已在下一组补上[独立插画](../../assets/art/cards/tactical/ranger_roll.webp)。
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/five.png) · [常态、零 AP 与重叠](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/hands.png) · [取景修正前后](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/poses.png) · [遮名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/details.png) · [冒险卡组](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/deck-1280.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/pick-pair.png) · [绘制记录](../../../art_source_archive/2026-12-29/ranger-pursuit/绘制记录.md)
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| ranger_001 | [交错猎步](../../resources/cards/ranger_cross_hunt_step.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_cross_hunt_step.webp) | 待画 |
-| ranger_004 | [双相猎影](../../resources/cards/ranger_dual_phase_hunt.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_dual_phase_hunt.webp) | 待画 |
-| ranger_016 | [回锋不止](../../resources/cards/ranger_relentless_backslash.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_relentless_backslash.webp) | 待画 |
-| ranger_017 | [无缝追击](../../resources/cards/ranger_seamless_pursuit.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_seamless_pursuit.webp) | 待画 |
-| ranger_021 | [踏境追刃](../../resources/cards/ranger_surface_pursuit.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_surface_pursuit.webp) | 待画 |
+| ranger_001 | [交错猎步](../../resources/cards/ranger_cross_hunt_step.tres) | 奖励 | [栈桥错身](../../assets/art/cards/tactical/ranger_cross_hunt_step.webp) | 俯看栈桥。莉娜向左撤身，回头盯住冲向右侧的刀匪。把护目镜和眼睛移到费用标记下方。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/catalog-ranger_cross_hunt_step-1280.png) |
+| ranger_004 | [双相猎影](../../resources/cards/ranger_dual_phase_hunt.tres) | 奖励 | [镜中刀箭](../../assets/art/cards/tactical/ranger_dual_phase_hunt.webp) | 铜框镜片里分别映出暖色的刀锋和冷色的来箭，暗示出击与避险两次重入潜行的机会。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/catalog-ranger_dual_phase_hunt-1280.png) |
+| ranger_016 | [回锋不止](../../resources/cards/ranger_relentless_backslash.tres) | 奖励 | [回转刀光](../../assets/art/cards/tactical/ranger_relentless_backslash.webp) | 只取握刀的手。明亮弧线在刀尖前折返，卷起割断的红布。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/catalog-ranger_relentless_backslash-1280.png) |
+| ranger_017 | [无缝追击](../../resources/cards/ranger_seamless_pursuit.tres) | 奖励 | [一箭破箭](../../assets/art/cards/tactical/ranger_seamless_pursuit.webp) | 后箭顺着前箭劈开箭杆，以同一条射线表现连击。青色断羽留在裂开的木杆上。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/catalog-ranger_seamless_pursuit-1280.png) |
+| ranger_021 | [踏境追刃](../../resources/cards/ranger_surface_pursuit.tres) | 奖励 | [冰面追刃](../../assets/art/cards/tactical/ranger_surface_pursuit.webp) | 莉娜俯身贴冰追击，手套带起碎冰。右侧入镜，煤灰和补丁藏在另一侧。刀尖收进奖励牌画窗。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-pursuit/catalog-ranger_surface_pursuit-1280.png) |
 
-### 第四批 · 6　游侠的目标与时机（5）
+### 第四批 · 6　游侠的目标与时机（6）
 
-先取轮廓清楚的草图，把目光、姿态和空间关系画清。
+2026-12-29 新绘五张，保留《衔尾射击》的暮色稿。四张奖励牌已在选牌页和冒险卡组核对。《猎杀时刻》是连击满 10 获得的临时牌，在战斗中触发后核对手牌和详情。
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/five.png) · [常态、零 AP 与重叠](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/hands.png) · [取景修正前后](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/poses.png) · [翻滚三稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/roll.png) · [遮名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/details.png) · [冒险卡组](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/deck-1280.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/pick-pair.png) · [双方弩索](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/tether.png) · [绘制记录](../../../art_source_archive/2026-12-29/ranger-timing/绘制记录.md)
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| ranger_002 | [弩索牵引](../../resources/cards/ranger_crossbow_tether.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_crossbow_tether.webp) | 待画 |
-| ranger_003 | [绝处续弦](../../resources/cards/ranger_desperate_string.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_desperate_string.webp) | 待画 |
-| ranger_007 | [尽程一矢](../../resources/cards/ranger_farthest_arrow.tres) | 奖励 | [旧插图](../../assets/art/cards/tactical/ranger_farthest_arrow.png) | 待画 |
-| ranger_010 | [猎杀时刻](../../resources/cards/ranger_hunt_moment.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_hunt_moment.webp) | 待画 |
-| ranger_022 | [三相解剖](../../resources/cards/ranger_tri_phase_dissection.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_tri_phase_dissection.webp) | 待画 |
+| ranger_002 | [弩索牵引](../../resources/cards/ranger_crossbow_tether.tres) | 奖励 | [离弦索钩](../../assets/art/cards/tactical/ranger_crossbow_tether.webp) | 索钩掠过港湾，金色绳索带起白浪。莉娜和第一章的流寇弩手共用这幅画。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/catalog-ranger_crossbow_tether-1280.png) |
+| ranger_003 | [绝处续弦](../../resources/cards/ranger_desperate_string.tres) | 奖励 | [拱门下续弦](../../assets/art/cards/tactical/ranger_desperate_string.webp) | 前景两手把断弦系紧，远处两个追兵冲进拱门。追兵和绳结都避开费用角标。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/catalog-ranger_desperate_string-1280.png) |
+| ranger_010 | [猎杀时刻](../../resources/cards/ranger_hunt_moment.tres) | 连击 10 · 临时 | [红日伏击](../../assets/art/cards/tactical/ranger_hunt_moment.webp) | 莉娜伏在垛口，刀尖对着灰垒盾卫。半轮红日呼应目标半血时的双倍伤害。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/catalog-ranger_hunt_moment-1280.png) |
+| ranger_022 | [三相解剖](../../resources/cards/ranger_tri_phase_dissection.tres) | 奖励 | [三刀断索](../../assets/art/cards/tactical/ranger_tri_phase_dissection.webp) | 法拉克斯的独眼下方，前两股绳索已经绷断，第三刀刚好落下。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/catalog-ranger_tri_phase_dissection-1280.png) |
+| ranger_024 | [衔尾射击](../../resources/cards/ranger_followup_shot.tres) | 奖励 | [卡图](../../assets/art/cards/tactical/ranger_followup_shot.webp) | 选用[暮色稿](../../../art_source_archive/2026-12-16/lina-followup/ranger_followup_shot_sky.png)，已接入[满手牌](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/ranger-1280x720.png) |
+| ranger_026 | [翻滚](../../resources/cards/ranger_roll.tres) | 奖励 | [枪下翻滚](../../assets/art/cards/tactical/ranger_roll.webp) | 长枪擦过靴尖，莉娜抱膝收身，围巾和尘土顺着翻滚的弧线扬起。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-timing/catalog-ranger_roll-1280.png) |
 
 ### 第四批 · 7　游侠的物件与猎场（5）
 
-区分人物动作、道具特写和环境，不与药剂图标混淆。
+2026-12-29 五张游侠奖励牌已接入。《异域爆瓶》画投掷后的落点，《百味齐备》画莉娜清点补给。另三张按战场上的机关取形，分别画鱼人就要咬下、震波已经扩散和靴底还没碰到绊索的瞬间。
+
+[五张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/five.png) · [棋盘机关与卡图](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/devices.png) · [常态、零 AP 与重叠](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/hands.png) · [取景修正前后](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/poses.png) · [重锤兵三稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/hammer.png) · [遮名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/details.png) · [冒险卡组](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/deck-1280.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/pick-pair.png) · [绘制记录](../../../art_source_archive/2026-12-29/ranger-traps/绘制记录.md)
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| ranger_005 | [异域爆瓶](../../resources/cards/ranger_exotic_bottle.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_exotic_bottle.webp) | 待画 |
-| ranger_006 | [异域诱饵](../../resources/cards/ranger_exotic_sampling.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_exotic_sampling.webp) | 待画 |
-| ranger_009 | [百味齐备](../../resources/cards/ranger_full_flavor.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_full_flavor.webp) | 待画 |
-| ranger_012 | [猎场封锁](../../resources/cards/ranger_hunting_ground_lockdown.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_hunting_ground_lockdown.webp) | 待画 |
-| ranger_023 | [守候猎物](../../resources/cards/ranger_waiting_prey.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_waiting_prey.webp) | 待画 |
+| ranger_005 | [异域爆瓶](../../resources/cards/ranger_exotic_bottle.tres) | 奖励 | [水火破瓶](../../assets/art/cards/tactical/ranger_exotic_bottle.webp) | 瓶底碰上石板，水与火向两侧冲开。栈桥上投瓶的莉娜移到了费用标记右边。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/catalog-ranger_exotic_bottle-1280.png) |
+| ranger_006 | [异域诱饵](../../resources/cards/ranger_exotic_sampling.tres) | 奖励 | [浅湾金饵](../../assets/art/cards/tactical/ranger_exotic_sampling.webp) | 饥饿鱼人张嘴扑向浅水中的金色晶石。方盘和六枚铜钉沿用棋盘上的元素陷阱造型。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/catalog-ranger_exotic_sampling-1280.png) |
+| ranger_009 | [百味齐备](../../resources/cards/ranger_full_flavor.tres) | 奖励 | [第四瓶](../../assets/art/cards/tactical/ranger_full_flavor.webp) | 药包里已有三瓶，莉娜举起第四瓶，呼应抽四张牌。把眉眼和护目镜移到费用标记下方。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/catalog-ranger_full_flavor-1280.png) |
+| ranger_012 | [猎场封锁](../../resources/cards/ranger_hunting_ground_lockdown.tres) | 奖励 | [城门震荡](../../assets/art/cards/tactical/ranger_hunting_ground_lockdown.webp) | 重锤兵踩中青蓝圆盘，锤子脱手，身后的同伴捂住双耳。用两个人的反应表现范围眩晕。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/catalog-ranger_hunting_ground_lockdown-1280.png) |
+| ranger_023 | [守候猎物](../../resources/cards/ranger_waiting_prey.tres) | 奖励 | [绊索未动](../../assets/art/cards/tactical/ranger_waiting_prey.webp) | 靴底悬在金色绊索上方，莉娜伏在红叶里。加粗绊索，让缩小后仍能看见两端的铜桩。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-traps/catalog-ranger_waiting_prey-1280.png) |
 
 ### 第四批 · 8　游侠的准备与灵感（4）
 
-透支灵感仍在图鉴中，单独跟进，保持奖励范围不变。
+2026-12-29 四张游侠牌已接入。按[现行投放说明](../card_lists/README.md)和[冒险奖励池](../../resources/adventure_reward_catalog.tres)核对，《透支灵感》已可从稀有战后奖励和商店获得。实机对照了潜行前后的《终猎宣告》和手牌由三张减至两张时的《透支灵感》。
+
+[四张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/four.png) · [潜行与免费连击](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/states.png) · [常态、零 AP 与重叠](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/hands.png) · [取景修正前后](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/poses.png) · [遮名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/details.png) · [冒险卡组](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/deck-1280.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/pick-pair.png) · [绘制记录](../../../art_source_archive/2026-12-29/ranger-inspiration/绘制记录.md)
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| ranger_008 | [终猎宣告](../../resources/cards/ranger_final_hunt_declaration.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_final_hunt_declaration.webp) | 待画 |
-| ranger_013 | [无处不猎](../../resources/cards/ranger_no_place_to_hunt.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_no_place_to_hunt.webp) | 待画 |
-| ranger_014 | [透支灵感](../../resources/cards/ranger_overdrawn_inspiration.tres) | 图鉴 | [草图](../../assets/art/cards/sketches/ranger_overdrawn_inspiration.webp) | 待画 |
-| ranger_020 | [潜踪整备](../../resources/cards/ranger_stealth_preparation.tres) | 奖励 | [草图](../../assets/art/cards/sketches/ranger_stealth_preparation.webp) | 待画 |
+| ranger_008 | [终猎宣告](../../resources/cards/ranger_final_hunt_declaration.tres) | 奖励 | [刃中灰垒](../../assets/art/cards/tactical/ranger_final_hunt_declaration.webp) | 莉娜的视线压向刀刃，灰垒城墙和守卫的头盔映在刀面上。取匕首破隐前的一瞬。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/catalog-ranger_final_hunt_declaration-1280.png) |
+| ranger_013 | [无处不猎](../../resources/cards/ranger_no_place_to_hunt.tres) | 奖励 | [梁上猎手](../../assets/art/cards/tactical/ranger_no_place_to_hunt.webp) | 流寇朝港口张望，莉娜从梁上倒挂探身。让辫子自然垂下，左肩补丁与左颊煤灰保持同侧。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/catalog-ranger_no_place_to_hunt-1280.png) |
+| ranger_014 | [透支灵感](../../resources/cards/ranger_overdrawn_inspiration.tres) | 奖励 | [烛火四页](../../assets/art/cards/tactical/ranger_overdrawn_inspiration.webp) | 烛焰托起四张正在烧掉的机械手稿，呼应抽四张牌和回合末失去未用的牌。纸页避开费用角标。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/catalog-ranger_overdrawn_inspiration-1280.png) |
+| ranger_020 | [潜踪整备](../../resources/cards/ranger_stealth_preparation.tres) | 奖励 | [灯下藏矢](../../assets/art/cards/tactical/ranger_stealth_preparation.webp) | 巡兵提灯走过，莉娜躲在墙后将两支黄羽箭收进箭袋。两根箭杆并排压在拇指下。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/catalog-ranger_stealth_preparation-1280.png) |
+
+#### 游侠新增牌补绘（5）
+
+这五张牌已在图鉴和奖励池中，当前沿用下表中的图。替换时按各自的卡牌编号单独接入，最后一张解除引用后再归档共用旧稿。
+
+| 编号 | 牌名 | 出现 | 现图 | 进度 |
+|---|---|---|---|---|
+| ranger_027 | [预判](../../resources/cards/ranger_prediction.tres) | 奖励 | [《潜踪整备》旧草图](../../assets/art/cards/sketches/ranger_stealth_preparation.webp) | 待画 |
+| ranger_028 | [唤风](../../resources/cards/ranger_call_wind.tres) | 奖励 | [《潜踪整备》旧草图](../../assets/art/cards/sketches/ranger_stealth_preparation.webp) | 待画 |
+| ranger_029 | [惊弦](../../resources/cards/ranger_recoil_shot.tres) | 奖励 | [《衔尾射击》](../../assets/art/cards/tactical/ranger_followup_shot.webp) | 待画 |
+| ranger_030 | [连珠箭](../../resources/cards/ranger_arrow_volley.tres) | 奖励 | [旧版《尽程一矢》](../../assets/art/cards/tactical/ranger_farthest_arrow.png) | 待画 |
+| ranger_031 | [分裂射击](../../resources/cards/ranger_split_shot.tres) | 奖励 | [旧版《尽程一矢》](../../assets/art/cards/tactical/ranger_farthest_arrow.png) | 待画 |
 
 ### 第四批 · 9　德鲁伊的根系与结契（5）
 

@@ -79,8 +79,8 @@ func _test_final_top_level_pool_and_rarity_distribution() -> void:
 			rare += 1
 		elif card.rarity == CardEnums.Rarity.EPIC:
 			epic += 1
-	_expect(top_level == 115, "top-level CardData pool is 115")
-	_expect(druid_total == 27 and basic == 4 and common == 7 and rare == 10 and epic == 6, "druid pool is 27 (4 basic, 7 common, 10 rare, 6 epic)")
+	_expect(top_level == 119, "top-level CardData pool is 119")
+	_expect(druid_total == 31 and basic == 4 and common == 7 and rare == 12 and epic == 8, "druid pool is 31 (4 basic, 7 common, 12 rare, 8 epic)")
 
 
 func _test_new_epic_costs_and_explicit_exceptions() -> void:

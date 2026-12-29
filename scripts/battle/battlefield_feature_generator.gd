@@ -29,6 +29,8 @@ static func generate(
 	var terrain_count := mini(rng.randi_range(5, 8), target_budget - 3)
 	var object_count := mini(rng.randi_range(3, 5), target_budget - terrain_count)
 	var occupied: Dictionary = {}
+	for cell in surface_state.get_all_active_cells():
+		occupied[cell] = true
 	for existing in existing_objects:
 		if existing != null and existing.is_active():
 			occupied[existing.cell] = true
@@ -63,6 +65,10 @@ static func generate(
 			maxi(0, terrain_count - placed_abyss),
 			rng
 		)
+		var wind_cells := _reserve_wind_cells(map_data, candidates, occupied, object_count, rng)
+		for cell in wind_cells:
+			surface_state.set_base_element(cell, BattleSurfaceState.Element.AIR)
+		object_count -= wind_cells.size()
 	else:
 		_place_terrain_cluster(
 			map_data,
@@ -89,13 +95,8 @@ static func generate(
 		var object := BattleObjectState.create(start_object_id + objects.size(), kind, cell, direction)
 		objects.append(object)
 		occupied[cell] = true
-		if object.definition.persistent_element != BattleSurfaceState.Element.NONE:
-			surface_state.add_persistent_source(
-				cell,
-				object.definition.persistent_element,
-				"object:%d" % object.object_id,
-				"battle_object"
-			)
+		if object.definition.initial_element != BattleSurfaceState.Element.NONE:
+			surface_state.set_base_element(cell, object.definition.initial_element)
 	return objects
 
 
@@ -146,11 +147,35 @@ static func _place_terrain_cluster(
 	return placed
 
 
+## 风占用第一章原有的随机物件名额。沿用打乱后的候选顺序，留出彼此不相邻的空地。
+static func _reserve_wind_cells(
+	map_data: BattleMapData,
+	candidates: Array[Vector2i],
+	occupied: Dictionary,
+	budget: int,
+	rng: RandomNumberGenerator,
+	protected_cells: Array[Vector2i] = []
+) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var count := mini(budget, rng.randi_range(1, 2))
+	for cell in candidates:
+		if result.size() >= count:
+			break
+		if occupied.has(cell) or protected_cells.has(cell) or not map_data.is_valid_cell(cell):
+			continue
+		if map_data.is_player_deployment_cell(cell) or map_data.is_enemy_spawn_cell(cell):
+			continue
+		if not result.is_empty() and BattleHexGrid.distance(result[0], cell) <= 1:
+			continue
+		result.append(cell)
+		occupied[cell] = true
+	return result
+
+
 static func _pick_object_kind(chapter: int, rng: RandomNumberGenerator) -> int:
-	var roll := rng.randi_range(0, 99)
 	if chapter == CHAPTER_ONE:
-		return BattleObjectDefinition.Kind.WATER_CISTERN \
-			if roll < 62 else BattleObjectDefinition.Kind.WIND_TOTEM
+		return BattleObjectDefinition.Kind.WATER_CISTERN
+	var roll := rng.randi_range(0, 99)
 	if roll < 45:
 		return BattleObjectDefinition.Kind.EXPLOSIVE_BARREL
 	if roll < 76:
@@ -211,7 +236,9 @@ static func populate_template(template: BattleMapTemplate, map_data: BattleMapDa
 	_shuffle_cells(terrain_candidates, rng)
 	_shuffle_cells(object_candidates, rng)
 	var total := rng.randi_range(8, 12)
-	var terrain_count := mini(rng.randi_range(template.terrain_budget.x, template.terrain_budget.y), total)
+	# 第一章与直接生成路径一样，为风元素和储水罐预留名额。
+	var terrain_limit := total - template.object_budget.x if template.chapter == CHAPTER_ONE else total
+	var terrain_count := mini(rng.randi_range(template.terrain_budget.x, template.terrain_budget.y), terrain_limit)
 	if force_abyss:
 		terrain_count = maxi(1, terrain_count)
 	var used := {}
@@ -237,6 +264,16 @@ static func populate_template(template: BattleMapTemplate, map_data: BattleMapDa
 		used[cell] = true
 		placed += 1
 	var object_count := mini(rng.randi_range(template.object_budget.x, template.object_budget.y), total - placed)
+	if template.chapter == CHAPTER_ONE:
+		var wind_cells := _reserve_wind_cells(
+			map_data, terrain_candidates, used, object_count, rng, template.protected_cells
+		)
+		for cell in wind_cells:
+			var wind := BattleElementCell.new()
+			wind.cell = cell
+			wind.element = BattleSurfaceState.Element.AIR
+			map_data.element_cells.append(wind)
+		object_count -= wind_cells.size()
 	placed = 0
 	for cell in object_candidates:
 		if placed >= object_count:

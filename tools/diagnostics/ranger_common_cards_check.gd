@@ -63,7 +63,7 @@ func _test_resources() -> void:
 	if pursuit != null:
 		_expect(pursuit.card_name == "踏境追刃", "surface pursuit name")
 		_expect(pursuit.rarity == CardEnums.Rarity.COMMON and pursuit.ap_cost == 1, "surface pursuit common 1 AP")
-		_expect(pursuit.card_text == "连击：你位于元素地表。【近战】对武器范围内的目标敌人造成武器伤害。若本回合进行过远程攻击，伤害 +2。", "surface pursuit text")
+		_expect(pursuit.card_text == "连击：你位于元素地表。【近战】对目标敌人造成武器伤害。若本回合进行过远程攻击，伤害 +2。", "surface pursuit text")
 
 
 func _test_stealth_preparation_resource() -> void:

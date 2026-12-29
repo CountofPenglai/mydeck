@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card_data"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_final_hunt_declaration.webp" id="2_scroll"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/ranger_final_hunt_declaration.webp" id="2_scroll"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_final_hunt_declaration_effect.tres" id="3_effect"]
 
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"ranger_008"
 card_name = "终猎宣告"
-description = "仅潜行时可用。选择武器组件，破隐并对武器范围内的目标敌人造成武器伤害。匕首的破隐伤害倍率至少为3，未击杀目标时锁定匕首至你的下回合开始。弩的破隐伤害倍率至少为2，击杀目标后重新进入潜行。"
-card_text = "仅潜行时可用。选择武器组件，破隐并对武器范围内的目标敌人造成武器伤害。匕首的破隐伤害倍率至少为3，未击杀目标时锁定匕首至你的下回合开始。弩的破隐伤害倍率至少为2，击杀目标后重新进入潜行。"
+description = "仅潜行时可用。选择武器组件，破隐并对目标敌人造成武器伤害。匕首的破隐伤害倍率至少为3，未击杀目标时锁定匕首至你的下回合开始。弩的破隐伤害倍率至少为2，击杀目标后重新进入潜行。"
+card_text = "仅潜行时可用。选择武器组件，破隐并对目标敌人造成武器伤害。匕首的破隐伤害倍率至少为3，未击杀目标时锁定匕首至你的下回合开始。弩的破隐伤害倍率至少为2，击杀目标后重新进入潜行。"
 resolution_rules = "破隐倍率取较高值。击杀与锁定在统一死亡检查后判定。已潜行时重复入潜无效。"
 artwork = ExtResource("2_scroll")
 rarity = 2

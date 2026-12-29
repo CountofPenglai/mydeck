@@ -14,7 +14,7 @@ static func encode(map: BattleMapData, template_id: StringName, template_version
 	for entry in map.terrain_cells:
 		data.terrain_cells.append({"cell": [entry.cell.x, entry.cell.y], "terrain": entry.terrain})
 	for entry in map.element_cells:
-		data.element_cells.append({"cell": [entry.cell.x, entry.cell.y], "element": entry.element, "renewable": entry.renewable})
+		data.element_cells.append({"cell": [entry.cell.x, entry.cell.y], "element": entry.element})
 	for entry in map.object_placements:
 		data.object_placements.append({"cell": [entry.cell.x, entry.cell.y], "kind": entry.object_kind, "fall_direction": [entry.fall_direction.x, entry.fall_direction.y]})
 	for entry in map.hold_positions:
@@ -46,7 +46,7 @@ static func validate(data: Dictionary) -> PackedStringArray:
 				return PackedStringArray(["布局内容坐标无效"])
 			if key == "terrain_cells" and (not _integer(entry.get("terrain")) or entry.terrain < 1 or entry.terrain > 3):
 				return PackedStringArray(["未知地形"])
-			if key == "element_cells" and (not entry.get("renewable", true) is bool or not _integer(entry.get("element")) or entry.element < 1 or entry.element > 4):
+			if key == "element_cells" and (not _integer(entry.get("element")) or entry.element < 1 or entry.element > 4):
 				return PackedStringArray(["未知元素"])
 			if key == "object_placements":
 				if not _integer(entry.get("kind")) or not BattleObjectDefinition.is_map_obstacle(int(entry.kind)) or not _pair(entry.get("fall_direction"), true):
@@ -101,7 +101,6 @@ static func _decode_unchecked(data: Dictionary) -> BattleMapData:
 		var entry := BattleElementCell.new()
 		entry.cell = Vector2i(int(value.cell[0]), int(value.cell[1]))
 		entry.element = int(value.element)
-		entry.renewable = value.get("renewable", true)
 		map.element_cells.append(entry)
 	for value in data.object_placements:
 		var entry := BattleObjectPlacement.new()

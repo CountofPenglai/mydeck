@@ -45,7 +45,7 @@ func _test_binding_turn_start_hook(controller: BattleController, druid: BattleUn
 
 func _test_forced_drain_turn_start_hook(controller: BattleController, druid: BattleUnitState) -> void:
 	var drain := load("res://resources/cards/druid_forced_drain.tres") as CardData
-	if drain == null or controller.enemy_units.is_empty():
+	if drain == null or controller.enemy_units.size() < 2:
 		_fail("HOOK_DIAG: failed to load forced drain fixture")
 		return
 
@@ -55,14 +55,19 @@ func _test_forced_drain_turn_start_hook(controller: BattleController, druid: Bat
 	druid.clear_mana()
 	druid.add_card_to_mana_zone(drain, {"controller": controller, "reason": "diagnostic"})
 	var enemy := controller.enemy_units[0] as BattleUnitState
-	enemy.statuses.clear()
+	var other := controller.enemy_units[1] as BattleUnitState
+	for target in [enemy, other]:
+		target.is_deployed = true
+		target.statuses.clear()
+		target.gain_armor(10)
+		target.add_status(DruidRootStatus.new())
 	enemy.set_current_health(1)
-	enemy.add_status((load("res://scripts/status/druid_root_status.gd") as GDScript).new())
-	druid.set_current_health(maxi(1, druid.get_max_health() - 2))
+	other.set_current_health(5)
+	druid.set_current_health(druid.get_max_health() - 5)
 	var before_health: int = druid.get_current_health()
 	drain.effect.on_zone_owner_turn_start(druid, drain, {"controller": controller, "zone_name": "mana"})
-	if enemy.is_alive() or druid.get_current_health() != before_health + 1:
-		_fail("HOOK_DIAG: forced drain turn-start hook must lose life through armor and heal actual loss")
+	if enemy.is_alive() or other.get_current_health() != 3 or druid.get_current_health() != before_health + 3:
+		_fail("HOOK_DIAG: two rooted enemies lose 1 and 2 through armor, healing exactly 3")
 
 
 func _test_channeling_claws_has_no_zone_entry_hook(controller: BattleController, druid: BattleUnitState) -> void:

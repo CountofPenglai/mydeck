@@ -359,14 +359,13 @@ func get_damage_reduction(context: Dictionary = {}) -> int:
 		result += character_state.get_damage_reduction(merged_context)
 		if BattleTalentRules.has(self, "war_god"):
 			result += 2
-		if BattleTalentRules.has(self, "holy_flame") or (is_druid_transformed() and BattleTalentRules.has(self, "sun_moon")):
+		if BattleTalentRules.has(self, "holy_flame"):
 			result += 1
 	elif enemy_state != null:
 		result += enemy_state.get_damage_reduction()
 	if is_druid_transformed():
 		result += DRUID_TRANSFORMED_DAMAGE_REDUCTION
 	if battle_controller != null:
-		result += battle_controller.get_surface_damage_reduction(self, merged_context)
 		result += BattleReportRules.aura(self, "martyrdom", true)
 	if enemy_state != null:
 		result = EnemyRuleDispatcher.modify_damage_reduction(self, result, merged_context)
@@ -1127,8 +1126,6 @@ func _get_attack_range(equipment_slot: String, context: Dictionary, range_only: 
 			result = effect.modify_attack_range(self, entry.get("root") as EquipmentData, entry.get("component") as EquipmentData, entry.get("runtime") as EquipmentRuntimeState, result, range_context)
 	if not range_only and not ranger_state.active_weapon_lock_slot.is_empty() and ranger_state.active_weapon_lock_slot != equipment_slot:
 		return 0
-	if not is_druid_transformed() and BattleTalentRules.has(self, "sun_moon"):
-		result += 1
 	result += distortion_state.lashing_range_bonus
 	if context.get("base_reach_only", false):
 		return maxi(0, result)
@@ -2022,6 +2019,8 @@ func set_druid_transformed(value: bool, context: Dictionary = {}) -> void:
 
 
 func get_druid_card_orientation(card: CardData) -> int:
+	if card != null and card.card_id == CardIds.DRUID_TWIN_TREES and enchant_zone.has(card):
+		return get_card_runtime_state(card, false).tree_face
 	if card != null and card.upright_play_ignores_form:
 		return CardEnums.DruidOrientation.UPRIGHT
 	if is_druid_transformed() and card != null and card.is_druid_dual_card:

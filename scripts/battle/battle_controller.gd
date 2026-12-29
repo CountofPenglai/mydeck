@@ -420,7 +420,7 @@ func advance_turn() -> void:
 			return
 	if turn_order.is_empty() or current_turn_index < 0 or current_turn_index >= turn_order.size() - 1:
 		if battle_round > 0:
-			# 轮末破坏及其后续爆炸先结清，再恢复空地上的永久来源。
+			# 轮末破坏及其后续爆炸先结清，再移除到期的临时地表。
 			push_action_frame(BattleActionFrame.create(
 				BattleTurnPhaseService.end_round, [self], 0, "轮末地表与圣物", null,
 				_start_next_round).after_settlement())
@@ -746,13 +746,13 @@ func get_movement_path(unit: BattleUnitState, cell: Vector2i, count_steps_only: 
 		return []
 	return BattlePathfinder.find_path(map_data, surface_state, unit.cell, cell,
 		func(candidate: Vector2i) -> bool: return BattlePathfinder.can_traverse(self, unit, candidate),
-		druid_element_rules.is_surface_protected(unit), count_steps_only, unit.is_flying(), unit.is_aquatic(), unit)
+		druid_element_rules.is_surface_protected(unit), count_steps_only, unit.is_flying(), unit)
 
 
 func _get_path_movement_cost(unit: BattleUnitState, path: Array[Vector2i]) -> int:
 	if unit != null and unit.is_flying():
 		return maxi(0, path.size() - 1)
-	return BattlePathfinder.get_path_cost(path, surface_state, druid_element_rules.is_surface_protected(unit), false, unit.is_aquatic(), unit)
+	return BattlePathfinder.get_path_cost(path, surface_state, druid_element_rules.is_surface_protected(unit), false, unit)
 
 
 func play_card(user: BattleUnitState, card: CardData, targets: Array, strike_context: Dictionary = {}, play_mode: int = CardEnums.CardPlayMode.NORMAL) -> bool:
@@ -1025,7 +1025,7 @@ func _resolve_paid_card_effect(frame: BattleCardFrame, context_dict: Dictionary)
 				continue
 			var target := target_value as BattleUnitState
 			# 护卫会改变承受者，预判不能消耗原目标的潜行或护卫次数。
-			if effect != null and effect.uses_strike and target.is_stealthed() and GuardStatus.receiver(self, frame.user, target, true) != target:
+			if effect != null and effect.performs_weapon_strike(context_dict) and target.is_stealthed() and GuardStatus.receiver(self, frame.user, target, true) != target:
 				continue
 			if should_cancel_hostile_effect(frame.user, target, frame.card.card_name, frame.card):
 				return
@@ -1198,6 +1198,13 @@ func finish_core_curse_to_zone(frame: BattleCardFrame) -> void:
 	if index >= 0:
 		frame.user.hand.remove_at(index)
 	frame.user.clear_card_runtime_state(frame.card)
+	# 只在战斗副本记录原牌的解锁。战后按实际转换的永久实例重新结算到冒险草稿。
+	var hero := frame.user.character_state
+	if hero != null and hero.curse_instances.has(curse):
+		var before := TalentCatalog.unlocked_count(hero)
+		hero.gain_talent_progress("curse")
+		if TalentCatalog.unlocked_count(hero) > before:
+			_emit_log("%s 解锁第 %d 层诅咒与通用天赋，战后可选。" % [hero.get_character_name(), before])
 	frame.user.add_curse_to_zone(curse, {"controller": self, "reason": "industry_resolved", "source_card": frame.card})
 	_emit_log("%s 的%s进入诅咒区。本图后续战斗生效，战后全队腐化 +1（上限 %d）。" % [frame.user.get_display_name(), curse.get_display_name(), PartyRunState.MAX_CORRUPTION])
 
@@ -1848,7 +1855,7 @@ func _get_movement_path_costs(unit: BattleUnitState, step_limit: int = -1) -> Di
 		return result
 	var costs := BattlePathfinder.find_reachable_costs(map_data, surface_state, unit.cell,
 		func(candidate: Vector2i) -> bool: return BattlePathfinder.can_traverse(self, unit, candidate),
-		druid_element_rules.is_surface_protected(unit), unit.is_flying(), step_limit, unit.is_aquatic(), unit)
+		druid_element_rules.is_surface_protected(unit), unit.is_flying(), step_limit, unit)
 	for cell in costs:
 		if BattlePathfinder.can_land(self, unit, cell):
 			result[cell] = costs[cell]
@@ -2672,9 +2679,6 @@ func _apply_burn(target: BattleUnitState, damage: int, turns: int) -> void:
 	target.add_status(burn)
 
 
-func get_surface_damage_reduction(unit: BattleUnitState, _context: Dictionary = {}) -> int:
-	return 0 if unit == null else surface_state.get_damage_reduction(unit.cell)
-
 
 func get_effective_attack_range_against(attacker: BattleUnitState, target: BattleUnitState, equipment_slot: String = "") -> int:
 	if attacker == null:
@@ -2754,8 +2758,6 @@ func apply_object_damage(
 			SunkenHuntCoordination.lost_anchor(target.owner)
 		if cathedral != null and target.definition.kind == BattleObjectDefinition.Kind.SACRED_PILLAR:
 			cathedral.broken(self, target)
-		if target.definition.persistent_element != BattleSurfaceState.Element.NONE:
-			surface_state.remove_persistent_source(target.cell, "object:%d" % target.object_id)
 		var source_cell: Vector2i = metadata.get(
 			"source_cell",
 			source.cell if source != null else target.cell
@@ -2792,8 +2794,6 @@ func _resolve_battle_object_destruction(
 				_resolve_explosive_barrel(target.cell, action_id, target.object_id)
 		BattleObjectDefinition.Kind.WATER_CISTERN:
 			_apply_element_to_area(target.cell, 1, BattleSurfaceState.Element.WATER, action_id)
-		BattleObjectDefinition.Kind.WIND_TOTEM:
-			_resolve_wind_totem(target.cell, action_id)
 		BattleObjectDefinition.Kind.UNSTABLE_PILLAR:
 			_resolve_falling_pillar(target, source_cell, action_id)
 	state_changed.emit()
@@ -2805,7 +2805,7 @@ func _resolve_explosive_barrel(origin: Vector2i, action_id: int, barrel_id: int)
 	for cell in cells:
 		var unit := get_unit_at_cell(cell)
 		if unit != null:
-			apply_environment_damage(unit, 4, "\u7206\u70b8", {"explosion": true})
+			apply_environment_damage(unit, 4, "\u7206\u70b8", {"explosion": true, "damage_kind": CardEnums.DamageKind.FIRE})
 		var battle_object := get_battle_object_at_cell(cell)
 		if battle_object != null:
 			apply_object_damage(null, battle_object, 4, "\u7206\u70b8", {
@@ -2814,20 +2814,6 @@ func _resolve_explosive_barrel(origin: Vector2i, action_id: int, barrel_id: int)
 				"action_id": action_id,
 			})
 	BattleSurfaceService.apply_fire_area(self, cells, {"source_cell": origin, "action_id": action_id, "barrel_id": barrel_id})
-
-
-func _resolve_wind_totem(origin: Vector2i, action_id: int) -> void:
-	var cells: Array[Vector2i] = map_data.get_cells_in_range(origin, 1)
-	_sort_cells_stably(cells)
-	for cell in cells:
-		if cell != origin:
-			var unit := get_unit_at_cell(cell)
-			if unit != null:
-				force_move_away(unit, origin, 1)
-		apply_base_surface_element(cell, BattleSurfaceState.Element.AIR, {
-			"source_cell": origin,
-			"action_id": action_id,
-		})
 
 
 func _resolve_falling_pillar(
@@ -2897,13 +2883,12 @@ func spawn_battle_object(
 	if object_kind == BattleObjectDefinition.Kind.EXPLOSIVE_BARREL and scenario != null and scenario.feature_chapter == 2:
 		MilitaryBarrel.configure(battle_object)
 	battle_objects.append(battle_object)
-	if battle_object.definition.persistent_element != BattleSurfaceState.Element.NONE:
-		surface_state.add_persistent_source(
-			cell,
-			battle_object.definition.persistent_element,
-			"object:%d" % battle_object.object_id,
-			"battle_object"
-		)
+	var element := battle_object.definition.initial_element
+	if element != BattleSurfaceState.Element.NONE:
+		if phase == Phase.DEPLOYMENT:
+			surface_state.set_base_element(cell, element)
+		else:
+			apply_base_surface_element(cell, element, {"source_cell": cell})
 	state_changed.emit()
 	return battle_object
 
@@ -2969,6 +2954,7 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 		return 0
 	if is_hostile_action_cancelled(source, target):
 		return 0
+	metadata = metadata.merged({"damage_kind": DamageContext.resolve_kind(metadata)})
 	if AttackDefenseStatus.is_attack(metadata):
 		target.notify_attacked(metadata.merged({"controller": self, "source": source, "target": target, "attack_action_id": metadata.get("attack_action_id", get_current_action_id())}, true))
 	if amount <= 0:
@@ -3133,6 +3119,8 @@ func heal_unit(source: BattleUnitState, target: BattleUnitState, amount: int, la
 		"label": label,
 		"action_id": get_current_action_id(),
 	}
+	if target.is_deployed and surface_state.is_water(target.cell):
+		adjusted_amount = floori(adjusted_amount * 1.5)
 	adjusted_amount = target.modify_healing_received(adjusted_amount, heal_context)
 	for status in target.statuses:
 		if status != null:
@@ -3436,9 +3424,9 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 		sections.append("高台。远程向低处射程 +1，伤害 +2。登高多消耗 1 格移动，受到强制位移坠落时受到 6 点固定伤害。飞行免除登高费用与坠落伤害。")
 	var terrain := int(snapshot.get("terrain", BattleSurfaceState.Terrain.NONE))
 	if map_data.theme_id == &"abyss_ship" and AbyssScaleRules.is_deck(self, cell):
-		sections.append("甲板。渊鳞的「咬碎船体」会让被点名的中心格沉入深渊。")
-	if terrain != BattleSurfaceState.Terrain.NONE:
-		sections.append("%s（永久）\n%s" % [
+		sections.append("甲板。渊鳞击沉甲板时生成水元素。水消失后甲板仍保持损毁。")
+	if terrain == BattleSurfaceState.Terrain.MAGMA_FISSURE:
+		sections.append("%s\n%s" % [
 			BattleSurfaceState.terrain_label(terrain),
 			BattleSurfaceState.terrain_description(terrain),
 		])
@@ -3447,26 +3435,16 @@ func get_cell_detail_text(cell: Vector2i) -> String:
 		if effect.is_empty():
 			continue
 		var element := int(effect.get("element", BattleSurfaceState.Element.NONE))
+		if effect.expires_round < 0:
+			sections.append("%s（消耗后不恢复）\n%s" % [BattleSurfaceState.label(element), BattleSurfaceState.element_description(element)])
+			continue
 		var remaining := maxi(0, int(effect.get("expires_round", battle_round)) - battle_round)
 		sections.append("%s（剩余 %d 轮）\n%s" % [
 			BattleSurfaceState.label(element), remaining,
 			BattleSurfaceState.element_description(element),
 		])
-	var permanent_elements: Array[int] = []
-	for source_value in snapshot.get("persistent_sources", []) as Array:
-		var source_entry := source_value as Dictionary
-		if bool(source_entry.get("covered", false)):
-			continue
-		var element := int(source_entry.get("element", BattleSurfaceState.Element.NONE))
-		if not permanent_elements.has(element):
-			permanent_elements.append(element)
 	var residues := snapshot.get("residues", {}) as Dictionary
 	for element in BattleSurfaceState.BASE_ELEMENTS:
-		if permanent_elements.has(element):
-			sections.append("%s（永久）\n%s" % [
-				BattleSurfaceState.label(element),
-				BattleSurfaceState.element_description(element),
-			])
 		if residues.has(element):
 			var residue := residues.get(element, {}) as Dictionary
 			if int(residue.get("expires_round", 0)) < 0:

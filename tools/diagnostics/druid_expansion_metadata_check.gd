@@ -49,7 +49,7 @@ func _test_new_cards_are_cataloged_with_top_level_counts() -> void:
 			elif card.rarity == CardEnums.Rarity.COMMON: common += 1
 			elif card.rarity == CardEnums.Rarity.RARE: rare += 1
 			elif card.rarity == CardEnums.Rarity.EPIC: epic += 1
-	_expect(top_level == 115 and druid_total == 27 and basic == 4 and common == 7 and rare == 10 and epic == 6, "top-level pool is 115 cards; druid is 27 (4 basic, 7 common, 10 rare, 6 epic)")
+	_expect(top_level == 119 and druid_total == 31 and basic == 4 and common == 7 and rare == 12 and epic == 8, "top-level pool is 119 cards; druid is 31 (4 basic, 7 common, 12 rare, 8 epic)")
 
 
 func _expect(condition: bool, label: String) -> void:

@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/warrior_turning_slash.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/warrior_turning_slash.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/warrior_turning_slash_effect.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
 card_id = &"warrior_021"
 card_name = "转锋斩"
-description = "对武器范围内的目标敌人造成武器伤害，然后切换武器。若切换成功，对新武器范围内所有敌人造成 1 点固定伤害。"
-card_text = "对武器范围内的目标敌人造成武器伤害，然后切换武器。若切换成功，对新武器范围内所有敌人造成 1 点固定伤害。"
+description = "对目标敌人造成武器伤害，然后切换武器。若切换成功，对范围内所有敌人造成 1 点固定伤害。"
+card_text = "对目标敌人造成武器伤害，然后切换武器。若切换成功，对范围内所有敌人造成 1 点固定伤害。"
 resolution_rules = "第一击及其后续效果完整结算后再切换武器。切换失败不取消第一击。切换成功时，对新当前武器实际射程内每名敌人造成 1 点固定伤害。"
 artwork = ExtResource("2")
 rarity = 0

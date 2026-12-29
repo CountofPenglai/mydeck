@@ -661,7 +661,7 @@ func _movement_state_signature() -> Array:
 		controller.resolution_state_notification_active, controller.internal_action_submission_depth,
 		unit.can_start_voluntary_movement(),
 		unit.can_use_action_category(CardEnums.ActionCategory.MOVE, {"controller": controller, "phase": "action"}),
-		unit.is_flying(), unit.is_aquatic(), controller.druid_element_rules.is_surface_protected(unit),
+		unit.is_flying(), controller.druid_element_rules.is_surface_protected(unit),
 		controller.map_data.grid_columns, controller.map_data.grid_rows,
 		controller.map_data.hex_size, controller.map_data.grid_origin,
 	]

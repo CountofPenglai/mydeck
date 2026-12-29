@@ -42,7 +42,7 @@ static func _resolve(c: BattleController, unit: BattleUnitState, slot: int, item
 		&"blast":
 			for target in c.units:
 				if target != null and target.is_deployed and target.is_alive() and _unit_in_blast(target, cell):
-					c.apply_damage(unit, target, 6, "爆裂瓶", AttackComponentRules.thrown_attack_metadata({"fixed_damage": true, "area": true}))
+					c.apply_damage(unit, target, 6, "爆裂瓶", AttackComponentRules.thrown_attack_metadata({"fixed_damage": true, "area": true, "damage_kind": CardEnums.DamageKind.FIRE}))
 		&"giant", &"small", &"haste":
 			if item.recipe_id == &"giant": unit.remove_status("consumable_small")
 			if item.recipe_id == &"small": unit.remove_status("consumable_giant")

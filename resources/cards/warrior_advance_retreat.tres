@@ -1,14 +1,14 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/warrior_advance_retreat.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/warrior_advance_retreat.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/warrior_advance_retreat_effect.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
 card_id = &"warrior_018"
-description = "对武器范围内的目标敌人造成武器伤害，然后获得4点护甲并进入架势。\n终势：改为对目标造成【5】＋武器伤害。"
-card_text = "对武器范围内的目标敌人造成武器伤害，然后获得4点护甲并进入架势。\n终势：改为对目标造成【5】＋武器伤害。"
+description = "对目标敌人造成武器伤害，然后获得4点护甲并进入架势。\n终势：改为对目标造成【5】＋武器伤害。"
+card_text = "对目标敌人造成武器伤害，然后获得4点护甲并进入架势。\n终势：改为对目标造成【5】＋武器伤害。"
 resolution_rules = "打出时已处于架势则仅执行终势。"
 card_name = "进退有势"
 artwork = ExtResource("2")

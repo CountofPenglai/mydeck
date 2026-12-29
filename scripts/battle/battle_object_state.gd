@@ -12,6 +12,7 @@ var destroyed: bool = false
 var triggered_action_ids: Dictionary = {}
 var combat_tags: PackedStringArray = []
 var owner: BattleUnitState
+var expires_on_owner_turn := -1
 var owner_faction: int = BattleUnitState.Faction.PLAYER
 var threat_level: int = 0
 var explosion_bonus := 0

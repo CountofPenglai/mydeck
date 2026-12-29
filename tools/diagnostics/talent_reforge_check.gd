@@ -33,7 +33,7 @@ func _adventure() -> void:
 	var hero := AdventureSalvageService.warrior(run)
 	var id := hero.adventure_character_id
 	hero.learned_talents = PackedStringArray(["kick", "muster", "wrath"])
-	hero.curse_progress = 3
+	hero.gain_talent_progress("curse", 2)
 	var ids := []
 	for i in 2:
 		CharacterEquipmentModel.add_inventory_item(hero, load("res://resources/items/iron_rock_pair.tres"))

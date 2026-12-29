@@ -20,7 +20,7 @@ const CHAPTER_ONE_ART := {
 	CardIds.ENEMY_CH1_CHARGE: "tactical/battle_charge.png",
 	CardIds.ENEMY_CH1_DEFENSIVE_STANCE: "tactical/defensive_stance.png",
 	CardIds.ENEMY_CH1_PERILOUS_ASSAULT: "sketches/ranger_perilous_assault.webp",
-	CardIds.ENEMY_CH1_CROSSBOW_TETHER: "sketches/ranger_crossbow_tether.webp",
+	CardIds.ENEMY_CH1_CROSSBOW_TETHER: "tactical/ranger_crossbow_tether.webp",
 	CardIds.ENEMY_CH1_VERDANT_STRIKE: "sketches/druid_verdant_strike.webp",
 	CardIds.ENEMY_CH1_MOONLIGHT: "tactical/druid_moonlit_mend_card.png",
 	CardIds.ENEMY_CH1_ROOTED_INSIGHT: "sketches/druid_rooted_insight.webp",
@@ -37,7 +37,7 @@ const CHAPTER_TWO := {
 	CardIds.ENEMY_CH2_DARK_BARGAIN: ["裂片·黑暗交易", "使用者先失去 2 生命，然后抽 2 张牌。", 0, CardEnums.TargetType.SELF, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterTwoEnemyCardEffect.Kind.DARK_BARGAIN],
 	CardIds.ENEMY_CH2_EVASIVE_STEP: ["裂片·闪避步", "使用者向远离最近敌人的方向移动至多 2 格，然后获得 2 护甲。没有存活敌人或没有更远的可用格时不移动，但仍获得护甲。", 1, CardEnums.TargetType.SELF, CardEnums.CardType.SKILL, CardEnums.DamageType.AGILITY, ChapterTwoEnemyCardEffect.Kind.EVASIVE_STEP],
 	CardIds.ENEMY_CH2_FORCED_MARCH: ["强行军", "使使用者下一次非强制移动的移动距离 +1；若处于军阵，改为 +2。该加值在完成该次移动后移除，未移动时不会到期。", 1, CardEnums.TargetType.SELF, CardEnums.CardType.SKILL, CardEnums.DamageType.AGILITY, ChapterTwoEnemyCardEffect.Kind.FORCED_MARCH],
-	CardIds.ENEMY_CH2_FORMATION_ADVANCE: ["列阵推进", "使用者向目标移动至多 1 格；若处于军阵，改为至多 2 格。移动后若目标仍存活且位于当前武器范围内，对其进行一次武器打击。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.STRENGTH, ChapterTwoEnemyCardEffect.Kind.FORMATION_ADVANCE, 4],
+	CardIds.ENEMY_CH2_FORMATION_ADVANCE: ["列阵推进", "使用者向目标移动至多 1 格；若处于军阵，改为至多 2 格。移动后若目标仍存活且能被攻击到，对其进行一次武器打击。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.STRENGTH, ChapterTwoEnemyCardEffect.Kind.FORMATION_ADVANCE, 4],
 	CardIds.ENEMY_CH2_FORTRESS_VOLLEY: ["要塞齐射", "使用者对目标造成 3 点敏捷伤害。若造成正数伤害，向目标施加 1 点咒波；若使用者处于军阵，改为 2 点咒波。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.AGILITY, ChapterTwoEnemyCardEffect.Kind.FORTRESS_VOLLEY, 4],
 	CardIds.ENEMY_CH2_PUNITIVE_ORDER: ["刑罚令", "使用者对目标进行一次武器打击；若目标当前拥有咒波，该打击获得 +2 伤害加值。", 2, CardEnums.TargetType.SINGLE, CardEnums.CardType.ATTACK, CardEnums.DamageType.STRENGTH, ChapterTwoEnemyCardEffect.Kind.PUNITIVE_ORDER, 4],
 	CardIds.ENEMY_CH2_RALLY_LINE: ["整队号令", "目标友方单位获得 3 护甲并抽 1 张牌；若使用者处于军阵，改为获得 5 护甲。", 1, CardEnums.TargetType.SINGLE, CardEnums.CardType.SKILL, CardEnums.DamageType.INTELLIGENCE, ChapterTwoEnemyCardEffect.Kind.RALLY_LINE, 3],
@@ -65,7 +65,7 @@ static func create_card(card_id: StringName) -> CardData:
 	card.card_name = spec[0]
 	card.description = spec[1]
 	card.resolution_rules = card.description
-	card.card_text = card.description.replace("使用者对目标进行一次武器打击", "对武器范围内的目标敌人造成武器伤害") \
+	card.card_text = card.description.replace("使用者对目标进行一次武器打击", "对目标敌人造成武器伤害") \
 		.replace("对其进行一次武器打击", "对其造成武器伤害").replace("该打击", "该攻击").replace("打击命中", "攻击命中")
 	card.ap_cost = spec[2]
 	card.target_type = spec[3]

@@ -31,10 +31,10 @@ func _ready() -> void:
 	var size := u.deck.size()
 	var removed := u.deck[0].stack_id
 	u.learned_talents = PackedStringArray(["kick", "inspiration", "regrowth"])
-	u.curse_progress = 3
-	u.blessing_progress = 3
+	u.gain_talent_progress("curse", 2)
+	u.gain_talent_progress("blessing", 2)
 	_check(AdventureTalentService.learn(s, id, 3, "cycle_ritual", "curse"), "unlock")
-	_check(u.ritual_choices == 1 and u.curse_progress == 0 and u.blessing_progress == 3, "clear single route")
+	_check(u.ritual_choices == 1 and u.curse_progress == 0 and u.blessing_progress == 2 and u.pending_talent_routes.is_empty(), "keep next layer progress")
 	var old := run.random_streams.to_dict()
 	store.reject = true
 	_check(not AdventureRitualService.resolve(s, id, 1, removed), "failed save")

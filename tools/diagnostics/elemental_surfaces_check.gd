@@ -35,15 +35,21 @@ func _water() -> void:
 	var path: Array[Vector2i] = [u.cell, Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)]
 	for i in range(1, path.size()):
 		c.apply_base_surface_element(path[i], E.WATER)
-	_check(c._get_path_movement_cost(u, path) == 4, "one surcharge per water entry")
+	_check(c._get_path_movement_cost(u, path) == 3, "water has no movement tax")
+	for i in range(1, path.size()):
+		c.surface_state.set_base_element(path[i], E.EARTH)
+	_check(c._get_path_movement_cost(u, path) == 4, "one surcharge per mud entry")
 	c.surface_state.clear_elements(path[2])
 	_check(c._get_path_movement_cost(u, path) == 5, "reentry pays again")
 	c.map_data.high_ground.append(path[1])
-	_check(c._get_path_movement_cost(u, path) == 6, "uphill and water add")
+	_check(c._get_path_movement_cost(u, path) == 6, "uphill and mud add")
 	c.enemy_units[0].enemy_state.enemy_data.aquatic = true
-	_check(c._get_path_movement_cost(c.enemy_units[0], path) == 4, "aquatic omits water only")
+	_check(c._get_path_movement_cost(c.enemy_units[0], path) == 6, "aquatic units also pay for mud")
 	c.apply_base_surface_element(u.cell, E.WATER)
-	_check(c.surface_state.water_damage(u.cell, 8, {"explosion": true}) == 4 and c.surface_state.water_damage(u.cell, 8, {}) == 8, "water halves only fire and explosions")
+	_check(c.surface_state.water_damage(u.cell, 9, {"damage_kind": CardEnums.DamageKind.FIRE}) == 4 and c.surface_state.water_damage(u.cell, 8, {"explosion": true}) == 8, "water halves only fire")
+	u.set_current_health(5)
+	c.heal_unit(u, u, 5, "water")
+	_check(u.get_current_health() == 12, "water rounds bonus healing down")
 	c.surface_state.set_base_element(u.cell, E.WATER)
 	c.apply_base_surface_element(u.cell, E.AIR)
 	_check(not c.surface_state.is_water(u.cell) and c.surface_state.get_element(u.cell) == E.ICE, "ice covers permanent water")
@@ -54,7 +60,9 @@ func _water() -> void:
 	c.surface_state.advance_round(2)
 	_check(not c.surface_state.is_water(u.cell), "no restoration through steam")
 	c.surface_state.advance_round(3)
-	_check(c.surface_state.is_water(u.cell), "water restored after steam")
+	_check(c.surface_state.get_air_effect(u.cell) == E.STEAM, "steam lasts a third round")
+	c.surface_state.advance_round(4)
+	_check(c.surface_state.get_element(u.cell) == E.NONE, "spent map water never returns")
 
 
 func _reactions() -> void:
@@ -123,7 +131,7 @@ func _movement() -> void:
 	c.surface_state.set_base_element(u.cell, E.EARTH)
 	var before := u.get_current_health()
 	c.force_move_away(u, Vector2i.ZERO, 1)
-	_check(u.cell == Vector2i(6, 0) and u.get_current_health() == before, "earth prevents zero-length collision")
+	_check(u.cell == Vector2i(7, 0) and u.get_current_health() == before, "earth leaves forced movement unchanged")
 	c.apply_transfer_to_cell(u, ice)
 	_check(u.cell == ice, "transfer ignores ice")
 

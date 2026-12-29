@@ -1,6 +1,9 @@
 extends RefCounted
 class_name CardEnums
 
+## 属性决定抗性等结算，DamageType 只决定如何计算面板。
+enum DamageKind { PHYSICAL, SPELL, WATER, FIRE, EARTH, AIR }
+
 enum AttackMode { UNRESTRICTED, MELEE, RANGED, THROWN }
 
 enum Rarity {

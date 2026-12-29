@@ -109,7 +109,7 @@ static func can_land(controller: BattleController, unit: BattleUnitState, cell: 
 		and controller.map_data.is_valid_cell(cell) and controller.targeting.is_unit_cell_clear(unit, cell)
 
 
-static func create_search(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, count_steps_only: bool = false, flying: bool = false, aquatic := false, walker: BattleUnitState = null) -> Search:
+static func create_search(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, count_steps_only: bool = false, flying: bool = false, walker: BattleUnitState = null) -> Search:
 	var search := Search.new()
 	if map_data == null or not map_data.is_valid_cell(start):
 		return search
@@ -127,34 +127,34 @@ static func create_search(map_data: BattleMapData, surfaces: BattleSurfaceState,
 				result.append(neighbor)
 			return result,
 		func(previous: Vector2i, cell: Vector2i) -> int:
-			return 1 if flying or count_steps_only or surfaces == null else surfaces.get_movement_cost(cell, previous, aquatic, ignore_elemental_surface_penalties),
+			return 1 if flying or count_steps_only or surfaces == null else surfaces.get_movement_cost(cell, previous, ignore_elemental_surface_penalties),
 		Callable())
 	return search
 
 
-static func find_path(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, goal: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, count_steps_only: bool = false, flying: bool = false, aquatic := false, walker: BattleUnitState = null) -> Array[Vector2i]:
+static func find_path(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, goal: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, count_steps_only: bool = false, flying: bool = false, walker: BattleUnitState = null) -> Array[Vector2i]:
 	if map_data == null or not map_data.is_valid_cell(goal):
 		return []
-	var search := create_search(map_data, surfaces, start, is_clear, ignore_elemental_surface_penalties, count_steps_only, flying, aquatic, walker)
+	var search := create_search(map_data, surfaces, start, is_clear, ignore_elemental_surface_penalties, count_steps_only, flying, walker)
 	search.advance(map_data.grid_columns * map_data.grid_rows, -1, goal)
 	return search.path_to(goal)
 
 
-static func get_path_cost(path: Array[Vector2i], surfaces: BattleSurfaceState, ignore_elemental_surface_penalties: bool = false, flying: bool = false, aquatic := false, walker: BattleUnitState = null) -> int:
+static func get_path_cost(path: Array[Vector2i], surfaces: BattleSurfaceState, ignore_elemental_surface_penalties: bool = false, flying: bool = false, walker: BattleUnitState = null) -> int:
 	var cost := 0
 	var free := free_steps(walker, path)
 	for index in range(1, path.size()):
 		if free.has(index):
 			continue
-		cost += 1 if flying or surfaces == null else surfaces.get_movement_cost(path[index], path[index - 1], aquatic, ignore_elemental_surface_penalties)
+		cost += 1 if flying or surfaces == null else surfaces.get_movement_cost(path[index], path[index - 1], ignore_elemental_surface_penalties)
 	return cost
 
 
-static func find_reachable_costs(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, flying: bool = false, step_limit: int = -1, aquatic := false, walker: BattleUnitState = null) -> Dictionary:
+static func find_reachable_costs(map_data: BattleMapData, surfaces: BattleSurfaceState, start: Vector2i, is_clear: Callable, ignore_elemental_surface_penalties: bool = false, flying: bool = false, step_limit: int = -1, walker: BattleUnitState = null) -> Dictionary:
 	var costs: Dictionary = {}
 	if map_data == null:
 		return costs
-	var search := create_search(map_data, surfaces, start, is_clear, ignore_elemental_surface_penalties, false, flying, aquatic, walker)
+	var search := create_search(map_data, surfaces, start, is_clear, ignore_elemental_surface_penalties, false, flying, walker)
 	search.advance(map_data.grid_columns * map_data.grid_rows)
 	# Preserve the controller's deterministic map order for equal-score choices.
 	for cell in map_data.get_all_cells():

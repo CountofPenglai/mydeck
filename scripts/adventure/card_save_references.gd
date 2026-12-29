@@ -55,12 +55,20 @@ static func validate_instances(payload: Dictionary) -> bool:
 			return false
 		if not hero.get("curses") is Array:
 			return false
-		if not hero.get("learned_talents") is Array:
+		if not hero.get("learned_talents") is Array or not hero.get("pending_talent_routes") is Array:
 			return false
 		for key in ["curse_progress", "blessing_progress", "next_battle_ap_penalty", "ritual_choices"]:
 			var amount: Variant = hero.get(key)
 			if not (amount is int or amount is float) or int(amount) != amount or amount < 0:
 				return false
+		var unlocked: int = hero.learned_talents.size() + hero.pending_talent_routes.size()
+		if unlocked > TalentCatalog.COSTS.size():
+			return false
+		for route in hero.pending_talent_routes:
+			if not route is String or route not in ["curse", "blessing"]:
+				return false
+		if unlocked < TalentCatalog.COSTS.size() and maxi(int(hero.curse_progress), int(hero.blessing_progress)) >= TalentCatalog.COSTS[unlocked]:
+			return false
 		for curse in hero.curses:
 			if not curse is Dictionary or not _claim_id(curse.get("id"), seen, issued):
 				return false

@@ -2,7 +2,7 @@ extends CardEffect
 class_name FlameBreathEffect
 
 const DAMAGE := 12
-const HIT := {"fixed_damage": true, "area": true, "fire": true}
+const HIT := {"fixed_damage": true, "area": true, "damage_kind": CardEnums.DamageKind.FIRE}
 
 
 func provides_area_target_cells() -> bool:

@@ -47,8 +47,8 @@ static func create(scene: AdventureMapScene, hero: CharacterState, compact := fa
 	buttons.add_theme_constant_override("h_separation", 4)
 	buttons.add_theme_constant_override("v_separation", 4)
 	info.add_child(buttons)
-	var ready := TalentCatalog.ready(hero, "curse") or TalentCatalog.ready(hero, "blessing")
-	var talent := "天赋 · 可加点" if ready else "天赋树"
+	var pending := hero.pending_talent_routes.size()
+	var talent := "天赋 · 待选 %d 层" % pending if pending > 0 else "天赋树"
 	if hero.ritual_choices > 0:
 		talent = "轮回仪式 %d" % hero.ritual_choices
 	for entry in [
@@ -63,7 +63,7 @@ static func create(scene: AdventureMapScene, hero: CharacterState, compact := fa
 		button.add_theme_font_size_override("font_size", 14)
 		button.custom_minimum_size.y = 31
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if button.text == talent and (ready or hero.ritual_choices > 0):
+		if button.text == talent and (pending > 0 or hero.ritual_choices > 0):
 			button.add_theme_color_override("font_color", MenuTheme.ACCENT)
 		button.pressed.connect(FolioMotion.cue.bind(&"click"))
 		button.pressed.connect(entry[1].bind(hero.adventure_character_id))

@@ -1,14 +1,14 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card_data"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/breaching_strike.webp" id="2_scroll"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/breaching_strike.webp" id="2_scroll"]
 [ext_resource type="Resource" path="res://resources/cards/breaching_strike_effect.tres" id="3_effect"]
 
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"warrior_008"
 card_name = "凿阵一击"
-description = "对武器范围内的目标敌人造成武器伤害，然后使其向你的方向暴露120°的【破绽】，持续至你的下个回合开始。"
+description = "对目标敌人造成武器伤害，然后使其向你的方向暴露120°的【破绽】，持续至你的下个回合开始。"
 artwork = ExtResource("2_scroll")
 rarity = 2
 card_class = 1
@@ -18,5 +18,5 @@ damage_type = 3
 target_type = 1
 ap_cost = 2
 effect = ExtResource("3_effect")
-card_text = "对武器范围内的目标敌人造成武器伤害，然后使其向你的方向暴露120°的【破绽】，持续至你的下个回合开始。"
+card_text = "对目标敌人造成武器伤害，然后使其向你的方向暴露120°的【破绽】，持续至你的下个回合开始。"
 resolution_rules = "来自破绽方向的攻击伤害翻倍。方向在施加时锁定，随目标平移。重复施加会刷新方向和持续时间，倍率不叠加。"

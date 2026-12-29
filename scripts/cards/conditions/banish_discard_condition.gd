@@ -37,7 +37,7 @@ func pay(context: Dictionary = {}) -> bool:
 
 
 func get_description() -> String:
-	return "从弃牌堆放逐 %d 张牌" % banish_count
+	return "从弃牌堆放逐 %d 张其他牌" % banish_count
 
 
 func _get_valid_selected_cards(

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 card_id = &"druid_008"
-description = "对武器范围内的目标敌人造成【X】＋武器伤害。X等于法力区的牌数。"
-card_text = "对武器范围内的目标敌人造成【X】＋武器伤害。X等于法力区的牌数。"
+description = "对目标敌人造成【X】＋武器伤害。X等于法力区的牌数。"
+card_text = "对目标敌人造成【X】＋武器伤害。X等于法力区的牌数。"
 resolution_rules = "使用武器范围，按法力区牌数加伤，不支付法力。"
 card_name = "灵击"
 artwork = ExtResource("2")
@@ -21,8 +21,8 @@ ap_cost = 1
 override_range = false
 effect = ExtResource("3")
 is_druid_dual_card = true
-inverted_description = "对武器范围内的目标敌人造成武器伤害。法力区每有1张牌，伤害+2。"
-inverted_card_text = "对武器范围内的目标敌人造成武器伤害。法力区每有1张牌，伤害+2。"
+inverted_description = "对目标敌人造成武器伤害。法力区每有1张牌，伤害+2。"
+inverted_card_text = "对目标敌人造成武器伤害。法力区每有1张牌，伤害+2。"
 inverted_resolution_rules = "使用当前武器，每段均获得同一加值。"
 inverted_name = "灌魔爪"
 inverted_ap_cost = 2

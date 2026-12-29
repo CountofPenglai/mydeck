@@ -6,7 +6,7 @@ static func push(c: BattleController, obj: BattleObjectState, reference: Vector2
 	if not obj.is_active() or not obj.definition.movable or obj.cell == reference:
 		return 0
 	var direction := BattleForcedMovement.direction_to(obj.cell, reference, away)
-	var remaining := distance - int(c.surface_state.has_base(obj.cell, BattleSurfaceState.Element.EARTH))
+	var remaining := distance
 	var moved := 0
 	var slid := false
 	while remaining > 0:
@@ -19,11 +19,6 @@ static func push(c: BattleController, obj: BattleObjectState, reference: Vector2
 				or c.get_unit_at_cell(cell) != null or (obstacle != null and obstacle.blocks_movement()):
 			_destroy(c, obj, "碰撞")
 			break
-		var element := obj.definition.persistent_element
-		if element != BattleSurfaceState.Element.NONE:
-			var source := "object:%d" % obj.object_id
-			c.surface_state.remove_persistent_source(previous, source)
-			c.surface_state.add_persistent_source(cell, element, source, "battle_object")
 		obj.cell = cell
 		moved += 1
 		remaining -= 1

@@ -106,7 +106,7 @@ func _height_and_wind() -> void:
 	var damage := DamageContext.create(c, u, enemy, 4)
 	damage.metadata = AttackComponentRules.thrown_attack_metadata()
 	damage.apply_position_bonuses()
-	_check(damage.amount == 6, "throw receives one high ground bonus")
+	_check(damage.amount == 7, "throw receives wind and high ground bonuses once")
 	c.map_data.high_ground.append(enemy.cell)
 	_check(AttackComponentRules.ranged_reach(c, u, u.cell, enemy.cell, 3) == 4, "same height only grants wind")
 	c.map_data.high_ground.erase(enemy.cell)
@@ -189,10 +189,11 @@ func _barrels() -> void:
 	_check(BattleMovableObject.kick(c, u, obj) and ap - u.current_ap == 1 and obj.cell.x == 5, "unlocked kick pays exactly one AP for three cells")
 	BattleMovableObject.push(c, obj, u.cell, 5, false)
 	c.apply_base_surface_element(obj.cell, E.EARTH)
-	_check(BattleMovableObject.push(c, obj, u.cell, 1, true) == 0 and obj.is_active(), "earth can prevent a push")
+	_check(BattleMovableObject.push(c, obj, u.cell, 1, true) == 1 and obj.cell.x == 3 and obj.is_active(), "mud does not shorten a push")
+	BattleMovableObject.push(c, obj, u.cell, 1, false)
 	c.apply_advanced_surface(Vector2i(3, 0), E.ICE)
 	c.spawn_battle_object(K.DORMANT_RELIC, Vector2i(4, 0))
-	BattleMovableObject.push(c, obj, u.cell, 2, true)
+	BattleMovableObject.push(c, obj, u.cell, 1, true)
 	_check(obj.is_active() and obj.cell.x == 5, "ice adds two free cells and nonblocking objects do not explode barrels")
 	c.map_data.high_ground.append(obj.cell)
 	BattleMovableObject.push(c, obj, u.cell, 2, true)
@@ -226,7 +227,7 @@ func _terrain() -> void:
 				continue
 			var earth := {}
 			for entry in map.element_cells:
-				_check(not entry.renewable and not template.protected_cells.has(entry.cell), "oil excludes reserved cells")
+				_check(not template.protected_cells.has(entry.cell), "oil excludes reserved cells")
 				earth[entry.cell] = true
 			var count := 0
 			while not earth.is_empty():

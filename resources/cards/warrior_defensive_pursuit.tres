@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/warrior_defensive_pursuit.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/warrior_defensive_pursuit.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/warrior_defensive_pursuit_effect.tres" id="3"]
 [ext_resource type="Resource" path="res://resources/cards/warrior_defensive_pursuit_momentum_condition.tres" id="4"]
 
 [resource]
 script = ExtResource("1")
 card_id = &"warrior_019"
-description = "获得5点护甲。\n余势：你的护甲超过护甲上限。移除超出上限的所有护甲，对武器范围内的目标敌人造成【X】＋武器伤害，X等于移除的护甲值的2倍。"
-card_text = "获得5点护甲。\n余势：你的护甲超过护甲上限。移除超出上限的所有护甲，对武器范围内的目标敌人造成【X】＋武器伤害，X等于移除的护甲值的2倍。"
+description = "获得5点护甲。\n余势：你的护甲超过护甲上限。移除超出上限的所有护甲，对目标敌人造成【X】＋武器伤害，X等于移除的护甲值的2倍。"
+card_text = "获得5点护甲。\n余势：你的护甲超过护甲上限。移除超出上限的所有护甲，对目标敌人造成【X】＋武器伤害，X等于移除的护甲值的2倍。"
 resolution_rules = "按结算时的实际超额护甲计算，无伤害加值上限。"
 card_name = "护势追击"
 artwork = ExtResource("2")

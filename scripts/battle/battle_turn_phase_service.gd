@@ -64,6 +64,7 @@ static func _collect_start(controller: BattleController, unit: BattleUnitState) 
 	controller.resolution_runner.begin_trigger_event(&"turn_start")
 	if unit.turn_serial == 1:
 		BattleTalentRules.collect(unit, ["bloodlust", "inspiration"])
+	DruidTwinTreesEffect.collect_healing(controller, unit)
 	unit.notify_zone_turn_start({"controller": controller, "phase": "turn_start"})
 	EnemyRuleDispatcher.on_turn_started(controller, unit)
 	for observer in controller.units:
@@ -110,6 +111,9 @@ static func initialize_current_weapon(controller: BattleController, unit: Battle
 
 static func collect_end(c: BattleController, unit: BattleUnitState) -> void:
 	c.resolution_runner.begin_trigger_event(&"turn_end")
+	for obj in c.battle_objects:
+		if obj.owner == unit and obj.expires_on_owner_turn == unit.turn_serial and obj.is_active():
+			c.enqueue_trigger(_expire_object, [c, obj], BattleEffectPriority.SURFACE, "临时物件到期")
 	c.enqueue_trigger(BattleController.BattleSurfaceService.end_turn, [c, unit], BattleEffectPriority.SURFACE, "回合结束地表")
 	c._queue_unit_status_effects("on_turn_end", unit)
 	c._queue_global_effects("on_turn_end", unit)
@@ -173,3 +177,8 @@ static func _after_discards(c: BattleController, unit: BattleUnitState) -> void:
 		discard_excess(c, unit)
 	else:
 		c.begin_turn_end(unit)
+
+
+static func _expire_object(c: BattleController, obj: BattleObjectState) -> void:
+	obj.destroyed = true
+	c.state_changed.emit()

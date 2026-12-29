@@ -132,12 +132,7 @@ func _test_combo_bonus_cap(controller: BattleController, ranger: BattleUnitState
 
 func _test_turn_end_collection(controller: BattleController, ranger: BattleUnitState) -> void:
 	ranger.ranger_state.element_inventory.clear()
-	controller.surface_state.add_persistent_source(
-		ranger.cell,
-		BattleSurfaceState.Element.FIRE,
-		"diagnostic:ranger_turn_end",
-		"diagnostic"
-	)
+	controller.surface_state.set_base_element(ranger.cell, BattleSurfaceState.Element.FIRE)
 	controller._resolve_stealth_and_combo_end(ranger)
 	if int(ranger.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) != 0:
 		_fail("RANGER_DIAG: retired end-turn collection granted an element")

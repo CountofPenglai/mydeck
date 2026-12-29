@@ -1,8 +1,8 @@
 extends RefCounted
 class_name TalentCatalog
 
-## 每层统一按诅咒、通用、祝福排列。存档只记录按获得顺序排列的稳定 ID。
-const COSTS := [1, 1, 1, 3, 3, 3]
+## 每层统一按诅咒、通用、祝福排列。达标顺序决定尚未选点的分支，学习顺序决定生效的天赋。
+const COSTS := [1, 1, 2, 2, 3, 3]
 const TACTICS := ["taunt", "kick", "swap"]
 const ROUTES := ["curse", "common", "blessing"]
 const LABELS := ["诅咒", "通用", "祝福"]
@@ -39,7 +39,7 @@ const DETAILS := {
 	"inspiration": {"name": "灵感", "effect": "每场战斗的首个自身回合开始时，获得 2 点临时法力。"},
 	"blood_moon": {"name": "血月", "effect": "每次实际进入变形状态时，失去 2 点生命，获得 2 点临时法力。每回合不限次数。变形状态下重复使用月影而未换形，不触发。"},
 	"regrowth": {"name": "生生不息", "effect": "每个自身回合首次将牌置入法力区后，抽 1 张牌。"},
-	"sun_moon": {"name": "日月同辉", "effect": "常态下武器射程 +1。变形状态下伤害加值 +2，伤害减免 +1。"},
+	"sun_moon": {"name": "日月同辉", "effect": "【晨光指引】与【月影化形】改为每个自身回合各可成功检索1次。"},
 	"cycle_ritual": {"name": "轮回仪式", "effect": "解锁【承接反噬】，每张地图额外获得 1 次替代净化机会。获得本天赋时及每次完成替代净化后，可移除 1 张非诅咒牌，再从 3 张职业牌中选择 1 张加入牌组。"},
 	"orbit": {"name": "日月轮转", "effect": "每个自身回合，【晨光指引】和【月影化形】各自首次检索到的牌在本回合降至 0 AP。每以此法免费打出 1 张牌，失去 2 点生命。"},
 	"mana_surge": {"name": "法力奔涌", "effect": "每个自身回合首次发动【法力共鸣】后，获得等同于本次实际支付法力的 AP。"},
@@ -92,26 +92,40 @@ static func valid_history(hero: CharacterState) -> bool:
 	return true
 
 
-static func ready(hero: CharacterState, route: String) -> bool:
-	var tier := hero.learned_talents.size()
-	if tier >= tree(hero).size():
+## 已解锁的层数包括尚未选点的层。选点只把队首移入已学列表，不会移动解锁目标。
+static func unlocked_count(hero: CharacterState) -> int:
+	return hero.learned_talents.size() + hero.pending_talent_routes.size()
+
+
+static func next_cost(hero: CharacterState) -> int:
+	var tier := unlocked_count(hero)
+	return COSTS[tier] if tier < tree(hero).size() else 0
+
+
+static func pending_route(hero: CharacterState, tier: int) -> String:
+	var index := tier - hero.learned_talents.size()
+	if index < 0 or index >= hero.pending_talent_routes.size():
+		return ""
+	return hero.pending_talent_routes[index]
+
+
+## 后续已解锁层可以预览。只有第一层待选天赋可以提交。
+static func unlocked(hero: CharacterState, tier: int, key: String) -> bool:
+	var route := pending_route(hero, tier)
+	if route.is_empty() or tier >= tree(hero).size():
 		return false
-	if route == "curse":
-		return hero.curse_progress >= COSTS[tier]
-	return route == "blessing" and hero.blessing_progress >= COSTS[tier]
+	var slot: int = tree(hero)[tier].find(key)
+	return slot >= 0 and (ROUTES[slot] == "common" or ROUTES[slot] == route)
+
+
+static func ready(hero: CharacterState, route: String) -> bool:
+	return not hero.pending_talent_routes.is_empty() and hero.pending_talent_routes[0] == route
 
 
 static func routes(hero: CharacterState, tier: int, key: String) -> PackedStringArray:
-	var result := PackedStringArray()
-	if tier != hero.learned_talents.size() or tier >= tree(hero).size():
-		return result
-	var slot: int = tree(hero)[tier].find(key)
-	if slot < 0:
-		return result
-	for route in ["curse", "blessing"]:
-		if (slot == 1 or route == ROUTES[slot]) and ready(hero, route):
-			result.append(route)
-	return result
+	if tier != hero.learned_talents.size() or not unlocked(hero, tier, key):
+		return PackedStringArray()
+	return PackedStringArray([hero.pending_talent_routes[0]])
 
 
 static func available(key: String) -> bool:

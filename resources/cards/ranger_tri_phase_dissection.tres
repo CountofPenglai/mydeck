@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_tri_phase_dissection.webp" id="2_art"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/ranger_tri_phase_dissection.webp" id="2_art"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_tri_phase_dissection_effect.tres" id="3_effect"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_melee_ranged_condition.tres" id="4_combo"]
 
@@ -9,8 +9,8 @@
 script = ExtResource("1_card")
 card_id = &"ranger_022"
 card_name = "三相解剖"
-description = "连击：你本回合进行过近战攻击和远程攻击。【近战】对武器范围内的目标敌人造成 3 次武器伤害，每次武器基础伤害视为 1。每次攻击后，目标受到的伤害 +1，持续至目标回合结束，可叠加。"
-card_text = "连击：你本回合进行过近战攻击和远程攻击。【近战】对武器范围内的目标敌人造成 3 次武器伤害，每次武器基础伤害视为 1。每次攻击后，目标受到的伤害 +1，持续至目标回合结束，可叠加。"
+description = "连击：你本回合进行过近战攻击和远程攻击。【近战】对目标敌人造成 3 次武器伤害，每次武器基础伤害视为 1。每次攻击后，目标受到的伤害 +1，持续至目标回合结束，可叠加。"
+card_text = "连击：你本回合进行过近战攻击和远程攻击。【近战】对目标敌人造成 3 次武器伤害，每次武器基础伤害视为 1。每次攻击后，目标受到的伤害 +1，持续至目标回合结束，可叠加。"
 resolution_rules = "每击先结算伤害，再叠加目标受伤加值。"
 artwork = ExtResource("2_art")
 rarity = 2

@@ -36,6 +36,8 @@ class_name CharacterState
 @export_group("Curses")
 @export var curse_progress := 0
 @export var blessing_progress := 0
+## 已达标但尚未加点的层，按解锁先后记录 curse / blessing。
+@export var pending_talent_routes := PackedStringArray()
 @export var learned_talents := PackedStringArray()
 @export var next_battle_ap_penalty := 0
 @export var ritual_choices := 0
@@ -215,6 +217,7 @@ func get_damage_bonus(context: Dictionary = {}) -> int:
 	var bonus := _get_attribute_damage_bonus(context)
 	# 武器打击主副手与直接伤害都从这里取值，避免只给技能加伤。
 	bonus += BattleTalentRules.damage_bonus(context.get("unit") as BattleUnitState)
+	bonus += DruidTwinTreesEffect.damage_bonus(context.get("unit") as BattleUnitState)
 	bonus += flat_damage_bonus + adventure_damage_bonus + _get_equipment_damage_bonus()
 	var unit = context.get("unit")
 	if unit != null and unit.has_method("get_status_damage_bonus"):
@@ -805,6 +808,25 @@ func end_map_reports() -> void:
 		curse.report_active = false
 
 
+## 只扣达标一侧的本层费用。多张业在战后一起提交时，逐层扣除，余量归下一层。
+func gain_talent_progress(route: String, amount := 1) -> void:
+	if amount <= 0:
+		return
+	if route not in ["curse", "blessing"]:
+		push_error("未知天赋路线 " + route)
+		return
+	var points := (curse_progress if route == "curse" else blessing_progress) + amount
+	var cost := TalentCatalog.next_cost(self)
+	while cost > 0 and points >= cost:
+		points -= cost
+		pending_talent_routes.append(route)
+		cost = TalentCatalog.next_cost(self)
+	if route == "curse":
+		curse_progress = points
+	else:
+		blessing_progress = points
+
+
 ## 只提交已持有原牌的单向变化。复制品、其他角色的牌及上一张地图的报不会被重新启用。
 func commit_curse_state_to(target: CharacterState) -> int:
 	if target == null:
@@ -828,7 +850,7 @@ func commit_curse_state_to(target: CharacterState) -> int:
 		original.transform_to_report()
 		original.report_active = true
 		original.persistent_data = curse.persistent_data.duplicate(true)
-	target.curse_progress += used.size()
+	target.gain_talent_progress("curse", used.size())
 	return used.size()
 
 

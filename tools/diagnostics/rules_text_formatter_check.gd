@@ -70,7 +70,27 @@ func _test_card_text() -> void:
 	for name in ["ranger_hunting_ground_lockdown", "ranger_waiting_prey", "ranger_exotic_sampling", "battle_charge"]:
 		var page := RulesTextFormatter.card_sections(load("res://resources/cards/%s.tres" % name) as CardData)
 		_expect(not page.focus.contains("武器范围") and page.body.contains("格"), "independent placement range " + name)
+	_test_weapon_range_labels()
 	_test_ranger_combo_display_faces()
+
+
+func _test_weapon_range_labels() -> void:
+	var cases := {
+		"battle_slam": "武器范围", "sentinel_strike": "武器范围 +2",
+		"ranger_split_shot": "武器范围", "ranger_exotic_bottle": "远程配件射程",
+		"gather_momentum_whirlwind": "余势 武器范围 +1", "barbaric_brawl": "武器范围（余势 +2）",
+		"monster_cards/holy_sweep": "武器范围", "warrior_defensive_pursuit": "余势 武器范围",
+	}
+	for name in cases:
+		var page := RulesTextFormatter.card_sections(load("res://resources/cards/%s.tres" % name) as CardData)
+		_expect(page.traits.range == cases[name] and cases[name] in page.focus, "range field " + name)
+		_expect("武器范围" not in page.body and "配件射程" not in page.body, "no repeated reach " + name)
+	var rock := load("res://resources/cards/druid_rockfall.tres") as CardData
+	var both := RulesTextFormatter.card_sections(rock)
+	_expect("正位 武器范围 +2／逆位 武器范围 +1" in both.focus, "dual range summary")
+	var wave := RulesTextFormatter.card_sections(rock, {"druid_orientation": CardEnums.DruidOrientation.INVERTED})
+	_expect(wave.traits.range == "武器范围 +1" and "120°" in wave.body and "武器范围" not in wave.body,
+		"weapon reach moves to header and attack shape stays in body")
 
 
 func _test_ranger_combo_display_faces() -> void:
@@ -94,9 +114,14 @@ func _test_ranger_combo_display_faces() -> void:
 	var shared := load("res://resources/cards/hidden_blade_again.tres") as CardData
 	_expect(shared != null and shared.is_available_to_class(CardEnums.CardClass.WARRIOR) and shared.is_available_to_class(CardEnums.CardClass.RANGER), "hidden blade keeps Warrior/Ranger availability")
 	var seamless := load("res://resources/cards/ranger_seamless_pursuit.tres") as CardData
-	_expect(seamless != null and seamless.get_description_for_context().contains("若以连击模式打出"), "seamless pursuit keeps combo-only continuation rider")
+	_expect(seamless.get_description_for_context().contains("你本回合使用的下一张连击牌视为满足连击条件。")
+		and seamless.get_resolution_rules_for_context().contains("正常打出也获得一次机会"),
+		"seamless pursuit grants the next combo on either play mode")
 	var overdrawn := load("res://resources/cards/ranger_overdrawn_inspiration.tres") as CardData
-	_expect(overdrawn != null and overdrawn.get_description_for_context().begins_with("连击：本回合结束时弃置2张牌。") and overdrawn.get_resolution_rules_for_context().contains("仅连击模式"), "overdrawn inspiration keeps combo-only debt rider")
+	var display := overdrawn.get_description_for_context()
+	_expect(display.begins_with("连击：你的手牌数不超过2张。")
+		and display.contains("抽4张牌。本回合弃牌阶段开始时，弃置其中仍在你手牌中的牌。"),
+		"overdrawn inspiration discards only the drawn cards still in hand")
 
 
 func _test_equipment_text() -> void:
@@ -204,6 +229,9 @@ func _test_resource_corpus() -> void:
 			if resource is CardData:
 				var card := resource as CardData
 				_check_rules_body(path, card.get_description_for_context(), "display description")
+				for body in [card.card_text, card.inverted_card_text]:
+					_expect("武器范围" not in body and "配件射程内" not in body,
+						"%s keeps weapon reach in the range field" % path)
 				_check_special_condition_sentence(path, card, CardEnums.CardPlayMode.COMBO, "连击")
 				_check_special_condition_sentence(path, card, CardEnums.CardPlayMode.MOMENTUM, "余势")
 				if card.is_druid_dual_card and card.allow_inverted_play:

@@ -35,6 +35,7 @@ enum PairedAttackMode {
 @export var range_type: int = WeaponRangeType.MELEE
 @export_enum("不限", "近战", "远程") var default_attack_mode: int = CardEnums.AttackMode.MELEE
 @export_enum("力量:0", "敏捷:1", "智力:2", "固定:4") var damage_type: int = CardEnums.DamageType.STRENGTH
+@export_enum("自动:-1", "物理:0", "法术:1", "水:2", "火:3", "土:4", "气:5") var damage_kind: int = -1
 @export var damage_bonus: int = 0
 @export var damage_reduction: int = 0
 

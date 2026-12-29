@@ -36,8 +36,12 @@ func _refresh() -> void:
 			selected = "secret_recipes"
 		elif hero.ritual_choices > 0:
 			selected = "cycle_ritual"
-	var next := "已完成全部六层" if tier == rows.size() else "第 %d 层需要任一侧达到 %d 点" % [tier, TalentCatalog.COSTS[tier]]
-	_label(self, "诅咒 %d      净化 %d      ·      %s" % [hero.curse_progress, hero.blessing_progress, next], Color("f7e4ac"), 18)
+	var cost := TalentCatalog.next_cost(hero)
+	var progress := "全部六层已解锁" if cost == 0 else "第 %d 层进度    诅咒 %d/%d    祝福 %d/%d" % [
+		TalentCatalog.unlocked_count(hero), hero.curse_progress, cost, hero.blessing_progress, cost]
+	if not hero.pending_talent_routes.is_empty():
+		progress = "待选 %d 层    ·    %s" % [hero.pending_talent_routes.size(), progress]
+	_label(self, progress, Color("f7e4ac"), 18)
 	var headers := _row()
 	_label(headers, "层级", Color("bbb7ad")).custom_minimum_size.x = 68
 	for i in 3:
@@ -46,22 +50,28 @@ func _refresh() -> void:
 		header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for i in rows.size():
 		var row := _row()
-		var badge := _label(row, "%d  ·  %s" % [i, "已选" if i < tier else "当前" if i == tier else "预览"], Color("f7e4ac") if i == tier else Color("bbb7ad"))
+		var route := TalentCatalog.pending_route(hero, i)
+		var status := "已选" if i < tier else "未开"
+		if not route.is_empty():
+			status = TalentCatalog.LABELS[TalentCatalog.ROUTES.find(route)]
+		var badge := _label(row, "%d  ·  %s" % [i, status], Color("f7e4ac") if i == tier else Color("bbb7ad"))
 		badge.custom_minimum_size.x = 68
 		for j in 3:
 			var key: String = rows[i][j]
 			var button := Button.new()
 			var learned := hero.learned_talents.has(key)
-			var ready := not TalentCatalog.routes(hero, i, key).is_empty() and TalentCatalog.available(key)
-			button.text = ("已学  " if learned else "可选  " if ready else "") + str(TalentCatalog.DETAILS[key].name)
+			var unlocked := TalentCatalog.unlocked(hero, i, key) and TalentCatalog.available(key)
+			var ready := unlocked and i == tier
+			var prefix := "已学  " if learned else ("可选  " if ready else ("待选  " if unlocked else ""))
+			button.text = prefix + str(TalentCatalog.DETAILS[key].name)
 			button.tooltip_text = TalentCatalog.DETAILS[key].effect
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.custom_minimum_size.y = 39
 			button.toggle_mode = true
 			button.button_pressed = key == selected
-			button.add_theme_color_override("font_color", COLORS[j] if learned or ready else Color("bbb7ad"))
+			button.add_theme_color_override("font_color", COLORS[j] if learned or unlocked else Color("bbb7ad"))
 			button.add_theme_color_override("font_pressed_color", COLORS[j])
-			var tile := BattleTheme.panel(Color("203437") if ready else Color("162327"), Color(COLORS[j], 0.8 if learned or ready else 0.3))
+			var tile := BattleTheme.panel(Color("203437") if ready else Color("162327"), Color(COLORS[j], 0.8 if learned or unlocked else 0.3))
 			tile.border_width_left = 4 if ready or learned else 1
 			button.add_theme_stylebox_override("normal", tile)
 			var studying := BattleTheme.panel(Color("473932"), COLORS[j])
@@ -90,7 +100,20 @@ func _detail() -> void:
 	elif hero.learned_talents.has(selected):
 		_label(self, "已习得此天赋。")
 	elif routes.is_empty():
-		_label(self, "选择当前层已达标的天赋，或稍后再来。")
+		var chosen_tier := -1
+		var rows := TalentCatalog.tree(hero)
+		for i in rows.size():
+			if selected in rows[i]:
+				chosen_tier = i
+				break
+		if chosen_tier < tier:
+			_label(self, "此层已选择其他天赋。")
+		elif TalentCatalog.pending_route(hero, chosen_tier).is_empty():
+			_label(self, "本层尚未解锁。诅咒或祝福先达标的一侧将解锁对应分支和通用天赋。")
+		elif TalentCatalog.unlocked(hero, chosen_tier, selected):
+			_label(self, "此天赋已解锁，请先完成第 %d 层的选择。" % tier)
+		else:
+			_label(self, "本层已锁定另一条路线，仍可选择通用天赋。")
 	elif not TalentCatalog.available(selected):
 		_label(self, "当前版本仅可预览。")
 	elif session._loadout_change_is_blocked() or session.pending_battle_scenario != null:
@@ -110,8 +133,7 @@ func _detail() -> void:
 				_card_picker("替换第二张", true)
 		for route in routes:
 			var button := Button.new()
-			var cost := "清空诅咒 %d，保留净化 %d" % [hero.curse_progress, hero.blessing_progress] if route == "curse" else "清空净化 %d，保留诅咒 %d" % [hero.blessing_progress, hero.curse_progress]
-			button.text = "确认习得%s    ·    %s" % [TalentCatalog.DETAILS[selected].name, cost]
+			button.text = "确认习得%s" % TalentCatalog.DETAILS[selected].name
 			button.pressed.connect(_confirm.bind(route, tier, selected))
 			add_child(button)
 
@@ -196,7 +218,7 @@ func _confirm(route: String, expected: int, key: String) -> void:
 		message = "已习得%s。" % TalentCatalog.DETAILS[key].name
 		selected = ""
 	else:
-		message = "未能习得。请确认进度、所选牌互不重复且存档可写。"
+		message = "未能习得。请确认当前分支、所选牌互不重复且存档可写。"
 	_refresh()
 
 

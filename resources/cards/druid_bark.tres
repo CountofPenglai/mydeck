@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="CardData" format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/druid_wild_pounce.webp" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/druid_bark.webp" id="2"]
 [ext_resource type="Script" path="res://scripts/cards/druid_protection_effect.gd" id="3"]
 
 [sub_resource type="Resource" id="Effect"]

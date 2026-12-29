@@ -7,9 +7,28 @@ const SEARCH_ACTIONS := {
 }
 
 
-## 按发动检索的词条计次，同角色所有牌共享。后续附魔只需在这里调整检索资格。
+static func _refreshes_each_turn(user: BattleUnitState) -> bool:
+	return BattleTalentRules.has(user, "sun_moon")
+
+
+static func search_period_label(user: BattleUnitState) -> String:
+	return "每个自身回合" if _refreshes_each_turn(user) else "每场战斗"
+
+
+## 同一角色的同词条共享上次成功检索的回合。日月同辉只看自身回合，换形不刷新。
+static func search_cost(user: BattleUnitState, kind: int) -> int:
+	var last_turn := int(user.battle_action_flags.get(SEARCH_ACTIONS[kind], -1))
+	if last_turn < 0 or (_refreshes_each_turn(user) and last_turn != user.turn_serial):
+		return 0
+	for card in user.enchant_zone:
+		if card.card_id == CardIds.DRUID_TWILIGHT_SONG:
+			return 2
+	return -1
+
+
 static func can_retrieve(user: BattleUnitState, kind: int) -> bool:
-	return not user.has_used_battle_action(SEARCH_ACTIONS[kind])
+	var cost := search_cost(user, kind)
+	return cost == 0 or (cost > 0 and user.can_pay_mana(cost))
 
 
 ## 正文及卡牌去向结算后，从本次出牌锁定的牌面读取词条。
@@ -41,8 +60,12 @@ static func _choose(c: BattleController, frame: BattleCardFrame, kind: int, comp
 		completed.call()
 		return
 	var opposite := CardData.Guidance.DAWN if kind == CardData.Guidance.MOON else CardData.Guidance.MOON
-	var prompt := "可检索1张带【%s】的牌（每战限一次，跳过不消耗）" % ("晨光指引" if opposite == CardData.Guidance.DAWN else "月影化形")
-	var search := {"viewed": false}
+	var keyword := "晨光指引" if opposite == CardData.Guidance.DAWN else "月影化形"
+	var prompt := "可检索1张带【%s】的牌（%s限一次，跳过不消耗）" % [keyword, search_period_label(u)]
+	var cost := search_cost(u, kind)
+	if cost > 0:
+		prompt = "可支付%d点法力检索1张带【%s】的牌（跳过不支付）" % [cost, keyword]
+	var search := {"viewed": false, "cost": cost}
 	if not c.resolution_runner.request_zone_card_choice(
 		u, frame.card, PackedStringArray(["draw", "discard"]), 0, 1, prompt,
 		_retrieve.bind(c, u, kind, search, completed), _matches.bind(opposite), true):
@@ -63,12 +86,14 @@ static func mark_viewed(choice: BattleCardChoiceState) -> void:
 
 
 static func _retrieve(selected: Array[CardData], c: BattleController, u: BattleUnitState, kind: int, search: Dictionary, completed: Callable) -> void:
-	if not selected.is_empty():
+	if not selected.is_empty() and (search.cost == 0 or u.can_pay_mana(search.cost)):
 		var chosen := selected[0]
 		var from_draw := u.draw_pile.has(chosen)
 		var moved := u.move_draw_card_to_hand(chosen) if from_draw else u.move_discard_card_to_hand(chosen)
 		if moved:
-			u.mark_battle_action_used(SEARCH_ACTIONS[kind])
+			if search.cost > 0:
+				u.pay_mana(search.cost, {"controller": c, "reason": "guidance"})
+			u.battle_action_flags[SEARCH_ACTIONS[kind]] = u.turn_serial
 			DruidTalentRules.retrieved(u, chosen, kind)
 		search.viewed = search.viewed or from_draw
 	if search.viewed:

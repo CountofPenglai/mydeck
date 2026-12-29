@@ -180,6 +180,8 @@ static func weapon(context: Dictionary, target: BattleUnitState, modifier := 0, 
 			var hit := DamageContext.create(c, u, target, amounts[j])
 			var kind := profile.primary_damage_type if j == 0 else profile.offhand_damage_type
 			hit.metadata = {"source_card": card, "strike": true, "strike_id": i + 1, "range_type": profile.primary_range_type,
+				"damage_weapon": profile.primary_equipment if j == 0 else profile.offhand_equipment,
+				"inverted": card != null and card._is_inverted_context(context),
 				"fixed_damage": kind == CardEnums.DamageType.FIXED, "resolved_damage_type": kind,
 				"ignore_ranged_surface_reduction": effect is RangerHuntMomentCardEffect}
 			budget -= result.apply(hit, budget)
@@ -229,8 +231,8 @@ static func known_bonus(context: Dictionary, target: BattleUnitState = null) -> 
 		return effect.inverted_damage_bonus
 	if effect is DruidStoneCoatCardEffect and context.controller.surface_state.get_element(u.cell) == BattleSurfaceState.Element.EARTH:
 		return 3
-	if effect is DruidRootGuardCardEffect and target != null and target.has_status("druid_root"):
-		return 2
+	if effect is DruidRootGuardCardEffect and target != null and effect.performs_weapon_strike(context):
+		return effect.rooted_bonus(target)
 	return effect.weapon_bonus(context) if effect != null else 0
 
 
@@ -242,11 +244,49 @@ static func direct_area(context: Dictionary, center: Vector2i) -> Dictionary[Bat
 	for t in weapon_hits:
 		var modifiers: Dictionary = weapon_hits[t]
 		results[t] = weapon(context.merged({"zone_multiplier": modifiers.multiplier}), t, modifiers.bonus)
+	if card.effect is DruidRampartEffect and not weapon_hits.is_empty():
+		_preview_rampart(context, center, weapon_hits.keys(), results)
 	for hit in card.effect.preview_area_hits(context, center):
+		if results.has(hit.target):
+			results[hit.target].apply(hit)
+			continue
 		var result := _direct(hit)
 		result.condition = "直接" + result.condition
 		results[hit.target] = result
 	return results
+
+
+static func _preview_rampart(context: Dictionary, aim: Vector2i, victims: Array, results: Dictionary) -> void:
+	var c: BattleController = context.controller
+	var axis := BattleForcedMovement.direction_to(context.user.cell, aim, false)
+	var occupied := {}
+	var broken := {}
+	for unit in c.units:
+		if unit.is_deployed and unit.is_alive():
+			for cell in unit.get_occupied_cells():
+				occupied[cell] = unit
+	for target in victims:
+		var result: Result = results[target]
+		if result.health <= 0 or target.is_stealthed():
+			continue
+		var preview := {"occupied": occupied, "broken": broken, "impacts": 0}
+		for cell in target.get_occupied_cells():
+			occupied.erase(cell)
+		var end := BattleForcedMovement.project_direction(c, target, axis, DruidRampartEffect.DISTANCE, preview)
+		occupied[end] = target
+		for i in preview.impacts:
+			_collision(result, context, 4)
+		if preview.has("other") and results.has(preview.other):
+			_collision(results[preview.other], context, 4)
+		if preview.get("wall", false):
+			var enhanced: bool = context.get("pay_resonance", false) and not preview.sliding
+			_collision(result, context, 6 + (DruidRampartEffect.WALL_BONUS if enhanced else 0))
+
+
+static func _collision(result: Result, context: Dictionary, amount: int) -> void:
+	var hit := DamageContext.create(context.controller, context.user, result.target, amount, "碰撞")
+	hit.metadata = DamageContext.fixed_metadata({"collision_damage": true})
+	result.apply(hit)
 
 
 static func _direct(hit: DamageContext) -> Result:
@@ -277,7 +317,7 @@ static func single(context: Dictionary, target: BattleUnitState) -> Result:
 			hit.metadata = AttackComponentRules.thrown_attack_metadata({"fixed_damage": true, "source_card": card})
 			volley.apply(hit)
 		return volley
-	if not effect.uses_strike and not (effect is MercilessSlaughterCardEffect or effect is RangerTriPhaseDissectionCardEffect):
+	if not effect.performs_weapon_strike(context) and not (effect is MercilessSlaughterCardEffect or effect is RangerTriPhaseDissectionCardEffect):
 		return null
 	var receiver := GuardStatus.receiver(c, u, target, true)
 	var result := weapon(context, receiver, known_bonus(context, target))

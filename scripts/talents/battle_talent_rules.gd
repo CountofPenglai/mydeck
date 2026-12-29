@@ -8,7 +8,7 @@ static func has(u: BattleUnitState, key: String) -> bool:
 
 static func damage_bonus(u: BattleUnitState) -> int:
 	var bonus := DruidTalentRules.tree_bonus(u)
-	if has(u, "war_god") or (has(u, "sun_moon") and u.is_druid_transformed()):
+	if has(u, "war_god"):
 		bonus += 2
 	return bonus
 

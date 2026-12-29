@@ -490,13 +490,13 @@ func _handle_card_target(
 	play_context["play_mode"] = pending_play_mode
 	if bool(play_context.get("preplay_cell_pending", false)):
 		play_context.erase("preplay_cell_pending")
-		if pending_card.effect is CallWindEffect:
+		if pending_card.effect is CallWindEffect or pending_card.effect is DruidRampartEffect:
 			var ctx := _build_card_choice_context(pending_card, pending_play_mode, play_context)
 			if not pending_card.effect.get_area_target_cells(ctx).has(cell):
 				return false
 			pending_extra_context["selected_cell"] = cell
 			pending_extra_context.erase("preplay_cell_pending")
-			_show_action_hint("选择相邻格确定唤风方向。")
+			_show_action_hint("选择相邻格确定岩墙方向。" if pending_card.effect is DruidRampartEffect else "选择相邻格确定唤风方向。")
 			_refresh()
 			return true
 		if pending_card.effect is DruidElementInvocationCardEffect:
@@ -1135,7 +1135,10 @@ func _build_card_tooltip(card: CardData) -> String:
 		parts.append("余势：%s" % card.get_special_condition_text(CardEnums.CardPlayMode.MOMENTUM))
 	if card.has_combo:
 		parts.append("连击：%s" % card.get_special_condition_text(CardEnums.CardPlayMode.COMBO))
-	parts.append("射程 %.0f" % card.get_effective_range(controller.current_unit, pending_equipment_slot))
+	context["equipment_slot"] = pending_equipment_slot
+	var range_label: String = RulesTextFormatter.card_traits(card, context).range
+	if range_label != "" and range_label != "无需范围":
+		parts.append(range_label)
 	var description := card.get_description_for_context(context)
 	if not description.is_empty():
 		parts.append(description)
@@ -2158,7 +2161,7 @@ func _show_druid_variants(card: CardData, variants: Array[Dictionary]) -> void:
 		var ctx := _build_card_choice_context(card, mode, options)
 		var label := card.get_display_name_for_context(ctx)
 		button.text = "%s · %d AP" % [label, controller.get_card_ap_cost(u, card, ctx)]
-		button.tooltip_text = card.get_description_for_context(ctx)
+		button.tooltip_text = RulesTextFormatter.format_card(card, ctx)
 		button.disabled = not controller.can_play_variant(u, card, mode, options)
 		button.pressed.connect(_choose_druid_variant.bind(card, options))
 		_play_choice_list.add_child(button)

@@ -57,22 +57,30 @@ func _test_binding_and_drain() -> void:
 	_expect(f.u.hand.size() == hand_before + 1, "binding mana-zone effect draws on own turn start")
 
 	f = _fixture("druid_forced_drain", false)
-	f.u.character_state.intelligence_bonus = -f.u.character_state.character_data.base_intelligence
 	var upright_drain_before: int = f.enemy.get_current_health()
-	var upright_profile: StrikeProfile = f.u.build_strike_profile_object("weapon")
-	var upright_bonus: int = upright_profile.primary_damage_bonus + upright_profile.primary_base_damage
+	var context := {"controller": f.c, "user": f.u, "card": f.card}
+	_expect(BattleDamagePreview.single(context, f.enemy) == null, "upright drain has no strike preview")
+	_expect(not f.card.requires_weapon_choice(context), "upright drain does not request an attack component")
 	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "drain upright is directly playable")
-	_expect(upright_drain_before - f.enemy.get_current_health() == 3 + upright_bonus and f.enemy.has_status("druid_root"), "drain upright preserves its weapon +3 before legal modifiers (actual %d)" % (upright_drain_before - f.enemy.get_current_health()))
-	_expect(f.u.discard_pile.has(f.card) and not f.u.mana_zone.has(f.card), "drain upright discards rather than entering mana")
+	_expect(f.enemy.get_current_health() == upright_drain_before and f.enemy.has_status("druid_root"), "drain upright roots without dealing damage")
+	_expect(f.u.mana_zone.has(f.card) and not f.u.discard_pile.has(f.card), "drain upright enters mana")
+	f.u.set_current_health(f.u.get_max_health() - 4)
+	var ally := _ally(f.c, f.u)
+	ally.add_status(_root())
+	var ally_hp := ally.get_current_health()
+	f.c.push_action_frame(BattleActionFrame.create(func(): f.u.notify_zone_turn_start({"controller": f.c, "zone_name": "mana"})))
+	_expect(f.enemy.get_current_health() == upright_drain_before - 2 and f.u.get_current_health() == f.u.get_max_health() - 2, "one rooted enemy loses two life at turn start and heals the druid by two")
+	_expect(ally.get_current_health() == ally_hp and f.enemy.has_status("druid_root"), "drain leaves allies and roots intact")
 
 	f = _fixture("druid_forced_drain", true)
-	f.u.character_state.intelligence_bonus = -f.u.character_state.character_data.base_intelligence
 	_expect(f.card.damage_type == CardEnums.DamageType.WEAPON, "drain follows weapon damage type")
 	var inverse_drain_before: int = f.enemy.get_current_health()
 	var inverse_profile: StrikeProfile = f.u.build_strike_profile_object("weapon")
-	var inverse_bonus: int = inverse_profile.primary_damage_bonus + inverse_profile.primary_base_damage
+	var expected: int = inverse_profile.primary_damage_bonus + inverse_profile.primary_base_damage
+	var preview := BattleDamagePreview.single({"controller": f.c, "user": f.u, "card": f.card}, f.enemy)
+	_expect(preview != null and preview.health == inverse_drain_before - expected, "inverse previews unmodified weapon damage")
 	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "drain inverse is directly playable")
-	_expect(inverse_drain_before - f.enemy.get_current_health() == 1 + inverse_bonus and f.enemy.has_status("druid_root") and f.u.mana_zone.has(f.card), "drain inverse preserves its weapon +1 before legal modifiers, roots, and enters mana (actual %d)" % (inverse_drain_before - f.enemy.get_current_health()))
+	_expect(inverse_drain_before - f.enemy.get_current_health() == expected and f.enemy.has_status("druid_root") and f.u.mana_zone.has(f.card), "drain inverse strikes without a bonus, roots, and enters mana")
 
 	f = _fixture("druid_forced_drain", true)
 	var root := _root()

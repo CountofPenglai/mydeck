@@ -118,7 +118,7 @@ func preview_movement(unit: BattleUnitState, controller: BattleController) -> vo
 		var bonus := unit.get_next_move_distance_bonus({"controller":controller,"config":controller.config})
 		if bonus > 0:
 			body += "\n下次移动距离 +%d 格。" % bonus
-	body += "\n地形　入水、登高各多消耗 1。连续涉水只在入水时加收。水生免入水附加费，飞行不加收。"
+	body += "\n地形　步入泥坑、登高各多消耗 1。连续走土格只在首次进入时加收。飞行不加收。"
 	var dash := MovementActionCard.offers_dash(unit, controller)
 	if dash:
 		facts = "%d AP　·　移动距离 +%d" % [unit.dash_cost(controller.config), unit.dash_gain(controller.config)]

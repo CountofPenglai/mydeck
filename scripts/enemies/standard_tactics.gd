@@ -13,7 +13,7 @@ static func approach(c: BattleController, u: BattleUnitState, origin: Vector2i, 
 		if BattleHexGrid.distance(origin, cell) > 3 or not BattlePathfinder.can_land(c, u, cell):
 			continue
 		var path := BattlePathfinder.find_path(c.map_data, c.surface_state, origin, cell, clear,
-			c.druid_element_rules.is_surface_protected(u), false, u.is_flying(), u.is_aquatic(), u)
+			c.druid_element_rules.is_surface_protected(u), false, u.is_flying(), u)
 		if not path.is_empty() and c._get_path_movement_cost(u, path) <= 3 and (best.is_empty() or path.size() < best.size()):
 			best = path
 	return best

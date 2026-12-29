@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/druid_binding_enchantment.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/druid_rampart_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"druid_029"
+card_name = "岩垒"
+artwork = ExtResource("2")
+rarity = 1
+card_class = 4
+card_type = 1
+card_tags = 2
+target_type = 3
+ap_cost = 3
+effect = SubResource("Effect")
+is_druid_dual_card = true
+inverted_name = "撼山"
+inverted_ap_cost = 3
+inverted_target_type = 3
+description = "选择1个空格和方向，升起一道长3格的岩墙，持续至你的下个回合结束。"
+card_text = "选择1个空格和方向，升起一道长3格的岩墙，持续至你的下个回合结束。"
+resolution_rules = "以所选空格为中心，沿所选轴线仅在合法空格升起岩墙。岩墙不可破坏，阻挡移动和视线。"
+inverted_description = "【六向】选择方向。对范围内所有敌人造成【3】＋武器伤害，将其向该方向【定向击退】3格。法力共鸣4：本次撞墙伤害＋18。晨光指引。"
+inverted_card_text = "【六向】选择方向。对范围内所有敌人造成【3】＋武器伤害，将其向该方向【定向击退】3格。法力共鸣4：本次撞墙伤害＋18。晨光指引。"
+inverted_resolution_rules = "武器范围的半圆包含边界。先统一结算伤害，再从前往后击退。共鸣只强化撞上固定障碍、岩墙或地图边界的伤害。"
+override_range = true
+card_range = 4
+inverted_guidance = 1
+inverted_resonance_cost = 4
+damage_type = 3

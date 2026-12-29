@@ -101,8 +101,6 @@ static func create_enemy(archetype: StringName, seed: int = -1, source_rng: Rand
 	data.trait_summary = str(spec.get("trait", "")) + "\n【得水】在水格上结束回合，下个自身回合移动距离 +1，伤害 +2。"
 	data.aquatic = archetype in [&"hungry_fish", &"harpoon_fish", &"fish_champion", &"fish_priest",
 		&"fish_guard", &"drowned_hunter", &"high_priest", &"abyss_scale", &"phalanx"]
-	if data.aquatic:
-		data.trait_summary += "\n【水生】进入水格没有额外移动消耗。"
 	data.weapon_equipment = _make_weapon(spec.weapon as Dictionary)
 	if archetype == &"drowned_hunter":
 		data.weapon_equipment.paired_attack_mode = EquipmentData.PairedAttackMode.SELECT_ONE

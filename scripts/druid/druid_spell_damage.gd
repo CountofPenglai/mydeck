@@ -10,6 +10,7 @@ static func prepare(c: BattleController, u: BattleUnitState, target: BattleUnitS
 	return hit
 
 
-static func deal(c: BattleController, u: BattleUnitState, target: BattleUnitState, card: CardData, base: int, label: String) -> int:
+static func deal(c: BattleController, u: BattleUnitState, target: BattleUnitState, card: CardData, base: int, label: String, kind := CardEnums.DamageKind.SPELL) -> int:
 	var hit := prepare(c, u, target, card, base, label)
+	hit.metadata.damage_kind = kind
 	return c.apply_damage(u, target, hit.amount, label, hit.metadata)

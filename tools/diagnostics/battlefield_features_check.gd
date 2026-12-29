@@ -24,9 +24,8 @@ func _test_layered_surface_state() -> void:
 		BattleSurfaceState.Terrain.MAGMA_FISSURE
 	).contains("3 点环境伤害"):
 		_fail("BATTLEFIELD_FEATURES_DIAG: terrain detail omitted its gameplay effect")
-	surfaces.add_persistent_source(cell, BattleSurfaceState.Element.FIRE, "terrain:test", "terrain")
-	if surfaces.get_damage_reduction(cell, false) != 0:
-		_fail("BATTLEFIELD_FEATURES_DIAG: fire should not grant damage reduction")
+	if not surfaces.has_base(cell, BattleSurfaceState.Element.FIRE):
+		_fail("BATTLEFIELD_FEATURES_DIAG: initial terrain element missing")
 	surfaces.create_advanced_surface(cell, BattleSurfaceState.Element.ICE, 1)
 	if surfaces.is_terrain_effective(cell) or surfaces.get_movement_cost(cell) != 1:
 		_fail("BATTLEFIELD_FEATURES_DIAG: ground effect did not suppress terrain rules")
@@ -40,14 +39,14 @@ func _test_reactions_and_expiration() -> void:
 	surfaces.setup(map_data)
 	var cell := Vector2i(4, 4)
 	var e := BattleSurfaceState.Element
-	surfaces.add_persistent_source(cell, e.EARTH, "earth", "test")
+	surfaces.set_base_element(cell, e.EARTH)
 	var result := surfaces.apply_base_elements(cell, [e.WATER, e.FIRE], 1)
 	if result.reactions != [e.STEAM] or not surfaces.has_base(cell, e.EARTH):
 		_fail("simultaneous water and fire must consume each other first")
 	surfaces.advance_round(2)
 	if surfaces.get_air_effect(cell) != e.STEAM:
 		_fail("steam expired too early")
-	surfaces.advance_round(3)
+	surfaces.advance_round(4)
 	if surfaces.get_air_effect(cell) != e.NONE:
 		_fail("steam must expire after two rounds")
 
@@ -57,7 +56,7 @@ func _test_collection_lifecycle() -> void:
 	var surfaces := BattleSurfaceState.new()
 	surfaces.setup(map_data)
 	var cell := Vector2i(3, 3)
-	surfaces.add_persistent_source(cell, BattleSurfaceState.Element.FIRE, "spring", "test")
+	surfaces.set_base_element(cell, BattleSurfaceState.Element.FIRE)
 	surfaces.add_residue(cell, BattleSurfaceState.Element.WATER, 1)
 	var entries: Array[Dictionary] = surfaces.get_collectible_entries(cell, "hero")
 	if entries.size() != 2:
@@ -70,8 +69,8 @@ func _test_collection_lifecycle() -> void:
 	)
 	if not surfaces.get_collectible_entries(cell, "hero").is_empty():
 		_fail("BATTLEFIELD_FEATURES_DIAG: collection did not consume/record sources")
-	if surfaces.get_collectible_entries(cell, "other").size() != 1:
-		_fail("BATTLEFIELD_FEATURES_DIAG: permanent source was not collector-specific")
+	if not surfaces.get_collectible_entries(cell, "other").is_empty():
+		_fail("BATTLEFIELD_FEATURES_DIAG: spent map element remained available")
 
 
 func _test_deterministic_generation() -> void:
@@ -106,7 +105,7 @@ func _test_deterministic_generation() -> void:
 			_fail("BATTLEFIELD_FEATURES_DIAG: object entered protected deployment cells")
 	var forced_surfaces := BattleSurfaceState.new()
 	forced_surfaces.setup(map_data)
-	BattlefieldFeatureGenerator.generate(
+	var chapter_one := BattlefieldFeatureGenerator.generate(
 		map_data,
 		forced_surfaces,
 		1,
@@ -115,10 +114,28 @@ func _test_deterministic_generation() -> void:
 		true
 	)
 	var abyss_found := false
+	var wind: Array[Vector2i] = []
 	for cell in forced_surfaces.get_all_active_cells():
 		if forced_surfaces.get_terrain(cell) == BattleSurfaceState.Terrain.ABYSS:
 			abyss_found = true
-			break
+		if forced_surfaces.get_base_element(cell) == BattleSurfaceState.Element.AIR:
+			wind.append(cell)
+	for object in chapter_one:
+		if object.definition.kind != BattleObjectDefinition.Kind.WATER_CISTERN or wind.has(object.cell):
+			_fail("BATTLEFIELD_FEATURES_DIAG: unexpected chapter one obstacle or blocked wind")
+	if wind.size() not in [1, 2]:
+		_fail("BATTLEFIELD_FEATURES_DIAG: expected sparse initial wind")
+	else:
+		var cell := wind[0]
+		forced_surfaces.advance_round(5)
+		if forced_surfaces.get_base_element(cell) != BattleSurfaceState.Element.AIR:
+			_fail("BATTLEFIELD_FEATURES_DIAG: initial wind expired on its own")
+		forced_surfaces.apply_base_element(cell, BattleSurfaceState.Element.WATER, 5)
+		if forced_surfaces.get_element(cell) != BattleSurfaceState.Element.ICE:
+			_fail("BATTLEFIELD_FEATURES_DIAG: initial wind did not react with water")
+		forced_surfaces.advance_round(8)
+		if forced_surfaces.get_element(cell) != BattleSurfaceState.Element.NONE:
+			_fail("BATTLEFIELD_FEATURES_DIAG: spent wind returned after ice expired")
 	if not abyss_found:
 		_fail("BATTLEFIELD_FEATURES_DIAG: forced abyss generation produced no abyss")
 
@@ -190,20 +207,16 @@ func _test_battle_objects() -> void:
 		controller.apply_object_damage(null, indestructible, 99, "test")
 		if indestructible.current_health != health_before:
 			_fail("BATTLEFIELD_FEATURES_DIAG: indestructible object took damage")
-	var totem_cell := _find_empty_cell(controller)
-	var totem := controller.spawn_battle_object(
-		BattleObjectDefinition.Kind.WIND_TOTEM,
-		totem_cell
+	var limit_cell := _find_empty_cell(controller)
+	var limit_cistern := controller.spawn_battle_object(
+		BattleObjectDefinition.Kind.WATER_CISTERN,
+		limit_cell
 	)
-	if totem != null:
+	if limit_cistern != null:
 		controller.resolution_runner.effect_limit_reached = true
-		controller.apply_object_damage(null, totem, totem.current_health, "queue limit test")
+		controller.apply_object_damage(null, limit_cistern, limit_cistern.current_health, "queue limit test")
 		controller.resolution_runner.effect_limit_reached = false
-		if not totem.destroyed or _cell_has_source(
-			controller.surface_state,
-			totem_cell,
-			"object:%d" % totem.object_id
-		):
+		if not limit_cistern.destroyed or controller.get_battle_object_at_cell(limit_cell) != null:
 			_fail("BATTLEFIELD_FEATURES_DIAG: critical destruction state depended on effect queue")
 
 
@@ -265,18 +278,6 @@ func _find_empty_cell(controller: BattleController) -> Vector2i:
 				and controller.get_battle_object_at_cell(cell) == null:
 			return cell
 	return BattleHexGrid.INVALID_CELL
-
-
-func _cell_has_source(
-	surfaces: BattleSurfaceState,
-	cell: Vector2i,
-	source_id: String
-) -> bool:
-	var snapshot := surfaces.get_cell_snapshot(cell)
-	for source_value in snapshot.get("persistent_sources", []) as Array:
-		if str((source_value as Dictionary).get("id", "")) == source_id:
-			return true
-	return false
 
 
 func _fail(message: String) -> void:

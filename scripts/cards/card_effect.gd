@@ -250,8 +250,13 @@ func get_zone_effect_deduplication_key(_zone_card: CardData, _context: Dictionar
 	return ""
 
 
-func requires_weapon_choice(_context: Dictionary = {}) -> bool:
+## 借用武器范围的牌面不一定发动攻击。预览和护卫判定按当前牌面查询。
+func performs_weapon_strike(_context: Dictionary = {}) -> bool:
 	return uses_strike
+
+
+func requires_weapon_choice(context: Dictionary = {}) -> bool:
+	return performs_weapon_strike(context)
 
 
 func requires_inventory_weapon_choice(_context: Dictionary = {}) -> bool:

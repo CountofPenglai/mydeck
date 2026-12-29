@@ -29,7 +29,7 @@ static func _query_path_uncached(controller: BattleController, unit: BattleUnitS
 		return []
 	var path := BattlePathfinder.find_path(controller.map_data, controller.surface_state, origin, destination,
 		func(cell: Vector2i) -> bool: return BattlePathfinder.can_traverse(controller, unit, cell),
-		controller.druid_element_rules.is_surface_protected(unit), false, unit.is_flying(), unit.is_aquatic(), unit)
+		controller.druid_element_rules.is_surface_protected(unit), false, unit.is_flying(), unit)
 	if not path.is_empty() and controller._get_path_movement_cost(unit, path) <= max_steps:
 		return path
 	return []

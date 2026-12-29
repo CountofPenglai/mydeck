@@ -5,7 +5,7 @@ class_name DruidRootGuardCardEffect
 func _init() -> void:
 	uses_strike = true
 
-func requires_weapon_choice(context: Dictionary = {}) -> bool:
+func performs_weapon_strike(context: Dictionary = {}) -> bool:
 	return _inverse(context)
 
 func uses_weapon_target_geometry(context: Dictionary = {}) -> bool:
@@ -22,6 +22,9 @@ func can_play(context: Dictionary = {}) -> bool:
 	var u := context.get("user") as BattleUnitState
 	return u != null and (not _inverse(context) or u.get_active_weapon_equipment() != null)
 
+func rooted_bonus(target: BattleUnitState) -> int:
+	return 7 if target.has_status("druid_root") else 0
+
 func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var c := context.get("controller") as BattleController
 	var u := context.get("user") as BattleUnitState
@@ -34,16 +37,13 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 			if ally.faction == u.faction:
 				ally.gain_armor(2, context)
 		return
-	var rooted := target.has_status("druid_root")
-	c.perform_unit_strike_with_options_and_after_effects(u, target, context.get("card"), 2 if rooted else 0,
-		1.0, "循根击", str(context.get("equipment_slot", "")), {},
-		Callable(self, "_after_strike").bind(context, target, rooted))
+	var bonus := rooted_bonus(target)
+	var after := _apply_root.bind(target) if bonus == 0 else Callable()
+	c.perform_unit_strike_with_options_and_after_effects(u, target, context.get("card"), bonus,
+		1.0, "循根击", str(context.get("equipment_slot", "")), {}, after)
 
-func _after_strike(context: Dictionary, target: BattleUnitState, rooted: bool) -> void:
-	var u := context.get("user") as BattleUnitState
-	if rooted:
-		u.gain_temporary_mana(1, context)
-	elif target.is_alive():
+func _apply_root(target: BattleUnitState) -> void:
+	if target.is_alive():
 		target.add_status(DruidRootStatus.new())
 
 func _inverse(context: Dictionary) -> bool:

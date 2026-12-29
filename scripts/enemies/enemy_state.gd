@@ -105,6 +105,7 @@ func get_damage_bonus(context: Dictionary = {}) -> int:
 	var unit := context.get("unit") as BattleUnitState
 	if unit != null:
 		bonus += unit.get_status_damage_bonus(context) + BattleStandard.aura(unit)
+		bonus += DruidTwinTreesEffect.damage_bonus(unit)
 	match _resolve_damage_type(context):
 		CardEnums.DamageType.AGILITY:
 			bonus += CharacterAttributeRules.get_damage_bonus(unit.get_agility() if unit != null else get_agility())

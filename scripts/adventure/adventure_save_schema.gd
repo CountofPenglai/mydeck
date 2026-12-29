@@ -3,8 +3,8 @@ class_name AdventureSaveSchema
 
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
-# 旧档的危险加成、诅咒倒计时和已锁定的战斗均按旧分档生成。
-const VERSION := 23
+# 旧档未保存各层先达标的路线，无法从两侧进度还原解锁顺序。
+const VERSION := 24
 
 enum LoadStatus {
 	NONE,

@@ -29,7 +29,7 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	stats.append({"label": "基础射程", "value": "%d 格" % u.get_attack_range()})
 	stats.append({"label": "每回合移动", "value": "%d 格" % u.get_move_distance(config, 0, c != null and c.current_unit != u)})
 	var damage_type := weapon.damage_type if weapon != null else data.innate_damage_type
-	stats.append({"label": "伤害属性", "value": ["力量", "敏捷", "智力"][clampi(damage_type, 0, 2)]})
+	stats.append({"label": "伤害计算", "value": ["力量", "敏捷", "智力"][clampi(damage_type, 0, 2)]})
 	if u.enemy_state.danger_damage_bonus_percent > 0:
 		stats.append({"band": "immediate", "label": data.get_rank_label() + "与危险", "value": "生命+%d%%  伤害+%d%%" % [u.enemy_state.danger_bonus_percent, u.enemy_state.danger_damage_bonus_percent]})
 	if not u.enemy_state.battle_curse_id.is_empty():

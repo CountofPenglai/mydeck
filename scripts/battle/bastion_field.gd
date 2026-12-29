@@ -28,7 +28,6 @@ static func populate(template: BattleMapTemplate, map: BattleMapData, rng: Rando
 			var entry := BattleElementCell.new()
 			entry.cell = cell
 			entry.element = BattleSurfaceState.Element.EARTH
-			entry.renewable = false
 			map.element_cells.append(entry)
 			earth[cell] = true
 			excluded[cell] = true
