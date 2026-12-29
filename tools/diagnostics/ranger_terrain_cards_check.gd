@@ -74,17 +74,12 @@ func _test_2_target_sensitive_range_and_los() -> void:
 	var f := _fixture(Vector2i(1, 3), Vector2i(5, 3))
 	var c: BattleController = f.c; var r: BattleUnitState = f.r; var e: BattleUnitState = f.e
 	_set_weapon(r, "ranger_wind_hunter_pair")
-	r.notify_equipment_battle_started({"controller": c}); r.notify_movement_completed({"controller": c, "forced": false})
-	var direction := BattleHexGrid.direction_index(r.cell, e.cell)
-	if not _wind_action(c, r, direction): _fail("2 range: real wind direction action failed")
-	var downwind := _hand_card(r, TETHER_PATH); var range := c.get_effective_attack_range_against(r, e, "paired")
-	var preview := c.can_preview_card_targets(r, downwind, [e]); var played := c.play_card(r, downwind, [e])
-	if not preview or not played: _fail("2 range: literal distance-4 downwind preview=%s play=%s range=%d direction=%d" % [str(preview), str(played), range, direction])
-	var up := _fixture(Vector2i(1, 3), Vector2i(5, 3)); _set_weapon(up.r, "ranger_wind_hunter_pair")
-	up.r.notify_equipment_battle_started({"controller": up.c}); up.r.notify_movement_completed({"controller": up.c, "forced": false})
-	if not _wind_action(up.c, up.r, (BattleHexGrid.direction_index(up.r.cell, up.e.cell) + 3) % 6): _fail("2 range: upwind action setup failed")
-	var up_card := _hand_card(up.r, TETHER_PATH); var up_ap: int = up.r.current_ap
-	if up.c.can_preview_card_targets(up.r, up_card, [up.e]) or up.c.play_card(up.r, up_card, [up.e]) or up.r.current_ap != up_ap or not up.r.hand.has(up_card): _fail("2 range: upwind distance-4 was accepted or paid")
+	var base := c.get_effective_attack_range_against(r, e, "paired")
+	if not _wind_action(c, r) or c.get_effective_attack_range_against(r, e, "paired") != base + 1:
+		_fail("wind adds one to range")
+	var tether := _hand_card(r, TETHER_PATH)
+	if not c.can_preview_card_targets(r, tether, [e]) or not c.play_card(r, tether, [e]):
+		_fail("wind tether must use the same range for preview and play")
 	var blocked := _fixture(Vector2i(1, 3), Vector2i(4, 3)); _set_weapon(blocked.r, "ranger_dagger_crossbow")
 	blocked.c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(2, 3))
 	var blocked_card := _hand_card(blocked.r, TETHER_PATH); var blocked_ap: int = blocked.r.current_ap
@@ -171,9 +166,9 @@ func _seed_elemental_surface(c: BattleController, cell: Vector2i, element: int) 
 	if c.surface_state.get_element(cell) != element:
 		_fail("fixture: expected elemental surface %d at %s, found %d" % [element, str(cell), c.surface_state.get_element(cell)])
 
-func _wind_action(c: BattleController, r: BattleUnitState, direction: int) -> bool:
+func _wind_action(c: BattleController, r: BattleUnitState) -> bool:
 	c.resolve_effect_queue()
-	var action_id := "wind_%d" % direction
+	var action_id := "wind_call"
 	for action in r.get_equipment_actions({"controller": c, "unit": r, "phase": "battle"}):
 		if str(action.get("action_id", "")) == action_id:
 			var effect := action.get("effect") as EquipmentEffect

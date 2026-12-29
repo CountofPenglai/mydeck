@@ -4,7 +4,7 @@
 [ext_resource type="Resource" path="res://resources/characters/sample_ranger_data.tres" id="2_character_data"]
 [ext_resource type="Resource" path="res://resources/items/ranger_dagger_crossbow.tres" id="5_weapon"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_perilous_assault_stack.tres" id="6_perilous"]
-[ext_resource type="Resource" path="res://resources/cards/ranger_crossbow_tether_stack.tres" id="9_tether"]
+[ext_resource type="Resource" path="res://resources/cards/ranger_farthest_arrow_stack.tres" id="9_arrow"]
 [ext_resource type="Resource" path="res://resources/cards/ranger_shadow_passage_stack.tres" id="7_shadow"]
 
 [ext_resource type="Resource" path="res://resources/cards/ranger_light_step_stack.tres" id="defense"]
@@ -13,7 +13,7 @@
 script = ExtResource("1_character_state")
 character_data = ExtResource("2_character_data")
 current_health = 40
-deck = [ExtResource("6_perilous"), ExtResource("9_tether"), ExtResource("7_shadow"), ExtResource("defense")]
+deck = [ExtResource("6_perilous"), ExtResource("9_arrow"), ExtResource("7_shadow"), ExtResource("defense")]
 weapon_equipment = ExtResource("5_weapon")
 weapon_face = 0
 extra_ap_bonus = 0

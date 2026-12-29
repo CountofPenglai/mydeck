@@ -15,7 +15,7 @@ func modify_effective_range(_user, _slot: String, _current: int) -> int:
 func preview_charge(context: Dictionary, cell: Vector2i) -> Dictionary:
 	var u := context.user as BattleUnitState
 	var origin: Vector2i = context.get("targeting_origin", u.cell)
-	var line := BattleHexCharge.trace(context.controller, u, BattleHexGrid.direction_index(origin, cell), 5, origin,
+	var line := BattleHexCharge.aim(context.controller, u, cell, 5, origin,
 		{"bonus": 2, "push": 1, "push_enemies_only": true, "piercing": true, "card": context.card})
 	if context.get("finisher_active", false) or WarriorStanceService.has_stance(u):
 		line.sweep_bonus = SWEEP_BONUS

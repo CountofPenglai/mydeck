@@ -79,11 +79,18 @@ static func preview_card(c: BattleController, user: BattleUnitState, card: CardD
 	var invocation := card.effect is DruidElementInvocationCardEffect and context.has("selected_element")
 	var bottle := card.effect is RangerExoticBottleCardEffect and not targets.is_empty() and targets[0] is Vector2i
 	var breath := card.effect is FlameBreathEffect and not targets.is_empty() and targets[0] is Vector2i
-	if not (invocation or bottle or breath or infused):
+	var zone := (card.effect is CallWindEffect or card.effect is WeaponZoneEffect) and not targets.is_empty() and targets[0] is Vector2i
+	if not (invocation or bottle or breath or infused or zone):
 		return batch
 	var surfaces := c.surface_state.preview_copy()
 	var request := {"source": user, "source_cell": user.cell, "surface_direction": context.get("surface_direction", -1)}
-	if invocation:
+	if zone:
+		var data := context.merged({"controller": c, "user": user, "card": card})
+		var element := E.AIR if card.effect is CallWindEffect else (card.effect as WeaponZoneEffect).surface_element(data)
+		if element != E.NONE:
+			for point in card.effect.preview_affected_cells(data, targets[0]):
+				_propagate(c, surfaces, batch, point, [element], request, false)
+	elif invocation:
 		var data := context.merged({"controller": c, "user": user, "card": card})
 		var effect := card.effect as DruidElementInvocationCardEffect
 		if effect._wants(data, 0):
@@ -264,8 +271,6 @@ static func entry(c: BattleController, unit: BattleUnitState, cell: Vector2i) ->
 	if unit == null or not unit.is_alive():
 		return
 	var s := c.surface_state
-	if s.has_base(cell, E.AIR):
-		c.druid_element_rules.apply_creation(unit, E.AIR, {})
 	if s.get_air_effect(cell) == E.SANDSTORM:
 		c.druid_element_rules.apply_creation(unit, E.SANDSTORM, {})
 	if s.has_base(cell, E.FIRE):
@@ -284,8 +289,6 @@ static func _lava(c: BattleController, unit: BattleUnitState, cell: Vector2i) ->
 
 static func start_turn(c: BattleController, unit: BattleUnitState) -> void:
 	if unit != null and unit.can_receive_pending_effects():
-		if c.surface_state.has_base(unit.cell, E.AIR):
-			c.druid_element_rules.apply_creation(unit, E.AIR, {})
 		_lava(c, unit, unit.cell)
 
 

@@ -121,8 +121,9 @@ func _rewards() -> void:
 	var ids := []
 	for rarity in [CardEnums.Rarity.COMMON, CardEnums.Rarity.RARE, CardEnums.Rarity.EPIC]:
 		var offers := service.get_card_candidates(CardEnums.CardClass.RANGER, rarity, 23, 1, 99)
-		_check(offers.size() == [7, 9, 5][rarity], "ranger pool size " + str(rarity))
+		_check(offers.size() == [9, 11, 5][rarity], "ranger pool size " + str(rarity))
 		for offer in offers:
 			ids.append(offer.card_id)
-	_check(ids.has("ranger_024") and ids.has("ranger_014") and not ids.has("ranger_002"), "reward swap")
+	_check(ids.has("ranger_024") and ids.has("ranger_014"), "followup and inspiration remain in rewards")
+	_check(ids.has("ranger_002") and not ids.has("ranger_007"), "tether replaces arrow in rewards")
 	_check(not ids.has("ranger_010") and service.create_card_stack(&"ranger_010", "test") == null, "finisher cannot be awarded")

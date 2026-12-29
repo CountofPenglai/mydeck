@@ -13,16 +13,12 @@ func is_surface_protected(unit: BattleUnitState) -> bool:
 
 func has_creation(element: int) -> bool:
 	return element in [BattleSurfaceState.Element.LAVA, BattleSurfaceState.Element.FIRE,
-		BattleSurfaceState.Element.AIR, BattleSurfaceState.Element.POISON_BOG, BattleSurfaceState.Element.SANDSTORM]
+		BattleSurfaceState.Element.POISON_BOG, BattleSurfaceState.Element.SANDSTORM]
 
 
 ## 地表变更和唤灵共用生成效果。唤灵只影响命中的单位，不复制地表或伤害物件。
 func apply_creation(unit: BattleUnitState, reaction: int, _context: Dictionary) -> void:
 	if unit == null or not unit.can_receive_pending_effects():
-		return
-	if reaction == BattleSurfaceState.Element.AIR:
-		if unit == _controller.current_unit:
-			unit.wind_movement = 2
 		return
 	if is_surface_protected(unit):
 		return

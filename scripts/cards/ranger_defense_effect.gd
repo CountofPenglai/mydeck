@@ -32,11 +32,11 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var c := context.controller as BattleController
 	match context.card.card_id:
 		CardIds.RANGER_LIGHT_STEP:
+			var combo := int(context.get("ranger_preplay_combo", u.ranger_state.combo_points))
 			u.bonus_movement += 1
-			if context.get("ranger_preplay_combo", u.ranger_state.combo_points) >= 5:
-				u.draw_cards(1, c.rng, context)
-			else:
-				u.gain_armor(2, context)
+			u.draw_cards(1, c.rng, context)
+			if combo >= 5:
+				AttackDefenseStatus.grant(u, AttackDefenseStatus.REDUCTION, 3)
 		CardIds.RANGER_ROLL:
 			if c.apply_transfer_to_cell(u, targets[0], "翻滚"):
 				AttackDefenseStatus.grant(u, AttackDefenseStatus.BONUS, 2)

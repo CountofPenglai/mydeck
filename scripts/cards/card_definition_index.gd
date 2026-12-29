@@ -3,6 +3,14 @@ class_name CardDefinitionIndex
 
 # 加载位置不参与业务身份。新增/移动资源只维护此表及定义中的固定 ID。
 const PATHS := {
+	CardIds.WARRIOR_HEAVY_SLASH: "res://resources/cards/warrior_heavy_slash.tres",
+	CardIds.WARRIOR_BLOOD_FLURRY: "res://resources/cards/warrior_blood_flurry.tres",
+	CardIds.WARRIOR_EARTHSPLITTER: "res://resources/cards/warrior_earthsplitter.tres",
+	CardIds.RANGER_CALL_WIND: "res://resources/cards/ranger_call_wind.tres",
+	CardIds.RANGER_RECOIL_SHOT: "res://resources/cards/ranger_recoil_shot.tres",
+	CardIds.RANGER_ARROW_VOLLEY: "res://resources/cards/ranger_arrow_volley.tres",
+	CardIds.RANGER_SPLIT_SHOT: "res://resources/cards/ranger_split_shot.tres",
+	CardIds.DRUID_ROCKFALL: "res://resources/cards/druid_rockfall.tres",
 	CardIds.WARRIOR_BLOCK: "res://resources/cards/warrior_block.tres",
 	CardIds.WARRIOR_SHRUG: "res://resources/cards/warrior_shrug.tres",
 	CardIds.WARRIOR_HOLD_LINE: "res://resources/cards/warrior_hold_line.tres",

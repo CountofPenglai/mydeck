@@ -311,7 +311,12 @@ func get_air_effect(cell: Vector2i) -> int:
 	return int(effect.get("element", Element.NONE))
 
 
-## 只清除元素来源、残留与地面／空中效果，不改地形和占格物件。
+## 【移除地表】清除实际覆盖格上的元素来源、残留与地表效果，保留地形和占格物件。
+func remove_surfaces(cells: Array[Vector2i]) -> void:
+	for cell in cells:
+		clear_elements(cell)
+
+
 func clear_elements(cell: Vector2i) -> void:
 	var state := _get_cell(cell)
 	if state.is_empty():
@@ -660,7 +665,7 @@ static func element_description(element: int) -> String:
 		Element.EARTH:
 			return "伤害减免 +1。从本格开始的强制移动距离减少 1 格。"
 		Element.AIR:
-			return "每个自身回合首次位于风格时额外获得 2 格移动距离。站在风格上时远程射程 +1。"
+			return "远程射程和远程伤害各＋1。在风元素格上开始自身回合时，获得1格额外移动距离。"
 		Element.STEAM:
 			return "阻挡穿越雾区或从雾内发起、向雾内发起的远程选取。相邻和投掷除外。风可吹散。"
 		Element.LAVA:

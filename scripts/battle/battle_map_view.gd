@@ -1192,7 +1192,7 @@ func _draw_units() -> void:
 		var color := Color(0.45, 0.67, 0.79)
 		if unit.faction == BattleUnitState.Faction.ENEMY:
 			color = Color(0.78, 0.38, 0.3)
-		var exposed := unit.get_status("phalanx_exposure") as PhalanxAttackEffect.Exposure
+		var exposed := unit.get_status(BreachStatus.ID) as BreachStatus
 		if exposed != null:
 			_draw_exposure(unit, exposed)
 		var occupied := unit.get_occupied_cells()
@@ -1214,7 +1214,7 @@ func _draw_units() -> void:
 
 
 ## 破绽方向按地图坐标绘制。核心是本体上的提示，不产生额外可选目标。
-func _draw_exposure(unit: BattleUnitState, exposed: PhalanxAttackEffect.Exposure) -> void:
+func _draw_exposure(unit: BattleUnitState, exposed: BreachStatus) -> void:
 	var angle := exposed.axis.angle()
 	var half := PI if exposed.full else PI / 3.0
 	var radius := controller.map_data.hex_size * 0.89

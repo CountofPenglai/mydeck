@@ -59,18 +59,20 @@ func _test_binding_and_drain() -> void:
 	f = _fixture("druid_forced_drain", false)
 	f.u.character_state.intelligence_bonus = -f.u.character_state.character_data.base_intelligence
 	var upright_drain_before: int = f.enemy.get_current_health()
-	var upright_bonus: int = f.u.get_damage_bonus({"controller": f.c, "card": f.card, "target": f.enemy, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
+	var upright_profile: StrikeProfile = f.u.build_strike_profile_object("weapon")
+	var upright_bonus: int = upright_profile.primary_damage_bonus + upright_profile.primary_base_damage
 	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "drain upright is directly playable")
-	_expect(upright_drain_before - f.enemy.get_current_health() == 6 + upright_bonus and f.enemy.has_status("druid_root"), "drain upright preserves its six-point intelligence base before legal modifiers (actual %d)" % (upright_drain_before - f.enemy.get_current_health()))
+	_expect(upright_drain_before - f.enemy.get_current_health() == 3 + upright_bonus and f.enemy.has_status("druid_root"), "drain upright preserves its weapon +3 before legal modifiers (actual %d)" % (upright_drain_before - f.enemy.get_current_health()))
 	_expect(f.u.discard_pile.has(f.card) and not f.u.mana_zone.has(f.card), "drain upright discards rather than entering mana")
 
 	f = _fixture("druid_forced_drain", true)
 	f.u.character_state.intelligence_bonus = -f.u.character_state.character_data.base_intelligence
-	_expect(f.card.damage_type == CardEnums.DamageType.INTELLIGENCE, "drain is marked as an intelligence-damage card")
+	_expect(f.card.damage_type == CardEnums.DamageType.WEAPON, "drain follows weapon damage type")
 	var inverse_drain_before: int = f.enemy.get_current_health()
-	var inverse_bonus: int = f.u.get_damage_bonus({"controller": f.c, "card": f.card, "target": f.enemy, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
+	var inverse_profile: StrikeProfile = f.u.build_strike_profile_object("weapon")
+	var inverse_bonus: int = inverse_profile.primary_damage_bonus + inverse_profile.primary_base_damage
 	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "drain inverse is directly playable")
-	_expect(inverse_drain_before - f.enemy.get_current_health() == 3 + inverse_bonus and f.enemy.has_status("druid_root") and f.u.mana_zone.has(f.card), "drain inverse preserves its three-point intelligence base before legal modifiers, roots, and enters mana (actual %d)" % (inverse_drain_before - f.enemy.get_current_health()))
+	_expect(inverse_drain_before - f.enemy.get_current_health() == 1 + inverse_bonus and f.enemy.has_status("druid_root") and f.u.mana_zone.has(f.card), "drain inverse preserves its weapon +1 before legal modifiers, roots, and enters mana (actual %d)" % (inverse_drain_before - f.enemy.get_current_health()))
 
 	f = _fixture("druid_forced_drain", true)
 	var root := _root()
@@ -88,43 +90,23 @@ func _test_binding_and_drain() -> void:
 # Catches choosing before drawing, selecting the source card, and canopy's obsolete discard/shelter branch.
 func _test_claws_and_canopy_choices() -> void:
 	var f := _fixture("druid_channeling_claws", false)
-	var old_hand := _dummy_card("old hand")
-	var drawn := _dummy_card("new draw")
-	f.u.hand.append(old_hand)
-	f.u.draw_pile.append(drawn)
+	var drawn := _dummy_card("draw stun")
+	drawn.effect = DrawStunEffect.new()
 	f.u.draw_pile.append(_dummy_card("second draw"))
-	_expect(f.c.play_card(f.u, f.card, []), "claws upright starts")
-	_expect(f.c.resolution_runner.has_pending_hand_card_choice(), "claws asks after its two draws")
-	var claws_selection: Array[CardData] = [drawn]
-	_expect(f.c.resolution_runner.submit_hand_card_choice(claws_selection), "claws accepts a newly drawn other card")
-	_expect(f.u.mana_zone.has(drawn) and not f.u.mana_zone.has(f.card), "claws moves selected hand card only")
-	_test_claws_waits_for_draw_triggers_before_choice()
+	f.u.draw_pile.append(drawn)
+	var before: int = f.enemy.get_current_health()
+	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "claws upright targets an enemy")
+	_expect(f.enemy.get_current_health() < before and f.u.hand.has(drawn) and f.u.draw_pile.size() == 1, "claws attacks then draws one")
+	_expect(not f.c.resolution_runner.has_pending_hand_card_choice() and f.u.mana_zone.has(f.card), "claws enters mana without a choice")
+	_expect(f.u.has_status("stun") and f.u.current_ap == 8, "draw trigger stays inside the two AP action")
 	f = _fixture("druid_channeling_claws", true)
 	f.u.set_current_health(maxi(1, f.u.get_max_health() - 8))
 	var claws_health_before: int = f.u.get_current_health()
 	_expect(f.c.play_card(f.u, f.card, [f.enemy]), "claws inverse strikes in extended weapon range")
 	_expect(f.u.get_current_health() > claws_health_before, "claws inverse heals its actual strike life loss")
-	_expect(f.u.get_available_mana() == 2 and f.u.mana_zone.has(f.card), "claws inverse gains one mana then explicitly enters mana")
-
+	_expect(f.u.get_available_mana() == 1 and f.u.mana_zone.has(f.card), "claws only gains mana production")
 	f = _fixture("druid_channeling_claws", false)
-	_expect(f.c.play_card(f.u, f.card, []), "claws upright resolves with no draw pile")
-	_expect(not f.c.resolution_runner.has_pending_hand_card_choice() and f.u.discard_pile.has(f.card) and not f.u.mana_zone.has(f.card), "claws with no drawn or other hand card ends without a choice or self fallback")
-
-
-# Catches asking before draw triggers settle, which would expose a stale hand and split the AP action.
-func _test_claws_waits_for_draw_triggers_before_choice() -> void:
-	var f := _fixture("druid_channeling_claws", false)
-	var selected := _dummy_card("claws selection")
-	var trigger_card := _dummy_card("draw stun")
-	trigger_card.effect = DrawStunEffect.new()
-	f.u.hand.append(selected)
-	f.u.draw_pile.append(_dummy_card("second draw"))
-	f.u.draw_pile.append(trigger_card)
-	_expect(f.c.play_card(f.u, f.card, []), "claws starts the post-draw trigger fixture")
-	_expect(f.u.get_status("stun") != null and f.u.get_status("stun").stacks == 2, "draw trigger resolves before claws exposes its hand choice")
-	var selection: Array[CardData] = [selected]
-	_expect(f.c.resolution_runner.submit_hand_card_choice(selection), "claws selection resumes the original AP action")
-	_expect(f.u.has_status("stun") and f.u.current_ap == 8, "the resumed same action spends two AP and keeps stun until turn start")
+	_expect(f.c.play_card(f.u, f.card, [f.enemy]) and f.u.mana_zone.has(f.card), "claws enters mana even without a draw pile")
 
 	f = _fixture("druid_canopy_cycle", false)
 	var first := _dummy_card("canopy first")

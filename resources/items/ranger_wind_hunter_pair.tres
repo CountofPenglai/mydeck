@@ -16,7 +16,7 @@ weapon_kind = 7
 [sub_resource type="Resource" id="WindHunter"]
 script = ExtResource("1_equipment")
 item_name = "乘风猎手"
-description = "沿本回合风向进行远程武器打击时，范围 +1 且获得 +1 伤害加值；其他方向范围 -1 且伤害加值 -1，范围最低为 1。若已预备风钉弹，则下一次顺风远程打击消耗它并使存活目标定身，直到目标下次回合结束。"
+description = "在风地表上发起远程攻击后，对本次命中且仍存活的敌人中生命最低者追加一支风矢，造成2点敏捷伤害。每次攻击行动限一次。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 4
@@ -31,7 +31,7 @@ rarity = 2
 [resource]
 script = ExtResource("1_equipment")
 item_name = "御风短刃 / 乘风猎手"
-description = "完成近战武器打击后，本回合下一次主动移动的移动距离 +2。完成该次移动后，装备者可以在本回合选择一个六边方向作为风向；风向在装备者下次回合开始时清除。每场战斗可以预备 1 次风钉弹。"
+description = "近战武器攻击后，本回合移动距离＋2。启动（0 AP，每回合一次）：向脚下施加风元素。"
 icon = SubResource("Icon")
 max_stack = 1
 base_damage = 4

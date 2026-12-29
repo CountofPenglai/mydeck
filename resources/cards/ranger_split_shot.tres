@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/ranger_farthest_arrow.png" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/weapon_zone_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+pattern = 1
+
+[resource]
+script = ExtResource("1")
+card_id = &"ranger_031"
+card_name = "分裂射击"
+artwork = ExtResource("2")
+rarity = 1
+card_class = 3
+card_type = 0
+card_tags = 1
+attack_mode = 2
+damage_type = 3
+target_type = 3
+ap_cost = 2
+effect = SubResource("Effect")
+description = "【远程】选择方向，对武器范围内120°扇形区域的所有敌人造成武器伤害。对相邻敌人造成双倍伤害。"
+card_text = "【远程】选择方向，对武器范围内120°扇形区域的所有敌人造成武器伤害。对相邻敌人造成双倍伤害。"
+resolution_rules = "逐个判断射程和视线。每个敌人命中一次。贴身倍率与潜行乘算。弹药与冷却按一次武器攻击计算。"

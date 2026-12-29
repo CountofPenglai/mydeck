@@ -2989,6 +2989,9 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 			if amount <= 0:
 				BattleEffectEvent.publish_damage(self, source, target, 0, metadata, true)
 				return 0
+	if source != null and source.is_ranger() and AttackDefenseStatus.is_attack(metadata) \
+			and metadata.get("range_type", -1) == EquipmentData.WeaponRangeType.RANGED:
+		source.record_ranged_hit(self, target, metadata)
 	var adjusted_amount := amount
 	var damage_context := DamageContext.create(self, source, target, adjusted_amount, label)
 	damage_context.metadata["action_id"] = get_current_action_id()
@@ -2996,9 +2999,6 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 		damage_context.metadata[key] = metadata[key]
 	if source != null and not bool(metadata.get("fixed_damage", false)) and not bool(metadata.get("environmental", false)):
 		damage_context.apply_position_bonuses()
-		if source == current_unit and metadata.get("range_type", -1) == EquipmentData.WeaponRangeType.RANGED \
-				and metadata.get("attack", false) and not metadata.get("strike", false):
-			source.ranger_state.ranged_struck_this_turn = true
 		source.modify_outgoing_damage(damage_context)
 	AttackDefenseStatus.reserve(damage_context)
 	damage_context.apply_battle_modifiers()
@@ -3019,6 +3019,8 @@ func apply_damage(source: BattleUnitState, target: BattleUnitState, amount: int,
 		return 0
 
 	damage_context.amount = SoulLinkStatus.share(self, source, target, damage_context.amount)
+	if damage_context.amount > 0:
+		BattleDeathService.before_health_loss(target)
 	var health_before := target.get_current_health()
 	var lethal_context := {
 		"controller": self,
@@ -3090,6 +3092,7 @@ func _find_curse_damage_redirect(original_target: BattleUnitState, source: Battl
 func lose_life(source: BattleUnitState, target: BattleUnitState, amount: int, label: String = "生命损失", metadata: Dictionary = {}) -> int:
 	if target == null or not target.can_receive_pending_effects() or amount <= 0:
 		return 0
+	BattleDeathService.before_health_loss(target)
 	var before := target.get_current_health()
 	var event_context := {
 		"controller": self,
@@ -3730,7 +3733,12 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 			continue
 		var distance := BattleTargetProjection.distance(self, user, target, origin, target_context)
 		var card_range := card.get_effective_range(user, equipment_slot, target_context)
-		if card.attack_mode == CardEnums.AttackMode.THROWN:
+		if card.effect != null and AttackComponentRules.is_ranged(card.effect.spell_mode(target_context)):
+			var goal: Vector2i = target_context.get("projected_target_cells", {}).get(target.unit_id, target.cell)
+			card_range = AttackComponentRules.spell_reach(target_context, goal)
+			if card.effect.spell_mode(target_context) == CardEnums.AttackMode.RANGED and not BattleTargetProjection.has_sight(self, user, target, origin, target_context):
+				return false
+		elif card.attack_mode == CardEnums.AttackMode.THROWN:
 			card_range = AttackComponentRules.ranged_reach(self, user, origin, target_context.get("projected_target_cells", {}).get(target.unit_id, target.cell), card_range)
 		elif card.effect != null and card.effect.uses_weapon_target_geometry(target_context):
 			var profile := user.build_strike_profile_object(equipment_slot, {"controller": self, "target": target})

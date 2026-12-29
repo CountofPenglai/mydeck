@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/battle_charge.png" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/weapon_zone_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"warrior_031"
+card_name = "裂地斩"
+artwork = ExtResource("2")
+rarity = 2
+card_class = 1
+card_type = 0
+card_tags = 1
+attack_mode = 0
+damage_type = 3
+target_type = 3
+ap_cost = 4
+effect = SubResource("Effect")
+override_range = true
+card_range = 4
+description = "【六向】选择方向，对前方宽3格、长4格的直线范围内所有敌人造成【4】＋武器伤害。对中线上的敌人造成双倍伤害。然后【移除地表】。\n终势：中线伤害倍率提升至3倍。"
+card_text = "【六向】选择方向，对前方宽3格、长4格的直线范围内所有敌人造成【4】＋武器伤害。对中线上的敌人造成双倍伤害。然后【移除地表】。\n终势：中线伤害倍率提升至3倍。"
+resolution_rules = "各列独立受永久地形阻挡。伤害结算后移除实际范围内的所有元素地表，含空格，不改变地形。每个敌人只命中一次，终势仅改变中线倍率，整个行动结束后再结束架势。"

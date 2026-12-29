@@ -13,7 +13,8 @@ static func resolve(user: BattleUnitState, card: CardData, context: Dictionary =
 			slot = fixed
 	var mode := card.attack_mode if card != null else CardEnums.AttackMode.UNRESTRICTED
 	# 投掷修饰攻击方式，武器仍提供自身的面板与伤害类型。
-	var thrown := mode == CardEnums.AttackMode.THROWN
+	var cast := card.effect.spell_mode(context) if card != null and card.effect != null else CardEnums.AttackMode.UNRESTRICTED
+	var thrown := mode == CardEnums.AttackMode.THROWN or is_ranged(cast)
 	if thrown:
 		mode = CardEnums.AttackMode.UNRESTRICTED
 	var root := user.get_active_weapon_equipment()
@@ -43,6 +44,13 @@ static func resolve(user: BattleUnitState, card: CardData, context: Dictionary =
 
 ## 投掷仍使用远程射程。实际进行武器打击才要求组件可用；
 ## 只借用射程的爆瓶和自带射程的消耗品不消耗弹药，也不登记武器打击。
+static func has_ranged_attachment(user: BattleUnitState) -> bool:
+	if user == null or not user.is_ranger():
+		return false
+	var paired := user.character_state.get_equipment_for_attack_slot("paired", user.get_active_weapon_face_index())
+	return paired != null and paired.range_type == EquipmentData.WeaponRangeType.RANGED
+
+
 static func requires_usable_component(card: CardData) -> bool:
 	return card != null and card.attack_mode != CardEnums.AttackMode.UNRESTRICTED and card.effect != null and card.effect.uses_strike
 
@@ -51,10 +59,21 @@ static func is_ranged(mode: int) -> bool:
 	return mode in [CardEnums.AttackMode.RANGED, CardEnums.AttackMode.THROWN]
 
 
+## 使用当前武器面板施法，基础距离不含地表，避免远程武器重复计算风与高台。
+static func spell_reach(context: Dictionary, cell: Vector2i) -> int:
+	var u: BattleUnitState = context.user
+	var card: CardData = context.card
+	var origin: Vector2i = context.get("targeting_origin", u.cell)
+	var base := u.get_attack_range_for_targeting(context.get("equipment_slot", ""), {"base_reach_only": true, "target_cell": cell})
+	var bonus := card.inverted_range_modifier if card._is_inverted_context(context) else card.range_modifier
+	return ranged_reach(context.controller, u, origin, cell, base + bonus)
+
+
 ## 投掷只豁免视线。射程加成只加给瞄准距离，不能扩张爆炸范围。
 static func ranged_reach(c: BattleController, user: BattleUnitState, origin: Vector2i, cell: Vector2i, reach: int) -> int:
 	var total := reach + c.surface_state.wind_range_bonus(origin) + int(BattleElevation.downhill(c, origin, cell))
-	return cap_range(user, total)
+	var boost := user.get_status("recoil_reach")
+	return cap_range(user, total + (boost.stacks if boost != null else 0))
 
 
 static func cap_range(user: BattleUnitState, reach: int) -> int:

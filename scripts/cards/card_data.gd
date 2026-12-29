@@ -616,9 +616,16 @@ func _face_description(context: Dictionary) -> String:
 
 
 func get_resolution_rules_for_context(context: Dictionary = {}) -> String:
+	var rules := resolution_rules
 	if _is_inverted_context(context) and not inverted_resolution_rules.strip_edges().is_empty():
-		return inverted_resolution_rules
-	return resolution_rules
+		rules = inverted_resolution_rules
+	var kind := guidance(context)
+	if kind != Guidance.NONE:
+		rules += "\n晨光指引与月影化形每场战斗各可成功检索1次。换形不受次数限制。"
+		var user := context.get("user") as BattleUnitState
+		if user != null and not DruidGuidance.can_retrieve(user, kind):
+			rules += "本牌面的检索次数已用完。"
+	return rules
 
 
 func get_druid_orientation_label(context: Dictionary = {}) -> String:

@@ -5,7 +5,8 @@ var failures := 0
 func _ready() -> void:
 	var starter := load("res://resources/characters/battle_ranger_state.tres") as CharacterState
 	_check(starter.deck.size() == 4 and starter.get_deck_card_count() == 12, "starter deck has 12 cards in 4 stacks")
-	_check(starter.deck[0].count == 5 and starter.deck[1].count == 2 and starter.deck[2].count == 1 and starter.deck[3].count == 4, "starter counts are 5/2/1/4")
+	for stack in starter.deck:
+		_check(stack.card_data.rarity == CardEnums.Rarity.BASIC, "starter includes only basic cards")
 	var state := RangerCombatState.new()
 	state.melee_struck_this_turn = true
 	state.ranged_struck_this_turn = true

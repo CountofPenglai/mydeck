@@ -490,6 +490,15 @@ func _handle_card_target(
 	play_context["play_mode"] = pending_play_mode
 	if bool(play_context.get("preplay_cell_pending", false)):
 		play_context.erase("preplay_cell_pending")
+		if pending_card.effect is CallWindEffect:
+			var ctx := _build_card_choice_context(pending_card, pending_play_mode, play_context)
+			if not pending_card.effect.get_area_target_cells(ctx).has(cell):
+				return false
+			pending_extra_context["selected_cell"] = cell
+			pending_extra_context.erase("preplay_cell_pending")
+			_show_action_hint("选择相邻格确定唤风方向。")
+			_refresh()
+			return true
 		if pending_card.effect is DruidElementInvocationCardEffect:
 			var ctx := _build_card_choice_context(pending_card, pending_play_mode, play_context)
 			if not pending_card.effect.get_area_target_cells(ctx).has(cell):

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/bloodied_battle.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/warrior_strike_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"warrior_030"
+card_name = "浴血连斩"
+artwork = ExtResource("2")
+rarity = 1
+card_class = 1
+card_type = 0
+card_tags = 1
+attack_mode = 0
+damage_type = 3
+target_type = 1
+ap_cost = 2
+effect = SubResource("Effect")
+description = "失去4点生命，对武器范围内的目标敌人造成2次武器伤害。"
+card_text = "失去4点生命，对武器范围内的目标敌人造成2次武器伤害。"
+resolution_rules = "先失去生命。两次独立打击在同一行动内结算，均使用当前武器。"

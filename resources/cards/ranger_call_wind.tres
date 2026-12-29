@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/sketches/ranger_stealth_preparation.webp" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/call_wind_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"ranger_028"
+card_name = "唤风"
+artwork = ExtResource("2")
+rarity = 0
+card_class = 3
+card_type = 1
+card_tags = 2
+attack_mode = 0
+damage_type = 3
+target_type = 3
+ap_cost = 1
+effect = SubResource("Effect")
+element_tags = 8
+override_range = true
+card_range = 4
+description = "在范围4内的目标地格及与其组成三角形的另外2个地格施加风元素。抽1张牌。"
+card_text = "在范围4内的目标地格及与其组成三角形的另外2个地格施加风元素。抽1张牌。"
+resolution_rules = "可选择自身或已有角色的地格。先选首格，再选相邻格确定朝向。仅首格受范围限制。元素反应正常结算，不消耗库存。"

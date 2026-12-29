@@ -1,6 +1,5 @@
 extends Node
 
-const BREACH_STATUS_SCRIPT := preload("res://scripts/status/breach_status.gd")
 const DIAGNOSTIC_DISCARD_STATUS_SCRIPT := preload("res://tools/diagnostics/diagnostic_discard_status.gd")
 
 
@@ -127,38 +126,22 @@ func _test_breach(controller: BattleController, warrior: BattleUnitState, ally: 
 		"equipment_slot": "weapon",
 	}, [enemy])
 	controller.resolve_effect_queue()
-	var breach_id := "breach_%d" % warrior.unit_id
-	if not enemy.has_status(breach_id):
+	if not enemy.has_status(BreachStatus.ID):
 		_fail("WARRIOR_HOOK: breach status was not applied")
 		return
-
-	var actual := controller.apply_damage(ally, enemy, 4, "破绽诊断")
-	if actual != 6:
-		_fail("WARRIOR_HOOK: breach multiplier expected 6, got %d" % actual)
-	if enemy.has_status(breach_id):
-		_fail("WARRIOR_HOOK: breach was not consumed by positive friendly damage")
-
-	var status: BreachStatus = BREACH_STATUS_SCRIPT.new()
-	status.status_id = breach_id
-	status.applied_by = warrior
-	status.expires_on_source_turn = warrior.turn_serial + 1
-	enemy.add_status(status)
-	enemy.gain_armor(20, {"controller": controller})
-	actual = controller.apply_damage(ally, enemy, 4, "破绽护甲诊断")
-	if actual != 0:
-		_fail("WARRIOR_HOOK: armor did not absorb the breach-amplified segment")
-	if enemy.has_status(breach_id):
-		_fail("WARRIOR_HOOK: fully absorbed positive damage did not consume breach")
-	enemy.clear_armor({"controller": controller})
-
-	status = BREACH_STATUS_SCRIPT.new()
-	status.status_id = breach_id
-	status.applied_by = warrior
-	status.expires_on_source_turn = warrior.turn_serial + 1
-	enemy.add_status(status)
+	var origin := ally.cell
+	ally.set_hex_cell(warrior.cell, controller.map_data)
+	for i in 2:
+		if controller.apply_damage(ally, enemy, 4, "破绽诊断", {"attack": true}) != 8:
+			_fail("WARRIOR_HOOK: breach doubles each attack from the exposed side")
+	var reverse := BattleHexGrid.offset_to_axial(enemy.cell) * 2 - BattleHexGrid.offset_to_axial(warrior.cell)
+	ally.set_hex_cell(BattleHexGrid.axial_to_offset(reverse), controller.map_data)
+	if controller.apply_damage(ally, enemy, 4, "破绽背面", {"attack": true}) != 4:
+		_fail("WARRIOR_HOOK: opposite angle must not benefit")
+	ally.set_hex_cell(origin, controller.map_data)
 	warrior.turn_serial += 1
 	enemy.remove_expired_statuses()
-	if enemy.has_status(breach_id):
+	if enemy.has_status(BreachStatus.ID):
 		_fail("WARRIOR_HOOK: breach did not expire at source turn start")
 
 
@@ -346,18 +329,20 @@ func _test_bloodied_battle(controller: BattleController, warrior: BattleUnitStat
 	warrior.discard_pile.clear()
 	warrior.card_runtime_states.clear()
 	warrior.clear_armor({"controller": controller})
-	warrior.set_current_health(warrior.get_max_health() - 12)
+	warrior.set_current_health(warrior.get_max_health())
+	var base := warrior.get_zone_damage_bonus()
 	warrior.add_card_to_enchant_zone(card, {"controller": controller})
+	if warrior.get_zone_damage_bonus() != base + 2:
+		_fail("WARRIOR_HOOK: bloodied battle full health bonus")
+	warrior.set_current_health(warrior.get_max_health() / 2)
+	if warrior.get_zone_damage_bonus() != base + 5:
+		_fail("WARRIOR_HOOK: bloodied battle half health bonus")
 	_reset_enemy(enemy)
-	var before := warrior.get_current_health()
-	controller.push_action_frame(BattleActionFrame.create(Callable(self, "_deal_twice"), [controller, warrior, enemy]))
-	if warrior.get_current_health() != before + 3:
-		_fail("WARRIOR_HOOK: bloodied battle did not trigger exactly once in a multi-hit action")
-
-	for _i in range(3):
+	for i in 5:
 		controller.push_action_frame(BattleActionFrame.create(Callable(self, "_deal_twice"), [controller, warrior, enemy]))
-	if warrior.enchant_zone.find(card) >= 0 or warrior.discard_pile.find(card) < 0:
-		_fail("WARRIOR_HOOK: bloodied battle did not leave after four actions")
+	warrior.set_current_health(warrior.get_max_health())
+	if not warrior.enchant_zone.has(card) or warrior.get_zone_damage_bonus() != base + 2:
+		_fail("WARRIOR_HOOK: persistent enchantment must recalculate after healing")
 
 
 func _test_stand_immovable(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
@@ -473,19 +458,20 @@ func _test_payment_rollback(controller: BattleController, warrior: BattleUnitSta
 	var test_card := CardData.new()
 	test_card.card_name = "支付回滚诊断"
 	test_card.ap_cost = 1
-	test_card.has_combo = true
+	# 连击现在只检查条件，支付中途失败由仍需付费的余势覆盖。
+	test_card.has_momentum = true
 	var first_condition := DiscardHandCondition.new()
 	var second_condition := DiscardHandCondition.new()
 	var switch_condition := PreparedSwitchPaymentCondition.new()
-	test_card.combo_conditions.assign([switch_condition, first_condition, second_condition])
+	test_card.momentum_conditions.assign([switch_condition, first_condition, second_condition])
 	var payment_card := (load("res://resources/cards/battle_slam.tres") as CardData).duplicate() as CardData
 	var discard_marker := {"count": 0}
 	var discard_listener: StatusEffect = DIAGNOSTIC_DISCARD_STATUS_SCRIPT.new()
 	discard_listener.set("marker", discard_marker)
 	warrior.statuses.clear()
 	warrior.add_status(discard_listener)
-	warrior.hand.assign([test_card, payment_card])
-	warrior.discard_pile.clear()
+	warrior.hand.assign([payment_card])
+	warrior.discard_pile.assign([test_card])
 	warrior.current_ap = 5
 	var active := load("res://resources/items/training_sword.tres") as EquipmentData
 	var reserve := load("res://resources/items/heavy_greatsword.tres") as EquipmentData
@@ -500,9 +486,9 @@ func _test_payment_rollback(controller: BattleController, warrior: BattleUnitSta
 		"custom": {"nested": ["a", "b"]},
 	}
 	var equipment_ids_before := warrior.character_state.equipment_instance_ids.duplicate(true)
-	if controller.play_card(warrior, test_card, [], {}, CardEnums.CardPlayMode.COMBO):
+	if controller.play_card(warrior, test_card, [], {}, CardEnums.CardPlayMode.MOMENTUM):
 		_fail("WARRIOR_HOOK: intentionally failing payment chain unexpectedly succeeded")
-	if warrior.current_ap != 5 or warrior.hand != [test_card, payment_card] or not warrior.discard_pile.is_empty():
+	if warrior.current_ap != 5 or warrior.hand != [payment_card] or warrior.discard_pile != [test_card]:
 		_fail("WARRIOR_HOOK: failed special payment did not restore AP and card zones")
 	if int(discard_marker.get("count", 0)) != 0:
 		_fail("WARRIOR_HOOK: rolled-back payment still executed a discard hook")

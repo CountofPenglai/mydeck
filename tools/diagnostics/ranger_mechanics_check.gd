@@ -57,7 +57,7 @@ func _ready() -> void:
 	_test_attribute_damage_formula(ranger)
 	if ranger.character_state == null or ranger.character_state.deck.size() != 4 \
 			or ranger.character_state.get_deck_card_count() != 12:
-		_fail("RANGER_DIAG: default ranger deck is not the 5+2+1+4 starter set")
+		_fail("RANGER_DIAG: expected 12 ranger cards in 4 stacks")
 	if not controller.surface_state.get_readable_elements(Vector2i(4, 2)).has(BattleSurfaceState.Element.FIRE) \
 			or not controller.surface_state.get_readable_elements(Vector2i(7, 5)).has(BattleSurfaceState.Element.AIR):
 		_fail("RANGER_DIAG: sample map base elements were not loaded")

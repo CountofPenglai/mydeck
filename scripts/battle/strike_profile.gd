@@ -8,6 +8,7 @@ var primary_range: int = 0
 var primary_range_type: int = EquipmentData.WeaponRangeType.MELEE
 var primary_damage_type: int = CardEnums.DamageType.STRENGTH
 var primary_damage_bonus: int = 0
+var target_multiplier := 1.0
 var add_offhand: bool = false
 var offhand_equipment: EquipmentData
 var offhand_base_damage: int = 0
@@ -24,6 +25,7 @@ func to_dict() -> Dictionary:
 		"primary_range_type": primary_range_type,
 		"primary_damage_type": primary_damage_type,
 		"primary_damage_bonus": primary_damage_bonus,
+		"target_multiplier": target_multiplier,
 		"add_offhand": add_offhand,
 		"offhand_equipment": offhand_equipment,
 		"offhand_base_damage": offhand_base_damage,

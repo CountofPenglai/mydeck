@@ -166,14 +166,6 @@ func _set_weapon(r: BattleUnitState, name: String) -> void:
 	r.character_state.weapon_face = 0
 	r.equipment_runtime_states.clear()
 
-func _wind_action(c: BattleController, r: BattleUnitState, direction: int) -> bool:
-	var action_id := "wind_%d" % direction
-	for action in r.get_equipment_actions({"controller": c, "unit": r, "phase": "battle"}):
-		if str(action.get("action_id", "")) == action_id:
-			var effect := action.get("effect") as EquipmentEffect
-			return effect != null and effect.activate(r, action.get("root") as EquipmentData, action.get("component") as EquipmentData, action.get("runtime") as EquipmentRuntimeState, {"controller": c, "unit": r, "equipment_action_id": action_id, "phase": "battle"})
-	return false
-
 func _fail(message: String) -> void:
 	_exit_code = 1
 	push_error("RANGER_BOTTLE_DIAG: " + message)

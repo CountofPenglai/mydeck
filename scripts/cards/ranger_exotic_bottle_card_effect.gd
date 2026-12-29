@@ -23,16 +23,7 @@ func get_ranger_recipe_options(context: Dictionary = {}) -> Array[Dictionary]:
 
 
 func can_play(context: Dictionary = {}) -> bool:
-	var user := context.get("user") as BattleUnitState
-	if user == null or not user.is_ranger():
-		return false
-	var paired_equipment := user.character_state.get_equipment_for_attack_slot(
-		"paired",
-		user.get_active_weapon_face_index()
-	)
-	if paired_equipment == null or paired_equipment.range_type != EquipmentData.WeaponRangeType.RANGED:
-		return false
-	return true
+	return AttackComponentRules.has_ranged_attachment(context.get("user"))
 
 
 func modify_effective_range(user_value, equipment_slot: String, current_range: int) -> int:
@@ -118,6 +109,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	if not user.ranger_state.pay_elements(payload):
 		return
 	user.sync_ranger_element_inventory()
+	user.remove_status("recoil_reach")
 	var target_cell := targets[0] as Vector2i
 	var bonus := _bonus(controller, user, card)
 	var multiplier := controller.consume_ranger_stealth_for_attack(user)

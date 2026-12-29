@@ -89,7 +89,8 @@ func _test_ammo(controller: BattleController, ranger: BattleUnitState, enemy: Ba
 	runtime.set_data("preloaded_ammo", [{"final": true}])
 	var context := {"equipment_slot": "paired", "target": enemy}
 	effect.reserve_strike(ranger, weapon, weapon, runtime, context)
-	_check(is_equal_approx(float(context.get("strike_damage_multiplier", 1.0)), 1.5), "final round below half multiplier")
+	var shot := ranger.build_strike_profile_object("paired", context)
+	_check(is_equal_approx(shot.target_multiplier, 1.5), "final round below half multiplier")
 
 func _test_sacred(controller: BattleController, ranger: BattleUnitState) -> void:
 	var weapon := load("res://resources/items/ranger_sacred_tree_pair.tres") as EquipmentData

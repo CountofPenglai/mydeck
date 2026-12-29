@@ -8,7 +8,7 @@
 script = ExtResource("1_card_data")
 card_id = &"warrior_013"
 card_name = "预演"
-description = "你磨 5 张牌并恢复 5 点生命。\n\n余势：弃牌堆中存在至少 1 张其他牌。改为从弃牌堆选择 1 张其他牌移入手牌；该牌本回合 AP 消耗 -2，最低为 0，打出后或本回合结束时放逐。"
+description = "磨5张牌，恢复5点生命。\n余势：弃牌堆中有至少1张其他牌。选择弃牌堆中的1张其他牌移入手牌。该牌本回合费用降低2 AP，最低为0。打出后或本回合结束时放逐该牌。"
 artwork = ExtResource("2_scroll")
 rarity = 2
 card_class = 1
@@ -18,3 +18,4 @@ ap_cost = 1
 effect = ExtResource("3_effect")
 has_momentum = true
 momentum_conditions = []
+card_text = "磨5张牌，恢复5点生命。\n余势：弃牌堆中有至少1张其他牌。选择弃牌堆中的1张其他牌移入手牌。该牌本回合费用降低2 AP，最低为0。打出后或本回合结束时放逐该牌。"

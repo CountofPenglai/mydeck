@@ -22,26 +22,6 @@ const SHATTER_INNER_DAMAGE := 11
 const SHATTER_PIECE_DAMAGE := 5
 
 
-class Exposure extends StatusEffect:
-	var axis := Vector2.ZERO
-	var full := false
-
-	func _init() -> void:
-		status_id = "phalanx_exposure"
-		display_name = "破绽"
-
-	func on_turn_start(_unit: BattleUnitState, _context: Dictionary = {}) -> void:
-		stacks = 0
-
-	func modify_incoming_damage(unit: BattleUnitState, hit: DamageContext) -> void:
-		if hit.source == null or hit.source.faction == unit.faction or not (hit.metadata.get("strike", false) or hit.metadata.get("attack", false)):
-			return
-		var map := hit.controller.map_data
-		var bearing := map.cell_to_map(hit.source.cell) - map.cell_to_map(unit.cell)
-		if full or absf(axis.angle_to(bearing)) <= PI / 3.0 + 0.0001:
-			hit.amount *= 2
-
-
 static func install(u: BattleUnitState) -> void:
 	var marker := StatusEffect.new()
 	marker.status_id = "phalanx_mechanism"
@@ -370,10 +350,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 				strike_area(context, d.warning_cells, SHATTER_PIECE_DAMAGE, 0, inner, SHATTER_INNER_DAMAGE, 2)
 			else:
 				strike_area(context, d.warning_cells, 14, 2)
-			var weak := Exposure.new()
-			weak.full = broken
-			weak.axis = d.warning_axis
-			u.add_status(weak)
+			BreachStatus.expose(u, u, d.warning_axis, broken)
 		CardIds.ENEMY_PHALANX_ECHO, CardIds.ENEMY_PHALANX_CRACK:
 			var broken := card.card_id == CardIds.ENEMY_PHALANX_CRACK
 			var inner := c.map_data.get_cells_in_range(d.warning_origin, 2 if broken else 1)

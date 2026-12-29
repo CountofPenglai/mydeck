@@ -237,6 +237,8 @@ func _reset_turn_movement() -> void:
 func start_turn(config: BattleConfig) -> void:
 	turn_serial += 1
 	_reset_turn_movement()
+	# 回合开始时锁定移动奖励。中途铺风或离开风元素格只影响实时射程和伤害。
+	wind_movement = _wind_at_start()
 	current_ap = get_max_ap(config)
 	druid_prepare_used = false
 	druid_max_health_loss = 0
@@ -1128,6 +1130,8 @@ func _get_attack_range(equipment_slot: String, context: Dictionary, range_only: 
 	if not is_druid_transformed() and BattleTalentRules.has(self, "sun_moon"):
 		result += 1
 	result += distortion_state.lashing_range_bonus
+	if context.get("base_reach_only", false):
+		return maxi(0, result)
 	if battle_controller != null and profile.primary_range_type == EquipmentData.WeaponRangeType.RANGED:
 		var origin: Vector2i = context.get("targeting_origin", cell)
 		result = AttackComponentRules.ranged_reach(battle_controller, self, origin, context.get("target_cell", origin), result)
@@ -1317,12 +1321,16 @@ func grant_dash(config: BattleConfig) -> void:
 	dash_distance = dash_gain(config)
 
 
+func _wind_at_start() -> int:
+	return int(battle_controller != null and battle_controller.surface_state.has_base(cell, BattleSurfaceState.Element.AIR))
+
+
 ## 回合速度随敏捷及状态变化。减速不能让已走完的路倒欠距离，侵占新获得的疾跑。
 ## 例如走了 4 点后速度降至 2，仍可疾跑再走 1 点，恢复到 4 时也不会多送 2 点。
 func remaining_movement(config: BattleConfig, next_turn := false) -> int:
 	var speed := get_move_distance(config, 0, next_turn)
 	if next_turn:
-		return speed + (2 if battle_controller != null and battle_controller.surface_state.has_base(cell, BattleSurfaceState.Element.AIR) else 0)
+		return speed + _wind_at_start()
 	return maxi(0, maxi(speed + wind_movement + bonus_movement, _spent_before_dash) + dash_distance - movement_spent)
 
 
@@ -3219,7 +3227,20 @@ func notify_equipment_event(method_name: String, context: Dictionary = {}) -> vo
 	_notify_equipment_effects(method_name, [], _with_unit_context(context))
 
 
+func record_ranged_hit(c: BattleController, target: BattleUnitState, metadata: Dictionary) -> void:
+	if metadata.get("wind_arrow", false) or target.faction == faction:
+		return
+	if c.current_unit == self and not metadata.get("strike", false):
+		ranger_state.ranged_struck_this_turn = true
+	if c.surface_state.has_base(cell, BattleSurfaceState.Element.AIR):
+		notify_equipment_event("on_ranged_hit", {"controller": c, "target": target,
+			"action_root": c.resolution_runner.get_action_root(),
+			"attack_action_id": metadata.get("attack_action_id", c.get_current_action_id())})
+
+
 func reserve_weapon_strike(context: Dictionary, range_type: int) -> void:
+	if range_type == EquipmentData.WeaponRangeType.RANGED:
+		remove_status("recoil_reach")
 	var action_id := int(context.get("attack_action_id", 0))
 	var reserved: Dictionary = reserved_weapon_action_bonuses.get(action_id, {})
 	if not reserved.has("any"):

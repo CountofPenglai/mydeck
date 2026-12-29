@@ -51,7 +51,8 @@ func _orbit() -> void:
 	_check(c.get_card_ap_cost(u, f.card) == 0 and hp - u.get_current_health() == 2 and u.current_ap == 9, "independent allowance and hp")
 	var duplicate := CardRegistry.get_card(CardIds.DRUID_VERDANT_STRIKE)
 	u.discard_pile.append(duplicate)
-	_check(c.play_card(u, f.card, [u]) and runner.submit_hand_card_choice([duplicate]), "second moon")
+	_check(c.play_card(u, f.card, [u]) and u.is_druid_transformed(), "second moon still changes form")
+	_check(not runner.has_pending_hand_card_choice() and u.discard_pile.has(duplicate), "orbit does not grant extra searches")
 	_check(c.get_card_ap_cost(u, duplicate) == 1 and hp - u.get_current_health() == 4, "only first of kind")
 
 
@@ -71,7 +72,7 @@ func _unity() -> void:
 	_check(not c.play_card(u, moon, [f.enemy], face), "face requires talent")
 	u.character_state.learned_talents.append("unity")
 	_check(c.play_card(u, moon, [f.enemy], face) and not u.is_druid_transformed() and u.get_armor_stacks() >= 4, "inverse uses human weapon")
-	_check(c.resolution_runner.submit_hand_card_choice([f.card]), "beast strike retrieves moon even when already human")
+	_check(not c.resolution_runner.has_pending_hand_card_choice() and u.discard_pile.has(f.card), "return instinct and beast strike share the same dawn search")
 
 
 func _burn() -> void:

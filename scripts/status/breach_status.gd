@@ -3,29 +3,36 @@ class_name BreachStatus
 
 var applied_by: BattleUnitState
 var expires_on_source_turn: int = 0
-var damage_multiplier: float = 1.5
+const ID := "breach"
+var axis := Vector2.ZERO
+var full := false
+
+
+## 施加时锁定朝向。之后只根据当前攻守双方的位置判断夹角。
+static func expose(target: BattleUnitState, source: BattleUnitState, direction: Vector2, all_sides := false) -> void:
+	var weak := BreachStatus.new()
+	weak.applied_by = source
+	weak.expires_on_source_turn = source.turn_serial + 1
+	weak.axis = direction.normalized()
+	weak.full = all_sides
+	target.remove_status(ID)
+	target.add_status(weak)
 
 
 func _init() -> void:
-	status_id = "breach"
+	status_id = ID
 	display_name = "破绽"
 
 
-func modify_incoming_damage(_unit: BattleUnitState, damage_context: DamageContext) -> void:
-	if applies_to(damage_context):
-		damage_context.amount = adjusted_damage(damage_context.amount)
-		damage_context.metadata["breach_status"] = self
-		stacks = 0
-
-
-func adjusted_damage(amount: int) -> int:
-	return maxi(0, floori(float(amount) * damage_multiplier))
-
-
-func applies_to(damage_context: DamageContext) -> bool:
-	return stacks > 0 and damage_context != null and damage_context.amount > 0 and applied_by != null \
-		and damage_context.source != null and damage_context.source.faction == applied_by.faction \
-		and applied_by.turn_serial < expires_on_source_turn
+func modify_incoming_damage(_unit: BattleUnitState, hit: DamageContext) -> void:
+	if should_remove() or hit.source == null or hit.source.faction == hit.target.faction:
+		return
+	if not (hit.metadata.get("strike", false) or hit.metadata.get("attack", false)):
+		return
+	var map := hit.controller.map_data
+	var bearing := map.cell_to_map(hit.source.cell) - map.cell_to_map(hit.target.cell)
+	if full or absf(axis.angle_to(bearing)) <= PI / 3.0 + 0.0001:
+		hit.amount *= 2
 
 
 func should_remove() -> bool:

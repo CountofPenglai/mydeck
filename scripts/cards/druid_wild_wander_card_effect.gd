@@ -54,20 +54,18 @@ func preview_affected_cells(context: Dictionary, cell: Vector2i) -> Array[Vector
 	return BattleHexLines.cells(context.controller.map_data, u.cell, direction, 4, 3 if wide else 1)
 
 
-func base_damage(c: BattleController, enemy: BattleUnitState, resonating: bool) -> int:
-	var bonus := 4 if c.surface_state.get_element(enemy.cell) != BattleSurfaceState.Element.NONE else 0
-	return (12 if resonating else 8) + bonus
-
-
-func preview_area_hits(context: Dictionary, center: Vector2i) -> Array[DamageContext]:
+func area_weapon_hits(context: Dictionary, center: Vector2i) -> Dictionary:
 	var c: BattleController = context.controller
-	var u: BattleUnitState = context.user
-	var card: CardData = context.card
-	var hits: Array[DamageContext] = []
-	for t in BattleHexLines.opponents(c, u, preview_affected_cells(context, center)):
-		var base := base_damage(c, t, context.get("pay_resonance", false)) + BattleDamagePreview.pending(u, card)
-		hits.append(DruidSpellDamage.prepare(c, u, t, card, base, "万物为途"))
+	var hits := {}
+	var resonating: bool = context.get("druid_resonance_paid", context.get("pay_resonance", false))
+	for t in BattleHexLines.opponents(c, context.user, preview_affected_cells(context, center)):
+		var standing := c.surface_state.get_element(t.cell) != BattleSurfaceState.Element.NONE
+		hits[t] = {"bonus": 6 + 4 * int(standing) + 4 * int(resonating), "multiplier": 1}
 	return hits
+
+
+func resolves_hostility_per_target() -> bool:
+	return true
 
 
 func play(context: Dictionary = {}, targets: Array = []) -> void:
@@ -80,12 +78,7 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		u.add_status(SurfaceImmunity.new())
 		c.apply_transfer_to_cell(u, targets[0], "随风入野")
 		return
-	var area := preview_affected_cells(context, targets[0])
-	for enemy in BattleHexLines.opponents(c, u, area):
-		var base := base_damage(c, enemy, context.get("druid_resonance_paid", false))
-		DruidSpellDamage.deal(c, u, enemy, context.card, base, "万物为途")
-	for cell in area:
-		c.surface_state.clear_elements(cell)
+	c.strike_resolver.perform_weapon_zone(context, area_weapon_hits(context, targets[0]), "万物为途")
 
 
 func _is_valid_landing(controller: BattleController, user: BattleUnitState, cell: Vector2i) -> bool:

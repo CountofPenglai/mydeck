@@ -145,7 +145,14 @@ func _ranger() -> void:
 		u.draw_pile.assign([CardRegistry.get_card(CardIds.RANGER_ROLL)])
 		u.ranger_state.combo_points = combo
 		_check(c.play_card(u, card, [u]), "light step")
-		_check(u.get_armor_stacks() == 2 and u.hand.size() == combo - 4 and u.bonus_movement == combo - 3, "preplay combo")
+		_check(u.get_armor_stacks() == 0 and u.hand.size() == 1 and u.hand[0].card_id == CardIds.RANGER_ROLL, "light step draws one without armor")
+		_check(u.bonus_movement == combo - 3, "light step adds one movement")
+		_check(AttackDefenseStatus.amount(u, AttackDefenseStatus.REDUCTION) == (3 if combo == 5 else 0), "use combo before play")
+	var health := u.get_current_health()
+	c.push_action_frame(BattleActionFrame.create(func():
+		c.apply_damage(f.e, u, 5, "first", {"attack": true})
+		c.apply_damage(f.e, u, 5, "second", {"attack": true})))
+	_check(health - u.get_current_health() == 4 and not u.has_status(AttackDefenseStatus.REDUCTION), "one reduction covers both hits")
 	var prediction := CardRegistry.get_card(CardIds.RANGER_PREDICTION)
 	u.hand.append(prediction)
 	_check(c.play_card(u, prediction, [f.e]) and f.e.has_status(AttackDefenseStatus.WEAKEN), "prediction")

@@ -9,7 +9,7 @@
 script = ExtResource("1_card_data")
 card_id = &"warrior_014"
 card_name = "百折不饶"
-description = "你从牌库选择 1 张牌置入弃牌堆。\n\n余势：从弃牌堆放逐 3 张牌。改为将你的放逐区中的所有牌洗入牌库，然后进行 1 次武器打击；每洗入 1 张牌，本次打击获得 +2 伤害加值。"
+description = "从牌库选择1张牌置入弃牌堆。\n余势：从弃牌堆放逐3张牌。将放逐区中的所有牌洗入牌库，对武器范围内的目标敌人造成【X】＋武器伤害，X等于洗入的牌数的2倍。"
 artwork = ExtResource("2_scroll")
 rarity = 2
 card_class = 1
@@ -25,3 +25,4 @@ has_momentum = true
 momentum_conditions = [ExtResource("4_banish")]
 has_combo = false
 combo_conditions = []
+card_text = "从牌库选择1张牌置入弃牌堆。\n余势：从弃牌堆放逐3张牌。将放逐区中的所有牌洗入牌库，对武器范围内的目标敌人造成【X】＋武器伤害，X等于洗入的牌数的2倍。"

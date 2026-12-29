@@ -17,7 +17,7 @@ const EXPECTED_IDS := [
 
 const NEW_EPIC_AP := {
 	"druid_wild_wander": 1,
-	"druid_wellspring_return": 3,
+	"druid_wellspring_return": 2,
 	"druid_spirit_whisper": 2,
 	"druid_root_oath": 2,
 }
@@ -79,8 +79,8 @@ func _test_final_top_level_pool_and_rarity_distribution() -> void:
 			rare += 1
 		elif card.rarity == CardEnums.Rarity.EPIC:
 			epic += 1
-	_expect(top_level == 95, "top-level CardData pool is 95")
-	_expect(druid_total == 22 and basic == 3 and common == 5 and rare == 8 and epic == 6, "druid pool is 22 (3 basic, 5 common, 8 rare, 6 epic)")
+	_expect(top_level == 115, "top-level CardData pool is 115")
+	_expect(druid_total == 27 and basic == 4 and common == 7 and rare == 10 and epic == 6, "druid pool is 27 (4 basic, 7 common, 10 rare, 6 epic)")
 
 
 func _test_new_epic_costs_and_explicit_exceptions() -> void:
@@ -93,7 +93,7 @@ func _test_new_epic_costs_and_explicit_exceptions() -> void:
 		_expect(card.ap_cost == expected_ap and card.inverted_ap_cost == (2 if card_id == "druid_wild_wander" else expected_ap), "both faces retain their printed AP: %s" % card_id)
 	var wander := load("res://resources/cards/druid_wild_wander.tres") as CardData
 	var whisper := load("res://resources/cards/druid_spirit_whisper.tres") as CardData
-	_expect(wander != null and wander.upright_guidance == 1 and wander.inverted_guidance == 0, "Wander has dawn only on the front")
+	_expect(wander != null and wander.upright_guidance == 2 and wander.inverted_guidance == 1, "Wander has moon then dawn")
 	_expect(whisper != null and whisper.upright_guidance == 2 and whisper.inverted_guidance == 1, "Whisper has both keywords")
 
 

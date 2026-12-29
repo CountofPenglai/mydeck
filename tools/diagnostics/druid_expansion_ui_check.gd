@@ -146,8 +146,10 @@ func _test_guidance_card_detail_rulings() -> void:
 	if wander != null:
 		encyclopedia.show_card(wander, false)
 		_expect(encyclopedia.detail_rules.text.contains("转移"), "Wander upright detail exposes its immunity ruling")
+		_expect(encyclopedia.detail_rules.text.contains("每场战斗各可成功检索1次"), "guidance shows both search limits")
 		encyclopedia.show_card(wander, true)
 		_expect(encyclopedia.detail_rules.text.contains("各列独立"), "Wander inverted detail exposes its lane blocking")
+		_expect(encyclopedia.detail_rules.text.contains("检索1次"), "dawn face also explains its search limit")
 	encyclopedia.queue_free()
 	await _frames(1)
 

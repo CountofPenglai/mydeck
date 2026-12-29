@@ -29,6 +29,19 @@ func on_play_completed(_user: BattleUnitState) -> void:
 	pass
 
 
+func on_confirmed_kill(_controller: BattleController, _user: BattleUnitState, _target: BattleUnitState) -> void:
+	pass
+
+
+## 法术可借用当前武器面板，以独立的远程或投掷方式攻击。
+func spell_mode(_context: Dictionary) -> int:
+	return CardEnums.AttackMode.UNRESTRICTED
+
+
+func weapon_bonus(_context: Dictionary) -> int:
+	return 0
+
+
 func can_play(_context: Dictionary = {}) -> bool:
 	return true
 
@@ -65,6 +78,11 @@ func preview_affected_cells(_context: Dictionary, _cell: Vector2i) -> Array[Vect
 ## 返回每个受影响者在减伤前的伤害信息。只读，不投放元素，不消耗卡牌、潜行或增益。
 func preview_area_hits(_context: Dictionary, _center: Vector2i) -> Array[DamageContext]:
 	return []
+
+
+## 范围内各目标的武器加值和倍率。预览和结算读取同一份规则。
+func area_weapon_hits(_context: Dictionary, _cell: Vector2i) -> Dictionary:
+	return {}
 
 
 func provides_area_target_cells() -> bool:

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 card_id = &"druid_008"
-description = "对武器范围内的目标敌人造成【3】点智力伤害。法力区每有1张牌，伤害+1。"
-card_text = "对武器范围内的目标敌人造成【3】点智力伤害。法力区每有1张牌，伤害+1。"
+description = "对武器范围内的目标敌人造成【X】＋武器伤害。X等于法力区的牌数。"
+card_text = "对武器范围内的目标敌人造成【X】＋武器伤害。X等于法力区的牌数。"
 resolution_rules = "使用武器范围，按法力区牌数加伤，不支付法力。"
 card_name = "灵击"
 artwork = ExtResource("2")
@@ -15,7 +15,7 @@ rarity = 0
 card_class = 4
 card_type = 0
 card_tags = 2
-damage_type = 2
+damage_type = 3
 target_type = 1
 ap_cost = 1
 override_range = false

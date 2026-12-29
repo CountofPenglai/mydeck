@@ -1,17 +1,9 @@
-extends CardEffect
+extends "res://scripts/cards/druid_weapon_spell.gd"
 class_name DruidBloodwoodCovenantCardEffect
 
 
 const ROOT_STATUS := preload("res://scripts/status/druid_root_status.gd")
 const TURN_DAMAGE_BONUS_STATUS := preload("res://scripts/status/druid_turn_damage_bonus_status.gd")
-
-
-func _init() -> void:
-	uses_strike = true
-
-
-func requires_weapon_choice(context: Dictionary = {}) -> bool:
-	return not _is_upright(context)
 
 
 func is_unit_target_allowed(context: Dictionary = {}, target: BattleUnitState = null) -> bool:
@@ -25,32 +17,26 @@ func are_targets_valid(context: Dictionary = {}, targets: Array = [], _write_log
 	return targets.size() == 1 and targets[0] is BattleUnitState and is_unit_target_allowed(context, targets[0] as BattleUnitState)
 
 
-func play(context: Dictionary = {}, targets: Array = []) -> void:
-	var controller := context.get("controller") as BattleController
-	var user := context.get("user") as BattleUnitState
-	var card := context.get("card") as CardData
-	if controller == null or user == null or card == null or targets.size() != 1 or not (targets[0] is BattleUnitState):
-		return
-	var target := targets[0] as BattleUnitState
+func weapon_bonus(context: Dictionary) -> int:
 	if _is_upright(context):
-		var amount := user.get_available_mana()
-		if target.faction == user.faction:
-			var bonus := TURN_DAMAGE_BONUS_STATUS.new() as StatusEffect
-			bonus.stacks = amount
-			target.add_status(bonus)
-		else:
-			_deal_intelligence_damage(controller, user, target, card, amount, "根脉结契")
+		return context.user.get_available_mana()
+	return 4 * _count_rooted_in_weapon_range(context.controller, context.user, context.get("equipment_slot", ""))
+
+
+func play(context: Dictionary = {}, targets: Array = []) -> void:
+	var target: BattleUnitState = targets[0]
+	if _is_upright(context) and target.faction == context.user.faction:
+		var bonus := TURN_DAMAGE_BONUS_STATUS.new() as StatusEffect
+		bonus.stacks = weapon_bonus(context)
+		target.add_status(bonus)
 		target.add_status(ROOT_STATUS.new())
-		return
-	var root_count := _count_rooted_in_weapon_range(controller, user, str(context.get("equipment_slot", "")))
-	controller.perform_unit_strike_with_options_and_after_effects(
-		user, target, card, root_count * 4, 1.0, "群根怒袭", str(context.get("equipment_slot", "")), {}, Callable()
-	)
+	else:
+		super.play(context, targets)
 
 
-func _deal_intelligence_damage(controller: BattleController, user: BattleUnitState, target: BattleUnitState, card: CardData, base: int, label: String) -> int:
-	var damage_context := {"controller": controller, "card": card, "target": target, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "source_card": card}
-	return controller.apply_damage(user, target, base + user.get_damage_bonus(damage_context), label, damage_context)
+func _after_spell(context: Dictionary, target: BattleUnitState) -> void:
+	if _is_upright(context) and target.is_alive():
+		target.add_status(ROOT_STATUS.new())
 
 
 func _count_rooted_in_weapon_range(controller: BattleController, user: BattleUnitState, equipment_slot: String) -> int:
@@ -65,4 +51,4 @@ func _count_rooted_in_weapon_range(controller: BattleController, user: BattleUni
 
 
 func _is_upright(context: Dictionary) -> bool:
-	return int(context.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.UPRIGHT
+	return not context.card._is_inverted_context(context)

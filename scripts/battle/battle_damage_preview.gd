@@ -1,7 +1,7 @@
 extends RefCounted
 class_name BattleDamagePreview
 
-static var _formula := RegEx.create_from_string("【([−-]?[0-9]+)】＋武器伤害|造成武器伤害|造成 3 次武器伤害")
+static var _formula := RegEx.create_from_string("【([−-]?[0-9]+)】＋武器伤害|造成武器伤害|造成 3 次武器伤害|造成2次武器伤害")
 
 ## 只读攻击预测。用局部计数推进各段的抵挡、护甲、解剖和破绽，不调用真实结算再回滚。
 class Result:
@@ -9,6 +9,7 @@ class Result:
 	var health: int
 	var armor: int
 	var blocks: int
+	var tenacity := 0
 	var extra_incoming := 0
 	var consumed := {}
 	var hits: Array[int] = []
@@ -20,6 +21,14 @@ class Result:
 		armor = unit.get_armor_stacks()
 		var block := unit.get_status("block")
 		blocks = block.stacks if block != null else 0
+		var protection := unit.get_status("tenacity")
+		tenacity = protection.stacks if protection != null else 0
+
+	func lose_health(amount: int) -> void:
+		health = maxi(0, health - amount)
+		if health == 0 and tenacity > 0:
+			tenacity -= 1
+			health = 1
 
 	func text() -> String:
 		var amounts := PackedStringArray()
@@ -39,9 +48,8 @@ class Result:
 		var blocked := damage.reduce_amount(guard)
 		if damage.amount > 0:
 			for status in target.statuses:
-				if status is BreachStatus and not consumed.has(status) and status.applies_to(damage):
-					damage.amount = status.adjusted_damage(damage.amount)
-					consumed[status] = true
+				if status is BreachStatus:
+					status.modify_incoming_damage(target, damage)
 				elif status is RangerDissectionStatus:
 					damage.amount += status.stacks
 			damage.amount += extra_incoming
@@ -53,7 +61,7 @@ class Result:
 		hits.append(damage.amount)
 		if not damage.metadata.get("ignore_armor", false):
 			armor -= damage.reduce_amount(armor)
-		health = maxi(0, health - damage.amount)
+		lose_health(damage.amount)
 		return blocked
 
 
@@ -143,7 +151,9 @@ static func weapon(context: Dictionary, target: BattleUnitState, modifier := 0, 
 		result.hits.append(0)
 		return result
 	var count := 1
-	if effect is RangerTriPhaseDissectionCardEffect:
+	if card != null and card.card_id == CardIds.WARRIOR_BLOOD_FLURRY:
+		count = 2
+	elif effect is RangerTriPhaseDissectionCardEffect:
 		count = effect.strike_count
 	elif effect is DruidOvergrowthGraftCardEffect and context.get("pay_resonance", false):
 		count = 3
@@ -151,6 +161,8 @@ static func weapon(context: Dictionary, target: BattleUnitState, modifier := 0, 
 		if result.health <= 0:
 			break
 		var profile := profile_for(context, target, i)
+		if effect != null and AttackComponentRules.is_ranged(effect.spell_mode(context)):
+			profile.primary_range_type = EquipmentData.WeaponRangeType.RANGED
 		var base := profile.primary_base_damage
 		if effect is RangerTriPhaseDissectionCardEffect:
 			base = effect.replacement_base_damage
@@ -189,7 +201,7 @@ static func multiplier_for(context: Dictionary, target: BattleUnitState, profile
 			multiplier = maxf(multiplier, boost.get("damage_multiplier"))
 	if effect is RangerHuntMomentCardEffect and effect._is_below_health_threshold(target):
 		multiplier *= effect.threshold_damage_multiplier
-	return multiplier
+	return multiplier * profile.target_multiplier * float(context.get("zone_multiplier", 1.0))
 
 
 static func known_bonus(context: Dictionary, target: BattleUnitState = null) -> int:
@@ -219,17 +231,17 @@ static func known_bonus(context: Dictionary, target: BattleUnitState = null) -> 
 		return 3
 	if effect is DruidRootGuardCardEffect and target != null and target.has_status("druid_root"):
 		return 2
-	if effect is DruidManaClawCardEffect:
-		return u.mana_zone.size() * 2
-	if effect is DruidBloodwoodCovenantCardEffect:
-		return effect._count_rooted_in_weapon_range(context.controller, u, slot) * 4
-	return 0
+	return effect.weapon_bonus(context) if effect != null else 0
 
 
 ## 逐人预览已知的直接伤害，不把投放后的地表、爆燃或桶爆合并进本段。
 static func direct_area(context: Dictionary, center: Vector2i) -> Dictionary[BattleUnitState, Result]:
 	var card := context.card as CardData
 	var results: Dictionary[BattleUnitState, Result] = {}
+	var weapon_hits := card.effect.area_weapon_hits(context, center)
+	for t in weapon_hits:
+		var modifiers: Dictionary = weapon_hits[t]
+		results[t] = weapon(context.merged({"zone_multiplier": modifiers.multiplier}), t, modifiers.bonus)
 	for hit in card.effect.preview_area_hits(context, center):
 		var result := _direct(hit)
 		result.condition = "直接" + result.condition
@@ -254,24 +266,26 @@ static func single(context: Dictionary, target: BattleUnitState) -> Result:
 	var effect := card.effect
 	if target.faction == u.faction or effect == null:
 		return null
-	var inverse := card._is_inverted_context(context)
-	if effect is DruidMoonlitMendCardEffect or effect is DruidForcedDrainCardEffect or ((effect is DruidManaClawCardEffect or effect is DruidBloodwoodCovenantCardEffect) and not inverse):
-		var base := 3 if inverse else 6
-		if effect is DruidManaClawCardEffect:
-			base = 3 + u.mana_zone.size()
-		if effect is DruidBloodwoodCovenantCardEffect:
-			base = u.get_available_mana()
-		var metadata := context.merged({"attack": true, "source_card": card, "target": target, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE})
-		if effect is DruidMoonlitMendCardEffect:
-			base = effect.amount_for(inverse, context.get("pay_resonance", false))
-			metadata.range_type = EquipmentData.WeaponRangeType.RANGED
-		var direct := DamageContext.create(c, u, target, base + u.get_damage_bonus(metadata) + pending(u, card))
-		direct.metadata = metadata
-		return _direct(direct)
+	if effect is ArrowVolleyEffect:
+		var volley := Result.new(target)
+		if target.is_stealthed():
+			volley.condition = "闪避　"
+			volley.hits.append(0)
+			return volley
+		for i in ArrowVolleyEffect.COUNT:
+			var hit := DamageContext.create(c, u, target, ArrowVolleyEffect.DAMAGE)
+			hit.metadata = AttackComponentRules.thrown_attack_metadata({"fixed_damage": true, "source_card": card})
+			volley.apply(hit)
+		return volley
 	if not effect.uses_strike and not (effect is MercilessSlaughterCardEffect or effect is RangerTriPhaseDissectionCardEffect):
 		return null
 	var receiver := GuardStatus.receiver(c, u, target, true)
 	var result := weapon(context, receiver, known_bonus(context, target))
+	if effect is MercilessSlaughterCardEffect and receiver == target and result.health > 0:
+		var threshold := profile_for(context, target).primary_base_damage * MercilessSlaughterCardEffect.THRESHOLD_MULTIPLIER
+		if result.health <= threshold:
+			result.lose_health(result.health)
+			result.condition = "斩杀　" if result.health == 0 else "坚韧　"
 	if receiver != target:
 		result.condition = "护卫代受　" + result.condition
 	return result
@@ -285,14 +299,6 @@ static func hand_text(context: Dictionary, body: String) -> String:
 	var effect := card.effect
 	if effect == null:
 		return body
-	if effect is DruidForcedDrainCardEffect or (effect is DruidManaClawCardEffect and not card._is_inverted_context(context)):
-		var amount := 3 if card._is_inverted_context(context) else 6
-		if effect is DruidManaClawCardEffect:
-			amount = 3 + u.mana_zone.size()
-			body = "对武器范围内的目标敌人造成【%d】点智力伤害。" % amount
-		var query := context.merged({"resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "source_card": card}, true)
-		var value := maxi(0, amount + u.get_damage_bonus(query) + pending(u, card))
-		return body.replace("【%d】点智力伤害" % amount, "【%d】点智力伤害" % value)
 	if not body.contains("武器伤害") or card.card_id == CardIds.CURSE_INDUSTRY_POSSESSION:
 		return body
 	if card.resolve_equipment_slot(context) == "__invalid_component":
@@ -301,9 +307,7 @@ static func hand_text(context: Dictionary, body: String) -> String:
 	var bonus := known_bonus(context)
 	if effect is WarriorAdvanceRetreatCardEffect:
 		bonus = 0
-	if effect is DruidManaClawCardEffect:
-		body = "对武器范围内的目标敌人造成武器伤害。"
-	if effect is DruidBloodwoodCovenantCardEffect or effect is WarriorDefensivePursuitCardEffect:
+	if effect is DruidManaClawCardEffect or effect is DruidBloodwoodCovenantCardEffect or effect is WarriorDefensivePursuitCardEffect:
 		body = body.replace("【X】＋武器伤害", "武器伤害")
 	# 在普通武器伤害前先替换各个有明确加值的分支，防止把加值作为独立伤害。
 	var text := ""
@@ -316,6 +320,8 @@ static func hand_text(context: Dictionary, body: String) -> String:
 		if not found.get_string(1).is_empty():
 			modifier = int(found.get_string(1).replace("−", "-"))
 			prefix = ""
+		elif found.get_string().contains("2次"):
+			prefix = "造成2次"
 		elif found.get_string().contains("3 次"):
 			prefix = "造成 3 次"
 		var base := profile.primary_base_damage

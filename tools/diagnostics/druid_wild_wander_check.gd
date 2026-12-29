@@ -14,7 +14,7 @@ func _ready() -> void:
 	u.discard_pile.append(moon)
 	_expect(c.play_card(u, f.card, [landing]), "transfer")
 	_expect(u.cell == landing and u.get_current_health() == before and u.has_status("surface_immunity"), "immunity before landing")
-	_expect(c.resolution_runner.submit_hand_card_choice([moon]) and u.discard_pile.has(f.card), "retrieve when already human")
+	_expect(c.resolution_runner.submit_hand_card_choice([moon]) and u.discard_pile.has(f.card) and u.is_druid_transformed(), "moon changes form and retrieves dawn")
 	for wide in [false, true]:
 		f = DruidExpansionFixture.make("druid_wild_wander", true)
 		c = f.c
@@ -26,7 +26,7 @@ func _ready() -> void:
 		_expect(c.play_card(u, f.card, [enemy.cell], {"pay_resonance":wide}), "direction")
 		_expect(before - enemy.get_current_health() >= (16 if wide else 12), "surface bonus")
 		_expect(u.get_available_mana() == (0 if wide else 3) and u.current_ap == 8, "selected cost")
-		_expect(c.surface_state.get_readable_elements(enemy.cell).is_empty(), "surface removed")
+		_expect(not c.surface_state.get_readable_elements(enemy.cell).is_empty() and not u.is_druid_transformed(), "dawn returns to human and preserves surfaces")
 	print("wild_wander: ", _exit_code)
 	get_tree().quit(_exit_code)
 

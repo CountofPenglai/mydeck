@@ -80,7 +80,7 @@ func _test_mana_damage() -> void:
 			for i in mana:
 				f.u.mana_zone.append(CardRegistry.get_card(CardIds.DRUID_BARK))
 			var profile: StrikeProfile = f.u.build_strike_profile_object("weapon")
-			var expected: int = profile.primary_base_damage + profile.primary_damage_bonus + 2 * mana if inverse else 6 + mana
+			var expected: int = profile.primary_base_damage + profile.primary_damage_bonus + (2 if inverse else 1) * mana
 			var before: int = f.u.get_available_mana()
 			var hp: int = f.enemy.get_current_health()
 			_expect(f.c.play_card(f.u, f.card, [f.enemy], {"equipment_slot": "weapon"}), "mana damage face plays")

@@ -43,8 +43,11 @@ static func fixed_metadata(extra: Dictionary = {}) -> Dictionary:
 
 ## 结算与预览共享纯数值步骤，仅改变这份伤害上下文，不广播事件或消耗任何状态。
 func apply_position_bonuses() -> void:
-	if metadata.get("range_type", -1) == EquipmentData.WeaponRangeType.RANGED and BattleElevation.downhill(controller, source.cell, target.cell):
-		amount += 2
+	if metadata.get("range_type", -1) == EquipmentData.WeaponRangeType.RANGED:
+		if controller.surface_state.has_base(source.cell, BattleSurfaceState.Element.AIR):
+			amount += 1
+		if BattleElevation.downhill(controller, source.cell, target.cell):
+			amount += 2
 	amount += 2 * BastionCrossfire.stacks(controller, source, target)
 
 

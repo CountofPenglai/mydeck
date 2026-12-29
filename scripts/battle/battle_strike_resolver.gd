@@ -4,6 +4,8 @@ class_name BattleStrikeResolver
 ## 一段范围攻击共享打击编号、消耗和加值；各目标仍以自己的防御、距离与反击条件结算。
 class Area:
 	var snapshot := {}
+	var component := {}
+	var face := {}
 	var event := {}
 	var attack_scope := 0
 
@@ -39,16 +41,30 @@ func perform_strike_with_multiplier(attacker: BattleUnitState, target: BattleUni
 	return perform_strike_with_modifier_and_multiplier(attacker, target, source, 0, damage_multiplier, label, equipment_slot)
 
 
+## 同一范围打击只在第一名目标结算时检查组件可用性。最后一发弹药也要覆盖整个区域。
+func _component(attacker: BattleUnitState, source: CardData, slot: String, area: Area) -> Dictionary:
+	if area != null and not area.snapshot.is_empty():
+		return area.component
+	var context := {"controller": controller, "user": attacker, "equipment_slot": slot}
+	if area != null:
+		context.merge(area.face)
+	var result := AttackComponentRules.resolve(attacker, source, context)
+	if area != null:
+		area.component = result
+	return result
+
+
 func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, target: BattleUnitState, source = null, damage_modifier: int = 0, damage_multiplier: float = 1.0, label: String = "打击", equipment_slot: String = "", options: Dictionary = {}) -> int:
 	if controller == null or attacker == null or target == null or (not attacker.is_alive() and not (options.get("committed_sacrifice", false) and attacker.can_receive_pending_effects())) or (not target.is_alive() and not (bool(options.get("allow_pending_death_target", false)) and target.can_receive_pending_effects())):
 		return 0
 	if options.get("recheck_range", false) and (not target.is_deployed or target.faction == attacker.faction or attacker.cell_distance_to(target) > controller.get_effective_attack_range_against(attacker, target)):
 		return 0
-	var component := AttackComponentRules.resolve(attacker, source as CardData, {"controller": controller, "user": attacker, "equipment_slot": equipment_slot})
+	var area := options.get("area") as Area
+	var component := _component(attacker, source as CardData, equipment_slot, area)
 	if not component.ok:
 		return 0
 	equipment_slot = component.slot
-	if not attacker.can_use_attack_mode(equipment_slot, {"controller": controller, "target": target, "source": source}):
+	if (area == null or area.snapshot.is_empty()) and not attacker.can_use_attack_mode(equipment_slot, {"controller": controller, "target": target, "source": source}):
 		return 0
 
 	# 先检查原目标的打击权限，再由实际承受者处理闪避和防御。范围内的逐个打击不触发护卫。
@@ -67,13 +83,13 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	profile_context["label"] = label
 	profile_context["equipment_slot"] = equipment_slot
 	profile_context["strike"] = true
-	var area := options.get("area") as Area
 	profile_context.erase("area")
 	profile_context = _prepare_strike(attacker, profile_context, component.range_type, area)
 	var profile := attacker.build_strike_profile_object(equipment_slot, profile_context)
+	profile.primary_range_type = component.range_type
 	var judgment := int(profile_context.judgment)
 	damage_modifier += int(profile_context.shared_bonus)
-	var resolved_multiplier := damage_multiplier * float(profile_context.shared_multiplier)
+	var resolved_multiplier := damage_multiplier * float(profile_context.shared_multiplier) * profile.target_multiplier
 	var primary_weapon_damage := int(options.get("primary_base_damage_override", profile.primary_base_damage))
 	var primary_base_damage := maxi(0, primary_weapon_damage + profile.primary_damage_bonus + damage_modifier)
 	var primary_damage := _apply_damage_multiplier(primary_base_damage, resolved_multiplier)
@@ -168,7 +184,7 @@ func perform_object_strike_with_modifier(
 	if controller == null or attacker == null or target == null \
 			or not attacker.is_alive() or not target.can_be_damaged():
 		return 0
-	var component := AttackComponentRules.resolve(attacker, source as CardData, {"controller": controller, "user": attacker, "equipment_slot": equipment_slot})
+	var component := _component(attacker, source as CardData, equipment_slot, area)
 	if not component.ok:
 		return 0
 	equipment_slot = component.slot
@@ -181,7 +197,7 @@ func perform_object_strike_with_modifier(
 		"equipment_slot": equipment_slot,
 		"strike": true,
 	}
-	if not attacker.can_use_attack_mode(equipment_slot, profile_context):
+	if (area == null or area.snapshot.is_empty()) and not attacker.can_use_attack_mode(equipment_slot, profile_context):
 		return 0
 	profile_context = _prepare_strike(attacker, profile_context, component.range_type, area)
 	damage_modifier += int(profile_context.shared_bonus)
@@ -317,7 +333,7 @@ func _prepare_strike(attacker: BattleUnitState, context: Dictionary, range_type:
 		var ambush := controller.consume_ranger_stealth_for_attack(attacker,
 			maxf(multiplier, float(context.get("ranger_ambush_override", 0.0))), context)
 		multiplier = maxf(ambush, multiplier)
-	context["shared_multiplier"] = multiplier * float(context.get("strike_damage_multiplier", 1.0))
+	context["shared_multiplier"] = multiplier
 	if area != null:
 		area.snapshot = context.duplicate()
 		for key in ["target", "original_target", "target_object"]:
@@ -338,8 +354,16 @@ func finish_area(area: Area) -> void:
 	controller.resolution_runner.end_trigger_event()
 
 
-func perform_area_strike(context: Dictionary, targets: Array, modifier: int, label: String, options: Dictionary = {}) -> void:
+func perform_weapon_zone(context: Dictionary, hits: Dictionary, label: String) -> void:
+	perform_area_strike(context, hits.keys(), 0, label, {}, hits)
+
+
+func perform_area_strike(context: Dictionary, targets: Array, modifier: int, label: String,
+		options: Dictionary = {}, per_target: Dictionary = {}) -> void:
 	var area := Area.new()
+	# 天赋可跨形态打出另一面，攻击方式跟随实际打出的牌面。
+	if context.has("druid_orientation"):
+		area.face["druid_orientation"] = context.druid_orientation
 	var u := context.user as BattleUnitState
 	var slot := str(context.get("equipment_slot", ""))
 	var card := context.card as CardData
@@ -351,7 +375,9 @@ func perform_area_strike(context: Dictionary, targets: Array, modifier: int, lab
 		if t is BattleObjectState:
 			controller.enqueue_effect(perform_object_strike_with_modifier, [u, t, card, modifier, label, slot, area], 0, label, context)
 		else:
-			controller.enqueue_effect(perform_strike_with_modifier_and_multiplier, [u, t, card, modifier, 1.0, label, slot,
+			var hit: Dictionary = per_target.get(t, {})
+			controller.enqueue_effect(perform_strike_with_modifier_and_multiplier,
+				[u, t, card, hit.get("bonus", modifier), hit.get("multiplier", 1.0), label, slot,
 				options.merged({"area_strike": true, "area": area})], 0, label, context)
 	runner.timing.end_group()
 	controller.enqueue_effect(finish_area, [area], 0, label + "完成", context, 0.0)

@@ -72,17 +72,20 @@ func _test_separate_step() -> void:
 	_check(f.source.credited.size() == 1, "kill emitted once")
 
 func _test_tenacity_batch() -> void:
-	var f := _fixture()
-	var tenacity := TenacityStatus.new()
-	tenacity.stacks = 2
-	f.a.add_status(tenacity)
-	f.c.push_action_frame(BattleActionFrame.create(func():
-		f.c.lose_life(f.source, f.a, 99)
-		f.c.lose_life(f.source, f.a, 99)
-		BattleDeathService.request_execution(f.c, f.source, f.a)
-	))
-	_check(f.a.get_current_health() == 1 and tenacity.stacks == 1, "all lethal hits in one batch consume one tenacity")
-	_check(f.a.deaths == 0 and f.source.credited.is_empty(), "prevented death has no death or kill event")
+	for layers in [2, 3]:
+		var f := _fixture()
+		var tenacity := TenacityStatus.new()
+		tenacity.stacks = layers
+		f.a.add_status(tenacity)
+		f.c.push_action_frame(BattleActionFrame.create(func():
+			f.c.apply_damage(f.source, f.a, 99)
+			f.c.apply_damage(f.source, f.a, 99)
+			BattleDeathService.request_execution(f.c, f.b, f.a)
+		))
+		_check(tenacity.stacks == 0, "two lethal hits then execution use up to three layers")
+		_check(f.a.get_current_health() == layers - 2 and f.a.deaths == 3 - layers, "only remaining protection can save the target")
+		_check(f.source.credited.is_empty() and f.b.credited.size() == 3 - layers, "credit only the final lethal segment")
+
 
 func _test_simultaneous_and_chain() -> void:
 	var f := _fixture()

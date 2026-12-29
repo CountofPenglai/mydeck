@@ -22,6 +22,7 @@ class PreparationHandHooks extends StatusEffect:
 		if str(context.get("reason", "")) == "ranger_stealth_preparation":
 			preparation_draws += 1
 
+const TETHER_PATH := "res://resources/cards/ranger_crossbow_tether.tres"
 const FARTHEST_PATH := "res://resources/cards/ranger_farthest_arrow.tres"
 const PURSUIT_PATH := "res://resources/cards/ranger_surface_pursuit.tres"
 const PREPARATION_PATH := "res://resources/cards/ranger_stealth_preparation.tres"
@@ -57,7 +58,7 @@ func _test_resources() -> void:
 	_expect(pursuit != null, "surface pursuit resource is missing")
 	if farthest != null:
 		_expect(farthest.card_name == "尽程一矢", "farthest arrow name")
-		_expect(farthest.rarity == CardEnums.Rarity.COMMON and farthest.ap_cost == 2, "farthest arrow common 2 AP")
+		_expect(farthest.rarity == CardEnums.Rarity.BASIC and farthest.ap_cost == 2, "farthest arrow basic 2 AP")
 		_expect(farthest.card_text.begins_with("连击：你周围3格内没有敌人。"), "farthest arrow text")
 	if pursuit != null:
 		_expect(pursuit.card_name == "踏境追刃", "surface pursuit name")
@@ -79,17 +80,16 @@ func _test_stealth_preparation_resource() -> void:
 	var catalog := load("res://resources/adventure_reward_catalog.tres") as AdventureRewardCatalog
 	_expect(catalog != null, "adventure reward catalog loads")
 	if catalog != null:
-		for path in [FARTHEST_PATH, PURSUIT_PATH, PREPARATION_PATH]:
+		for path in [TETHER_PATH, PURSUIT_PATH, PREPARATION_PATH]:
 			var expected := load(path) as CardData
 			_expect(expected != null and catalog.cards.has(expected), "reward catalog registers %s" % path)
 	var service := AdventureRewardService.new()
 	service._ensure_catalog()
 	var ranger_rewards := service._cards_for_class(CardEnums.CardClass.RANGER)
-	for path in [FARTHEST_PATH, PURSUIT_PATH, PREPARATION_PATH]:
+	for path in [TETHER_PATH, PURSUIT_PATH, PREPARATION_PATH]:
 		var reward_card := load(path) as CardData
 		_expect(reward_card != null and reward_card.can_appear_in_rewards() and ranger_rewards.has(reward_card), "COMMON reward query exposes %s" % path)
-	var starter := load("res://resources/characters/battle_ranger_state.tres") as CharacterState
-	_expect(starter != null and starter.deck.size() == 4 and _starter_count(starter, "轻身") == 4 and _starter_count(starter, "险步突袭") == 5 and _starter_count(starter, "弩索牵引") == 2 and _starter_count(starter, "猎影穿行") == 1, "ranger starter contains 5 melee + 2 tethers + 1 shadow + 4 light step")
+	_expect(not ranger_rewards.has(load(FARTHEST_PATH)), "starting arrow removed from rewards")
 
 
 func _test_stealth_preparation_actual_discards_and_next_turn_ap() -> void:
@@ -261,32 +261,22 @@ func _test_wind_range_and_object_strikes() -> void:
 	var wind := _fixture(Vector2i(1, 3), Vector2i(5, 3))
 	_set_weapon(wind.r, "ranger_wind_hunter_pair")
 	wind.r.notify_equipment_battle_started({"controller": wind.c})
-	wind.r.notify_movement_completed({"controller": wind.c, "forced": false})
-	_expect(_wind_action(wind.c, wind.r, BattleHexGrid.direction_index(wind.r.cell, wind.e.cell)), "wind direction setup")
+	_expect(_wind_action(wind.c, wind.r) and not _wind_action(wind.c, wind.r), "wind once per turn without movement")
 	var wind_card := _hand_card(wind.r, FARTHEST_PATH)
-	_expect(wind.c.get_effective_attack_range_against(wind.r, wind.e, "paired") == 5, "downwind actual range is five")
+	_expect(wind.c.get_effective_attack_range_against(wind.r, wind.e, "paired") == 5, "wind range is five")
 	wind.e.set_current_health(99)
 	var wind_health: int = wind.e.get_current_health()
-	_expect(wind.c.play_card(wind.r, wind_card, [wind.e], {}, CardEnums.CardPlayMode.COMBO), "downwind maximum combo plays")
-	_expect(wind.e.get_current_health() == wind_health - 11, "downwind farthest arrow applies its paired weapon damage plus +3 modifier")
-	var upwind := _fixture(Vector2i(1, 3), Vector2i(5, 3))
-	_set_weapon(upwind.r, "ranger_wind_hunter_pair")
-	upwind.r.notify_equipment_battle_started({"controller": upwind.c})
-	upwind.r.notify_movement_completed({"controller": upwind.c, "forced": false})
-	_expect(_wind_action(upwind.c, upwind.r, BattleHexGrid.direction_index(upwind.e.cell, upwind.r.cell)), "upwind direction setup")
-	var upwind_card := _hand_card(upwind.r, FARTHEST_PATH)
-	var upwind_ap: int = upwind.r.current_ap
-	_expect(not upwind.c.play_card(upwind.r, upwind_card, [upwind.e], {}, CardEnums.CardPlayMode.COMBO) and upwind.r.current_ap == upwind_ap and upwind.r.hand.has(upwind_card), "upwind target beyond shortened boundary rejects before payment")
+	var arrow: int = 3 + wind.r.get_damage_bonus({"resolved_damage_type": CardEnums.DamageType.AGILITY})
+	var preview := BattleDamagePreview.single({"controller":wind.c,"user":wind.r,"card":wind_card,"equipment_slot":"paired"}, wind.e)
+	_expect(wind.c.play_card(wind.r, wind_card, [wind.e]), "wind arrow plays")
+	_expect(wind.e.get_current_health() == preview.health - arrow and preview.health < wind_health, "one extra wind arrow after direct hit")
 	var long_wind := _fixture(Vector2i(1, 3), Vector2i(6, 3))
 	_set_weapon(long_wind.r, "ranger_wind_hunter_pair")
-	long_wind.r.character_state.weapon_equipment.paired_component.attack_range = 4
-	long_wind.r.notify_equipment_battle_started({"controller": long_wind.c})
-	long_wind.r.notify_movement_completed({"controller": long_wind.c, "forced": false})
-	_expect(_wind_action(long_wind.c, long_wind.r, BattleHexGrid.direction_index(long_wind.r.cell, long_wind.e.cell)), "long downwind direction setup")
-	long_wind.e.set_current_health(99)
-	var long_health: int = long_wind.e.get_current_health()
-	_expect(long_wind.c.get_effective_attack_range_against(long_wind.r, long_wind.e, "paired") == 5 and long_wind.c.play_card(long_wind.r, _hand_card(long_wind.r, FARTHEST_PATH), [long_wind.e], {}, CardEnums.CardPlayMode.COMBO), "range-greater-than-four downwind maximum combo plays")
-	_expect(long_wind.e.get_current_health() == long_health - 12, "range five arrow gains +4")
+	var long_card := _hand_card(long_wind.r, FARTHEST_PATH)
+	_expect(not long_wind.c.can_preview_card_targets(long_wind.r, long_card, [long_wind.e]), "without wind distance five is out of range")
+	_expect(_wind_action(long_wind.c, long_wind.r), "create wind")
+	_expect(BattleDamagePreview.known_bonus({"controller":long_wind.c,"user":long_wind.r,"card":long_card}, long_wind.e) == 4, "range five arrow gains +4")
+	_expect(long_wind.c.play_card(long_wind.r, long_card, [long_wind.e]), "wind extends targeting to five")
 	var object_fixture := _fixture(Vector2i(1, 3), Vector2i(3, 3))
 	_set_weapon(object_fixture.r, "ranger_dagger_crossbow")
 	var object: BattleObjectState = object_fixture.c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(4, 3)) as BattleObjectState
@@ -469,19 +459,9 @@ func _find_button(root: Node, label: String) -> Button:
 	return null
 
 
-func _starter_count(starter: CharacterState, card_name: String) -> int:
-	if starter == null:
-		return 0
-	var count := 0
-	for stack: CardStack in starter.deck:
-		if stack != null and stack.card_data != null and stack.card_data.card_name == card_name:
-			count += stack.count
-	return count
-
-
-func _wind_action(controller: BattleController, ranger: BattleUnitState, direction: int) -> bool:
+func _wind_action(controller: BattleController, ranger: BattleUnitState) -> bool:
 	controller.resolve_effect_queue()
-	var action_id := "wind_%d" % direction
+	var action_id := "wind_call"
 	for action in ranger.get_equipment_actions({"controller": controller, "unit": ranger, "phase": "battle"}):
 		if str(action.get("action_id", "")) != action_id:
 			continue

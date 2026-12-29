@@ -152,7 +152,10 @@ func _test_starter() -> void:
 	unit._prepare_deck(starter.deck, RandomNumberGenerator.new())
 	for card in unit.draw_pile:
 		counts[card.card_id] = int(counts.get(card.card_id, 0)) + 1
-	_expect(counts == {&"ranger_015": 5, &"ranger_002": 2, &"ranger_018": 1, &"ranger_025": 4}, "starter expands to 5 melee, 2 tether, 1 shadow, 4 defense")
+	_expect(counts == {
+		CardIds.RANGER_PERILOUS_ASSAULT: 4, CardIds.RANGER_FARTHEST_ARROW: 3,
+		CardIds.RANGER_SHADOW_PASSAGE: 2, CardIds.RANGER_LIGHT_STEP: 3,
+	}, "starter expands to 4 melee, 3 arrows, 2 shadow, 3 light steps")
 
 
 func _fixture() -> Dictionary:

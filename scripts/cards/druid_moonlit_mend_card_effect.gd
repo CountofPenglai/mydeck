@@ -1,35 +1,12 @@
-extends CardEffect
+extends "res://scripts/cards/druid_weapon_spell.gd"
 class_name DruidMoonlitMendCardEffect
 
-@export_range(0, 99, 1) var base_amount: int = 4
-@export_range(0, 99, 1) var inverted_base_amount: int = 6
-@export_range(0, 99, 1) var resonance_extra: int = 2
+## 共鸣只增加伤害。施法使用当前武器，即使巨熊等近战形态也能远程选敌。
+func weapon_bonus(context: Dictionary) -> int:
+	var inverse: bool = context.card._is_inverted_context(context)
+	var paid: bool = context.get("druid_resonance_paid", context.get("pay_resonance", false))
+	return (4 if inverse else 1) + ((4 if inverse else 2) if paid else 0)
 
 
-func are_targets_valid(context: Dictionary = {}, targets: Array = [], _log := true) -> bool:
-	return targets.size() == 1 and targets[0] is BattleUnitState and is_unit_target_allowed(context, targets[0])
-
-
-func amount_for(inverted: bool, resonating: bool) -> int:
-	if inverted:
-		return inverted_base_amount + (4 if resonating else 0)
-	return base_amount + (resonance_extra if resonating else 0)
-
-
-func play(context: Dictionary = {}, targets: Array = []) -> void:
-	var controller: BattleController = context.get("controller") as BattleController
-	var user: BattleUnitState = context.get("user") as BattleUnitState
-	var card: CardData = context.get("card") as CardData
-	if controller == null or user == null or card == null:
-		return
-
-	var inverted := int(context.get("druid_orientation", CardEnums.DruidOrientation.UPRIGHT)) == CardEnums.DruidOrientation.INVERTED
-	var amount := amount_for(inverted, context.get("druid_resonance_paid", false))
-
-	for target in targets:
-		if target == null or not (target is BattleUnitState):
-			continue
-		var target_unit: BattleUnitState = target as BattleUnitState
-		if target_unit.faction != user.faction:
-			var damage_context := context.merged({"source_card": card, "damage_type": CardEnums.DamageType.INTELLIGENCE, "attack": true, "range_type": EquipmentData.WeaponRangeType.RANGED})
-			controller.apply_damage(user, target_unit, maxi(0, amount + user.get_damage_bonus(damage_context)), "暗月" if inverted else "月光", damage_context)
+func spell_mode(_context: Dictionary) -> int:
+	return CardEnums.AttackMode.RANGED

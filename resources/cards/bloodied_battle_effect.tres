@@ -4,8 +4,3 @@
 
 [resource]
 script = ExtResource("1_effect")
-effect_priority = 0
-uses_strike = false
-armored_heal = 1
-unarmored_heal = 3
-trigger_limit = 4

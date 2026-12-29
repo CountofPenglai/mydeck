@@ -8,9 +8,9 @@
 script = ExtResource("1_card_data")
 card_id = &"warrior_008"
 card_name = "凿阵一击"
-description = "进行一次武器打击，然后施加破绽。破绽持续到你的下回合开始；目标下一次受到友方角色造成的正数伤害时，该段伤害 x1.5，随后移除破绽。"
+description = "对武器范围内的目标敌人造成武器伤害，然后使其向你的方向暴露120°的【破绽】，持续至你的下个回合开始。"
 artwork = ExtResource("2_scroll")
-rarity = 1
+rarity = 2
 card_class = 1
 card_type = 0
 card_tags = 1
@@ -18,3 +18,5 @@ damage_type = 3
 target_type = 1
 ap_cost = 2
 effect = ExtResource("3_effect")
+card_text = "对武器范围内的目标敌人造成武器伤害，然后使其向你的方向暴露120°的【破绽】，持续至你的下个回合开始。"
+resolution_rules = "来自破绽方向的攻击伤害翻倍。方向在施加时锁定，随目标平移。重复施加会刷新方向和持续时间，倍率不叠加。"

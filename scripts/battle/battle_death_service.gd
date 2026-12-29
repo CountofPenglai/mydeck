@@ -72,8 +72,19 @@ static func _publish_death(controller: BattleController, target: BattleUnitState
 	target.notify_death(context)
 	var source := context.get("source") as BattleUnitState
 	if source != null and source != target:
+		var hit := context.get("damage_context") as DamageContext
+		var card := (hit.metadata if hit != null else context).get("source_card") as CardData
+		if card != null and card.effect != null:
+			card.effect.on_confirmed_kill(controller, source, target)
 		source.notify_kill(target, context)
 	controller._emit_log("%s 已死亡。" % target.get_display_name())
+
+## 同一批次内的多段伤害也能分别触发坚韧。下一段确实要扣血时才结清上一段的
+## 死亡保护，给段间治疗留下救援机会。没有坚韧时仍等统一死亡检查，不转移击杀归属。
+static func before_health_loss(target: BattleUnitState) -> void:
+	if not target.pending_death_context.is_empty():
+		try_prevent_death(target, target.pending_death_context)
+
 
 static func try_prevent_death(target: BattleUnitState, _context: Dictionary = {}) -> bool:
 	if target == null or target.get_current_health() > 0:
@@ -90,6 +101,7 @@ static func try_prevent_death(target: BattleUnitState, _context: Dictionary = {}
 static func request_execution(controller: BattleController, source: BattleUnitState, target: BattleUnitState, context: Dictionary = {}) -> bool:
 	if controller == null or target == null or not target.can_receive_pending_effects():
 		return false
+	before_health_loss(target)
 	target.set_current_health(0)
 	mark_pending(controller, source, target, context)
 	return true

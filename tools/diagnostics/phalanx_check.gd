@@ -478,7 +478,7 @@ func _broken() -> void:
 				_check(hp - t.get_current_health() == 10 and not u.enemy_state.runtime_state.has("hammer_cell"), "return includes landing")
 			&"phalanx_shatter", &"phalanx_overturn":
 				var broken: bool = id == &"phalanx_shatter"
-				_check(t.get_current_health() == (86 if broken else 83) and u.has_status("phalanx_exposure"), "shatter and overturn expose the core")
+				_check(t.get_current_health() == (86 if broken else 83) and u.has_status(BreachStatus.ID), "shatter and overturn expose the core")
 				var before := u.get_current_health()
 				c.apply_damage(t, u, 4, "正面", {"attack": true})
 				t.set_hex_cell(Vector2i(1, 4), c.map_data)

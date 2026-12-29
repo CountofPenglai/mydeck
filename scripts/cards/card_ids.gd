@@ -1,5 +1,13 @@
 extends RefCounted
 class_name CardIds
+const WARRIOR_HEAVY_SLASH: StringName = &"warrior_029" # 重斩
+const WARRIOR_BLOOD_FLURRY: StringName = &"warrior_030" # 浴血连斩
+const WARRIOR_EARTHSPLITTER: StringName = &"warrior_031" # 裂地斩
+const RANGER_CALL_WIND: StringName = &"ranger_028" # 唤风
+const RANGER_RECOIL_SHOT: StringName = &"ranger_029" # 惊弦
+const RANGER_ARROW_VOLLEY: StringName = &"ranger_030" # 连珠箭
+const RANGER_SPLIT_SHOT: StringName = &"ranger_031" # 分裂射击
+const DRUID_ROCKFALL: StringName = &"druid_027" # 落石
 const WARRIOR_BLOCK: StringName = &"warrior_024" # 格挡
 const WARRIOR_SHRUG: StringName = &"warrior_025" # 耸肩
 const WARRIOR_HOLD_LINE: StringName = &"warrior_026" # 当关
@@ -166,7 +174,7 @@ const DEFENSIVE_STANCE: StringName = &"warrior_009" # 防御架势
 const DRUID_BINDING_ENCHANTMENT: StringName = &"druid_001" # 树灵结契
 const DRUID_BLOODWOOD_COVENANT: StringName = &"druid_002" # 根脉结契
 const DRUID_CANOPY_CYCLE: StringName = &"druid_003" # 森灵珍藏
-const DRUID_CHANNELING_CLAWS: StringName = &"druid_004" # 灵脉爪击
+const DRUID_CHANNELING_CLAWS: StringName = &"druid_004" # 汲灵
 const DRUID_CURSE_PRAYER: StringName = &"druid_005" # 驱咒祷词
 const DRUID_ELEMENT_INVOCATION: StringName = &"druid_006" # 引灵
 const DRUID_FORCED_DRAIN: StringName = &"druid_007" # 强制汲取

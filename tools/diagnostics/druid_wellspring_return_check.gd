@@ -101,7 +101,7 @@ func _test_orientation_weapon_choice_contract() -> void:
 func _test_upright_recovery_boundaries() -> void:
 	var empty := DruidExpansionFixture.make("druid_wellspring_return", false)
 	_expect(empty.c.play_card(empty.u, empty.card, []), "upright with no mana cards still starts its paid action")
-	_expect(empty.u.get_available_mana() == 3 and empty.u.current_ap == 7 and empty.u.discard_pile.has(empty.card), "upright zero-card recovery grants exactly three mana and finalizes only after the action")
+	_expect(empty.u.get_available_mana() == 3 and empty.u.current_ap == 8 and empty.u.discard_pile.has(empty.card), "upright zero-card recovery grants exactly three mana and finalizes only after the action")
 
 	var f := DruidExpansionFixture.make("druid_wellspring_return", false)
 	var mana_cards: Array[CardData] = []
@@ -138,7 +138,7 @@ func _test_upright_recovery_boundaries() -> void:
 	_expect(skipped.c.play_card(skipped.u, skipped.card, []), "upright skip fixture starts")
 	var none: Array[CardData] = []
 	_expect(skipped.c.resolution_runner.submit_hand_card_choice(none), "upright may explicitly skip its optional recovery after paying")
-	_expect(skipped.u.get_available_mana() == 3 and skipped.u.current_ap == 7 and skipped.u.discard_pile.has(skipped.card), "explicitly skipping recovery still grants exactly three mana within the same three-AP action")
+	_expect(skipped.u.get_available_mana() == 3 and skipped.u.current_ap == 8 and skipped.u.discard_pile.has(skipped.card), "explicitly skipping recovery still grants exactly three mana within the same two-AP action")
 
 
 # Catches runner-level cancellation bypassing the opt-in empty-selection
@@ -149,7 +149,7 @@ func _test_upright_runner_cancellation_preserves_guaranteed_mana() -> void:
 	_expect(f.c.play_card(f.u, f.card, []), "runner-cancellation fixture starts a paid upright recovery")
 	_expect(f.c.resolution_runner.has_pending_hand_card_choice(), "upright recovery is pending before direct runner cancellation")
 	f.c.resolution_runner.cancel_pending_hand_card_choice()
-	_expect(not f.c.resolution_runner.has_pending_hand_card_choice() and f.u.get_available_mana() == 3 and f.u.current_ap == 7 and f.u.discard_pile.has(f.card), "direct runner cancellation submits an empty recovery and preserves paid AP, guaranteed mana, and source finalization")
+	_expect(not f.c.resolution_runner.has_pending_hand_card_choice() and f.u.get_available_mana() == 3 and f.u.current_ap == 8 and f.u.discard_pile.has(f.card), "direct runner cancellation submits an empty recovery and preserves paid AP, guaranteed mana, and source finalization")
 
 
 # Catches deriving strikes from a final hand difference or recomputing after
@@ -216,7 +216,7 @@ func _test_inverse_strike_boundaries() -> void:
 	_expect(sequence.c.resolution_runner.submit_unit_target_choice(first), "inverse can strike and kill its first selected target")
 	_expect(not first.is_alive() and sequence.c.resolution_runner.has_pending_unit_target_choice(), "after a completed killing strike inverse asks for another live target")
 	_expect(sequence.c.resolution_runner.submit_unit_target_choice(second), "inverse may choose a different live target for the next strike")
-	_expect(not sequence.c.resolution_runner.has_pending_unit_target_choice() and sequence.u.current_ap == 7 and sequence.u.get_available_mana() == 2 and sequence.u.discard_pile.has(sequence.card), "two strikes consume no extra AP or mana and preserve the original action finalization")
+	_expect(not sequence.c.resolution_runner.has_pending_unit_target_choice() and sequence.u.current_ap == 8 and sequence.u.get_available_mana() == 2 and sequence.u.discard_pile.has(sequence.card), "two strikes consume no extra AP or mana and preserve the original action finalization")
 
 	var moved := DruidExpansionFixture.make("druid_wellspring_return", true)
 	moved.u.gain_mana(2, {"controller": moved.c})
@@ -230,7 +230,7 @@ func _test_inverse_strike_boundaries() -> void:
 	moved.u.add_status(MoveStrikeTargetAfterHitStatus.new())
 	_expect(moved.c.play_card(moved.u, moved.card, []), "inverse descendant-mutation fixture starts")
 	_expect(moved.c.resolution_runner.submit_unit_target_choice(moved_target), "inverse accepts its initial legal target before the descendant moves it")
-	_expect(not moved.c.resolution_runner.has_pending_unit_target_choice() and moved.u.current_ap == 7, "after-strike descendants settle before successor targeting and a moved-out target is not offered again")
+	_expect(not moved.c.resolution_runner.has_pending_unit_target_choice() and moved.u.current_ap == 8, "after-strike descendants settle before successor targeting and a moved-out target is not offered again")
 
 
 # Catches the old attack-range-only candidate filter: ranged attacks must not
@@ -265,12 +265,12 @@ func _test_inverse_stun_spans_whole_action() -> void:
 	first.set_hex_cell(Vector2i(5, 4), f.c.map_data)
 	second.is_deployed = true
 	second.set_hex_cell(Vector2i(4, 5), f.c.map_data)
-	_expect(f.c.play_card(f.u, f.card, []), "stunned inverse starts one paid three-AP action")
+	_expect(f.c.play_card(f.u, f.card, []), "stunned inverse starts one paid two-AP action")
 	_expect(f.u.get_status("stun") != null and f.u.get_status("stun").stacks == 3, "stun survives all direct draws while target choice is pending")
 	_expect(f.c.resolution_runner.submit_unit_target_choice(first), "stunned inverse completes its first strike")
 	_expect(f.c.resolution_runner.has_pending_unit_target_choice() and f.u.get_status("stun") != null and f.u.get_status("stun").stacks == 3, "stun survives an intermediate strike and successor choice")
 	_expect(f.c.resolution_runner.submit_unit_target_choice(second), "stunned inverse completes its final strike")
-	_expect(f.u.get_status("stun") != null and f.u.get_status("stun").stacks == 3 and f.u.current_ap == 7, "stun remains after the whole inverse action")
+	_expect(f.u.get_status("stun") != null and f.u.get_status("stun").stacks == 3 and f.u.current_ap == 8, "stun remains after the whole inverse action")
 
 
 func _test_typed_unit_choice_contract() -> void:
@@ -322,7 +322,7 @@ func _test_upright_recovery_and_inverse_fixed_draw_count() -> void:
 	for selected_card in selected:
 		all_recovered = all_recovered and owner.hand.has(selected_card)
 	_expect(all_recovered and owner.mana_zone.size() == 1 and owner.get_available_mana() == 3, "upright returns at most five entities then gains exactly three mana")
-	_expect(owner.current_ap == 7 and owner.discard_pile.has(card), "upright consumes exactly three AP and completes normally")
+	_expect(owner.current_ap == 8 and owner.discard_pile.has(card), "upright consumes exactly two AP and completes normally")
 
 	var inverse := DruidExpansionFixture.make("druid_wellspring_return", true)
 	_expect(not inverse.is_empty(), "wellspring resource is available for inverse draw and strikes")
@@ -344,7 +344,7 @@ func _test_upright_recovery_and_inverse_fixed_draw_count() -> void:
 	_expect(controller.resolution_runner.has_pending_unit_target_choice() and effect.strikes_remaining == 4, "after one completed strike, inverse offers another live target choice")
 	var ap_before := owner.current_ap
 	_expect(controller.resolution_runner.submit_unit_target_choice(null), "inverse may stop after payment without auto-targeting")
-	_expect(owner.current_ap == ap_before and owner.current_ap == 7 and owner.get_available_mana() == 8, "inverse adds no AP or mana cost beyond its three-AP action")
+	_expect(owner.current_ap == ap_before and owner.current_ap == 8 and owner.get_available_mana() == 8, "inverse adds no AP or mana cost beyond its two-AP action")
 
 
 func _test_mounted_unit_choice_successor_and_navigation() -> void:
@@ -519,7 +519,7 @@ func _test_mounted_wellspring_recovery_teardown_preserves_guaranteed_mana() -> v
 	scene.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_expect(not controller.resolution_runner.has_pending_hand_card_choice() and owner.get_available_mana() == 3 and owner.current_ap == 7 and owner.discard_pile.has(card), "mounted teardown submits empty Wellspring recovery and retains its paid AP, guaranteed mana, and source finalization")
+	_expect(not controller.resolution_runner.has_pending_hand_card_choice() and owner.get_available_mana() == 3 and owner.current_ap == 8 and owner.discard_pile.has(card), "mounted teardown submits empty Wellspring recovery and retains its paid AP, guaranteed mana, and source finalization")
 
 
 func _expect(condition: bool, message: String) -> void:

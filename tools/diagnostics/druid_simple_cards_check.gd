@@ -47,10 +47,9 @@ func _test_moon_damage_and_mana() -> void:
 			f.u.gain_temporary_mana(1)
 			var health_before: int = f.enemy.get_current_health()
 			_expect(f.c.play_card(f.u, f.card, [f.enemy], {"pay_resonance":supplied == 1}), "moon must target an enemy without a weapon")
-			var base := (10 if supplied == 1 else 6) if inverted else (6 if supplied == 1 else 4)
-			# Existing transformation swaps strength/intelligence: effective INT
-			# is 12 in beast form and 4 in human form, plus the flat +1 bonus.
-			var expected := base + (7 if inverted else 3)
+			var profile: StrikeProfile = f.u.build_strike_profile_object("unarmed")
+			var bonus: int = 4 + supplied * 4 if inverted else 1 + supplied * 2
+			var expected := profile.primary_base_damage + profile.primary_damage_bonus + bonus
 			_expect(health_before - f.enemy.get_current_health() == expected, "moon damage inverse=%s mana=%d: expected %d, got %d" % [inverted, supplied, expected, health_before - f.enemy.get_current_health()])
 			_expect(f.u.get_available_mana() == 1 - supplied, "optional payment on either face")
 			_expect(f.enemy.get_status("druid_root") == null and f.u.discard_pile.has(f.card), "moon damage neither applies root nor enters mana")

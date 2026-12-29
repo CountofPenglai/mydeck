@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/art/cards/tactical/ranger_farthest_arrow.png" id="2"]
+[ext_resource type="Script" path="res://scripts/cards/arrow_volley_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("3")
+
+[resource]
+script = ExtResource("1")
+card_id = &"ranger_030"
+card_name = "连珠箭"
+artwork = ExtResource("2")
+rarity = 1
+card_class = 3
+card_type = 0
+card_tags = 1
+attack_mode = 2
+damage_type = 4
+target_type = 1
+ap_cost = 2
+effect = SubResource("Effect")
+description = "【远程】对武器范围内的目标敌人造成3次5点固定伤害。"
+card_text = "【远程】对武器范围内的目标敌人造成3次5点固定伤害。"
+resolution_rules = "一次远程攻击，三段伤害分别处理减免、抵挡与护甲。仅借用射程，不结算武器打击。"

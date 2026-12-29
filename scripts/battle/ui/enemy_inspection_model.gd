@@ -97,9 +97,11 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		lines.append("%s：%s" % [stat.label, stat.value])
 	lines.append("战斗风格\n" + style)
 	var alerts := PackedStringArray()
-	var exposure := u.get_status("phalanx_exposure") as PhalanxAttackEffect.Exposure
+	var exposure := u.get_status(BreachStatus.ID) as BreachStatus
 	if exposure != null:
-		alerts.append("破绽 · 下个自身回合前，来自%s的攻击伤害翻倍。" % ("所有方向" if exposure.full else "核心朝向 120° 内"))
+		var direction := "所有方向" if exposure.full else "标记方向120°内"
+		var duration := "自身" if exposure.applied_by == u else exposure.applied_by.get_display_name()
+		alerts.append("破绽 · 直到%s下个回合开始，来自%s的攻击伤害翻倍。" % [duration, direction])
 	if data.archetype_id == &"punishment_knight" and u.enemy_state.runtime_state.has("broken"):
 		alerts.append("血刑失控 · 此后选招可伤及友军")
 	if data.archetype_id == &"standard_bearer" and c != null:

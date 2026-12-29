@@ -110,7 +110,7 @@ func preview_movement(unit: BattleUnitState, controller: BattleController) -> vo
 		var speed := unit.get_move_distance(controller.config)
 		facts = "剩余移动 %d　·　每回合 %d" % [unit.remaining_movement(controller.config), speed]
 		if unit.wind_movement > 0:
-			body += "\n本回合已获得顺风移动 +2，疾跑不重复增加。"
+			body += "\n本回合已获得顺风移动 +1，疾跑不重复增加。"
 		if unit.dash_distance > 0:
 			body += "\n本回合已疾跑，额外获得 %d 点移动距离。" % unit.dash_distance
 		else:
