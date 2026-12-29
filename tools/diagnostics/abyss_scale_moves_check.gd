@@ -34,7 +34,7 @@ func _ship() -> void:
 	}
 	room.content_revealed = true
 	room.visited = true
-	run.floor_state.danger = 12
+	run.floor_state.danger = AdventureDangerService.THRESHOLDS[1] # 第二档危险增幅 20%
 	var preview := AdventureEncounterPreviewService.describe(run, room)
 	var entry := AdventureBattleSetupService.try_create_payload(run, room, AdventureEnums.EncounterTier.BOSS)
 	_expect(entry.ok, "ship setup " + str(entry.errors))
@@ -51,8 +51,8 @@ func _ship() -> void:
 	c.setup(scenario)
 	var map := c.map_data
 	var boss := c.enemy_units[0]
-	_expect(preview.enemies[0].max_health == 327 and boss.get_current_health() == preview.enemies[0].max_health, "danger 12 preview and deployed health")
-	_expect(preview.enemies[0].damage_bonus_percent == 45 and boss.enemy_state.danger_damage_bonus_percent == 45, "danger 12 preview and deployed damage")
+	_expect(preview.enemies[0].max_health == 327 and boss.get_current_health() == preview.enemies[0].max_health, "second danger tier preview and deployed health")
+	_expect(preview.enemies[0].damage_bonus_percent == 45 and boss.enemy_state.danger_damage_bonus_percent == 45, "second danger tier preview and deployed damage")
 	_expect(map.get_layout_cells().size() == 72 and map.get_all_cells().size() == 66, "ship outline")
 	_expect(map.player_deployment_cells.size() == 10 and map.enemy_spawn_cells == [Vector2i(8, 2)], "deployment zones")
 	for cell in map.get_all_cells():
@@ -168,7 +168,7 @@ func _wire_edge() -> void:
 	c.map_data.layout_rows = PackedStringArray(["............", "............", "............", "............", ".......#....", "............", "............", "............", "............"])
 	t.set_hex_cell(Vector2i(6, 4), c.map_data)
 	t.trap_limit_modifier = 1
-	var wire := c.trap_controller.place_movement_trap(t, Vector2i(5, 4), Vector2i(5, 5), BattleObjectDefinition.Kind.TRIPWIRE_TRAP)
+	var wire := c.trap_controller.place_movement_trap(t, Vector2i(5, 4), BattleObjectDefinition.Kind.SNARE_TRAP)
 	_declare(c, &"abyss_charge")
 	var hp := t.get_current_health()
 	var start := u.get_current_health()

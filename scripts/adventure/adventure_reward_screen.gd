@@ -475,7 +475,7 @@ func _show_special(action: String) -> void:
 	var curse := CurseCatalog.find(str(_reward.get("curse_id", "")))
 	if curse != null:
 		title.text = curse.display_name + "之业"
-		hint.text = "领取后加入牌库，不占普通选牌次数。打出时危险度和个人诅咒进度各加 1。"
+		hint.text = "领取后加入牌库，不占普通选牌次数。打出后，战后个人诅咒进度 +1，全队腐化 +1。"
 		notes.add_child(InspectionLeaf.curse_note("业", curse.display_name + "之业 · 加入牌库", curse.industry_description))
 		notes.add_child(InspectionLeaf.curse_note("报", curse.display_name + "之报 · 本图后续战斗生效", curse.report_description))
 	var stack := VBoxContainer.new()

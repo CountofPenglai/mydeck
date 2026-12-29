@@ -9,8 +9,12 @@ const NORMAL := "normal"
 const DESTROY := "destroy"
 
 
-static func cost(number: int) -> Dictionary:
-	return {"hp": 3 * number, "junk": mini(2, number / 2), "danger": number - 1 if number >= 3 else 0}
+static func health_cost(number: int) -> int:
+	return 3 * number
+
+
+static func purification_preview(run: PartyRunState) -> String:
+	return "个人净化进度 +1，全队腐化 %d → %d" % [run.corruption, maxi(0, run.corruption - 1)]
 
 
 static func next_number(room: AdventureRoomState) -> int:
@@ -53,12 +57,12 @@ static func quote(run: PartyRunState, mode: String, hero_id: String, curse_id :=
 	var curse := hero.find_curse_instance(curse_id)
 	if curse == null or curse.state != CurseInstance.State.INDUSTRY or curse_id.is_empty():
 		return _fail("只能净化牌库中尚未打出的诅咒。")
-	var payment := cost(number)
+	var hp := health_cost(number) if mode == NORMAL else 0
 	var bill := ""
 	if mode == NORMAL:
-		if not payer_id.is_empty() or hero.current_health <= payment.hp:
+		if not payer_id.is_empty() or hero.current_health <= hp:
 			return _fail("支付后需保留至少 1 生命。")
-		bill = "%s 失去 %d 生命，加入 %d 张废牌，危险 +%d" % [hero.get_character_name(), payment.hp, payment.junk, payment.danger]
+		bill = "%s 失去 %d 生命" % [hero.get_character_name(), hp]
 	else:
 		var payer := _member(run, payer_id)
 		if payer == null or payer.character_data.character_class != CardEnums.CardClass.DRUID or alternatives_left(run, room) <= 0:
@@ -74,7 +78,7 @@ static func quote(run: PartyRunState, mode: String, hero_id: String, curse_id :=
 				bill = "%s 下一场战斗最大 AP −1" % payer.get_character_name()
 			_:
 				return _fail("未知的净化方式。")
-	return {"ok": true, "message": "%s 移除「%s之业」，净化进度 +1。%s。" % [hero.get_character_name(), curse.get_display_name(), bill], "payment": payment}
+	return {"ok": true, "message": "%s 移除「%s之业」。%s。%s。" % [hero.get_character_name(), curse.get_display_name(), bill, purification_preview(run)], "hp": hp}
 
 
 static func execute(session: AdventureSessionService, mode: String, hero_id: String, curse_id: String, payer_id: String, floor_index: int, number: int) -> Dictionary:
@@ -93,8 +97,8 @@ static func _apply(session: AdventureSessionService, mode: String, hero_id: Stri
 	if number != next_number(room):
 		return _fail("净化代价已经变化，请重新选择。")
 	var hero := _member(run, hero_id)
-	var rng := run.random_streams.get_stream(&"map_events")
 	if mode == DESTROY:
+		var rng := run.random_streams.get_stream(&"map_events")
 		var names := PackedStringArray()
 		for i in 2:
 			var id := AdventureCursePool.draw(EnemyCatalogRouter.chapter_for_floor(run.floor_index), rng)
@@ -106,17 +110,7 @@ static func _apply(session: AdventureSessionService, mode: String, hero_id: Stri
 		result.message = "%s 获得%s。祭坛已摧毁。" % [hero.get_character_name(), "、".join(names)]
 		return result
 	if mode == NORMAL:
-		hero.current_health -= int(result.payment.hp)
-		for i in int(result.payment.junk):
-			var junk := CardStack.new()
-			junk.card_data = CardRegistry.get_card(CardIds.ALTAR_JUNK)
-			if junk.card_data == null:
-				return _fail("缺失净化废牌。")
-			junk.stack_id = hero.allocate_instance_id()
-			junk.count = 1
-			hero.deck.append(junk)
-		if result.payment.danger > 0:
-			AdventureDangerService.advance(run.floor_state, room.room_id, rng, int(result.payment.danger))
+		hero.current_health -= int(result.hp)
 	else:
 		var payer := _member(run, payer_id)
 		if mode == SACRIFICE:
@@ -129,5 +123,6 @@ static func _apply(session: AdventureSessionService, mode: String, hero_id: Stri
 			payer.ritual_choices += 1
 	hero.curse_instances.erase(hero.find_curse_instance(curse_id))
 	hero.blessing_progress += 1
+	run.corruption -= 1
 	room.runtime_data["purifications"] = number
 	return result

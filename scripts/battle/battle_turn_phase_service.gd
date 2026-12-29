@@ -129,10 +129,25 @@ static func needs_discard(c: BattleController, unit: BattleUnitState) -> bool:
 
 
 static func discard_excess(c: BattleController, unit: BattleUnitState) -> void:
+	# 先让指定弃置及其触发树结清，再通过同一结束回调检查手牌上限。
+	if not unit.ranger_state.inspiration_draws.is_empty():
+		c.push_action_frame(BattleActionFrame.create(
+			_discard_inspiration, [c, unit], 0, "透支灵感弃牌",
+			{"unit": unit, "phase": "discard"}, _after_discards, [c, unit]
+		).after_settlement())
+		return
 	c.push_action_frame(BattleActionFrame.create(
 		Callable(BattleTurnPhaseService, "_choose_discards"), [c, unit], 0, "弃牌阶段",
 		{"unit": unit, "phase": "discard"}, Callable(BattleTurnPhaseService, "_after_discards"), [c, unit]
 	).after_settlement())
+
+
+static func _discard_inspiration(c: BattleController, unit: BattleUnitState) -> void:
+	var drawn := unit.ranger_state.inspiration_draws.duplicate()
+	unit.ranger_state.inspiration_draws.clear()
+	for card in drawn:
+		if unit.has_card_in_hand(card):
+			unit.discard_card(card, {"controller": c, "source": unit, "reason": "overdrawn_inspiration"})
 
 
 static func _choose_discards(c: BattleController, unit: BattleUnitState) -> void:

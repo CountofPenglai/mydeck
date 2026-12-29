@@ -13,6 +13,10 @@ func get_target_type_for_mode(_context: Dictionary = {}, _play_mode: int = CardE
 	return CardEnums.TargetType.SINGLE if fixed_target_radius >= 0 else CardEnums.TargetType.AREA
 
 
+func benefits_from_stance(_context: Dictionary) -> bool:
+	return fixed_target_radius < 0
+
+
 func modify_effective_range(user, _equipment_slot: String, _current_range: int) -> int:
 	if fixed_target_radius >= 0:
 		return fixed_target_radius

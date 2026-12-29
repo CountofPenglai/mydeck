@@ -48,7 +48,7 @@ static func prepare_restock(run: PartyRunState, tile_id: String, operation_id: S
 	if run.pending_transaction != null and not run.pending_transaction.committed:
 		return _failure("请先完成当前事务。")
 	var room := run.floor_state.get_room(tile_id)
-	if room == null or run.floor_state.current_room_id != tile_id or room.room_type != AdventureEnums.RoomType.SHOP \
+	if room == null or room.is_overrun() or run.floor_state.current_room_id != tile_id or room.room_type != AdventureEnums.RoomType.SHOP \
 			or not bool(room.runtime_data.get("shop_revisit_available", false)) or room.shop_restock_count >= 2:
 		return _failure("当前不能补货。")
 	var random_after := RunRandomStreams.from_dict(run.random_streams.to_dict())

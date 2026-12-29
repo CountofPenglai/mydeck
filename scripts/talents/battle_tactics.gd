@@ -46,7 +46,6 @@ static func _resolve(c: BattleController, u: BattleUnitState, key: String, targe
 	u.current_ap -= 1
 	u.battle_action_flags["tactic_" + key] = u.turn_serial
 	c._record_action_ap_spent(u, 1)
-	c._close_ranger_combo_window(u)
 	match key:
 		"taunt":
 			u.leave_stealth()
@@ -68,5 +67,5 @@ static func exchange(c: BattleController, u: BattleUnitState, target: BattleUnit
 	for mover: BattleUnitState in [u, target]:
 		BattleCardPathMovement.reveal_adjacent(c, mover)
 		c.process_surface_entry(mover, mover.cell)
-		c.trap_controller.on_unit_moved(mover, start if mover == u else end, mover.cell, false)
+		c.trap_controller.on_unit_moved(mover, start if mover == u else end, mover.cell)
 	c.state_changed.emit()

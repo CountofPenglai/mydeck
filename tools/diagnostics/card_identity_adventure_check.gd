@@ -87,7 +87,8 @@ func _test_shop_and_rewards() -> void:
 
 func _test_event_roundtrips(session: AdventureSessionService) -> void:
 	var run := session.current_run
-	var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and not r.runtime_data.has("event_curses"))[0]
+	var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY)[0]
+	room.room_type = AdventureEnums.RoomType.EVENT
 	run.floor_state.current_room_id = room.room_id
 	room.content_id = "arrows"
 	room.visited = true

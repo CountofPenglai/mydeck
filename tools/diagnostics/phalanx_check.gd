@@ -178,7 +178,7 @@ func _cross_terrain() -> void:
 
 
 func _landing_and_interrupts() -> void:
-	for mode in ["object", "occupied", "fire", "tripwire", "watch", "edge"]:
+	for mode in ["object", "occupied", "fire", "snare", "watch", "edge"]:
 		var c := _fixture()
 		var u := c.current_unit
 		var t := c.player_units[0]
@@ -202,11 +202,11 @@ func _landing_and_interrupts() -> void:
 				expected = Vector2i(8, 4)
 			"fire":
 				c.apply_base_surface_element(Vector2i(5, 4), BattleSurfaceState.Element.FIRE)
-			"tripwire":
+			"snare":
 				t.trap_limit_modifier = 1
-				var trap := c.trap_controller.place_movement_trap(t, Vector2i(5, 3), Vector2i(5, 5), BattleObjectDefinition.Kind.TRIPWIRE_TRAP)
-				_check(trap != null and trap.is_active(), "tripwire set")
-				expected = Vector2i(6, 4)
+				var trap := c.trap_controller.place_movement_trap(t, Vector2i(5, 3), BattleObjectDefinition.Kind.SNARE_TRAP)
+				_check(trap != null and trap.is_active(), "snare set")
+				expected = Vector2i(5, 3)
 			"watch":
 				b.is_deployed = true
 				b.set_hex_cell(Vector2i(2, 4), c.map_data)
@@ -217,12 +217,16 @@ func _landing_and_interrupts() -> void:
 		var line := PhalanxAttackEffect.brake(c, u, t.cell)
 		var ctx := {"controller": c, "user": u, "card": CardRegistry.get_card(CardIds.ENEMY_PHALANX_BRAKE)}
 		BattleHexCharge.resolve(ctx, line)
-		_check(BattlePathfinder.can_land(c, u, u.cell) and line.path.back() == u.cell, "legal predicted landing " + mode)
+		_check(BattlePathfinder.can_land(c, u, u.cell), "legal landing " + mode)
+		if mode == "snare":
+			_check(line.path.back() != u.cell and BattleHexGrid.distance(line.path.back(), expected) == 1, "preview stops at trap entry")
+		else:
+			_check(line.path.back() == u.cell, "predicted landing " + mode)
 		if mode == "watch":
 			_check(u.get_current_health() < hp and u.cell.x < t.cell.x and t.get_current_health() == 100, "watch interrupts despite terrain immunity")
 		else:
 			_check(u.cell == expected, "brake endpoint " + mode + " " + str(u.cell))
-		if mode in ["tripwire", "fire"]:
+		if mode in ["snare", "fire"]:
 			_check(u.get_current_health() < hp, "brake still takes " + mode)
 
 

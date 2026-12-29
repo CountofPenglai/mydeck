@@ -1147,6 +1147,9 @@ func build_strike_profile_object(equipment_slot: String = "", context: Dictionar
 	if character_state != null:
 		merged_context["weapon_face_override"] = get_active_weapon_face_index()
 		var profile := character_state.build_strike_profile_object(equipment_slot, merged_context)
+		var source_card := merged_context.get("source") as CardData
+		if source_card != null and source_card.attack_mode == CardEnums.AttackMode.THROWN:
+			profile.primary_range_type = EquipmentData.WeaponRangeType.RANGED
 		for entry in _get_equipment_effect_entries():
 			var effect := entry.get("effect") as EquipmentEffect
 			if effect != null:
@@ -2705,8 +2708,6 @@ func _is_negative_status(status: StatusEffect) -> bool:
 		"poison",
 		"ranger_rooted",
 		"ranger_burn",
-		"ranger_discard_debt",
-		"ranger_dagger_damage_penalty",
 		"abyss_card_surcharge",
 		"temporary_curse_report",
 	])

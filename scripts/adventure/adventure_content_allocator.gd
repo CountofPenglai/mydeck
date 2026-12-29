@@ -4,7 +4,7 @@ class_name AdventureContentAllocator
 const CHEST_COUNT := 3
 const MIN_ELITE_STEPS := 5
 const MIN_CAMP_STEPS := 2
-# 先随机决定本局出现的灰垒事件，再按路程分配。同一地段保留随机次序。
+# 灰垒按地段提高对应事件的抽取权重，不预先分配到格。
 const FORT_STAGE := {
 	"mule": 0, "armory": 1, "arrows": 1, "litter": 1, "dog": 1,
 	"volley": 2, "wages": 2, "officer": 2, "supper": 3, "nail": 3, "mason": 4,
@@ -40,7 +40,7 @@ static func back_quotas(room_count: int) -> Dictionary:
 		var selected_type := int(fractions[0]["type"])
 		quotas[selected_type] = int(quotas[selected_type]) + 1
 		assigned += 1
-	# 先维持既有配额与隐藏战斗数量，再让一个普通事件改用祭坛背面。
+	# 从问号配额中留出一座祭坛。
 	quotas[AdventureEnums.BackType.MYSTERY] -= 1
 	quotas[AdventureEnums.BackType.ALTAR] = 1
 	return quotas
@@ -70,8 +70,7 @@ static func assign_roles(floor: AdventureFloorState, start: AdventureRoomState, 
 	for room in available:
 		_set_role(room, AdventureEnums.BackType.MYSTERY)
 	_assign_hidden_types(floor, rng)
-	var reserved := AdventureEventCurses.reserve(floor, start, rng)
-	_assign_fixed_content(floor, rng, reserved)
+	_assign_fixed_content(floor)
 
 
 ## 同类格优先分散。无法分散时仍只在合法候选中选择。
@@ -112,7 +111,7 @@ static func _set_role(room: AdventureRoomState, back_type: int) -> void:
 		AdventureEnums.BackType.BOSS:
 			room.room_type = AdventureEnums.RoomType.BOSS_BATTLE
 		_:
-			room.room_type = AdventureEnums.RoomType.EVENT
+			room.room_type = AdventureEnums.RoomType.MYSTERY
 
 
 static func _assign_hidden_types(floor: AdventureFloorState, rng: RandomNumberGenerator) -> void:
@@ -123,38 +122,59 @@ static func _assign_hidden_types(floor: AdventureFloorState, rng: RandomNumberGe
 	_shuffle(mysteries, rng)
 	var hidden_shop: AdventureRoomState = mysteries.pop_back()
 	hidden_shop.room_type = AdventureEnums.RoomType.SHOP
-	var event_count := floori(mysteries.size() * 0.75)
-	for index in range(mysteries.size()):
-		mysteries[index].room_type = AdventureEnums.RoomType.EVENT if index < event_count else AdventureEnums.RoomType.NORMAL_BATTLE
-	_set_role(mysteries[event_count - 1], AdventureEnums.BackType.ALTAR)
-	# 问号池已洗匀。只占用原事件格，不挤占隐藏商店或隐藏战斗。
+	_set_role(mysteries.pop_back(), AdventureEnums.BackType.ALTAR)
 	for i in CHEST_COUNT:
 		mysteries[i].room_type = AdventureEnums.RoomType.CHEST
 
 
-static func _assign_fixed_content(floor: AdventureFloorState, rng: RandomNumberGenerator, reserved: Array[AdventureRoomState]) -> void:
-	var event_ids := (AdventureContentCatalog.RIVER if floor.floor_index == 0 else AdventureContentCatalog.FORT).duplicate()
-	_shuffle(event_ids, rng)
-	var candidates: Array[AdventureRoomState] = []
-	for spot in floor.rooms:
-		if spot.room_type == AdventureEnums.RoomType.EVENT and not reserved.has(spot):
-			candidates.append(spot)
-	_shuffle(candidates, rng)
-	if floor.floor_index == 1:
-		event_ids.resize(mini(event_ids.size(), candidates.size()))
-		event_ids.sort_custom(func(a, b): return FORT_STAGE[a] < FORT_STAGE[b])
-		candidates.sort_custom(func(a, b): return AdventureHexGeometry.distance(a.cell, Vector2i.ZERO) < AdventureHexGeometry.distance(b.cell, Vector2i.ZERO))
-	# 超过独立事件数量时保留普通补给，避免重复生成唯一剧情和专属奇物。
-	for i in candidates.size():
-		candidates[i].content_id = event_ids[i] if i < event_ids.size() else "case"
-	# 进入高危阶段时，优先在仍未知的远端事件中投放旧港。
-	if floor.floor_index == 0:
-		candidates.sort_custom(func(a, b): return AdventureHexGeometry.distance(a.cell, Vector2i.ZERO) > AdventureHexGeometry.distance(b.cell, Vector2i.ZERO))
-		for i in candidates.size():
-			candidates[i].runtime_data["harbor_order"] = i
+## 首次落脚才决定遭遇。只写移动草稿，保存成功后再发布地图和随机进度。
+static func resolve_mystery(floor: AdventureFloorState, room: AdventureRoomState, streams: RunRandomStreams, band: PartyRunState.CorruptionBand) -> void:
+	var rng := streams.get_stream(&"map_events")
+	if not room.scouted:
+		if rng.randi_range(1, 100) <= floor.battle_chance(band):
+			floor.mystery_battle_chance = AdventureFloorState.MYSTERY_CHANCE_STEP
+			room.room_type = AdventureEnums.RoomType.NORMAL_BATTLE
+			room.content_id = "normal_chapter_%d_%s" % [floor.floor_index, room.room_id]
+			var tier := AdventureEncounterContent.ordinary_tier(floor.normal_battle_victories)
+			AdventureEncounterContent.freeze_room(floor, room, tier, streams.get_stream(&"enemies"))
+			return
+		floor.mystery_battle_chance = mini(100, floor.mystery_battle_chance + AdventureFloorState.MYSTERY_CHANCE_STEP)
+	room.room_type = AdventureEnums.RoomType.EVENT
+	var options := event_pool(floor, room)
+	room.content_id = options[rng.randi_range(0, options.size() - 1)]
+	if AdventureEventCurses.OFFERS.has(room.content_id):
+		AdventureEventCurses.freeze(room, EnemyCatalogRouter.chapter_for_floor(floor.floor_index), rng)
+	if room.content_id in ["supper", "nail"]:
+		AdventureEncounterContent.freeze_room(floor, room, AdventureEnums.EncounterTier.STRONG, streams.get_stream(&"enemies"))
+
+
+static func event_pool(floor: AdventureFloorState, room: AdventureRoomState) -> Array:
+	var river := floor.floor_index == 0
+	var pool := (AdventureContentCatalog.RIVER if river else AdventureContentCatalog.FORT).duplicate()
+	pool.append("weaver" if river else "ward")
+	if river and floor.danger >= AdventureDangerService.HARBOR_DANGER:
+		pool.append("harbor")
+	for other in floor.rooms:
+		if other.room_type == AdventureEnums.RoomType.EVENT:
+			pool.erase(other.content_id)
+	# 全部走完后的可重复补给，不再次发放剧情奇物。
+	if pool.is_empty():
+		return ["case" if river else "litter"]
+	if not river:
+		var steps := AdventureHexGeometry.distance(Vector2i.ZERO, room.cell)
+		var stage := 0 if steps <= 3 else (1 if steps <= 5 else (2 if steps <= 7 else (3 if steps <= 9 else 4)))
+		for id in pool.duplicate():
+			if FORT_STAGE.get(id, 3) == stage:
+				pool.append(id)
+	return pool
+
+
+static func _assign_fixed_content(floor: AdventureFloorState) -> void:
 	var camp_index := 0
 	for room in floor.rooms:
 		match room.room_type:
+			AdventureEnums.RoomType.MYSTERY:
+				room.content_id = "mystery"
 			AdventureEnums.RoomType.CHEST:
 				room.content_id = "chest"
 			AdventureEnums.RoomType.ALTAR:

@@ -336,8 +336,7 @@ func _card_context(card: CardData) -> Dictionary:
 	var context := {"user": unit, "controller": controller, "card": card, "hand_inspection": true}
 	if unit != null and controller != null:
 		context["effective_ap_cost"] = controller.get_card_ap_cost(unit, card, context)
-		var playable := controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.NORMAL) \
-			or controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.COMBO)
+		var playable := controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.NORMAL)
 		context["playable"] = playable
 		if not playable:
 			context["unavailable_reason"] = "定身期间无法使用此牌" if card.is_movement_blocked_for(unit) else "当前条件不满足，无法打出"

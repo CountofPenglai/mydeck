@@ -3,16 +3,17 @@
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_card_data"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/hidden_blade_again.webp" id="2_scroll"]
 [ext_resource type="Resource" path="res://resources/cards/hidden_blade_again_effect.tres" id="3_effect"]
-[ext_resource type="Resource" path="res://resources/cards/hidden_blade_again_combo_discard_condition.tres" id="4_combo"]
+[ext_resource type="Resource" path="res://resources/cards/hidden_blade_again_combo_condition.tres" id="4_combo"]
 [ext_resource type="Resource" path="res://resources/cards/hidden_blade_again_momentum_banish_condition.tres" id="5_momentum"]
 
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"neutral_017"
 card_name = "藏锋再起"
-description = "你进行 1 次武器打击。\n\n连击：弃置 1 张手牌。你以 0 AP 进行 1 次武器打击。\n\n余势：从弃牌堆放逐 1 张牌。你以 0 AP 进行 1 次获得 +2 伤害加值的武器打击。"
-card_text = "连击：弃置 1 张手牌。对武器范围内的目标敌人造成武器伤害。余势：从弃牌堆放逐 1 张牌。伤害 +2。"
-resolution_rules = "普通与连击模式均进行一次武器打击；连击须弃置 1 张手牌。余势仍须从弃牌堆放逐 1 张牌，并仅在余势模式使该次打击获得 +2 伤害加值。"
+description = "连击：你的弃牌堆中至少有5张牌。\n【近战】对目标敌人造成【2】＋武器伤害。\n余势：从弃牌堆放逐1张其他牌。改为对目标敌人造成【4】＋武器伤害。"
+card_text = "连击：你的弃牌堆中至少有5张牌。\n【近战】对目标敌人造成【2】＋武器伤害。\n余势：从弃牌堆放逐1张其他牌。改为对目标敌人造成【4】＋武器伤害。"
+resolution_rules = "按打出前的弃牌堆数量判断连击。余势无需满足连击条件，伤害加值取代手牌段。"
+attack_mode = 1
 artwork = ExtResource("2_scroll")
 rarity = 1
 card_class = 1

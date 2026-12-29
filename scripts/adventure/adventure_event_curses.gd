@@ -1,52 +1,11 @@
 extends RefCounted
 class_name AdventureEventCurses
 
-## 每章保留一次主动受咒的选择。
+## 每章最多抽到一次主动受咒事件。首次进入时随事件一起锁定诅咒。
 const OFFERS := {
 	"weaver": {"option": "stitch", "count": 1},
 	"ward": {"option": "receive", "count": 1},
 }
-
-
-const Terrain := preload("res://scripts/adventure/adventure_map_terrain.gd")
-
-
-## 织妇住在起点三格内，圣杯病房优先选在堡垒内。两章都保留地图配额。
-static func reserve(floor: AdventureFloorState, start: AdventureRoomState, rng: RandomNumberGenerator) -> Array[AdventureRoomState]:
-	var events: Array[AdventureRoomState] = []
-	var near_events: Array[AdventureRoomState] = []
-	var neighbors: Array[AdventureRoomState] = []
-	for room in floor.rooms:
-		var near := AdventureHexGeometry.distance(start.cell, room.cell) <= 3
-		if room.room_type == AdventureEnums.RoomType.EVENT:
-			events.append(room)
-			if near:
-				near_events.append(room)
-		elif near and room.back_type in [AdventureEnums.BackType.BATTLE, AdventureEnums.BackType.MYSTERY]:
-			# 调换织妇位置时保留精英和营地的距离限制。
-			neighbors.append(room)
-	if floor.floor_index == 1:
-		var wards := events.filter(func(r): return Terrain.region_at(floor, r.cell) == Terrain.Region.STRONGHOLD)
-		if wards.is_empty():
-			wards = events
-		var ward: AdventureRoomState = wards[rng.randi_range(0, wards.size() - 1)]
-		ward.content_id = "ward"
-		freeze(ward, 2, rng)
-		return [ward]
-	if near_events.is_empty():
-		var location := neighbors[rng.randi_range(0, neighbors.size() - 1)]
-		var swap := events.pop_back() as AdventureRoomState
-		swap.room_type = location.room_type
-		swap.back_type = location.back_type
-		location.room_type = AdventureEnums.RoomType.EVENT
-		location.back_type = AdventureEnums.BackType.MYSTERY
-		near_events.append(location)
-		events.append(location)
-	var first := near_events[rng.randi_range(0, near_events.size() - 1)]
-	var chapter := EnemyCatalogRouter.chapter_for_floor(floor.floor_index)
-	first.content_id = "weaver"
-	freeze(first, chapter, rng)
-	return [first]
 
 
 static func freeze(room: AdventureRoomState, chapter: int, rng: RandomNumberGenerator) -> void:

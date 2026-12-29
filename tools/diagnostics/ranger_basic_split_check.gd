@@ -37,13 +37,12 @@ func _test_melee_cost_and_range() -> void:
 
 func _test_ranged_followup() -> void:
 	var card := CardRegistry.get_card(&"ranger_024")
-	_expect(card != null, "new ranged basic resolves through stable ID")
+	_expect(card != null, "ranged common resolves through stable ID")
 	if card == null:
 		return
 	for free in [false, true]:
 		var f := _fixture()
 		var shot := _hand(f.r, &"ranger_024")
-		f.r.ranger_state.combo_window_open = true
 		_expect(not shot.combo_conditions[0].can_pay({"user": f.r}), "fresh turn has no melee prerequisite")
 		if free:
 			f.e.gain_armor(99)
@@ -86,7 +85,6 @@ func _test_ranged_followup() -> void:
 	_expect(not lethal.e.is_alive() and lethal.e.cell == old_cell, "dead target is not pushed")
 	var closed := _fixture()
 	var gated := _hand(closed.r, &"ranger_024")
-	closed.r.ranger_state.combo_window_open = true
 	_expect(not closed.c.play_card(closed.r, gated, [closed.e], {}, CardEnums.CardPlayMode.COMBO) and closed.r.current_ap == 9, "no melee means actual combo play rejects before payment")
 
 
@@ -107,8 +105,8 @@ func _test_blocked_push_and_catalog() -> void:
 	_expect(f.c.play_card(f.r, shot, [f.e]), "blocked knockback does not prevent shot")
 	_expect(f.e.get_current_health() < health and f.e.cell == Vector2i(1, 0), "blocked target takes damage without moving through a unit")
 	var catalog := load("res://resources/card_catalog.tres") as CardCatalog
-	var matches := catalog.query(CardEnums.CardClass.RANGER, CardEnums.Rarity.BASIC, "衔尾射击")
-	_expect(matches.size() == 1 and matches[0].card_id == &"ranger_024", "new ranged basic is discoverable in encyclopedia")
+	var matches := catalog.query(CardEnums.CardClass.RANGER, CardEnums.Rarity.COMMON, "衔尾射击")
+	_expect(matches.size() == 1 and matches[0].card_id == &"ranger_024", "ranged common is discoverable in encyclopedia")
 
 
 func _test_live_discard_cancel() -> void:
@@ -127,7 +125,6 @@ func _test_live_discard_cancel() -> void:
 	ranger.is_deployed = true
 	ranger.current_ap = 9
 	ranger.hand.clear()
-	ranger.ranger_state.combo_window_open = true
 	var card := _hand(ranger, &"ranger_015")
 	var filler := _hand(ranger, &"ranger_014")
 	scene._select_card_with_mode(card, CardEnums.CardPlayMode.NORMAL)
@@ -155,7 +152,7 @@ func _test_starter() -> void:
 	unit._prepare_deck(starter.deck, RandomNumberGenerator.new())
 	for card in unit.draw_pile:
 		counts[card.card_id] = int(counts.get(card.card_id, 0)) + 1
-	_expect(counts == {&"ranger_015": 5, &"ranger_024": 2, &"ranger_018": 1}, "starter expands to 5 melee, 2 ranged, 1 shadow")
+	_expect(counts == {&"ranger_015": 5, &"ranger_002": 2, &"ranger_018": 1, &"ranger_025": 4}, "starter expands to 5 melee, 2 tether, 1 shadow, 4 defense")
 
 
 func _fixture() -> Dictionary:

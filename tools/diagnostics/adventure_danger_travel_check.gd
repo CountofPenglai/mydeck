@@ -33,16 +33,16 @@ func _floor():
 	return result
 
 func _test_danger() -> void:
-	for row in [[0,0],[5,0],[6,10],[11,10],[12,20],[17,20],[18,40],[23,40],[24,60],[99,60]]:
+	for row in [[0,0],[3,0],[4,10],[7,10],[8,20],[11,20],[12,40],[15,40],[16,60],[17,60],[99,60]]:
 		_check(danger_service.bonus_percent(row[0]) == row[1], "danger multiplier boundary")
 	var floor = _floor()
-	floor.danger = 5
+	floor.danger = 3
 	danger_service.advance(floor, "b")
-	_check(floor.danger == 6 and _visible_chests(floor) == 0, "first threshold does not reveal")
+	_check(floor.danger == 4 and _visible_chests(floor) == 0, "first threshold does not reveal")
 	_check(floor.get_room("a").content_revealed and not floor.get_room("b").content_revealed, "exclude revealed and entering tiles")
-	for i in range(6):
+	for i in range(4):
 		danger_service.advance(floor, "b")
-	_check(floor.danger == 12 and _visible_chests(floor) == 0, "second threshold does not reveal")
+	_check(floor.danger == 8 and _visible_chests(floor) == 0, "second threshold does not reveal")
 	var restored = AdventureFloorState.from_dict(floor.to_dict())
 	danger_service.advance(restored, "b")
 	_check(_visible_chests(restored) == 0, "restore never repeats reveals")
@@ -58,10 +58,10 @@ func _test_danger() -> void:
 func _test_reveal() -> void:
 	var run := PartyRunState.new()
 	run.floor_state = _floor()
-	_check(reveal_service.targets(run.floor_state) == ["b"], "nearest first")
-	_check(reveal_service.scout(run) == ["b"], "reveal")
-	_check(reveal_service.scout(run, 2) == ["c", "d"], "two scans")
-	_check(reveal_service.scout(run) == ["e"], "beyond radius")
+	_check(reveal_service.targets(run.floor_state) == ["b", "c"], "radius two")
+	_check(reveal_service.scout(run) == ["b", "c"], "reveal both")
+	_check(reveal_service.scout(run).is_empty(), "no second scan")
+	_check(not run.floor_state.get_room("d").content_revealed, "outside radius")
 	_check(run.floor_state.current_room_id == "a" and run.floor_state.danger == 0, "no movement")
 
 

@@ -16,11 +16,11 @@ func _ready() -> void:
 	target.content_id = "case"
 	target.runtime_data.clear()
 	AdventureEncounterContent.populate(floor)
-	floor.danger = 17
+	floor.danger = 15
 	var before_gold := session.current_run.gold
 	var result := session.request_move(target.room_id)
 	_check(result.ok, "entry accepted")
-	_check(session.current_run.floor_state.danger == 18, "first entry danger")
+	_check(session.current_run.floor_state.danger == 16, "first entry danger")
 	_check(not session.has_pending_battle() and session.current_run.gold == before_gold, "no obsolete danger variant")
 	_check(session.resolve_current_event("purse").ok and session.current_run.gold == before_gold + 15, "normal event at high danger")
 	session.save_store.delete_save()
@@ -66,9 +66,10 @@ func _check_camp_and_event() -> void:
 	floor = session.current_run.floor_state
 	var before_danger := floor.danger
 	_check(AdventureCamp.remaining(floor.get_current_room()) == 3, "three activities")
+	var nearby := AdventureRevealService.targets(floor)
 	_check(session.use_camp_activity("scout"), "scout")
 	_check(AdventureCamp.remaining(floor.get_current_room()) == 2, "one action spent")
-	_check(floor.danger == before_danger and AdventureRevealService.chest_count(floor, true) == 2, "scout not exploration")
+	_check(floor.danger == before_danger and not nearby.is_empty() and AdventureRevealService.targets(floor).is_empty(), "scout not exploration")
 	_check(session.request_move(origin_id).ok, "leave camp")
 	_check(session.request_move(target.room_id).ok, "revisit camp")
 	_check(not session.use_camp_activity("tactics"), "closed camp rejects activity")

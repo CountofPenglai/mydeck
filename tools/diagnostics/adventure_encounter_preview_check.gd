@@ -30,9 +30,9 @@ func _test_hidden_preview_is_empty_and_revealed_preview_is_pure() -> void:
 
 
 func _test_normal_threshold_previews_match_session_entry() -> void:
-	for before_danger in [5, 11, 17]:
+	for before_danger in [3, 7, 11, 15]:
 		var session := _new_session(901000 + before_danger, "normal_%d" % before_danger)
-		var room := _configure_adjacent_room(session, AdventureEnums.RoomType.NORMAL_BATTLE, "normal_battle", before_danger)
+		var room := _approach_normal(session, before_danger)
 		if room == null:
 			_release_session(session)
 			continue
@@ -50,7 +50,8 @@ func _test_danger_event_previews_match_session_entry() -> void:
 	var run := session.current_run
 	run.floor_index = 1
 	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 1, null, run.random_streams)
-	var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and r.content_id != "ward")[0]
+	var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY)[0]
+	room.room_type = AdventureEnums.RoomType.EVENT
 	room.content_id = "nail"
 	room.runtime_data.clear()
 	AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
@@ -67,7 +68,7 @@ func _test_danger_event_previews_match_session_entry() -> void:
 
 func _test_locked_payload_stays_authoritative_after_floor_changes() -> void:
 	var session := _new_session(903000, "locked")
-	var room := _configure_adjacent_room(session, AdventureEnums.RoomType.NORMAL_BATTLE, "normal_battle", 5)
+	var room := _approach_normal(session, 5)
 	if room == null:
 		_release_session(session)
 		return
@@ -99,39 +100,25 @@ func _release_session(session: AdventureSessionService) -> void:
 	session.free()
 
 
-func _configure_adjacent_room(session: AdventureSessionService, room_type: int, content_id: String, danger: int) -> AdventureRoomState:
+func _approach_normal(session: AdventureSessionService, danger: int) -> AdventureRoomState:
 	if session == null or session.current_run == null or session.current_run.floor_state == null:
 		_check(false, "preview fixture requires a generated run")
 		return null
 	var floor := session.current_run.floor_state
-	var adjacent := floor.get_adjacent_rooms(floor.current_room_id)
-	if adjacent.is_empty():
-		_check(false, "preview fixture requires a room adjacent to the start")
-		return null
-	# 使用地图原有的诅咒事件，不能临时再造一份而破坏既定的供应量或隐藏宝箱数量。
+	# 从原有普通战斗旁出发，勿覆盖本局宝箱、事件或祭坛配额。
 	for candidate in floor.rooms:
-		if candidate.room_type != room_type or candidate.content_id != content_id or candidate.visited:
+		if candidate.room_type != AdventureEnums.RoomType.NORMAL_BATTLE or candidate.visited:
 			continue
 		for past in floor.get_adjacent_rooms(candidate.room_id):
-			if past.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
+			if past.room_type in [AdventureEnums.RoomType.BOSS_BATTLE, AdventureEnums.RoomType.MYSTERY] or past.runtime_data.has("encounter_pending"):
 				continue
 			floor.current_room_id = past.room_id
 			past.visited = true
 			candidate.content_revealed = true
 			floor.danger = danger
 			return candidate
-	var room := adjacent[0]
-	room.room_type = room_type
-	room.content_id = content_id
-	room.runtime_data.clear()
-	if AdventureEventCurses.OFFERS.has(content_id):
-		AdventureEventCurses.freeze(room, 1, session.current_run.random_streams.get_stream(&"map_events"))
-	room.visited = false
-	room.content_revealed = true
-	room.completed = false
-	floor.danger = danger
-	AdventureEncounterContent.populate(floor)
-	return room
+	_check(false, "no normal encounter")
+	return null
 
 
 func _assert_preview_matches_pending_payload(preview: Dictionary, pending: PendingAdventureTransaction, label: String) -> void:

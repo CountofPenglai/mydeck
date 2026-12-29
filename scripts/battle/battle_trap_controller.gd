@@ -88,10 +88,13 @@ func can_place_trap(owner: BattleUnitState, cell: Vector2i) -> bool:
 		and controller.get_unit_at_cell(cell) == null and controller.get_battle_object_at_cell(cell) == null
 
 
-func place_movement_trap(owner: BattleUnitState, cell: Vector2i, endpoint: Vector2i, kind: int) -> BattleObjectState:
-	if not can_place_trap(owner, cell) or controller.map_data.get_distance(owner.cell, cell) > 3:
-		return null
-	if kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP and (endpoint == cell or not can_place_trap(owner, endpoint) or controller.map_data.get_distance(cell, endpoint) > 2):
+## 布设和预览共享射程。超限时只触发新陷阱，不替换已存在的陷阱。
+static func placement_range(kind: int) -> int:
+	return 4 if kind == BattleObjectDefinition.Kind.SNARE_TRAP else 3
+
+
+func place_movement_trap(owner: BattleUnitState, cell: Vector2i, kind: int) -> BattleObjectState:
+	if not can_place_trap(owner, cell) or controller.map_data.get_distance(owner.cell, cell) > placement_range(kind):
 		return null
 	var trap := controller.spawn_battle_object(kind, cell)
 	if trap == null:
@@ -99,66 +102,97 @@ func place_movement_trap(owner: BattleUnitState, cell: Vector2i, endpoint: Vecto
 	trap.is_trap = true
 	trap.owner = owner
 	trap.owner_faction = owner.faction
-	trap.trap_endpoint = endpoint
 	if get_active_trap_count(owner) > get_trap_limit(owner):
-		_trigger_movement_trap(trap, null)
+		if kind == BattleObjectDefinition.Kind.SNARE_TRAP:
+			_capture(trap, _nearest_enemy(trap))
+		else:
+			_trigger_shock(trap)
 	controller.state_changed.emit()
 	return trap
 
 
-## from/to 是实际移动的身体。先处理已进入格子的全部陷阱，再通知调用者停止后续移动。
-func on_unit_moved(unit: BattleUnitState, from_cell: Vector2i, to_cell: Vector2i, crossed_path: bool = true) -> bool:
-	if controller == null or unit == null or from_cell == to_cell:
+func _nearest_enemy(trap: BattleObjectState) -> BattleUnitState:
+	var nearest := 1
+	var candidates: Array[BattleUnitState] = []
+	for unit in controller.units:
+		if not unit.is_deployed or not unit.is_alive() or unit.faction == trap.owner_faction:
+			continue
+		var distance := controller.map_data.get_distance(unit.cell, trap.cell)
+		if distance < nearest:
+			candidates.clear()
+			nearest = distance
+		if distance == nearest:
+			candidates.append(unit)
+	if candidates.is_empty():
+		return null
+	return candidates[0] if candidates.size() == 1 else candidates[controller.rng.randi_range(0, candidates.size() - 1)]
+
+
+## 按战场物件的放置顺序选择。预览与正式入格都只比较这一步的两个位置。
+func first_snare(unit: BattleUnitState, start: Vector2i, end: Vector2i) -> BattleObjectState:
+	if not controller.map_data.is_valid_cell(end):
+		return null
+	for trap in controller.battle_objects:
+		if not trap.is_trap or not trap.is_active() or trap.owner_faction == unit.faction:
+			continue
+		if trap.definition.kind == BattleObjectDefinition.Kind.SNARE_TRAP \
+				and BattleHexGrid.distance(start, trap.cell) > 1 and BattleHexGrid.distance(end, trap.cell) <= 1:
+			return trap
+	return null
+
+
+func enters_snare(unit: BattleUnitState, start: Vector2i, end: Vector2i) -> bool:
+	return first_snare(unit, start, end) != null
+
+
+func on_unit_moved(unit: BattleUnitState, from_cell: Vector2i, to_cell: Vector2i) -> bool:
+	if unit == null or from_cell == to_cell:
 		return false
 	if controller.cathedral != null:
 		controller.cathedral.enter_chalice(controller, unit, to_cell)
-	var interrupted := false
-	for trap: BattleObjectState in controller.battle_objects.duplicate():
-		if trap == null or not trap.is_active() or not trap.is_trap or trap.owner_faction == unit.faction:
-			continue
-		match trap.definition.kind:
-			BattleObjectDefinition.Kind.SHOCK_TRAP:
-				if to_cell == trap.cell:
-					_trigger_movement_trap(trap, unit)
-			BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
-				if crossed_path and _crosses_tripwire(from_cell, to_cell, trap):
-					_trigger_movement_trap(trap, unit)
-					interrupted = true
-	return interrupted
+	var snare := first_snare(unit, from_cell, to_cell)
+	var shock := controller.get_battle_object_at_cell(to_cell)
+	if shock != null and shock.owner_faction != unit.faction and shock.definition.kind == BattleObjectDefinition.Kind.SHOCK_TRAP:
+		_trigger_shock(shock)
+	if snare != null:
+		_capture(snare, unit)
+	return snare != null
 
 
-## AI 预判路径只查询绊索，不消耗陷阱。
-func crosses_hostile_tripwire(unit: BattleUnitState, from_cell: Vector2i, to_cell: Vector2i) -> bool:
-	for trap: BattleObjectState in controller.battle_objects:
-		if trap == null or not trap.is_active() or not trap.is_trap or trap.owner_faction == unit.faction:
-			continue
-		if trap.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP and _crosses_tripwire(from_cell, to_cell, trap):
-			return true
-	return false
-
-
-func _crosses_tripwire(from_cell: Vector2i, to_cell: Vector2i, trap: BattleObjectState) -> bool:
-	var start := controller.map_data.cell_to_map(from_cell)
-	var end := controller.map_data.cell_to_map(to_cell)
-	var a := controller.map_data.cell_to_map(trap.cell)
-	var b := controller.map_data.cell_to_map(trap.trap_endpoint)
-	return Geometry2D.segment_intersects_segment(start, end, a, b) != null \
-		or Geometry2D.get_closest_point_to_segment(start, a, b).distance_to(start) < 0.01 \
-		or Geometry2D.get_closest_point_to_segment(end, a, b).distance_to(end) < 0.01
-
-
-func _trigger_movement_trap(trap: BattleObjectState, trigger: BattleUnitState) -> void:
-	if trap == null or not trap.is_active():
-		return
+func _trigger_shock(trap: BattleObjectState) -> void:
 	trap.destroyed = true
 	trap.current_health = 0
 	var enhanced := BattleTalentRules.has(trap.owner, "trap_master")
-	if trap.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
-		if trigger != null and trigger.is_alive():
-			_hit(trap, trigger, "绊索陷阱", 10 if enhanced else 5)
-			RangerRootedStatus.apply(controller, trigger)
-	elif trap.definition.kind == BattleObjectDefinition.Kind.SHOCK_TRAP:
-		_area_damage(trap, "震荡陷阱", 12 if enhanced else 6, 2 if enhanced else 1)
+	_area_damage(trap, "震荡陷阱", 12 if enhanced else 6, 2 if enhanced else 1)
+	controller.state_changed.emit()
+
+
+func _capture(trap: BattleObjectState, unit: BattleUnitState) -> void:
+	# 先消费并截停原位移，后续牵引可再次入格，不能递归触发自身。
+	trap.destroyed = true
+	trap.current_health = 0
+	if unit == null:
+		return
+	if controller.resolution_runner.action_active:
+		controller.enqueue_trigger(_resolve_capture, [trap, unit], BattleEffectPriority.PENALTY, "捕兽陷阱")
+	else:
+		controller.push_action_frame(BattleActionFrame.create(_resolve_capture, [trap, unit], 0, "捕兽陷阱"))
+
+
+func _resolve_capture(trap: BattleObjectState, unit: BattleUnitState) -> void:
+	_hit(trap, unit, "捕兽陷阱", 8 if BattleTalentRules.has(trap.owner, "trap_master") else 4)
+	controller.enqueue_effect(_pull, [trap, unit], 0, "捕兽陷阱牵引", null, 0.0)
+
+
+func _pull(trap: BattleObjectState, unit: BattleUnitState) -> void:
+	if unit.is_alive() and unit.is_deployed and BattleHexGrid.distance(unit.cell, trap.cell) == 1:
+		controller.force_move_toward(unit, trap.cell, 1, trap.owner)
+	controller.resolution_runner.enqueue_after_current_effect_queue(_root, [unit], "捕兽陷阱定身")
+
+
+func _root(unit: BattleUnitState) -> void:
+	if unit.can_receive_pending_effects():
+		RangerRootedStatus.apply(controller, unit)
 	controller.state_changed.emit()
 
 
@@ -174,7 +208,7 @@ func _area_damage(trap: BattleObjectState, label: String, base: int, stacks: int
 
 func _hit(trap: BattleObjectState, enemy: BattleUnitState, label: String, base: int) -> void:
 	var owner := trap.owner
-	var context := {"controller": controller, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "trap_damage": true, "explosion": trap.definition.kind != BattleObjectDefinition.Kind.TRIPWIRE_TRAP}
+	var context := {"controller": controller, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "trap_damage": true, "explosion": trap.definition.kind != BattleObjectDefinition.Kind.SNARE_TRAP}
 	var bonus := owner.get_damage_bonus(context) if owner != null else 0
 	if BattleTalentRules.has(owner, "trap_master"):
 		bonus += CharacterAttributeRules.get_damage_bonus(owner.get_intelligence())

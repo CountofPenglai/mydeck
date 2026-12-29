@@ -87,6 +87,8 @@ func _first_popup_option(list: VBoxContainer) -> Button:
 func _test_inventory_and_damage() -> void:
 	for count in range(3):
 		var f := _fixture(Vector2i(1, 3), Vector2i(4, 3))
+		# 隔离样例地图的水格减伤，单独核对载荷直伤和火焰生成伤害。
+		f.c.surface_state.clear()
 		var adjacent: BattleUnitState = f.c.enemy_units[1]
 		adjacent.is_deployed = true
 		adjacent.set_hex_cell(Vector2i(5, 3), f.c.map_data)
@@ -104,15 +106,18 @@ func _test_inventory_and_damage() -> void:
 		if not f.c.play_card(f.r, card, [f.e.cell], {"bottle_payload": payload}):
 			_fail("inventory %d: valid play rejected" % count)
 			continue
-		if center_hp - f.e.get_current_health() != 10 + count * 2 + bonus or adjacent_hp - adjacent.get_current_health() != 6 + count * 2 + bonus:
-			_fail("inventory %d: incorrect center/adjacent damage" % count)
+		# 先火后水会在中心生成蒸汽，周围不再铺火。
+		var center_damage := 10 + count * 2 + bonus + (2 if count >= 1 else 0)
+		var adjacent_damage := 6 + count * 2 + bonus + (2 if count == 1 else 0)
+		if center_hp - f.e.get_current_health() != center_damage or adjacent_hp - adjacent.get_current_health() != adjacent_damage:
+			_fail("inventory %d: center %d/%d adjacent %d/%d" % [count, center_hp - f.e.get_current_health(), center_damage, adjacent_hp - adjacent.get_current_health(), adjacent_damage])
 		if f.r.ranger_state.get_element_total() != 0:
 			_fail("inventory %d: selected elements not consumed" % count)
 		if count == 0 and f.c.surface_state.get_element(f.e.cell) != BattleSurfaceState.Element.NONE:
 			_fail("zero elements unexpectedly changed surface")
 
 func _test_actual_range() -> void:
-	var f := _fixture(Vector2i(1, 3), Vector2i(5, 3))
+	var f := _fixture(Vector2i(1, 3), Vector2i(6, 3))
 	var card := _hand_card(f.r)
 	var extra := {"bottle_payload": [], "equipment_slot": "paired"}
 	var ap: int = f.r.current_ap
@@ -120,7 +125,7 @@ func _test_actual_range() -> void:
 		_fail("range: out-of-range target accepted")
 	if f.r.current_ap != ap or not f.r.hand.has(card):
 		_fail("range: rejected selection consumed card or AP")
-	var boundary := Vector2i(4, 3)
+	var boundary := Vector2i(5, 3)
 	if not f.c.can_preview_card_targets(f.r, card, [boundary], "paired", CardEnums.CardPlayMode.NORMAL, extra) or not f.c.play_card(f.r, card, [boundary], extra):
 		_fail("range: boundary target rejected")
 

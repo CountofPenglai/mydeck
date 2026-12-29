@@ -22,6 +22,7 @@ enum RoomType {
 	EVENT,
 	CHEST,
 	ALTAR,
+	MYSTERY,
 }
 
 enum ShelterType {
@@ -68,6 +69,8 @@ static func room_type_label(value: int) -> String:
 			return "宝箱"
 		RoomType.ALTAR:
 			return "祭坛"
+		RoomType.MYSTERY:
+			return "未知遭遇"
 		RoomType.EVENT:
 			return "事件"
 		_:
@@ -114,6 +117,8 @@ static func room_symbol(value: int) -> String:
 			return "宝"
 		RoomType.ALTAR:
 			return "祭"
+		RoomType.MYSTERY:
+			return "未知遭遇"
 		RoomType.EVENT:
 			return "?"
 		_:

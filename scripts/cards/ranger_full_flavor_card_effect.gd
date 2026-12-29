@@ -1,4 +1,4 @@
-extends RangerCardEffectBase
+extends CardEffect
 class_name RangerFullFlavorCardEffect
 
 @export_range(0, 9, 1) var base_draw_count: int = 2

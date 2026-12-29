@@ -180,6 +180,8 @@ func _apply_and_activate_pending_move() -> Dictionary:
 func _activate_current_room(room: AdventureRoomState) -> bool:
 	if room == null or room.completed:
 		return true
+	if room.is_combat_room():
+		return _prepare_battle_transaction(room, get_current_encounter_tier())
 	if room.room_type == AdventureEnums.RoomType.CHEST:
 		var reward := reward_service.create_chest_reward(current_run, room)
 		if reward.is_empty():
@@ -188,9 +190,7 @@ func _activate_current_room(room: AdventureRoomState) -> bool:
 		current_run.begin_transaction(AdventureEnums.TransactionType.REWARD, "chest_%s" % room.room_id, {"room_id": room.room_id})
 		room.completed = true
 		return true
-	if room.is_combat_room():
-		return _prepare_battle_transaction(room, get_current_encounter_tier())
-	elif room.room_type == AdventureEnums.RoomType.EVENT:
+	if room.room_type == AdventureEnums.RoomType.EVENT:
 		if room.content_id == "salvage" and not room.runtime_data.has("deck_gold"):
 			room.runtime_data.deck_gold = true
 			current_run.add_gold(10)
@@ -206,12 +206,7 @@ func get_current_encounter_tier() -> int:
 	var run := ensure_run()
 	if run == null or run.floor_state == null:
 		return AdventureEnums.EncounterTier.WEAK
-	var victories := run.floor_state.normal_battle_victories
-	if victories < 2:
-		return AdventureEnums.EncounterTier.WEAK
-	if victories < 4:
-		return AdventureEnums.EncounterTier.MIXED
-	return AdventureEnums.EncounterTier.STRONG
+	return AdventureEncounterContent.ordinary_tier(run.floor_state.normal_battle_victories)
 
 
 func start_current_battle() -> bool:
@@ -262,10 +257,11 @@ func pending_battle_grants_reward() -> bool:
 	if not has_pending_battle():
 		return false
 	var payload := current_run.pending_transaction.payload
+	var room := current_run.floor_state.get_room(str(payload.get("room_id", ""))) if current_run.floor_state != null else null
+	if room == null or room.is_overrun():
+		return false
 	return (payload.get("event_id") == "salvage" or not bool(payload.get("event_battle", false)) \
-			or not str(payload.get("danger_snapshot", {}).get("curse_id", "")).is_empty()) \
-		and current_run.floor_state != null \
-		and current_run.floor_state.get_room(str(payload.get("room_id", ""))) != null
+			or not str(payload.get("danger_snapshot", {}).get("curse_id", "")).is_empty())
 
 
 func complete_pending_battle(result: BattleResult) -> void:
@@ -308,7 +304,13 @@ func _resolve_pending_battle_result(result: BattleResult) -> bool:
 		if hero != null and result.downed_hero_ids.has(hero.adventure_character_id):
 			hero.current_health = 1
 	current_run.add_gold(int(payload.get("adventure_effects", {}).get("powers", {}).get("gold", 0)))
-	if event_battle and payload.get("event_id") != "salvage":
+	if room != null and room.is_overrun():
+		# 拦截战保留战斗内强化和奇物效果，直接结算金币，不抽取任何战利品。
+		room.completed = true
+		current_run.add_gold(AdventureDangerService.OVERRUN_GOLD)
+		current_run.commit_transaction()
+		curse_id = ""
+	elif event_battle and payload.get("event_id") != "salvage":
 		if room == null or room.content_id != payload.event_id or not ChapterEvents.new(self).victory():
 			return false
 		current_run.commit_transaction()
@@ -783,6 +785,8 @@ func get_current_event_options(room: AdventureRoomState = null) -> Array[Diction
 
 
 func get_event_definition(room: AdventureRoomState) -> Dictionary:
+	if room == null or room.room_type != AdventureEnums.RoomType.EVENT:
+		return {}
 	var info := AdventureContentCatalog.get_event_definition(room.content_id)
 	var d := room.runtime_data
 	var details := PackedStringArray()
@@ -973,7 +977,7 @@ func _current_room_of_type(room_type: int) -> AdventureRoomState:
 	if current_run == null or current_run.floor_state == null:
 		return null
 	var room := current_run.floor_state.get_current_room()
-	return room if room != null and room.room_type == room_type else null
+	return room if room != null and not room.is_overrun() and room.room_type == room_type else null
 
 
 func _can_manage_inventory() -> bool:

@@ -30,29 +30,28 @@ func _chests(floor: AdventureFloorState) -> Array[AdventureRoomState]:
 
 
 func _thresholds() -> void:
-	for early in [0, 1, 2, 3]:
-		var run := AdventureRunLifecycle.build_run(427, AdventureDefinition.new())
-		var floor := run.floor_state
-		var rooms := _chests(floor)
-		var before := run.random_streams.to_dict()
-		for i in early:
-			_check(not AdventureRevealService.scout(run).is_empty(), "scout")
-		_check(AdventureRevealService.chest_count(floor, true) == 3 - early and floor.danger == 0, "nearest hidden chest only")
-		var rng := run.random_streams.get_stream(&"map_events")
-		var first := AdventureDangerService.advance(floor, floor.current_room_id, rng, 6)
-		var second := AdventureDangerService.advance(floor, floor.current_room_id, rng, 6)
-		_check(first.revealed_chests.is_empty() and second.revealed_chests.is_empty(), "danger does not scout")
-		_check(AdventureRevealService.chest_count(floor, true) == 3 - early, "no automatic reveal")
-		for room in rooms:
-			_check(not room.visited and not room.completed, "reveal only")
-		_check(run.random_streams.to_dict().streams.equipment_rewards == before.streams.equipment_rewards, "no gear rolls on reveal")
-		_check(AdventureDangerService.advance(floor, floor.current_room_id, rng, 12).revealed_chests.is_empty(), "no fourth chest")
+	var run := AdventureRunLifecycle.build_run(427, AdventureDefinition.new())
+	var floor := run.floor_state
+	var rooms := _chests(floor)
+	var before := run.random_streams.to_dict()
+	var spot := _approach(floor, rooms[0])
+	floor.current_room_id = spot.room_id
+	var expected := rooms.filter(func(r): return AdventureHexGeometry.distance(spot.cell, r.cell) <= 2)
+	var found := AdventureRevealService.scout(run)
+	_check(not expected.is_empty() and floor.danger == 0, "local chests")
+	for room in rooms:
+		_check(found.has(room.room_id) == expected.has(room) and not room.visited and not room.completed, "only in radius")
+	_check(AdventureRevealService.chest_count(floor, true) == 3 - expected.size(), "all nearby hidden chests")
+	for i in 3:
+		_check(AdventureDangerService.advance(floor, floor.current_room_id, null, 4).revealed_chests.is_empty(), "danger does not scout")
+	_check(AdventureRevealService.chest_count(floor, true) == 3 - expected.size(), "no automatic reveal")
+	_check(run.random_streams.to_dict() == before, "scout never rolls")
 
 
 ## 构造已探索过的出发格时，不能提前把相邻的另一个宝箱标为已开启。
 func _approach(floor: AdventureFloorState, chest: AdventureRoomState) -> AdventureRoomState:
 	for neighbor in floor.get_adjacent_rooms(chest.room_id):
-		if neighbor.room_type != AdventureEnums.RoomType.CHEST:
+		if neighbor.room_type not in [AdventureEnums.RoomType.CHEST, AdventureEnums.RoomType.MYSTERY] and not neighbor.runtime_data.has("encounter_pending"):
 			return neighbor
 	return null
 

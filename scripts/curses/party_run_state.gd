@@ -2,6 +2,11 @@ extends Resource
 class_name PartyRunState
 
 const SAVE_VERSION := AdventureSaveSchema.VERSION
+const START_CORRUPTION := 5
+const MAX_CORRUPTION := 10
+const LOW_CORRUPTION_MAX := 3
+const HIGH_CORRUPTION_MIN := 7
+enum CorruptionBand { LOW, NEUTRAL, HIGH }
 
 @export_group("Adventure")
 @export var save_version: int = SAVE_VERSION
@@ -11,6 +16,10 @@ var random_streams: RunRandomStreams
 @export var floor_count: int = 2
 @export var gold: int = 40
 @export var scrap: int = 0
+## 全队共享，换章保留。个人的诅咒与净化天赋进度独立结算。
+@export_range(0, 10, 1) var corruption: int = START_CORRUPTION:
+	set(value):
+		corruption = clampi(value, 0, MAX_CORRUPTION)
 @export var card_removals_used: int = 0
 @export_range(1, 1000, 1) var enemy_health_percent: int = 100
 @export var run_complete: bool = false
@@ -34,6 +43,7 @@ func initialize_adventure(seed_value: int, heroes: Array[CharacterState], defini
 	floor_count = resolved_definition.floor_count
 	gold = economy.starting_gold
 	scrap = 0
+	corruption = START_CORRUPTION
 	card_removals_used = 0
 	enemy_health_percent = 100
 	run_complete = false
@@ -79,6 +89,15 @@ func get_active_party() -> Array[CharacterState]:
 		if hero != null and hero.current_health > 0:
 			result.append(hero)
 	return result
+
+
+## 供事件和界面只读查询，档位随数值变化，不在地图格中保存。
+func corruption_band() -> CorruptionBand:
+	if corruption <= LOW_CORRUPTION_MAX:
+		return CorruptionBand.LOW
+	if corruption >= HIGH_CORRUPTION_MIN:
+		return CorruptionBand.HIGH
+	return CorruptionBand.NEUTRAL
 
 
 func add_gold(amount: int) -> int:

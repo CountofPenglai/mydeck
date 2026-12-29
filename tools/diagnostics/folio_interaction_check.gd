@@ -149,7 +149,8 @@ func _map() -> void:
 	await _capture("gear-back")
 	_check(weapon.item_name == front and inspector.title.text == weapon.back_face.item_name and inspector._art.texture == weapon.back_face.icon, "read alternate weapon without changing equipped face")
 	map._hide_modal()
-	var sentry: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and not r.runtime_data.has("event_curses"))[0]
+	var sentry: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY)[0]
+	sentry.room_type = AdventureEnums.RoomType.EVENT
 	sentry.content_id = "sentry"
 	sentry.runtime_data.clear()
 	run.floor_state.current_room_id = sentry.room_id

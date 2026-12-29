@@ -1,4 +1,4 @@
-extends RangerCardEffectBase
+extends CardEffect
 class_name RangerDefenseEffect
 
 

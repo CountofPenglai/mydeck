@@ -34,6 +34,9 @@ static func contains_cell(controller: BattleController, attacker: BattleUnitStat
 		return false
 	var slot := str(context.get("equipment_slot", ""))
 	var origin: Vector2i = context.get("targeting_origin", attacker.cell)
+	var card := context.get("card") as CardData
+	if card != null and card.attack_mode == CardEnums.AttackMode.THROWN and not context.has("range"):
+		return AttackComponentRules.can_aim(controller, attacker, origin, cell, card.get_effective_range(attacker, slot, context), card.attack_mode)
 	var radius := int(context.get("range", BattleTargetProjection.attack_range(controller, attacker, cell, slot, origin)))
 	if extended_cell(controller, attacker, cell, context):
 		return true
@@ -45,7 +48,6 @@ static func contains_cell(controller: BattleController, attacker: BattleUnitStat
 		in_range = in_range or controller.map_data.get_distance(alternate, cell) <= radius
 	if not in_range:
 		return false
-	var card := context.get("card") as CardData
 	var mode := card.attack_mode if card != null else CardEnums.AttackMode.UNRESTRICTED
 	return not AttackComponentRules.needs_sight(mode, range_type, attacker) or controller.targeting.has_line_of_sight(origin, cell)
 

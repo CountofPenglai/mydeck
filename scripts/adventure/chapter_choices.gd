@@ -75,7 +75,7 @@ func _camp() -> void:
 	if not AdventureCamp.used(room, "tactics"):
 		_add("tactics", "战术推演", "下场战斗全队起始手牌 +1。", [], 0, not run.adventure_flags.get("tactical_rehearsal", false))
 	if not AdventureCamp.used(room, "scout"):
-		_add("scout", "侦查", "标记最近的一只隐藏宝箱，并查明两格内的特殊情报。", [], 0, can_scout)
+		_add("scout", "侦查", "标出半径 2 格内的宝箱、隐藏商店和问号。已侦查问号避免随机战斗，危险超过 16 时除外。", [], 0, can_scout)
 	if not AdventureCamp.used(room, "pack"):
 		_add("pack", "整理行装", "三选一，取得 1 件基础消耗品。", ["supplies"])
 
@@ -151,7 +151,7 @@ func _event() -> void:
 			_add("withdraw", "带着所得撤离", "结束搜寻，保留已获得的全部奖励。")
 			return
 		"arrows":
-			_add("story", "讲讲新月河岸的日子", "危险 +1，侦查两次。尚有 %d 只隐藏宝箱。" % AdventureRevealService.chest_count(run.floor_state, true), [], 0, can_scout)
+			_add("story", "讲讲新月河岸的日子", "侦查半径 2 格内的所有问号，全队腐化 %d → %d。" % [run.corruption, maxi(0, run.corruption - 1)], [], 0, can_scout or run.corruption > 0)
 			_add("pluck", "拔出白羽教习箭", "全队每人稀有职业牌三选一，可以单独放弃。")
 		"litter":
 			_add("repair_litter", "拆一件闲置武器", "交出 1 件未装备的武器，使一名伤员恢复至满生命。", ["weapon", "hero"])

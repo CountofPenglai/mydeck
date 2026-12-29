@@ -3,8 +3,8 @@ class_name AdventureSaveSchema
 
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
-# 旧地图已固化撤下的事件、任务物品和待领奖励，不能在加载时重新抽选。
-const VERSION := 21
+# 旧档的危险加成、诅咒倒计时和已锁定的战斗均按旧分档生成。
+const VERSION := 23
 
 enum LoadStatus {
 	NONE,
@@ -30,6 +30,8 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 		return PayloadStatus.CORRUPT
 	if int(raw_version) != VERSION:
 		return PayloadStatus.UNSUPPORTED
+	if not valid_corruption(payload.get("corruption")):
+		return PayloadStatus.CORRUPT
 	for key in ["adventure_flags", "equipment_reward_offers", "equipment_class_miss_streaks", "item_modifiers"]:
 		if not (payload.get(key, null) is Dictionary):
 			return PayloadStatus.CORRUPT
@@ -116,6 +118,9 @@ static func _is_valid_floor(value: Variant) -> bool:
 			return false
 	if not _is_integer(floor["floor_index"]) or not _is_integer(floor["floor_seed"]) or not _is_integer(floor["danger"]):
 		return false
+	var chance: Variant = floor.get("mystery_battle_chance")
+	if not _is_integer(chance) or chance < AdventureFloorState.MYSTERY_CHANCE_STEP or chance > 100 or int(chance) % AdventureFloorState.MYSTERY_CHANCE_STEP != 0:
+		return false
 	var queue: Variant = floor.get("curse_countdowns")
 	if not queue is Array or queue.size() > AdventureDangerService.THRESHOLDS.size() or int(floor.danger) < 0:
 		return false
@@ -145,6 +150,19 @@ static func _is_valid_floor(value: Variant) -> bool:
 			return false
 		if room_value.scouted and not room_value.content_revealed:
 			return false
+		if int(room_value.type) == AdventureEnums.RoomType.MYSTERY:
+			if int(room_value.back_type) != AdventureEnums.BackType.MYSTERY or room_value.content_id != "mystery":
+				return false
+			if room_value.visited != room_value.runtime_data.has("overrun"):
+				return false
+		if room_value.runtime_data.has("overrun"):
+			if room_value.runtime_data.overrun != true or not room_value.visited or floor.danger <= AdventureDangerService.LIMIT:
+				return false
+			if int(room_value.type) in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.BOSS_BATTLE, AdventureEnums.RoomType.START]:
+				return false
+			var intercept: Variant = room_value.runtime_data.get("encounter")
+			if not intercept is Dictionary or intercept.get("tier") != AdventureEnums.EncounterTier.STRONG:
+				return false
 		if int(room_value.type) == AdventureEnums.RoomType.EVENT and not AdventureEventCurses.valid(room_value, EnemyCatalogRouter.chapter_for_floor(int(floor.floor_index))):
 			return false
 		if int(room_value.type) == AdventureEnums.RoomType.CHEST:
@@ -287,6 +305,10 @@ static func _is_valid_map_operation_payload(payload: Dictionary, operation_id: S
 		return true
 	return result_data.get("target_id", null) is String and not str(result_data["target_id"]).is_empty() \
 		and str(result_data["target_id"]) == str((floor_after as Dictionary)["current_room_id"])
+
+
+static func valid_corruption(value: Variant) -> bool:
+	return _is_integer(value) and value >= 0 and value <= PartyRunState.MAX_CORRUPTION
 
 
 static func _is_integer(value: Variant) -> bool:

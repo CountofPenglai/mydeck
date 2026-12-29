@@ -58,7 +58,7 @@ func _test_resources() -> void:
 	if farthest != null:
 		_expect(farthest.card_name == "尽程一矢", "farthest arrow name")
 		_expect(farthest.rarity == CardEnums.Rarity.COMMON and farthest.ap_cost == 2, "farthest arrow common 2 AP")
-		_expect(farthest.card_text == "连击：目标与你的距离等于远程配件对该目标的实际射程。【远程】对目标敌人造成【X】＋武器伤害。X 为距离减 1，至多 3。", "farthest arrow text")
+		_expect(farthest.card_text.begins_with("连击：你周围3格内没有敌人。"), "farthest arrow text")
 	if pursuit != null:
 		_expect(pursuit.card_name == "踏境追刃", "surface pursuit name")
 		_expect(pursuit.rarity == CardEnums.Rarity.COMMON and pursuit.ap_cost == 1, "surface pursuit common 1 AP")
@@ -89,7 +89,7 @@ func _test_stealth_preparation_resource() -> void:
 		var reward_card := load(path) as CardData
 		_expect(reward_card != null and reward_card.can_appear_in_rewards() and ranger_rewards.has(reward_card), "COMMON reward query exposes %s" % path)
 	var starter := load("res://resources/characters/battle_ranger_state.tres") as CharacterState
-	_expect(starter != null and starter.deck.size() == 4 and _starter_count(starter, "轻身") == 2 and _starter_count(starter, "险步突袭") == 5 and _starter_count(starter, "衔尾射击") == 2 and _starter_count(starter, "猎影穿行") == 1, "ranger starter contains 5 melee + 2 ranged + 1 shadow + 2 light step")
+	_expect(starter != null and starter.deck.size() == 4 and _starter_count(starter, "轻身") == 4 and _starter_count(starter, "险步突袭") == 5 and _starter_count(starter, "弩索牵引") == 2 and _starter_count(starter, "猎影穿行") == 1, "ranger starter contains 5 melee + 2 tethers + 1 shadow + 4 light step")
 
 
 func _test_stealth_preparation_actual_discards_and_next_turn_ap() -> void:
@@ -203,9 +203,8 @@ func _test_farthest_actual_target_modes() -> void:
 	var normal_ap: int = normal.r.current_ap
 	_expect(normal.c.play_card(normal.r, normal_card, [normal.e]), "farthest arrow ordinary near target plays")
 	_expect(normal.r.current_ap == normal_ap - 2 and normal.r.discard_pile.has(normal_card), "farthest arrow ordinary payment")
-	var far := _fixture(Vector2i(1, 3), Vector2i(4, 3))
+	var far := _fixture(Vector2i(1, 3), Vector2i(5, 3))
 	_set_weapon(far.r, "ranger_dagger_crossbow")
-	far.r.ranger_state.combo_window_open = true
 	var far_card := _hand_card(far.r, FARTHEST_PATH)
 	var far_ap: int = far.r.current_ap
 	_expect(far.c.can_preview_card_targets(far.r, far_card, [far.e], "paired", CardEnums.CardPlayMode.COMBO), "farthest arrow combo preview at actual range")
@@ -214,7 +213,7 @@ func _test_farthest_actual_target_modes() -> void:
 	var closed := _fixture(Vector2i(1, 3), Vector2i(4, 3))
 	_set_weapon(closed.r, "ranger_dagger_crossbow")
 	var closed_card := _hand_card(closed.r, FARTHEST_PATH)
-	_expect(closed.c.play_card(closed.r, closed_card, [closed.e], {}, CardEnums.CardPlayMode.COMBO), "valid combo does not require an open window")
+	_expect(closed.c.get_card_ap_cost(closed.r, closed_card) == 2, "enemy exactly three cells away prevents combo")
 
 
 func _test_farthest_paid_distance_two_damage() -> void:
@@ -236,7 +235,6 @@ func _test_surface_pursuit_modes_and_collection() -> void:
 	var combo := _fixture(Vector2i(1, 3), Vector2i(2, 3))
 	_set_weapon(combo.r, "ranger_dagger_crossbow")
 	combo.c.surface_state.add_residue(combo.r.cell, BattleSurfaceState.Element.FIRE, combo.c.battle_round)
-	combo.r.ranger_state.combo_window_open = true
 	var combo_card := _hand_card(combo.r, PURSUIT_PATH)
 	var combo_ap: int = combo.r.current_ap
 	_expect(combo.c.play_card(combo.r, combo_card, [combo.e], {}, CardEnums.CardPlayMode.COMBO), "surface pursuit combo on elemental surface")
@@ -249,13 +247,12 @@ func _test_farthest_selected_target_and_universal_preview() -> void:
 	var far_enemy: BattleUnitState = fixture.c.enemy_units[1]
 	far_enemy.is_deployed = true
 	far_enemy.set_hex_cell(Vector2i(4, 3), fixture.c.map_data)
-	fixture.r.ranger_state.combo_window_open = true
 	var card := _hand_card(fixture.r, FARTHEST_PATH)
 	var ap: int = fixture.r.current_ap
-	_expect(fixture.c.can_play_card_with_mode(fixture.r, card, CardEnums.CardPlayMode.COMBO), "targetless combo availability finds far candidate")
+	_expect(not fixture.c.can_play_card_with_mode(fixture.r, card, CardEnums.CardPlayMode.COMBO), "near enemy blocks combo regardless of selected target")
 	_expect(not fixture.c.can_preview_card_targets(fixture.r, card, [fixture.e], "paired", CardEnums.CardPlayMode.COMBO), "near selected target rejects despite far candidate")
 	_expect(not fixture.c.play_card(fixture.r, card, [fixture.e], {}, CardEnums.CardPlayMode.COMBO) and fixture.r.current_ap == ap and fixture.r.hand.has(card), "near combo rejects before mutation")
-	fixture.r.ranger_state.universal_combo_ready = true
+	fixture.r.add_status(RangerUniversalComboStatus.new())
 	_expect(fixture.c.can_preview_card_targets(fixture.r, card, [fixture.e], "paired", CardEnums.CardPlayMode.COMBO), "universal combo preview bypasses target condition")
 	_expect(fixture.c.play_card(fixture.r, card, [fixture.e], {}, CardEnums.CardPlayMode.COMBO), "universal combo plays near target")
 
@@ -266,19 +263,17 @@ func _test_wind_range_and_object_strikes() -> void:
 	wind.r.notify_equipment_battle_started({"controller": wind.c})
 	wind.r.notify_movement_completed({"controller": wind.c, "forced": false})
 	_expect(_wind_action(wind.c, wind.r, BattleHexGrid.direction_index(wind.r.cell, wind.e.cell)), "wind direction setup")
-	wind.r.ranger_state.combo_window_open = true
 	var wind_card := _hand_card(wind.r, FARTHEST_PATH)
-	_expect(wind.c.get_effective_attack_range_against(wind.r, wind.e, "paired") == 4, "downwind actual range is four")
+	_expect(wind.c.get_effective_attack_range_against(wind.r, wind.e, "paired") == 5, "downwind actual range is five")
 	wind.e.set_current_health(99)
 	var wind_health: int = wind.e.get_current_health()
 	_expect(wind.c.play_card(wind.r, wind_card, [wind.e], {}, CardEnums.CardPlayMode.COMBO), "downwind maximum combo plays")
-	_expect(wind.e.get_current_health() == wind_health - 11, "downwind farthest arrow applies its paired weapon damage plus capped +3 modifier")
+	_expect(wind.e.get_current_health() == wind_health - 11, "downwind farthest arrow applies its paired weapon damage plus +3 modifier")
 	var upwind := _fixture(Vector2i(1, 3), Vector2i(5, 3))
 	_set_weapon(upwind.r, "ranger_wind_hunter_pair")
 	upwind.r.notify_equipment_battle_started({"controller": upwind.c})
 	upwind.r.notify_movement_completed({"controller": upwind.c, "forced": false})
 	_expect(_wind_action(upwind.c, upwind.r, BattleHexGrid.direction_index(upwind.e.cell, upwind.r.cell)), "upwind direction setup")
-	upwind.r.ranger_state.combo_window_open = true
 	var upwind_card := _hand_card(upwind.r, FARTHEST_PATH)
 	var upwind_ap: int = upwind.r.current_ap
 	_expect(not upwind.c.play_card(upwind.r, upwind_card, [upwind.e], {}, CardEnums.CardPlayMode.COMBO) and upwind.r.current_ap == upwind_ap and upwind.r.hand.has(upwind_card), "upwind target beyond shortened boundary rejects before payment")
@@ -288,11 +283,10 @@ func _test_wind_range_and_object_strikes() -> void:
 	long_wind.r.notify_equipment_battle_started({"controller": long_wind.c})
 	long_wind.r.notify_movement_completed({"controller": long_wind.c, "forced": false})
 	_expect(_wind_action(long_wind.c, long_wind.r, BattleHexGrid.direction_index(long_wind.r.cell, long_wind.e.cell)), "long downwind direction setup")
-	long_wind.r.ranger_state.combo_window_open = true
 	long_wind.e.set_current_health(99)
 	var long_health: int = long_wind.e.get_current_health()
 	_expect(long_wind.c.get_effective_attack_range_against(long_wind.r, long_wind.e, "paired") == 5 and long_wind.c.play_card(long_wind.r, _hand_card(long_wind.r, FARTHEST_PATH), [long_wind.e], {}, CardEnums.CardPlayMode.COMBO), "range-greater-than-four downwind maximum combo plays")
-	_expect(long_wind.e.get_current_health() == long_health - 11, "range-greater-than-four arrow damage remains capped at +3")
+	_expect(long_wind.e.get_current_health() == long_health - 12, "range five arrow gains +4")
 	var object_fixture := _fixture(Vector2i(1, 3), Vector2i(3, 3))
 	_set_weapon(object_fixture.r, "ranger_dagger_crossbow")
 	var object: BattleObjectState = object_fixture.c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(4, 3)) as BattleObjectState
@@ -315,7 +309,6 @@ func _test_object_only_targetless_combo_availability() -> void:
 	_set_weapon(fixture.r, "ranger_dagger_crossbow")
 	fixture.e.is_deployed = false
 	var target: BattleObjectState = fixture.c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(4, 3)) as BattleObjectState
-	fixture.r.ranger_state.combo_window_open = true
 	var card := _hand_card(fixture.r, FARTHEST_PATH)
 	_expect(fixture.c.can_play_card_with_mode(fixture.r, card, CardEnums.CardPlayMode.COMBO), "object-only maximum target enables combo mode")
 	_expect(fixture.c.can_preview_card_targets(fixture.r, card, [target], "paired", CardEnums.CardPlayMode.COMBO), "object-only maximum target previews")
@@ -353,7 +346,6 @@ func _test_pursuit_after_strike_source_order_and_combo_finish() -> void:
 	observer.cell = fixture.r.cell
 	fixture.r.add_status(observer)
 	fixture.r.ranger_state.combo_points = 2
-	fixture.r.ranger_state.combo_window_open = true
 	_expect(fixture.c.play_card(fixture.r, _hand_card(fixture.r, PURSUIT_PATH), [fixture.e], {}, CardEnums.CardPlayMode.COMBO), "pursuit combo plays with after-strike source observer")
 	_expect(observer.combo_during_hook == 2 and int(fixture.r.ranger_state.element_inventory.get(BattleSurfaceState.Element.WATER, 0)) == 0 and int(fixture.r.ranger_state.element_inventory.get(BattleSurfaceState.Element.FIRE, 0)) == 0 and fixture.r.ranger_state.combo_points == 3, "after-strike descendant replaces source before collection and combo increments only on card finish")
 
@@ -394,14 +386,13 @@ func _test_live_scene_combo_targeting() -> void:
 	near.set_hex_cell(Vector2i(3, 3), controller.map_data)
 	far.set_hex_cell(Vector2i(4, 3), controller.map_data)
 	_set_weapon(ranger, "ranger_dagger_crossbow")
-	ranger.ranger_state.combo_window_open = true
 	var card := _hand_card(ranger, FARTHEST_PATH)
-	var modes := scene._available_hand_play_modes(card)
-	_expect(modes.has(CardEnums.CardPlayMode.COMBO), "live mode popup offers enabled farthest-arrow combo")
-	scene._select_card_with_mode(card, CardEnums.CardPlayMode.COMBO)
-	_expect(scene.input_mode == BattleScene.InputMode.CARD_TARGET and scene.pending_card == card, "live combo selection enters target mode")
-	scene._handle_card_target(near.cell, near)
-	_expect(scene.pending_card == card and ranger.hand.has(card), "live combo targeting denies near target")
+	_expect(scene._available_hand_play_modes(card) == [CardEnums.CardPlayMode.NORMAL], "near enemy requires ordinary payment")
+	near.is_deployed = false
+	far.set_hex_cell(Vector2i(5, 3), controller.map_data)
+	_expect(scene._available_hand_play_modes(card) == [CardEnums.CardPlayMode.COMBO], "one automatic combo mode")
+	scene._select_card(card)
+	_expect(scene.input_mode == BattleScene.InputMode.CARD_TARGET and not scene._play_choice_popup.visible, "select target directly")
 	scene._handle_card_target(far.cell, far)
 	for _step in range(50):
 		if not controller.is_resolving_actions():
@@ -417,7 +408,6 @@ func _test_pursuit_advanced_zero_and_kill_collection() -> void:
 	advanced.c.apply_advanced_surface(advanced.r.cell, BattleSurfaceState.Element.ICE)
 	advanced.e.gain_armor(99)
 	var health: int = advanced.e.get_current_health()
-	advanced.r.ranger_state.combo_window_open = true
 	var before: int = advanced.r.ranger_state.get_element_total()
 	_expect(advanced.c.play_card(advanced.r, _hand_card(advanced.r, PURSUIT_PATH), [advanced.e], {}, CardEnums.CardPlayMode.COMBO), "advanced surface enables pursuit combo")
 	_expect(advanced.e.get_current_health() == health and advanced.r.ranger_state.get_element_total() == before, "advanced enables combo without collection even when armor absorbs damage")

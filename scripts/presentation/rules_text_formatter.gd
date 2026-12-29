@@ -306,7 +306,7 @@ static func _card_range_label(card: CardData, context: Dictionary, target_type: 
 	var user = context.get("user")
 	var inverted := card._is_inverted_context(context)
 	var fixed := card.inverted_override_range if inverted else card.override_range
-	# 自选落点的效果（例如两段绊索）在正文说明距离，不能从持有的武器推算。
+	# 自选落点的效果在正文说明距离，不能从持有的武器推算。
 	if not fixed and card.effect != null:
 		if target_type == CardEnums.TargetType.AREA and card.effect.provides_area_target_cells():
 			return ""

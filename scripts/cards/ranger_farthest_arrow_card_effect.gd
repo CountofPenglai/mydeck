@@ -29,8 +29,8 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var target := targets[0] as BattleUnitState
 	if user == null:
 		return
-	var distance := user.get_range_distance_to(target, {"controller": context.get("controller"), "equipment_slot": PAIRED_SLOT, "card": context.get("card")})
-	_enqueue_weapon_strike(context, target, "尽程一矢", mini(maxi(0, distance - 1), 3), 1.0, {}, effect_priority)
+	var distance := user.cell_distance_to(target)
+	_enqueue_weapon_strike(context, target, "尽程一矢", maxi(0, distance - 1), 1.0, {}, effect_priority)
 
 
 func play_on_object(context: Dictionary = {}, target: BattleObjectState = null) -> void:
@@ -40,7 +40,7 @@ func play_on_object(context: Dictionary = {}, target: BattleObjectState = null) 
 	if controller == null or user == null or card == null or target == null:
 		return
 	var distance := controller.map_data.get_distance(user.cell, target.cell)
-	controller.perform_object_strike_with_modifier(user, target, card, mini(maxi(0, distance - 1), 3), "尽程一矢", PAIRED_SLOT)
+	controller.perform_object_strike_with_modifier(user, target, card, maxi(0, distance - 1), "尽程一矢", PAIRED_SLOT)
 
 
 func _has_range_component(user: BattleUnitState) -> bool:

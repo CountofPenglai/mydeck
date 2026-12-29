@@ -25,7 +25,7 @@ static func push_sideways(c: BattleController, u: BattleUnitState, t: BattleUnit
 	c.force_move_away(t, _reference(c, cell, direction, u.cell), distance, u)
 
 
-## 在接触前一步取侧推方向，再与实际强制移动共用土、滑行、坠落边界和绊索判定。
+## 在接触前一步取侧推方向，再与实际强制移动共用土、滑行、坠落边界和捕兽陷阱判定。
 static func projected_position(c: BattleController, u: BattleUnitState, t: BattleUnitState, line: Dictionary) -> Vector2i:
 	if not line.progress.has(t.cell):
 		return t.cell

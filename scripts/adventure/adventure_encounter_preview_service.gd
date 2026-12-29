@@ -2,11 +2,20 @@ extends RefCounted
 class_name AdventureEncounterPreviewService
 
 static func describe(run: PartyRunState, room: AdventureRoomState) -> Dictionary:
-	if run == null or run.floor_state == null or room == null or not room.content_revealed:
+	if run == null or run.floor_state == null or room == null:
+		return {}
+	if AdventureDangerService.will_overrun(run.floor_state, room):
+		var danger := AdventureDangerService.arrival_danger(run.floor_state, room)
+		var bonus := AdventureDangerService.bonus_percent(danger)
+		var hint := " · 诅咒强化" if AdventureDangerService.due(run.floor_state) else ""
+		return {"text": "预计危险 %d · 本章强敌，进入时确定阵容%s" % [danger, hint],
+			"enemies": [], "danger_snapshot": {"bonus_percent": bonus}, "current_danger": run.floor_state.danger,
+			"predicted_danger": danger, "damage_bonus_percent": bonus, "locked": false, "encounter_pending": true}
+	if not room.content_revealed:
 		return {}
 	var payload := _locked_payload(run, room)
 	var locked := not payload.is_empty()
-	var predicted_danger := int(payload.get("danger_snapshot", {}).get("danger", run.floor_state.danger)) if locked else run.floor_state.danger + (0 if room.visited else 1)
+	var predicted_danger := int(payload.get("danger_snapshot", {}).get("danger", run.floor_state.danger)) if locked else AdventureDangerService.arrival_danger(run.floor_state, room)
 	if not locked and ChapterOneEliteSelection.is_pending(run, room):
 		var curse_hint := " · 诅咒强化" if AdventureDangerService.due(run.floor_state) else " · 50%概率受咒"
 		return {"text": "精英战斗：具体遭遇入场确定。预计危险 %d，危险增幅 %d%%%s" % [predicted_danger, AdventureDangerService.bonus_percent(predicted_danger), curse_hint],

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="AutomaticComboCondition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/conditions/automatic_combo_condition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+condition_name = "你的弃牌堆中至少有5张牌"
+check = 4
+threshold = 5

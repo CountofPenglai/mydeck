@@ -44,19 +44,19 @@ func _traps() -> void:
 	_check(u.hand.size() == size + 2 and u.get_trap_limit() == 3, "trap opening")
 	var center := Vector2i(4, 4)
 	var bonus := u.get_damage_bonus({"controller": c, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE, "trap_damage": true}) + CharacterAttributeRules.get_damage_bonus(u.get_intelligence())
-	var shock := c.trap_controller.place_movement_trap(u, center, BattleHexGrid.INVALID_CELL, BattleObjectDefinition.Kind.SHOCK_TRAP)
+	var shock := c.trap_controller.place_movement_trap(u, center, BattleObjectDefinition.Kind.SHOCK_TRAP)
 	var before := e.get_current_health()
-	c.trap_controller._trigger_movement_trap(shock, e)
+	c.trap_controller._trigger_shock(shock)
 	_check(e.has_status("stun") and e.get_status("stun").stacks == 2 and before - e.get_current_health() == 12 + bonus, "shock")
 	c.apply_surface_element(center, BattleSurfaceState.Element.WATER)
 	var trap := c.trap_controller.place_elemental_trap(u, center)
 	before = e.get_current_health()
 	c.trap_controller._resolve_explosion(trap)
 	_check(before - e.get_current_health() == 10 + bonus and c.surface_state.get_element(e.cell) == BattleSurfaceState.Element.WATER, "element then spread")
-	var wire := c.trap_controller.place_movement_trap(u, center, Vector2i(4, 5), BattleObjectDefinition.Kind.TRIPWIRE_TRAP)
+	var wire := c.trap_controller.place_movement_trap(u, center, BattleObjectDefinition.Kind.SNARE_TRAP)
 	before = e.get_current_health()
-	c.trap_controller._trigger_movement_trap(wire, e)
-	_check(e.has_status("ranger_rooted") and before - e.get_current_health() == 10 + bonus, "tripwire")
+	c.trap_controller._capture(wire, e)
+	_check(e.has_status("ranger_rooted") and before - e.get_current_health() == 8 + bonus, "snare")
 
 
 func _combo() -> void:
@@ -69,7 +69,7 @@ func _combo() -> void:
 	var card := CardRegistry.get_card(CardIds.RANGER_OVERDRAWN_INSPIRATION)
 	u.hand.append(card)
 	_check(c.play_card(u, card, [u], {}, CardEnums.CardPlayMode.COMBO), "play")
-	_check(u.ranger_state.discard_debt == 0 and u.ranger_state.combo_points == 0, "no debt, extra combo")
+	_check(u.ranger_state.inspiration_draws.size() == 4 and u.ranger_state.combo_points == 0, "track four draws, extra combo")
 	_check(u.current_ap == ap + 2 and u.get_current_health() == hp - 3, "milestone")
 	_check(u.hand.any(func(item): return item.card_id == CardIds.RANGER_HUNT_MOMENT), "finisher")
 	var pursuit := CardRegistry.get_card(CardIds.RANGER_SEAMLESS_PURSUIT)
@@ -91,7 +91,7 @@ func _extra_turn() -> void:
 	var round_before := c.battle_round
 	var index := c.current_turn_index
 	var turn := u.turn_serial
-	_check(RangerTalentRules.hunt(c, u) and u.get_current_health() == 6, "pay half rounded up")
+	_check(RangerTalentRules.hunt(c, u) and u.get_current_health() == 7, "pay half rounded down")
 	_check(not RangerTalentRules.hunt(c, u), "once")
 	u.current_ap = 0
 	var hand := u.hand.size()
@@ -112,7 +112,8 @@ func _goddess(heavy: bool) -> void:
 	c.resolve_effect_queue()
 	var runtime := u.get_equipment_runtime_state(u.character_state.weapon_equipment)
 	var hits := []
-	c.basic_attack_triggered.connect(func(ctx): hits.append(ctx))
+	c.basic_attack_triggered.connect(func(ctx):
+		hits.append({"beloved_final": ctx.get("beloved_final", false), "goddess_followup": ctx.get("goddess_followup", false)}))
 	e.set_hex_cell(Vector2i(5, 4), c.map_data)
 	var pillar := c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(3, 4))
 	if pillar == null:

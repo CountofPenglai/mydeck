@@ -192,9 +192,7 @@ func bind_hand(cards: Array[CardData], costs: Array[int], interactive: bool, sel
 		var context := {"user": bound_unit, "controller": bound_controller,
 			"interactive": interactive, "selected": card == selected_card,
 			"effective_ap_cost": costs[index] if index < costs.size() else card.ap_cost}
-		var playable := interactive and bound_controller != null and (
-			bound_controller.can_play_card_with_mode(bound_unit, card, CardEnums.CardPlayMode.NORMAL)
-			or bound_controller.can_play_card_with_mode(bound_unit, card, CardEnums.CardPlayMode.COMBO))
+		var playable := interactive and bound_controller != null and bound_controller.can_play_card_with_mode(bound_unit, card, CardEnums.CardPlayMode.NORMAL)
 		context["unavailable_reason"] = "当前条件不满足，无法打出" if interactive else "当前不能行动"
 		if interactive and not playable and card.is_movement_blocked_for(bound_unit):
 			context["unavailable_reason"] = "定身期间无法使用此牌"

@@ -21,7 +21,6 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var user := context.get("user") as BattleUnitState
 	var bonus := _damage_bonus(user, context)
 	_enqueue_weapon_strike(context, targets[0] as BattleUnitState, "险步突袭", bonus, 1.0, {}, effect_priority)
-	_enqueue_combo_completion(context)
 
 
 func play_on_object(context: Dictionary = {}, target: BattleObjectState = null) -> void:

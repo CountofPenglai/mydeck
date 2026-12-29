@@ -12,6 +12,10 @@ static func resolve(user: BattleUnitState, card: CardData, context: Dictionary =
 		if not fixed.is_empty():
 			slot = fixed
 	var mode := card.attack_mode if card != null else CardEnums.AttackMode.UNRESTRICTED
+	# 投掷修饰攻击方式，武器仍提供自身的面板与伤害类型。
+	var thrown := mode == CardEnums.AttackMode.THROWN
+	if thrown:
+		mode = CardEnums.AttackMode.UNRESTRICTED
 	var root := user.get_active_weapon_equipment()
 	var paired := root != null and root.paired_component != null and root.paired_attack_mode == EquipmentData.PairedAttackMode.SELECT_ONE
 	if slot.is_empty():
@@ -34,7 +38,8 @@ static func resolve(user: BattleUnitState, card: CardData, context: Dictionary =
 		return _failure("attack_mode_mismatch")
 	if not user.can_use_attack_mode(slot, context):
 		return _failure("attack_component_unavailable")
-	return {"ok": true, "slot": slot, "range_type": component.range_type if component != null else EquipmentData.WeaponRangeType.MELEE, "error": &""}
+	var reach_type := component.range_type if component != null else EquipmentData.WeaponRangeType.MELEE
+	return {"ok": true, "slot": slot, "range_type": EquipmentData.WeaponRangeType.RANGED if thrown else reach_type, "error": &""}
 
 ## 投掷仍使用远程射程。实际进行武器打击才要求组件可用；
 ## 只借用射程的爆瓶和自带射程的消耗品不消耗弹药，也不登记武器打击。

@@ -44,23 +44,18 @@ func _fixture(key: String) -> AdventureRoomState:
 		run.floor_index = 1
 		run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 1, null, run.random_streams)
 		AdventureShopService.initialize_map(run)
-	var room: AdventureRoomState
-	for r in run.floor_state.rooms:
-		if r.room_type == AdventureEnums.RoomType.EVENT and not AdventureEventCurses.OFFERS.has(r.content_id) and room == null:
-			room = r
-		if r.content_id == key:
-			room = r
-			break
+	var room: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY)[0]
+	room.room_type = AdventureEnums.RoomType.EVENT
 	room.content_id = key
-	if not key in AdventureEventCurses.OFFERS:
-		room.runtime_data.clear()
+	if AdventureEventCurses.OFFERS.has(key):
+		AdventureEventCurses.freeze(room, run.floor_index + 1, run.random_streams.get_stream(&"map_events"))
 	if key in ["supper", "nail"]:
 		AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
 	run.floor_state.current_room_id = room.room_id
 	room.visited = true
 	room.content_revealed = true
 	if key == "harbor":
-		run.floor_state.danger = 18
+		run.floor_state.danger = 8
 	run.gold = 100
 	run.party[0].current_health -= 3
 	for item in ["giant", "small", "insight", "flight", "stone"]:
@@ -97,6 +92,8 @@ func _exercise(key: String) -> void:
 		_check(result.ok, "choose %s/%s %s" % [key, option.id, result.message])
 		if result.get("completed", false):
 			_check(not s.resolve_current_event(option.id, picks).ok, "one use " + key)
+		if option.id == "story":
+			_check(s.current_run.corruption == 4 and s.current_run.floor_state.danger == 0, "arrows cleanse without danger")
 		if option.id == "pluck":
 			_check(s.get_pending_reward().cards.size() == 9, "three sets")
 			for i in [0, 3, 6]:
@@ -154,7 +151,9 @@ func _links() -> void:
 	_check(not s.resolve_current_event("vendor").ok and before == run.random_streams.to_dict() and run.gold == 100, "failed save rollback")
 	store.reject = false
 	_check(s.resolve_current_event("carry").ok and market.completed, "first trade")
-	var bell := run.floor_state.rooms.filter(func(r): return r.content_id == "bell").front() as AdventureRoomState
+	var bell := run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY).front() as AdventureRoomState
+	bell.room_type = AdventureEnums.RoomType.EVENT
+	bell.content_id = "bell"
 	run.floor_state.current_room_id = bell.room_id
 	bell.visited = true
 	bell.content_revealed = true

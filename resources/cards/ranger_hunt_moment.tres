@@ -13,6 +13,7 @@ card_text = "对武器范围内的目标敌人造成武器伤害。目标生命�
 resolution_rules = "按打击前的生命判断是否造成双倍伤害。"
 artwork = ExtResource("2_scroll")
 rarity = 3
+reward_eligible = false
 card_class = 3
 card_type = 0
 card_tags = 1

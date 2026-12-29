@@ -80,16 +80,14 @@ static func aim(c: BattleController, u: BattleUnitState, toward: Vector2i, lengt
 					break
 		if stop:
 			break
-		# route 保留每一步的几何位置，path 只记录可经过的地板。跨障仍要检查穿线。
-		var previous: Vector2i = line.route.back()
+		# 只把实际踏入的格子纳入陷阱判定，同执行时跨越地形的处理一致。
 		line.route.append(step.cell)
-		var caught := c.trap_controller.crosses_hostile_tripwire(u, previous, step.cell)
 		if not c.map_data.is_valid_cell(step.cell):
-			if caught:
-				break
 			continue
+		var previous: Vector2i = path.back()
 		path.append(step.cell)
-		if caught or BattleDamagePreview.entry_lethal(c, u, step.cell, injuries):
+		# 预警到首次截停为止。陷阱牵引、碰撞等派生位移仅在实际入格时结算。
+		if c.trap_controller.enters_snare(u, previous, step.cell) or BattleDamagePreview.entry_lethal(c, u, step.cell, injuries):
 			break
 		if not extended and extends_on_ice(c, u, step.cell):
 			length += 2

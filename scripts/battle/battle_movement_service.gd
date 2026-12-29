@@ -45,7 +45,6 @@ func _resolve_dash(c: BattleController, u: BattleUnitState, follow_path: Array[V
 		if required <= u.walk_range(c.config) or u.required_dash_ap(required, c.config) < 0:
 			return
 	u.current_ap -= cost
-	c._close_ranger_combo_window(u)
 	u.grant_dash(c.config)
 	c._record_action_ap_spent(u, cost)
 	u.notify_dash_paid({"controller": c, "ap_cost": cost, "distance": u.dash_distance})
@@ -82,7 +81,6 @@ func _resolve_walk(c: BattleController, u: BattleUnitState, path: Array[Vector2i
 		return
 	if c._get_path_movement_cost(u, path) > u.walk_range(c.config):
 		return
-	c._close_ranger_combo_window(u)
 	u.notify_action_category_used(CardEnums.ActionCategory.MOVE, {"controller": c, "path": path})
 	var start := u.cell
 	var movement := BattleCardPathMovement.advance_walk(c, u, path)

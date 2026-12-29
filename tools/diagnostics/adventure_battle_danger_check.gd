@@ -19,7 +19,7 @@ func _ready() -> void:
 func _countdowns() -> void:
 	var floor := AdventureFloorState.new()
 	var rng := RunRandomStreams.create(112).get_stream(&"enemies")
-	AdventureDangerService.advance(floor, "", null, 24)
+	AdventureDangerService.advance(floor, "", null, 16)
 	_check(floor.curse_countdowns == PackedInt32Array([2, 2, 2, 2]), "cross four thresholds")
 	_check(AdventureDangerService.countdown_text(floor) == "诅咒逼近 · 2", "public first label")
 	var first := Service.lock_entry(floor, 1, AdventureEnums.EncounterTier.WEAK, ChapterOneEnemyCatalog.WEAK_ENCOUNTERS[1], rng)
@@ -60,7 +60,7 @@ func _assignments() -> void:
 			for seed in 12:
 				var entry := EnemyCatalogRouter.pick_encounter(chapter, tier, seed)
 				_check(Service.valid_lineup(entry, tier), "every lineup explicitly names a slot")
-				var snap := Service.forecast(12, chapter, tier, entry, true)
+				var snap := Service.forecast(8, chapter, tier, entry, true)
 				snap.curse_id = "blood"
 				for i in entry.enemies.size():
 					var enemy := EnemyCatalogRouter.create_enemy(chapter, StringName(entry.enemies[i]), 44)

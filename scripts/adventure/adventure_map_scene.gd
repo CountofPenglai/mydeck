@@ -15,6 +15,7 @@ var scene_strip: TextureRect
 var floor_label: Label
 var gold_label: Label
 var camp_label: Label
+var corruption_label: Label
 var danger_label: Label
 var seed_edit: LineEdit
 var enemy_health_spin_box: SpinBox
@@ -134,10 +135,18 @@ func _build_top_bar() -> Control:
 	row.add_child(floor_label)
 	gold_label = _top_label()
 	camp_label = _top_label()
+	corruption_label = _top_label()
+	corruption_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	corruption_label.tooltip_text = "全队共用，跨章保留。初始为 %d。\n打出永久诅咒后，战后每张 +1。祭坛净化每张 −1。\n低腐化 0–%d　中腐化 %d–%d　高腐化 %d–%d\n问号战斗概率分别修正 −5、0、+5 个百分点。" % [
+		PartyRunState.START_CORRUPTION, PartyRunState.LOW_CORRUPTION_MAX, PartyRunState.LOW_CORRUPTION_MAX + 1,
+		PartyRunState.HIGH_CORRUPTION_MIN - 1, PartyRunState.HIGH_CORRUPTION_MIN, PartyRunState.MAX_CORRUPTION]
 	danger_label = _top_label()
-	for pair in [["gold", gold_label], ["camp", camp_label], ["danger", danger_label]]:
+	for pair in [["gold", gold_label], ["camp", camp_label]]:
 		row.add_child(FolioTrim.seal(pair[0], 26))
 		row.add_child(pair[1])
+	row.add_child(corruption_label)
+	row.add_child(FolioTrim.seal("danger", 26))
+	row.add_child(danger_label)
 	danger_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	danger_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	danger_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -340,11 +349,22 @@ func _refresh() -> void:
 	floor_label.text = "Ⅰ   新月河岸" if run_state.floor_index == 0 else "Ⅱ   失落圣垒"
 	gold_label.text = "金币 %d" % run_state.gold
 	camp_label.text = "宝箱 %d / 3" % AdventureRevealService.chest_count(run_state.floor_state)
-	danger_label.text = "危险 %d" % run_state.floor_state.danger
+	var band := run_state.corruption_band()
+	corruption_label.text = "%s腐化 %d/%d" % [["低", "中", "高"][band], run_state.corruption, PartyRunState.MAX_CORRUPTION]
+	corruption_label.add_theme_color_override("font_color", [Color("a5dcca"), Color("e7d6ad"), Color("ed9db2")][band])
+	var danger := run_state.floor_state.danger
+	danger_label.text = "危险 %d/%d" % [danger, AdventureDangerService.LIMIT]
+	if danger == AdventureDangerService.LIMIT:
+		danger_label.text += " · 新格将遭拦截"
+	elif danger > AdventureDangerService.LIMIT:
+		danger_label.text += " · 强敌拦截"
 	var countdown := AdventureDangerService.countdown_text(run_state.floor_state)
 	if not countdown.is_empty():
 		danger_label.text += " · " + countdown
-	danger_label.tooltip_text = danger_label.text
+	var remaining := AdventureTravelService.remaining_to_boss(run_state.floor_state)
+	danger_label.tooltip_text = "%s\n危险 4 / 8 / 12 / 16 时，敌人生命与伤害分别提高 10%% / 20%% / 40%% / 60%%。\n超过 16 后，新格只会遇到强敌，营地和首领照常。已访问地点仍可返回。" % danger_label.text
+	if remaining >= 0:
+		danger_label.tooltip_text += "\n到首领至少还需探索 %d 格，预计危险至少为 %d。" % [remaining, danger + remaining]
 	seed_edit.text = str(run_state.run_seed)
 	if enemy_health_spin_box != null:
 		syncing_enemy_health_control = true
@@ -378,7 +398,18 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 	if presentation.current and room.room_type == AdventureEnums.RoomType.START:
 		lines.append("沿河岸前进，寻找穿过隘口的路。" if run_state.floor_index == 0 else "「最后一名伤员撤出前，灰垒不得撤防。」\n城门上仍贴着联军的最后一道军令。")
 		lines.append("\n[color=#edc276]首次探索[/color]　危险 +1\n沿原路折返不增加危险。")
-	if room.room_type == AdventureEnums.RoomType.SHELTER:
+		lines.append("建议在第 12–15 步抵达首领。危险超过 16 后，未访问的地点将遭遇强敌，营地和首领除外。")
+	if room.room_type == AdventureEnums.RoomType.BOSS_BATTLE or presentation.current:
+		var remaining := AdventureTravelService.remaining_to_boss(run_state.floor_state)
+		if remaining > 0:
+			lines.append("[color=#edc276]距首领至少还需探索 %d 格[/color]" % remaining)
+	if presentation.overrun:
+		if room.completed:
+			lines.append("拦截的强敌已被击败，原地点不再可用。")
+		else:
+			lines.append("[color=#f7ac8a]危险超过 %d，强敌拦截。[/color]\n胜利仅得 %d 金币，奇物效果保留。没有卡牌、装备、消耗品或诅咒奖励。" % [AdventureDangerService.LIMIT, AdventureDangerService.OVERRUN_GOLD])
+			_append_encounter_preview(lines, room)
+	elif room.room_type == AdventureEnums.RoomType.SHELTER:
 		lines.append(AdventureCamp.BENEFITS[room.shelter_type])
 		if room.camp_visit_closed:
 			lines.append("营地已关闭。")
@@ -389,8 +420,15 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		else:
 			lines.append("全队休息恢复 %d%% 最大生命，领取一次专属奖励，共用三次行动。" % (30 + int(AdventureCurios.powers(run_state).get("rest", 0))))
 		lines.append("包扎、侦查、战术推演、整理行装、加固防具或自然灌注。调药和加工不消耗行动。离开后剩余次数作废。")
+	elif room.back_type == AdventureEnums.BackType.MYSTERY and not room.visited and (not room.content_revealed or room.room_type == AdventureEnums.RoomType.MYSTERY):
+		if room.scouted:
+			lines.append("已侦查。进入时随机遇到事件，跳过普通战斗判定，基础概率不变。仍可主动挑战事件中的敌人。")
+		else:
+			lines.append("可能藏有宝箱或商店。其余问号进入时随机遭遇事件或普通战斗。\n当前普通战斗概率 %d%%（已计入腐化）。抽到事件后基础概率增加 10 个百分点，抽到战斗后重置为 10%%。" % run_state.floor_state.battle_chance(run_state.corruption_band()))
+			lines.append("侦查半径 2 格，标出范围内的宝箱、隐藏商店和安全问号。")
+		lines.append("危险超过 16 后，未访问的问号仍会遭遇强敌。")
 	elif not room.content_revealed:
-		lines.append("\n抵达后揭示。侦查可标记隐藏宝箱和特殊情报。")
+		lines.append("\n抵达后揭示。")
 	elif room.is_combat_room():
 		_append_encounter_preview(lines, room)
 	elif room.room_type == AdventureEnums.RoomType.CHEST:
@@ -403,8 +441,7 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 			lines.append("祭坛已摧毁。")
 		else:
 			var number := AdventureAltarService.next_number(room)
-			var cost := AdventureAltarService.cost(number)
-			lines.append("\n第 %d 次净化  ·  净化进度 +1\n失去 %d 生命，加入 %d 张废牌，危险 +%d。" % [number, cost.hp, cost.junk, cost.danger])
+			lines.append("\n第 %d 次净化  ·  常规代价 %d 生命\n%s。" % [number, AdventureAltarService.health_cost(number), AdventureAltarService.purification_preview(run_state)])
 			lines.append("本图替代净化还可使用 %d 次。" % AdventureAltarService.alternatives_left(run_state, room))
 			if number == 1:
 				lines.append("首次净化前可以摧毁祭坛，让一名队员获得两张随机诅咒。")
@@ -427,6 +464,9 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 			_add_action("前往此处", _move_to_selected)
 		else:
 			lines.append("\n该房间当前不可直接到达。")
+	elif room.is_overrun():
+		if not room.completed:
+			_add_action("开始战斗", _start_battle)
 	elif room.content_revealed and not room.completed:
 		_build_current_room_actions(room)
 	elif room.content_revealed and room.room_type in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.SHOP]:
@@ -559,7 +599,8 @@ func _refresh_curse_zone_modal() -> void:
 		hero.curse_progress, hero.blessing_progress, hero.get_active_curses().size()]
 	modal_body.add_child(overview)
 	var rules := Label.new()
-	rules.text = "打出业后，危险度 +1。报留在诅咒区，只在本图的后续战斗生效。"
+	rules.text = "打出业，战后全队腐化 +1。祭坛净化未打出的业，全队腐化 −1。\n报留在诅咒区，只在本图的后续战斗生效。"
+	rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(rules)
 	if hero.curse_instances.is_empty():
 		var empty := Label.new()

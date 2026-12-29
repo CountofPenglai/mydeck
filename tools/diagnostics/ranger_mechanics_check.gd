@@ -55,9 +55,9 @@ func _ready() -> void:
 		return
 	_test_weapon_modes(ranger)
 	_test_attribute_damage_formula(ranger)
-	if ranger.character_state == null or ranger.character_state.deck.size() != 3 \
-			or ranger.character_state.get_deck_card_count() != 8:
-		_fail("RANGER_DIAG: default ranger deck is not the 5+2+1 starter set")
+	if ranger.character_state == null or ranger.character_state.deck.size() != 4 \
+			or ranger.character_state.get_deck_card_count() != 12:
+		_fail("RANGER_DIAG: default ranger deck is not the 5+2+1+4 starter set")
 	if not controller.surface_state.get_readable_elements(Vector2i(4, 2)).has(BattleSurfaceState.Element.FIRE) \
 			or not controller.surface_state.get_readable_elements(Vector2i(7, 5)).has(BattleSurfaceState.Element.AIR):
 		_fail("RANGER_DIAG: sample map base elements were not loaded")
@@ -87,8 +87,8 @@ func _test_weapon_modes(ranger: BattleUnitState) -> void:
 		_fail("RANGER_DIAG: melee/ranged weapon did not expose two modes")
 	if ranger.build_strike_profile_object("weapon").primary_range != 1:
 		_fail("RANGER_DIAG: melee range is not 1")
-	if ranger.build_strike_profile_object("paired").primary_range != 3:
-		_fail("RANGER_DIAG: ranged range is not 3")
+	if ranger.build_strike_profile_object("paired").primary_range != 4:
+		_fail("RANGER_DIAG: ranged range is not 4")
 
 
 func _test_attribute_damage_formula(ranger: BattleUnitState) -> void:

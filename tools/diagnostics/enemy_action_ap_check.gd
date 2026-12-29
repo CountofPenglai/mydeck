@@ -128,12 +128,12 @@ func _test_interrupted_walk() -> void:
 	var start := u.cell
 	_check(c.move_unit_to_cell(u, start + Vector2i.RIGHT), "opportunity movement starts")
 	_check(u.cell == start and u.movement_spent == 0, "interrupted before stepping spends no distance")
-	# 绊索先落脚再截停，只有到达的第一格扣费。
+	# 进入触发区后被拉到中心，牵引不消耗普通移动距离。
 	guard.trap_limit_modifier = 1
 	var first := start + Vector2i.RIGHT
-	var wire := c.trap_controller.place_movement_trap(guard, first, first + Vector2i.DOWN, BattleObjectDefinition.Kind.TRIPWIRE_TRAP)
+	var wire := c.trap_controller.place_movement_trap(guard, first + Vector2i.RIGHT, BattleObjectDefinition.Kind.SNARE_TRAP)
 	_check(wire != null and c.move_unit_to_cell(u, first + Vector2i.RIGHT), "walk crosses a wire")
-	_check(u.cell == first and u.has_status("ranger_rooted") and u.movement_spent == 1, "trap charges only completed steps")
+	_check(u.cell == first + Vector2i.RIGHT and u.has_status("ranger_rooted") and u.movement_spent == 1, "trap charges only completed steps")
 	_check(not c.can_dash(u) and c.get_movement_costs(u).is_empty(), "root blocks walking and dashing")
 
 

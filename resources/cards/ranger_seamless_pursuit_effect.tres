@@ -2,4 +2,3 @@
 [ext_resource type="Script" path="res://scripts/cards/ranger_seamless_pursuit_card_effect.gd" id="1"]
 [resource]
 script = ExtResource("1")
-combo_discard_count = 2

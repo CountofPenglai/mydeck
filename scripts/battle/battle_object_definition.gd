@@ -9,7 +9,7 @@ enum Kind {
 	RUBBLE,
 	ELEMENTAL_TRAP,
 	KRAKEN_ARM,
-	TRIPWIRE_TRAP,
+	SNARE_TRAP,
 	SHOCK_TRAP,
 	BATTLE_STANDARD,
 	DORMANT_RELIC,
@@ -125,8 +125,8 @@ static func create_builtin(object_kind: int) -> BattleObjectDefinition:
 			definition.description = "敌方爪牙物件。占据所在格，不阻挡视线；自身及相邻格属于所有者的武器攻击覆盖。不会阻塞战斗结束。"
 			definition.max_health = 8
 			definition.map_color = Color(0.30, 0.46, 0.43)
-		Kind.TRIPWIRE_TRAP, Kind.SHOCK_TRAP:
-			definition.display_name = "绊索陷阱" if object_kind == Kind.TRIPWIRE_TRAP else "震荡陷阱"
+		Kind.SNARE_TRAP, Kind.SHOCK_TRAP:
+			definition.display_name = "捕兽陷阱" if object_kind == Kind.SNARE_TRAP else "震荡陷阱"
 			definition.blocks_movement = false
 			definition.targetable = false
 			definition.destructible = false

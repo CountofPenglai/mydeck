@@ -189,8 +189,6 @@ static func multiplier_for(context: Dictionary, target: BattleUnitState, profile
 			multiplier = maxf(multiplier, boost.get("damage_multiplier"))
 	if effect is RangerHuntMomentCardEffect and effect._is_below_health_threshold(target):
 		multiplier *= effect.threshold_damage_multiplier
-	elif effect is SentinelStrikeCardEffect and u.cell_distance_to(target) <= maxi(0, profile.primary_range + effect.inner_range_modifier):
-		multiplier *= effect.close_damage_multiplier
 	return multiplier
 
 
@@ -207,10 +205,12 @@ static func known_bonus(context: Dictionary, target: BattleUnitState = null) -> 
 		return effect.assault_damage_bonus
 	if effect is WarriorDefensivePursuitCardEffect:
 		return maxi(0, u.get_armor_stacks() - u.get_armor_limit()) * effect.damage_per_armor
-	if effect is HiddenBladeAgainCardEffect and context.get("play_mode") == CardEnums.CardPlayMode.MOMENTUM:
-		return effect.momentum_damage_bonus
+	if effect is SentinelStrikeCardEffect or effect is WarriorFieldRefitCardEffect:
+		return effect.damage_bonus
+	if effect is HiddenBladeAgainCardEffect:
+		return effect.bonus_for_mode(context.get("play_mode", CardEnums.CardPlayMode.NORMAL))
 	if effect is RangerFarthestArrowCardEffect and target != null:
-		return clampi(u.get_range_distance_to(target, context) - 1, 0, 3)
+		return maxi(0, u.cell_distance_to(target) - 1)
 	if effect is RangerSurfacePursuitCardEffect and u.ranger_state.ranged_struck_this_turn:
 		return 2
 	if effect is DruidVerdantStrikeCardEffect and card._is_inverted_context(context):

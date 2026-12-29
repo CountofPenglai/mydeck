@@ -4,4 +4,5 @@
 
 [resource]
 script = ExtResource("1")
-draw_count = 1
+uses_strike = true
+damage_bonus = 2

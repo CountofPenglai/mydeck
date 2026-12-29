@@ -55,7 +55,7 @@ func _test_starter_deck_configuration() -> void:
 		},
 		"res://resources/characters/battle_ranger_state.tres": {
 			"res://resources/cards/ranger_perilous_assault.tres": 5,
-			"res://resources/cards/ranger_followup_shot.tres": 2,
+			"res://resources/cards/ranger_crossbow_tether.tres": 2,
 			"res://resources/cards/ranger_shadow_passage.tres": 1,
 			"res://resources/cards/ranger_light_step.tres": 4,
 		},
@@ -227,7 +227,7 @@ func _test_reward_card_filtering() -> void:
 		"res://resources/cards/ranger_perilous_assault.tres",
 		"res://resources/cards/ranger_shadow_passage.tres",
 		"res://resources/cards/ranger_light_step.tres",
-		"res://resources/cards/ranger_followup_shot.tres",
+		"res://resources/cards/ranger_crossbow_tether.tres",
 		"res://resources/cards/druid_verdant_strike.tres",
 		"res://resources/cards/druid_moonlit_mend.tres",
 		"res://resources/cards/druid_rooted_insight.tres",
@@ -907,7 +907,10 @@ func _test_event_choices_and_feedback() -> void:
 	service.current_run = AdventureRunLifecycle.build_run(507, AdventureDefinition.new())
 	service.save_store = DiagnosticArtifacts.chapter_store("event_diagnostic")
 	var floor := service.current_run.floor_state
-	var room: AdventureRoomState = floor.rooms.filter(func(r): return r.content_id == "weaver")[0]
+	var room: AdventureRoomState = floor.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY)[0]
+	room.room_type = AdventureEnums.RoomType.EVENT
+	room.content_id = "weaver"
+	AdventureEventCurses.freeze(room, 1, service.current_run.random_streams.get_stream(&"map_events"))
 	floor.current_room_id = room.room_id
 	room.content_revealed = true
 	room.visited = true

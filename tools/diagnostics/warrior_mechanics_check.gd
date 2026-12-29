@@ -78,14 +78,19 @@ func _test_hidden_blade_again(controller: BattleController, warrior: BattleUnitS
 	var combo := template.duplicate() as CardData
 	var combo_filler := filler_template.duplicate() as CardData
 	warrior.hand.assign([combo_filler, combo])
+	for i in 4:
+		warrior.discard_pile.append(filler_template.duplicate() as CardData)
+	if controller.get_card_ap_cost(warrior, combo) != 2:
+		_fail("WARRIOR_MECH: hidden blade threshold below five")
+	warrior.discard_pile.append(filler_template.duplicate() as CardData)
 	warrior.current_ap = 7
 	var ap_before := warrior.current_ap
-	if not controller.play_card(warrior, combo, [enemy], {}, CardEnums.CardPlayMode.COMBO):
+	if not controller.play_card(warrior, combo, [enemy]):
 		_fail("WARRIOR_MECH: hidden blade combo play failed")
 	elif warrior.current_ap != ap_before:
 		_fail("WARRIOR_MECH: hidden blade combo consumed AP")
-	if warrior.discard_pile.find(combo_filler) < 0 or warrior.discard_pile.find(combo) < 0:
-		_fail("WARRIOR_MECH: hidden blade combo did not discard cost and card")
+	if not warrior.hand.has(combo_filler) or warrior.discard_pile.find(combo) < 0:
+		_fail("WARRIOR_MECH: hidden blade combo must keep other cards")
 
 	_reset_card_zones(warrior)
 	_reset_enemy(enemy)

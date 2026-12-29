@@ -19,7 +19,7 @@ func _ready() -> void:
 	_test_defensive_pursuit(controller, warrior, enemy)
 	_test_unfinished_guard(controller, warrior)
 	_test_turning_slash(controller, warrior, enemy)
-	_test_field_refit(controller, warrior)
+	_test_field_refit(controller, warrior, enemy)
 	_test_advance_retreat(controller, warrior, enemy)
 	print("WARRIOR_COMMON: completed")
 	get_tree().quit(_exit_code)
@@ -98,12 +98,17 @@ func _test_unfinished_guard(controller: BattleController, warrior: BattleUnitSta
 	if controller.play_card(warrior, unavailable, [warrior], {}, CardEnums.CardPlayMode.MOMENTUM) or warrior.current_ap != 7:
 		_fail("WARRIOR_COMMON: unfinished guard allowed momentum below armor limit")
 	_reset(warrior)
-	warrior.gain_armor(warrior.get_armor_limit(), {"controller": controller})
-	var momentum := template.duplicate() as CardData
-	warrior.discard_pile.append(momentum)
-	warrior.current_ap = 10
-	if not controller.play_card(warrior, momentum, [warrior], {}, CardEnums.CardPlayMode.MOMENTUM) or not warrior.has_status(AttackDefenseStatus.COUNTER):
-		_fail("WARRIOR_COMMON: unfinished guard momentum did not grant counter")
+	var a := _dummy_card()
+	var b := _dummy_card()
+	var guard := template.duplicate() as CardData
+	warrior.exiled_pile.assign([a, b])
+	warrior.hand.assign([guard])
+	if controller.play_card(warrior, guard, [warrior], {"ordered_discard_cards": [a, a]}) or warrior.current_ap != 10:
+		_fail("WARRIOR_COMMON: rejected duplicate must not pay")
+	if not controller.play_card(warrior, guard, [warrior], {"ordered_discard_cards": [a, b]}) or warrior.get_armor_stacks() != 7:
+		_fail("WARRIOR_COMMON: recover two for seven armor")
+	if guard.has_momentum or not warrior.has_card_in_discard(a) or not warrior.has_card_in_discard(b):
+		_fail("WARRIOR_COMMON: recovered cards enter discard without granting momentum")
 
 
 func _test_turning_slash(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
@@ -131,25 +136,25 @@ func _test_turning_slash(controller: BattleController, warrior: BattleUnitState,
 		_fail("WARRIOR_COMMON: turning slash lost its first strike when the switch failed")
 
 
-func _test_field_refit(controller: BattleController, warrior: BattleUnitState) -> void:
-	var template := load("res://resources/cards/warrior_field_refit.tres") as CardData
-	if template == null:
-		return
-	_reset(warrior)
+func _test_field_refit(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:
+	_reset(warrior, enemy)
+	var card := CardRegistry.get_card(CardIds.WARRIOR_FIELD_REFIT)
+	var reserve := warrior.character_state.reserve_weapon_equipment
 	warrior.character_state.reserve_weapon_equipment = null
-	var blocked := template.duplicate() as CardData
-	warrior.hand.append(blocked)
-	warrior.current_ap = 7
-	if controller.play_card(warrior, blocked, [warrior]) or warrior.current_ap != 7:
-		_fail("WARRIOR_COMMON: field refit spent AP without a spare weapon")
-	_ensure_spare_weapon(warrior)
-	var card := template.duplicate() as CardData
-	var draw := _dummy_card()
 	warrior.hand.assign([card])
-	warrior.draw_pile.assign([draw])
-	warrior.current_ap = 10
-	if not controller.play_card(warrior, card, [warrior]) or warrior.hand.find(draw) < 0:
-		_fail("WARRIOR_COMMON: field refit did not switch and draw")
+	warrior.draw_pile.assign([_dummy_card()])
+	var health := enemy.get_current_health()
+	if not controller.play_card(warrior, card, [enemy]) or warrior.current_ap != 8 or not WarriorStanceService.has_stance(warrior):
+		_fail("WARRIOR_COMMON: field refit attack needs no reserve")
+	if not warrior.hand.is_empty() or enemy.get_current_health() >= health:
+		_fail("WARRIOR_COMMON: refit strikes without drawing")
+	if controller.can_play_card_with_mode(warrior, card, CardEnums.CardPlayMode.MOMENTUM):
+		_fail("WARRIOR_COMMON: refit momentum requires reserve")
+	warrior.character_state.reserve_weapon_equipment = reserve
+	_ensure_spare_weapon(warrior)
+	var weapon := warrior.character_state.reserve_weapon_equipment
+	if not controller.play_card(warrior, card, [warrior], {}, CardEnums.CardPlayMode.MOMENTUM) or warrior.current_ap != 8 or warrior.character_state.weapon_equipment != weapon:
+		_fail("WARRIOR_COMMON: refit switches only in free momentum mode")
 
 
 func _test_advance_retreat(controller: BattleController, warrior: BattleUnitState, enemy: BattleUnitState) -> void:

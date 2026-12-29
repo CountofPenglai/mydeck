@@ -6,16 +6,15 @@ const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd
 const ELEMENT_LIMIT := 5
 
 var combo_points: int = 0
-var combo_window_open: bool = false
+var last_play_was_combo := false
+var played_ids: Dictionary = {}
+var inspiration_draws: Array[CardData] = []
 var element_inventory: Dictionary = {}
-var discard_debt: int = 0
 var pending_hand_discard_count: int = 0
 var cards_played_this_turn: int = 0
 var melee_struck_this_turn: bool = false
 var ranged_struck_this_turn: bool = false
 var used_consumable_this_turn: bool = false
-var universal_combo_ready: bool = false
-var universal_combo_expires_turn_serial: int = -1
 var no_place_recall_charges: int = 3
 var followup_slot := ""
 var active_weapon_lock_slot: String = ""
@@ -24,16 +23,15 @@ var weapon_lock_expires_turn_serial: int = -1
 
 func reset_for_battle() -> void:
 	combo_points = 0
-	combo_window_open = false
+	last_play_was_combo = false
+	played_ids.clear()
+	inspiration_draws.clear()
 	element_inventory.clear()
-	discard_debt = 0
 	pending_hand_discard_count = 0
 	cards_played_this_turn = 0
 	melee_struck_this_turn = false
 	ranged_struck_this_turn = false
 	used_consumable_this_turn = false
-	universal_combo_ready = false
-	universal_combo_expires_turn_serial = -1
 	no_place_recall_charges = 3
 	followup_slot = ""
 	active_weapon_lock_slot = ""
@@ -51,7 +49,9 @@ func load_element_inventory(source: Dictionary) -> void:
 
 
 func start_turn(turn_serial: int) -> void:
-	combo_window_open = false
+	last_play_was_combo = false
+	played_ids.clear()
+	inspiration_draws.clear()
 	cards_played_this_turn = 0
 	melee_struck_this_turn = false
 	ranged_struck_this_turn = false
@@ -59,9 +59,6 @@ func start_turn(turn_serial: int) -> void:
 	if weapon_lock_expires_turn_serial >= 0 and turn_serial >= weapon_lock_expires_turn_serial:
 		active_weapon_lock_slot = ""
 		weapon_lock_expires_turn_serial = -1
-	if universal_combo_expires_turn_serial >= 0 and turn_serial >= universal_combo_expires_turn_serial:
-		universal_combo_ready = false
-		universal_combo_expires_turn_serial = -1
 
 
 func record_strike(context: Dictionary) -> void:

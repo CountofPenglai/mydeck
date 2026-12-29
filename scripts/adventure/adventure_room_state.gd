@@ -20,8 +20,13 @@ class_name AdventureRoomState
 @export var runtime_data: Dictionary = {}
 
 
+## 保留原地块的类型与标识，便于存档核对章节配额。实际遭遇由首次落脚时锁定。
+func is_overrun() -> bool:
+	return runtime_data.get("overrun", false)
+
+
 func is_combat_room() -> bool:
-	return room_type in [
+	return is_overrun() or room_type in [
 		AdventureEnums.RoomType.NORMAL_BATTLE,
 		AdventureEnums.RoomType.ELITE_BATTLE,
 		AdventureEnums.RoomType.BOSS_BATTLE,
@@ -29,6 +34,8 @@ func is_combat_room() -> bool:
 
 
 func get_display_name() -> String:
+	if is_overrun():
+		return "强敌拦截"
 	return AdventureEnums.room_type_label(room_type)
 
 

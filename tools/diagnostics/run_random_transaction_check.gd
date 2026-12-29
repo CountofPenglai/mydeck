@@ -42,7 +42,8 @@ func _ready() -> void:
 	for id in RunRandomStreams.IDS:
 		_check(restored.random_streams.get_stream(id).randi() == original.random_streams.get_stream(id).randi(), "reload resumes " + str(id))
 	# 使用真实可领取的补给事件检查准备阶段写入与回滚。
-	var event_room: AdventureRoomState = original.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and not r.runtime_data.has("event_curses"))[0]
+	var event_room: AdventureRoomState = original.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY)[0]
+	event_room.room_type = AdventureEnums.RoomType.EVENT
 	event_room.content_id = "case"
 	original.floor_state.current_room_id = event_room.room_id
 	event_room.completed = false
@@ -93,7 +94,7 @@ func _check_scout_and_equipment() -> void:
 	var before := store._serialize_run(run)
 	_check(not session.use_camp_activity("scout") and before == store._serialize_run(run), "failed scout restores map and actions")
 	store.reject = false
-	_check(session.use_camp_activity("scout") and AdventureCamp.remaining(camp) == 2 and AdventureRevealService.chest_count(run.floor_state, true) == 2, "retry spends one action")
+	_check(session.use_camp_activity("scout") and AdventureCamp.remaining(camp) == 2 and AdventureRevealService.targets(run.floor_state).is_empty(), "retry spends one action")
 	var service := session.reward_service
 	service._ensure_catalog()
 	for equipment in service._equipment_pool:
@@ -103,7 +104,8 @@ func _check_scout_and_equipment() -> void:
 	_check(not choices.is_empty() and service.get_equipment_candidates(run, 73, 3, 1, true) == choices and before == store._serialize_run(run), "required equipment remains available and locked")
 	run.floor_index = 1
 	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 1, null, run.random_streams)
-	var gate: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and not r.runtime_data.has("event_curses"))[0]
+	var gate: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY)[0]
+	gate.room_type = AdventureEnums.RoomType.EVENT
 	gate.content_id = "nail"
 	gate.runtime_data.clear()
 	AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
@@ -140,7 +142,7 @@ func _check_curse_atomicity() -> void:
 	_check(store._serialize_run(run) == before, "rollback includes danger, reports and random cursor")
 	store.reject = false
 	_check(AdventureRunCommand.execute(session, operation), "retry succeeds")
-	_check(hero.curse_progress == 1 and run.floor_state.danger == 6 and run.floor_state.curse_countdowns == PackedInt32Array([2]), "one progress and one threshold")
+	_check(hero.curse_progress == 1 and run.corruption == 6 and run.floor_state.danger == 5 and run.floor_state.curse_countdowns.is_empty(), "one corruption, no danger")
 	_check(hero.curse_instances[1].report_active and hero.create_industry_cards().size() == 1, "same-name copy remains")
 	before = store._serialize_run(run)
 	_check(AdventureRunCommand.execute(session, operation) and store._serialize_run(run) == before, "duplicate commit adds nothing")

@@ -63,7 +63,10 @@ func _ready() -> void:
 			broken = encoded.duplicate(true)
 			broken.floor.danger = danger
 			for value in broken.floor.rooms:
-				if int(value.type) == AdventureEnums.RoomType.EVENT:
+				if int(value.type) == AdventureEnums.RoomType.MYSTERY:
+					value.type = AdventureEnums.RoomType.EVENT
+					value.visited = true
+					value.content_revealed = true
 					value.content_id = event_id
 					value.runtime_data.erase("encounter")
 					break

@@ -7,12 +7,26 @@ class_name AdventureFloorState
 @export var rooms: Array[AdventureRoomState] = []
 @export var current_room_id: String = ""
 @export var danger: int = 0
+## 只在未侦查的普通问号首次进格时推进，换章随地图重置。
+const MYSTERY_CHANCE_STEP := 10
+@export var mystery_battle_chance: int = MYSTERY_CHANCE_STEP
 ## 按升档先后保存离强化还差几场，0 表示已到期、排队等待下一场。
 @export var curse_countdowns: PackedInt32Array = []
 
 @export var normal_battle_victories: int = 0
 ## 本章全部胜场用于卡牌品质。普通遭遇的分档仍只读普通胜场。
 @export var battle_victories: int = 0
+
+
+## 记录未修正的基础概率。腐化只修正本次判断，换档不会改写递增进度。
+func battle_chance(band: PartyRunState.CorruptionBand) -> int:
+	var modifier := 0
+	match band:
+		PartyRunState.CorruptionBand.LOW:
+			modifier = -5
+		PartyRunState.CorruptionBand.HIGH:
+			modifier = 5
+	return clampi(mystery_battle_chance + modifier, 0, 100)
 
 
 func get_room(room_id: String) -> AdventureRoomState:
@@ -90,6 +104,7 @@ func to_dict() -> Dictionary:
 		"rooms": room_data,
 		"current_room_id": current_room_id,
 		"danger": danger,
+		"mystery_battle_chance": mystery_battle_chance,
 		"curse_countdowns": Array(curse_countdowns),
 		"normal_battle_victories": normal_battle_victories,
 		"battle_victories": battle_victories,
@@ -108,6 +123,7 @@ static func from_dict(data: Dictionary) -> AdventureFloorState:
 			result.rooms.append(AdventureRoomState.from_dict(room_data))
 	result.current_room_id = str(data.get("current_room_id", ""))
 	result.danger = int(data.get("danger", 0))
+	result.mystery_battle_chance = int(data.get("mystery_battle_chance", MYSTERY_CHANCE_STEP))
 	result.curse_countdowns = PackedInt32Array(data.get("curse_countdowns", []))
 	result.normal_battle_victories = int(data.get("normal_battle_victories", 0))
 	result.battle_victories = int(data.get("battle_victories", 0))

@@ -24,6 +24,11 @@ func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = [
 @export var trigger_priorities: Dictionary = {}
 @export var uses_strike: bool = false
 
+## 出牌已提交，主体及其派生效果均已结清。与单次打击命中无关。
+func on_play_completed(_user: BattleUnitState) -> void:
+	pass
+
+
 func can_play(_context: Dictionary = {}) -> bool:
 	return true
 
@@ -379,6 +384,11 @@ func activate_from_enchant(_context: Dictionary = {}) -> void:
 
 
 ## 普通／余势模式明确声明终势资格；卡面文本不参与逻辑判断。
+## 当面效果是否会从已存在的架势获益。只进入架势的牌不高亮。
+func benefits_from_stance(context: Dictionary) -> bool:
+	return has_finisher(context)
+
+
 func has_finisher(_context: Dictionary = {}) -> bool:
 	return false
 

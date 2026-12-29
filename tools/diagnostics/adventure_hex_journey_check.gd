@@ -15,90 +15,65 @@ func _run_journey(seed: int) -> void:
 		var run := session.current_run
 		_check(run.floor_state.danger == 0, "each map resets danger")
 		_check(run.floor_index == chapter_index, "chapter advances")
-		var initial_shop_rng := run.random_streams.get_stream(&"shop").state
+		_check(run.floor_state.mystery_battle_chance == 10, "each map resets mystery odds")
 		var shop_seed := run.random_streams.get_stream(&"shop").seed
-		var saw_scout := false
-		var restocked := false
-		var chests := 0
+		var budget := (12 if chapter_index == 0 else 15) if seed == 20260921 else 19
+		var boss: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.BOSS_BATTLE)[0]
+		var distances := run.floor_state.graph_distances(boss.room_id)
 		var altar_id := ""
-		# Explore a deterministic frontier, settling actual generated content.
-		for step in range(46):
-			run = session.current_run
+		var chests := 0
+		var interceptions := 0
+		# 只从可到达的新格中选路，余下步数刚好够时转向首领。
+		for step in range(budget - 1):
+			var floor := run.floor_state
+			var left := AdventureTravelService.remaining_to_boss(floor)
 			var target: AdventureRoomState
-			for room in run.floor_state.rooms:
-				if room.visited or room.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
+			for room in floor.rooms:
+				if room.visited or room.room_id == boss.room_id:
 					continue
-				if not AdventureTravelService.plan(run.floor_state, room.room_id).is_empty():
-					target = room
+				if left == budget - step and distances[room.room_id] >= left:
+					continue
+				if AdventureTravelService.plan(floor, room.room_id).is_empty():
+					continue
+				target = room
+				if room.room_type == AdventureEnums.RoomType.ALTAR or step >= 16 and room.room_type != AdventureEnums.RoomType.SHELTER:
 					break
+			_check(target != null, "reachable frontier")
 			if target == null:
 				break
-			var before := run.floor_state.danger
-			_check(session.request_move(target.room_id).get("ok", false), "frontier move")
-			_check(run.floor_state.danger == before + 1, "explore charges once")
+			_check(session.request_move(target.room_id).ok, "frontier move")
+			_check(floor.danger == step + 1, "explore charges once")
+			var room := floor.get_current_room()
+			if room.is_overrun():
+				interceptions += 1
+				_check(step >= 16 and session.has_pending_battle() and not session.pending_battle_grants_reward(), "intercept after sixteen")
 			_settle(session)
-			var room := run.floor_state.get_current_room()
-			if room.room_type == AdventureEnums.RoomType.CHEST:
-				chests += 1
-				_check(room.completed, "chest settles once")
-			if room.room_type == AdventureEnums.RoomType.ALTAR:
-				altar_id = room.room_id
-			if room.room_type == AdventureEnums.RoomType.SHELTER and not saw_scout:
-				if not AdventureRevealService.targets(run.floor_state).is_empty():
-					_check(session.use_camp_activity("scout"), "camp scouts")
-					saw_scout = true
-			if room.room_type == AdventureEnums.RoomType.SHOP and not restocked:
-				var shop_id := room.room_id
-				var neighbor: AdventureRoomState
-				for adjacent in run.floor_state.get_adjacent_rooms(shop_id):
-					if adjacent.visited:
-						neighbor = adjacent
-						break
-				if neighbor != null:
-					_check(session.request_move(neighbor.room_id).get("ok", false), "leave shop")
-					_settle(session)
-					var danger := run.floor_state.danger
-					_check(session.request_move(shop_id).get("ok", false), "physically revisit shop")
-					_check(run.floor_state.danger == danger, "shop arrival itself free")
-					_check(session.request_shop_restock().get("ok", false), "confirm paid restock")
-					_check(run.floor_state.danger == danger + 1, "explicit restock dangerous")
-					restocked = true
-		run = session.current_run
-		_check(chests == 3, "three hidden chests per map")
-		if chapter_index == 0:
+			if room.is_overrun():
+				continue
+			match room.room_type:
+				AdventureEnums.RoomType.CHEST:
+					chests += 1
+					_check(room.completed, "chest settles once")
+				AdventureEnums.RoomType.ALTAR:
+					altar_id = room.room_id
+				AdventureEnums.RoomType.SHELTER:
+					if not AdventureRevealService.targets(floor).is_empty():
+						_check(session.use_camp_activity("scout"), "camp scouts")
+		_check((interceptions > 0) == (budget > 16), "interception route")
+		_check(AdventureRevealService.chest_count(run.floor_state) == chests, "only real chests count")
+		if chapter_index == 0 and not altar_id.is_empty() and not run.party[0].curse_instances.is_empty():
 			_learn(session, altar_id)
-		_check(run.floor_state.danger >= 24, "journey reaches final danger tier")
-		_check(AdventureRevealService.chest_count(run.floor_state) == 3, "all three chests opened")
-		_check(saw_scout and restocked, "journey includes camp and shop")
-		_check(run.random_streams.get_stream(&"shop").state != initial_shop_rng, "shop stream progresses")
-		var boss: AdventureRoomState
-		for room in run.floor_state.rooms:
-			if room.room_type == AdventureEnums.RoomType.BOSS_BATTLE:
-				boss = room
-				break
-		# Expose an explored route naturally, without changing topology.
-		for step in range(48):
-			if not AdventureTravelService.plan(run.floor_state, boss.room_id).is_empty():
-				break
-			var closest: AdventureRoomState
-			for room in run.floor_state.rooms:
-				if room.visited or AdventureTravelService.plan(run.floor_state, room.room_id).is_empty():
-					continue
-				if closest == null or BattleHexGrid.distance(room.cell, boss.cell) < BattleHexGrid.distance(closest.cell, boss.cell):
-					closest = room
-			_check(closest != null, "boss reachable frontier")
-			if closest == null:
-				break
-			session.request_move(closest.room_id)
-			_settle(session)
-		_check(session.request_move(boss.room_id).get("ok", false), "boss entered")
-		_check(session.has_pending_battle(), "boss immediately starts")
-		_check(int(run.pending_transaction.payload.danger_snapshot.bonus_percent) == 60, "boss uses capped danger")
+		var talents := run.party[0].learned_talents.size()
+		_check(AdventureTravelService.remaining_to_boss(run.floor_state) == 1, "free return to boss approach")
+		_check(session.request_move(boss.room_id).ok and run.floor_state.danger == budget, "boss reached on planned step")
+		_check(session.has_pending_battle() and session.pending_battle_grants_reward(), "boss immediately starts")
+		_check(int(run.pending_transaction.payload.danger_snapshot.bonus_percent) == (60 if budget > 16 else 40), "boss danger tier")
+		print("HEX_JOURNEY: chapter %d, %d steps, %d interceptions" % [chapter_index + 1, budget, interceptions])
 		_settle(session)
 		if chapter_index == 0:
 			var rng_before_next := run.random_streams.get_stream(&"shop").state
 			_check(session.enter_next_floor(), "boss reward allows next map")
-			_check(run.party[0].learned_talents.size() == 1, "talent persists on chapter change")
+			_check(run.party[0].learned_talents.size() == talents, "talent persists on chapter change")
 			_check(run.random_streams.get_stream(&"shop").state != rng_before_next and run.random_streams.get_stream(&"shop").seed == shop_seed, "next-map stocks continue global stream")
 		else:
 			_check(run.run_complete, "second boss completes run")
@@ -124,7 +99,7 @@ func _settle(session: AdventureSessionService) -> void:
 		_check(session.resolve_pending_battle_result(result), "battle victory processed")
 	elif run.pending_transaction.transaction_type == AdventureEnums.TransactionType.EVENT:
 		var room := run.floor_state.get_current_room()
-		var option: String = {"volley": "bypass", "armory": "withdraw"}.get(room.content_id, "leave")
+		var option: String = {"volley": "bypass", "armory": "withdraw", "salvage": "deck"}.get(room.content_id, "leave")
 		_check(session.resolve_current_event(option).get("ok", false), "declared event choice resolved before travel")
 
 	if session.has_pending_event_reward():

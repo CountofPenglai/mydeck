@@ -1,7 +1,9 @@
-[gd_resource type="Resource" script_class="RangerDaggerPenaltyComboCondition" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="AutomaticComboCondition" load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/cards/conditions/ranger_dagger_penalty_combo_condition.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cards/conditions/automatic_combo_condition.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
-damage_penalty = 2
+condition_name = "你本回合第一次打出「回锋不止」"
+check = 1
+threshold = 0

@@ -1,4 +1,4 @@
-extends RangerCardEffectBase
+extends CardEffect
 class_name RangerShadowPassageCardEffect
 
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
@@ -47,7 +47,6 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 		"猎影穿行：转移",
 		context
 	)
-	_enqueue_combo_completion(context)
 
 
 func _resolve_passage(controller: BattleController, user: BattleUnitState, landing_cell: Vector2i, high_combo: bool) -> void:

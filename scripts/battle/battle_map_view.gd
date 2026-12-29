@@ -935,7 +935,7 @@ func _draw_card_target_preview(preview: Dictionary) -> void:
 		var card_range := card.get_effective_range(unit, equipment_slot, extra_context.merged({"play_mode": play_mode}))
 		var effect_context := _build_effect_preview_context(unit, card, equipment_slot, play_mode, extra_context)
 		# 范围底色与目标校验使用同一几何约定，法术面和冲锋半径不受出发点武器修正。
-		if card.effect != null and card.effect.uses_weapon_target_geometry(effect_context) \
+		if card.attack_mode != CardEnums.AttackMode.THROWN and card.effect != null and card.effect.uses_weapon_target_geometry(effect_context) \
 				and not card.effect.validates_target_geometry(effect_context):
 			var profile := unit.build_strike_profile_object(equipment_slot)
 			var targetless_weapon_range := unit.get_attack_range(equipment_slot, {"controller": controller})
@@ -1172,9 +1172,10 @@ func _draw_battle_objects() -> void:
 				CathedralDraw.badge(self, center - Vector2(0, d * .51), index, clampf(d * .18, 9.0, 16.0))
 		if battle_object.definition.kind == BattleObjectDefinition.Kind.LAKE_ANCHOR:
 			_draw_movement_label(get_theme_default_font(), center - Vector2(0, 23), "沉湖巨锚", BattleMapMarks.HIGHLIGHT)
-		if battle_object.definition.kind == BattleObjectDefinition.Kind.TRIPWIRE_TRAP:
-			draw_line(center, map_to_screen(controller.map_data.cell_to_map(battle_object.trap_endpoint)), Color(0.95, 0.72, 0.3), 3.0)
-		if battle_object.definition.kind in [BattleObjectDefinition.Kind.TRIPWIRE_TRAP, BattleObjectDefinition.Kind.SHOCK_TRAP]:
+		if battle_object.definition.kind == BattleObjectDefinition.Kind.SNARE_TRAP:
+			for cell in controller.map_data.get_cells_in_range(battle_object.cell, 1):
+				_draw_hex_cell(cell, Color("d7972414"), Color("f7bf5378"))
+		if battle_object.definition.kind in [BattleObjectDefinition.Kind.SNARE_TRAP, BattleObjectDefinition.Kind.SHOCK_TRAP]:
 			continue
 		if not battle_object.definition.destructible:
 			continue

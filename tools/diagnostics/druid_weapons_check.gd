@@ -2,13 +2,13 @@ extends Node
 
 const WEAPONS := {
 	"druid_brute_bear": [4, 2, 3, 1],
-	"druid_wind_cheetah": [5, 3, 3, 1],
-	"druid_rise_eagle": [4, 3, 2, 2],
-	"druid_lantern_fire": [3, 1, 5, 2],
+	"druid_wind_cheetah": [5, 4, 3, 1],
+	"druid_rise_eagle": [4, 4, 2, 3],
+	"druid_lantern_fire": [3, 1, 5, 3],
 	"druid_dragon": [8, 1, 3, 2],
-	"druid_star_firefly": [3, 3, 3, 3],
-	"druid_kaleidoscope": [2, 5, 5, 2],
-	"druid_double_slime": [2, 4, 6, 1],
+	"druid_star_firefly": [3, 4, 3, 4],
+	"druid_kaleidoscope": [2, 6, 5, 2],
+	"druid_double_slime": [2, 5, 6, 1],
 }
 
 var _exit_code := 0
@@ -120,12 +120,12 @@ func _eagle() -> void:
 	_check(u.mana_zone.has(f.card) and u.get_available_mana() == 1 and not _activate(f, "updraft"), "updraft limit")
 	u.set_druid_transformed(true)
 	u.battle_controller.resolve_effect_queue()
-	_check(u.is_flying() and u.get_attack_range() == 3, "eagle range")
+	_check(u.is_flying() and u.get_attack_range() == 4, "eagle range")
 	u.add_card_to_mana_zone(CardData.new())
 	u.battle_controller.resolve_effect_queue()
 	u.add_card_to_mana_zone(CardData.new())
 	u.battle_controller.resolve_effect_queue()
-	_check(u.get_attack_range() == 4, "eagle cap")
+	_check(u.get_attack_range() == 5, "eagle cap")
 
 
 func _dragon() -> void:

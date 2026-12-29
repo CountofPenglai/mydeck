@@ -160,10 +160,9 @@ func _enter(cell: Vector2i, progress: int) -> void:
 		motion.stopped = true
 	if not _can_continue():
 		return
-	# 跨墙、越沟期间不把单位放入非法格。绊索按真实线段检查，落地后再累计越过的步数。
-	var edge_from: Vector2i = axis[progress - 2] if progress > 1 else path[0]
+	# 跨墙、越沟不算入格，重新落地时从上一次实际站位检查陷阱。
+	var edge_from := u.cell
 	if not c.map_data.is_valid_cell(cell):
-		motion.stopped = c.trap_controller.on_unit_moved(u, edge_from, cell)
 		return
 	var previous := u.cell
 	# 贯穿时经过被占格也会触发地表与陷阱，最终落点统一回退。

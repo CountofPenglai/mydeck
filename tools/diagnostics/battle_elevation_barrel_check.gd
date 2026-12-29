@@ -279,7 +279,7 @@ func _blaze() -> void:
 	options.surface_direction = 3
 	var preview := BattleSurfaceService.preview_card(c, u, bottle, [u.cell], options)
 	_check(not preview.choose_direction and preview.changed.has(Vector2i(3, 0)) and not preview.changed.has(Vector2i(7, 0)), "selected direction previews correct side")
-	var scene := BattleScene.new()
+	var scene := SurfaceChoiceScene.new()
 	scene.controller = c
 	scene._submit_card(u, bottle, [u.cell], {"bottle_payload": [E.FIRE]}, CardEnums.CardPlayMode.NORMAL)
 	_check(scene.input_mode == BattleScene.InputMode.SURFACE_DIRECTION and u.current_ap == 9 and u.hand.has(bottle), "actual card pauses before payment")
@@ -287,3 +287,9 @@ func _blaze() -> void:
 	_check(scene.input_mode == BattleScene.InputMode.NONE and not u.hand.has(bottle), "direction selection commits once")
 	scene.free()
 	_check(c.surface_state.has_base(Vector2i(3, 0), E.FIRE) and not c.surface_state.has_base(Vector2i(7, 0), E.FIRE), "selected heading drives actual propagation")
+
+
+# 此处只验证方向选择，未挂载完整 HUD。
+class SurfaceChoiceScene extends BattleScene:
+	func _show_action_hint(_message: String) -> void:
+		pass

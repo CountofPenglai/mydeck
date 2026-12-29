@@ -164,7 +164,7 @@ func _check_preview() -> void:
 func _check_event() -> void:
 	var floor := generator.generate(472, 0)
 	for room in floor.rooms:
-		if room.room_type == AdventureEnums.RoomType.EVENT:
+		if room.room_type == AdventureEnums.RoomType.MYSTERY:
 			var back := AdventureMapPresentation.for_room(floor, room, "")
 			_expect(back.symbol_path.ends_with("mystery.svg") and back.title == "?", "unscouted event remains unknown")
 			room.content_revealed = true

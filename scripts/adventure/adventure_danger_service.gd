@@ -1,15 +1,29 @@
 extends RefCounted
 class_name AdventureDangerService
 
-const THRESHOLDS := [6, 12, 18, 24]
+const THRESHOLDS := [4, 8, 12, 16]
+const BONUSES := [10, 20, 40, 60]
+const HARBOR_DANGER := 8
+const LIMIT := 16
+const OVERRUN_GOLD := 5
 
 
 static func bonus_percent(danger: int) -> int:
-	if danger >= 24: return 60
-	if danger >= 18: return 40
-	if danger >= 12: return 20
-	if danger >= 6: return 10
+	for i in range(THRESHOLDS.size() - 1, -1, -1):
+		if danger >= THRESHOLDS[i]:
+			return BONUSES[i]
 	return 0
+
+
+static func arrival_danger(floor: AdventureFloorState, room: AdventureRoomState) -> int:
+	return floor.danger + int(not room.visited)
+
+
+## 以落脚后的危险度判断。侦查只揭示信息，不等同于访问。
+static func will_overrun(floor: AdventureFloorState, room: AdventureRoomState) -> bool:
+	return floor != null and not room.visited and arrival_danger(floor, room) > LIMIT \
+		and room.room_type not in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.BOSS_BATTLE]
+
 
 ## Caller persists this mutation together with the triggering travel/restock.
 static func advance(floor: AdventureFloorState, _excluded_tile_id: String, _rng: RandomNumberGenerator = null, amount := 1) -> Dictionary:
@@ -18,15 +32,6 @@ static func advance(floor: AdventureFloorState, _excluded_tile_id: String, _rng:
 	for threshold in THRESHOLDS:
 		if before < threshold and threshold <= floor.danger:
 			floor.curse_countdowns.append(2)
-	if floor.floor_index == 0 and before < 18 and floor.danger >= 18:
-		var harbor: AdventureRoomState
-		for room in floor.rooms:
-			if room.visited or room.content_revealed or not room.runtime_data.has("harbor_order"):
-				continue
-			if harbor == null or int(room.runtime_data.harbor_order) < int(harbor.runtime_data.harbor_order):
-				harbor = room
-		if harbor != null:
-			harbor.content_id = "harbor"
 	return {"before": before, "after": floor.danger, "revealed_chests": []}
 
 

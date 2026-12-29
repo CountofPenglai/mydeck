@@ -1,7 +1,8 @@
 extends CardEffect
 class_name HiddenBladeAgainCardEffect
 
-@export_range(0, 99, 1) var momentum_damage_bonus: int = 2
+@export_range(0, 99, 1) var damage_bonus := 2
+@export_range(0, 99, 1) var momentum_damage_bonus := 4
 
 
 func _init() -> void:
@@ -42,10 +43,10 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 
 	var target := targets[0] as BattleUnitState
 	var play_mode := int(context.get("play_mode", CardEnums.CardPlayMode.NORMAL))
-	var damage_bonus := momentum_damage_bonus if play_mode == CardEnums.CardPlayMode.MOMENTUM else 0
+	var bonus := bonus_for_mode(play_mode)
 	controller.enqueue_effect(
 		Callable(controller, "perform_strike_with_modifier"),
-		[user, target, card, damage_bonus, "藏锋再起", str(context.get("equipment_slot", ""))],
+		[user, target, card, bonus, "藏锋再起", str(context.get("equipment_slot", ""))],
 		effect_priority,
 		"藏锋再起：武器打击",
 		context
@@ -63,3 +64,12 @@ func _get_banish_count(context: Dictionary) -> int:
 
 func uses_queued_resolution_steps(_context: Dictionary = {}, _targets: Array = []) -> bool:
 	return true
+
+
+func bonus_for_mode(mode: int) -> int:
+	return momentum_damage_bonus if mode == CardEnums.CardPlayMode.MOMENTUM else damage_bonus
+
+
+func play_on_object(context: Dictionary = {}, target: BattleObjectState = null) -> void:
+	var c := context.controller as BattleController
+	c.perform_object_strike_with_modifier(context.user, target, context.card, bonus_for_mode(context.play_mode), "藏锋再起", context.equipment_slot)

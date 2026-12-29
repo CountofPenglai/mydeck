@@ -58,7 +58,7 @@ static func project(c: BattleController, u: BattleUnitState, t: BattleUnitState,
 		damage += c.surface_state.entry_damage(next, t)
 		steps += 1
 		remaining -= 1
-		if c.trap_controller.crosses_hostile_tripwire(t, position, next):
+		if c.trap_controller.enters_snare(t, position, next):
 			break
 		if not ice and BattleForcedMovement.enters_ice(c, t, next):
 			ice = true

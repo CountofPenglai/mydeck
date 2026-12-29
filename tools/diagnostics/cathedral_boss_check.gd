@@ -398,16 +398,16 @@ func _interrupted_fall() -> void:
 	_commit(c, &"god_fall")
 	var d := u.enemy_state.intent_plan.declarations[0]
 	d.warning_direction = 0
-	var first := Vector2i(3, 6)
-	var trap := c.spawn_battle_object(BattleObjectDefinition.Kind.TRIPWIRE_TRAP, first)
+	var first := Vector2i(4, 6)
+	var trap := c.spawn_battle_object(BattleObjectDefinition.Kind.SNARE_TRAP, first)
 	trap.owner = t
 	trap.owner_faction = t.faction
 	trap.is_trap = true
-	trap.trap_endpoint = Vector2i(3, 5)
+
 	c.spawn_battle_object(BattleObjectDefinition.Kind.SLEEPING_REMAINS, Vector2i(9, 6))
 	var hp := t.get_current_health()
 	u.gain_armor(100)
 	var warning := CathedralMoves.warning(c, u, d)
-	_expect(warning.landing == first and not warning.cells.has(t.cell) and trap.is_active(), "tripwire crops locked charge and landing radius")
-	_expect(_step(c) and u.cell == first and not trap.is_active() and t.get_current_health() == hp, "tripwire stops before distant target")
-	_expect(u.get_armor_stacks() > 90, "no wall damage beyond tripwire")
+	_expect(warning.landing == Vector2i(3, 6) and not warning.cells.has(t.cell) and trap.is_active(), "preview stops at snare boundary before pull")
+	_expect(_step(c) and u.cell == first and not trap.is_active() and t.get_current_health() == hp, "snare pulls to center before distant target")
+	_expect(u.get_armor_stacks() > 90, "no wall damage beyond snare")

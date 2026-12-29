@@ -114,10 +114,10 @@ func _fail(label: String) -> void:
 
 func _test_resource_profiles(ranger: BattleUnitState) -> void:
 	var expected := {
-		"ranger_dagger_crossbow": [4, 1, 3, 3], "ranger_marrow_origin_pair": [3, 1, 3, 3],
-		"ranger_blood_volley_pair": [4, 1, 3, 3], "ranger_sea_dragon_pair": [2, 1, 7, 4],
-		"ranger_leaf_hunter_pair": [3, 1, 4, 3], "ranger_sacred_tree_pair": [4, 2, 4, 4],
-		"ranger_beloved_pair": [2, 1, 6, 4], "ranger_wind_hunter_pair": [4, 1, 4, 3],
+		"ranger_dagger_crossbow": [4, 1, 3, 4], "ranger_marrow_origin_pair": [3, 1, 3, 4],
+		"ranger_blood_volley_pair": [4, 1, 3, 4], "ranger_sea_dragon_pair": [2, 1, 7, 5],
+		"ranger_leaf_hunter_pair": [3, 1, 4, 4], "ranger_sacred_tree_pair": [4, 2, 4, 5],
+		"ranger_beloved_pair": [2, 1, 6, 5], "ranger_wind_hunter_pair": [4, 1, 4, 4],
 	}
 	for name in expected:
 		var weapon := load("res://resources/items/%s.tres" % name) as EquipmentData

@@ -1,16 +1,15 @@
-[gd_resource type="Resource" script_class="CardData" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/art/cards/sketches/warrior_unfinished_guard.webp" id="2"]
 [ext_resource type="Resource" path="res://resources/cards/warrior_unfinished_guard_effect.tres" id="3"]
-[ext_resource type="Resource" path="res://resources/cards/warrior_unfinished_guard_momentum_condition.tres" id="4"]
 
 [resource]
 script = ExtResource("1")
 card_id = &"warrior_022"
-description = "获得5点护甲。\n余势：你的护甲达到护甲上限。获得【反击】，直到你的下个回合开始。"
-card_text = "获得5点护甲。\n余势：你的护甲达到护甲上限。获得【反击】，直到你的下个回合开始。"
-resolution_rules = "护甲超过上限也可发动。与其他反击共用每名行动者每回合一次的限制。"
+description = "将你放逐区中的至多2张牌移回弃牌堆。获得5点护甲，每以此法移回1张牌，额外获得1点护甲。"
+card_text = "将你放逐区中的至多2张牌移回弃牌堆。获得5点护甲，每以此法移回1张牌，额外获得1点护甲。"
+resolution_rules = "可选0至2张放逐牌。按实际移回数量一次获得5、6或7点护甲。移回的牌可按原条件发动余势。"
 card_name = "守势未尽"
 artwork = ExtResource("2")
 rarity = 0
@@ -19,5 +18,3 @@ card_type = 1
 target_type = 4
 ap_cost = 1
 effect = ExtResource("3")
-has_momentum = true
-momentum_conditions = [ExtResource("4")]

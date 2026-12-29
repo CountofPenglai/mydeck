@@ -1,7 +1,7 @@
 extends CardEffect
 class_name AbyssHideEffect
 
-## 在当前有效的水格落脚，转移不经过沿途地表与绊索。
+## 在当前有效的水格落脚，转移不经过沿途地表与捕兽陷阱。
 func provides_area_target_cells() -> bool:
 	return true
 

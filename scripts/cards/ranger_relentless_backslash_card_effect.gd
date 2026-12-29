@@ -17,7 +17,6 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	var dagger_context := context.duplicate()
 	dagger_context["equipment_slot"] = "weapon"
 	_enqueue_weapon_strike(dagger_context, targets[0] as BattleUnitState, "回锋不止", 0, 1.0, {}, effect_priority)
-	_enqueue_combo_completion(context)
 
 
 func can_activate_from_discard(context: Dictionary = {}) -> bool:

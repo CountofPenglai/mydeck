@@ -7,9 +7,11 @@
 [resource]
 script = ExtResource("1_card_data")
 card_id = &"warrior_015"
-card_name = "哨卫打击"
-description = "对攻击范围 +1 内的一个敌人进行一次打击。若目标在武器范围 -1 内，伤害 x1.5；若目标在武器范围内，给予致残 2；否则你的下次疾跑 AP 消耗 -1。"
-card_text = "对武器范围＋1 格内的目标敌人造成武器伤害。\n武器射程内　施加 2 层致残。若比射程近至少 1 格，伤害 ×1.5。\n射程外　下次疾跑少花 1 AP。"
+card_name = "穿心投掷"
+description = "【投掷】对目标敌人造成【4】＋武器伤害，施加3层【缓慢】。"
+card_text = "【投掷】对目标敌人造成【4】＋武器伤害，施加3层【缓慢】。"
+resolution_rules = "射程为武器范围＋2，可越障。使用当前武器，不消耗或切换武器。攻击命中后即使护甲吸收全部伤害也施加缓慢，双持仅施加一次。"
+attack_mode = 3
 artwork = ExtResource("2_scroll")
 rarity = 1
 card_class = 1
@@ -19,7 +21,7 @@ damage_type = 3
 target_type = 1
 ap_cost = 2
 play_timing = 0
-range_modifier = 1
+range_modifier = 2
 override_range = false
 card_range = 2
 effect = ExtResource("3_effect")

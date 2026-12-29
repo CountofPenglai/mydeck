@@ -26,7 +26,7 @@ const OBJECT_MODELS := {
 	BattleObjectDefinition.Kind.UNSTABLE_PILLAR: "bastion_broken_pillar",
 	BattleObjectDefinition.Kind.RUBBLE: "bastion_rubble",
 	BattleObjectDefinition.Kind.ELEMENTAL_TRAP: "elemental_trap",
-	BattleObjectDefinition.Kind.TRIPWIRE_TRAP: "wire_snare",
+	BattleObjectDefinition.Kind.SNARE_TRAP: "wire_snare",
 	BattleObjectDefinition.Kind.SHOCK_TRAP: "coil_trap",
 	BattleObjectDefinition.Kind.LAKE_ANCHOR: "ship_bitt",
 	BattleObjectDefinition.Kind.KRAKEN_ARM: "kraken_arm",

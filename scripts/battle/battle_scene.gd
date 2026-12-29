@@ -78,7 +78,6 @@ var _ordered_discard_selected_cards: Array[CardData] = []
 var _ordered_discard_max_count: int = 0
 var _ordered_discard_min_count: int = 0
 var _ordered_discard_confirm_button: Button
-var _ordered_discard_is_ranger_debt: bool = false
 var _ordered_discard_is_discard_activation: bool = false
 var _ordered_discard_is_pending_ranger: bool = false
 var _ranger_blend_popup: PopupPanel
@@ -510,15 +509,6 @@ func _handle_card_target(
 				_clear_input()
 			return played
 		play_context["selected_cell"] = cell
-		if pending_card.effect is RangerWaitingPreyCardEffect:
-			var first_context := play_context.duplicate()
-			first_context.erase("selected_cell")
-			first_context["controller"] = controller
-			first_context["user"] = controller.current_unit
-			if not pending_card.effect.get_area_target_cells(first_context).has(cell):
-				return false
-			_continue_card_with_extra_context(pending_card, pending_play_mode, play_context)
-			return true
 		if _get_card_target_type(pending_card, pending_play_mode, play_context) == CardEnums.TargetType.AREA:
 			played = _submit_card(controller.current_unit, pending_card, [cell], play_context, pending_play_mode)
 			if played:
@@ -643,10 +633,6 @@ func _on_end_turn_pressed() -> void:
 	if _actions_locked():
 		return
 	_clear_input()
-	var unit := controller.current_unit
-	if unit != null and unit.is_ranger() and unit.ranger_state.discard_debt > 0 and not unit.hand.is_empty():
-		_show_ranger_discard_debt(unit)
-		return
 	controller.end_current_turn()
 	_refresh()
 
@@ -796,7 +782,7 @@ func begin_hand_drag(card: CardData) -> bool:
 
 func _needs_mode_choice(card: CardData, modes: Array[int]) -> bool:
 	var unit := controller.current_unit
-	return modes.size() > 1 or (BattleTalentRules.has(unit, "blood_throne") and controller.get_card_ap_cost(unit, card) > unit.current_ap)
+	return not modes.is_empty() and BattleTalentRules.has(unit, "blood_throne") and controller.get_card_ap_cost(unit, card) > unit.current_ap
 
 
 func _select_card(card: CardData) -> void:
@@ -834,9 +820,9 @@ func _begin_card_targeting(card: CardData, play_mode: int = CardEnums.CardPlayMo
 	input_mode = InputMode.CARD_TARGET
 	var target_type := _get_pending_card_target_type()
 	_show_action_hint("选择%s：%s，请点击%s。" % [CardEnums.play_mode_label(play_mode), card.card_name, "位置" if target_type == CardEnums.TargetType.AREA else "目标"])
-	if (card.effect is RangerExoticSamplingCardEffect or card.effect is RangerWaitingPreyCardEffect or card.effect is RangerHuntingGroundLockdownCardEffect) and controller.current_unit != null \
+	if (card.effect is RangerExoticSamplingCardEffect or card.effect is MovementTrapCardEffect) and controller.current_unit != null \
 			and controller.get_active_trap_count(controller.current_unit) >= controller.get_trap_limit(controller.current_unit):
-		_show_action_hint("超限：放置后爆炸")
+		_show_action_hint("超限：立即捕获范围内最近的敌人，无目标则消失。" if card.effect is RangerWaitingPreyCardEffect else "超限：放置后爆炸")
 
 
 func _on_consumable_pressed(unit: BattleUnitState, slot: int) -> void:
@@ -1014,11 +1000,9 @@ func _available_hand_play_modes(card: CardData) -> Array[int]:
 	if unit == null or card == null:
 		return result
 
-	if controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.NORMAL):
-		result.append(CardEnums.CardPlayMode.NORMAL)
-	if controller.can_play_card_with_mode(unit, card, CardEnums.CardPlayMode.COMBO):
-		result.append(CardEnums.CardPlayMode.COMBO)
-
+	var mode := RangerComboRules.hand_mode(controller, unit, card)
+	if controller.can_play_card_with_mode(unit, card, mode):
+		result.append(mode)
 	return result
 
 
@@ -1537,7 +1521,6 @@ func _show_ordered_discard_choice(card: CardData, play_mode: int, extra_context:
 	context["play_mode"] = play_mode
 	var choices := card.get_ordered_discard_choice_cards(context)
 	_ordered_discard_card = card
-	_ordered_discard_is_ranger_debt = false
 	_ordered_discard_is_discard_activation = bool(extra_context.get("ranger_discard_activation", false))
 	_ordered_discard_play_mode = play_mode
 	_ordered_discard_extra_context = extra_context.duplicate()
@@ -1569,35 +1552,10 @@ func _show_ordered_discard_choice(card: CardData, play_mode: int, extra_context:
 	_ordered_discard_popup.popup_centered()
 
 
-func _show_ranger_discard_debt(unit: BattleUnitState) -> void:
-	if unit == null or not unit.is_ranger():
-		return
-	_ordered_discard_card = null
-	_ordered_discard_is_ranger_debt = true
-	_ordered_discard_selected_cards.clear()
-	_ordered_discard_max_count = mini(unit.ranger_state.discard_debt, unit.hand.size())
-	_ordered_discard_min_count = _ordered_discard_max_count
-	_clear_children(_ordered_discard_list)
-	var title := Label.new()
-	title.text = "支付弃牌债务：选择 %d 张手牌弃置" % _ordered_discard_max_count
-	_ordered_discard_list.add_child(title)
-	for choice in unit.hand:
-		if choice == null:
-			continue
-		var button := Button.new()
-		button.text = "%s | %s" % [choice.card_name, choice.get_card_type_label()]
-		button.tooltip_text = _build_card_tooltip(choice)
-		button.pressed.connect(_add_ordered_discard_choice.bind(choice))
-		_ordered_discard_list.add_child(button)
-	_refresh_ordered_discard_selected_label()
-	_ordered_discard_popup.popup_centered()
-
-
 func _show_ranger_pending_hand_discard(unit: BattleUnitState) -> void:
 	if unit == null or not unit.is_ranger() or unit.hand.is_empty():
 		return
 	_ordered_discard_card = null
-	_ordered_discard_is_ranger_debt = false
 	_ordered_discard_is_discard_activation = false
 	_ordered_discard_is_pending_ranger = true
 	_ordered_discard_selected_cards.clear()
@@ -1643,7 +1601,6 @@ func _cancel_ordered_discard_choice() -> void:
 	if _ordered_discard_is_pending_ranger:
 		return
 	_ordered_discard_card = null
-	_ordered_discard_is_ranger_debt = false
 	_ordered_discard_is_discard_activation = false
 	_ordered_discard_is_pending_ranger = false
 	_ordered_discard_play_mode = CardEnums.CardPlayMode.NORMAL
@@ -1681,25 +1638,6 @@ func _confirm_ordered_discard_choice() -> void:
 	if _ordered_discard_selected_cards.size() < _ordered_discard_min_count:
 		return
 
-	if _ordered_discard_is_ranger_debt:
-		var unit := controller.current_unit
-		var selected_cards := _ordered_discard_selected_cards.duplicate()
-		_ordered_discard_is_ranger_debt = false
-		_ordered_discard_selected_cards.clear()
-		_ordered_discard_min_count = 0
-		_ordered_discard_max_count = 0
-		_ordered_discard_popup.hide()
-		if unit != null and unit.is_ranger():
-			for selected_card in selected_cards:
-				unit.discard_card(selected_card, {
-					"controller": controller,
-					"source": unit,
-					"reason": "ranger_discard_debt",
-				})
-			unit.ranger_state.discard_debt = 0
-		controller.end_current_turn()
-		_refresh()
-		return
 	if _ordered_discard_is_pending_ranger:
 		var pending_unit := controller.current_unit
 		var pending_cards := _ordered_discard_selected_cards.duplicate()
@@ -1810,9 +1748,7 @@ func _continue_card_with_extra_context(card: CardData, play_mode: int, extra_con
 		pending_extra_context["preplay_cell_pending"] = true
 		pending_equipment_slot = str(choice_context.get("equipment_slot", ""))
 		input_mode = InputMode.CARD_TARGET
-		_show_action_hint("请先选择绊索的第一端点。" if card.effect is RangerWaitingPreyCardEffect else "请先选择第1个地格。")
-		if card.effect is RangerWaitingPreyCardEffect and controller.get_active_trap_count(controller.current_unit) >= controller.get_trap_limit(controller.current_unit):
-			_show_action_hint("超限：放置后爆炸")
+		_show_action_hint("请先选择第1个地格。")
 		_refresh()
 		return
 
@@ -2243,19 +2179,9 @@ func _show_play_choice(card: CardData, play_modes: Array[int]) -> void:
 
 
 func _play_choice_button_text(card: CardData, play_mode: int) -> String:
-	match play_mode:
-		CardEnums.CardPlayMode.NORMAL:
-			var cost := controller.get_card_ap_cost(controller.current_unit, card)
-			var hp := WarriorTalentRules.life_cost(controller.current_unit, cost)
-			if hp > 0 and BattleTalentRules.has(controller.current_unit, "blood_throne"):
-				return "血铸王座  ·  支付 %d AP 和 %d 生命" % [controller.current_unit.current_ap, hp]
-			return "普通打出：%d AP" % cost
-		CardEnums.CardPlayMode.COMBO:
-			if RangerTalentRules.free_combo(controller.current_unit, card, play_mode):
-				return "千机百变  ·  0 AP，免连击条件"
-			return "连击打出：0 AP；%s" % card.get_special_condition_text(play_mode)
-		_:
-			return CardEnums.play_mode_label(play_mode)
+	var unit := controller.current_unit
+	var cost := controller.get_card_ap_cost_for_mode(unit, card, play_mode)
+	return "血铸王座  ·  支付 %d AP 和 %d 生命" % [unit.current_ap, WarriorTalentRules.life_cost(unit, cost)]
 
 
 func _on_play_choice_pressed(play_mode: int) -> void:

@@ -36,19 +36,21 @@ func _trade(key: String, scout: bool) -> Array:
 		run.floor_index = 1
 		floor = AdventureMapGenerator.new().generate(run.run_seed, 1, null, run.random_streams)
 		run.floor_state = floor
-	var rooms := floor.rooms.filter(func(room): return room.content_id == key)
-	_check(rooms.size() == 1, "one curse event")
-	var target := rooms[0] as AdventureRoomState
+	var target: AdventureRoomState = floor.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY)[0]
 	var option := str(AdventureEventCurses.OFFERS[key].option)
-	var frozen: Array = target.runtime_data.event_curses[option].duplicate()
-	var origin := floor.get_adjacent_rooms(target.room_id).filter(func(r): return not r.runtime_data.has("encounter_pending"))[0] as AdventureRoomState
+	var origin: AdventureRoomState = floor.get_adjacent_rooms(target.room_id).filter(func(r): return r.room_type != AdventureEnums.RoomType.MYSTERY and not r.runtime_data.has("encounter_pending"))[0]
 	origin.visited = true
 	origin.content_revealed = true
 	origin.completed = true
 	floor.current_room_id = origin.room_id
 	if scout:
 		_check(AdventureRevealService.scout(run).has(target.room_id), "scout")
-		_check(session.get_event_definition(target).rules.contains(CurseCatalog.find(frozen[0]).report_description), "curse scout preview")
+		_check(target.content_id == "mystery" and target.runtime_data.is_empty(), "scout leaves contents open")
+	# 固定本次测试要检查的事件，实际抽取由 danger_event 检查。
+	target.room_type = AdventureEnums.RoomType.EVENT
+	target.content_id = key
+	AdventureEventCurses.freeze(target, run.floor_index + 1, run.random_streams.get_stream(&"map_events"))
+	var frozen: Array = target.runtime_data.event_curses[option].duplicate()
 	var cursor := run.random_streams.get_stream(&"map_events").state
 	var move := session.request_move(target.room_id)
 	_check(move.ok, "enter " + key + str(move.get("message", "")))

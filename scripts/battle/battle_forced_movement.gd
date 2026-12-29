@@ -22,7 +22,7 @@ static func start(c: BattleController, unit: BattleUnitState, reference: Vector2
 	return int(state.moved)
 
 
-## 抛掷跳过沿途的角色、障碍与绊索。落点触发沿用转移逻辑，移动通知仍属于强制位移。
+## 抛掷跳过沿途的角色、障碍与捕兽陷阱。落点触发沿用转移逻辑，移动通知仍属于强制位移。
 static func toss(c: BattleController, unit: BattleUnitState, cell: Vector2i, label: String) -> bool:
 	var start := unit.cell
 	if not c.apply_transfer_to_cell(unit, cell, label, false, false):
@@ -74,7 +74,7 @@ static func slide_cells(c: BattleController, unit: BattleUnitState, previous: Ve
 		if (occupant != null and occupant != unit) or (obstacle != null and obstacle.blocks_movement() and not obstacle.can_be_damaged()):
 			break
 		path.append(next)
-		if c.trap_controller.crosses_hostile_tripwire(unit, cell, next):
+		if c.trap_controller.enters_snare(unit, cell, next):
 			break
 		cell = next
 	return path
@@ -119,7 +119,7 @@ static func _project(c: BattleController, target: BattleUnitState, origin: Vecto
 				continue
 			if occupant.get_occupied_cells().has(next):
 				return cell
-		if c.trap_controller.crosses_hostile_tripwire(target, cell, next):
+		if c.trap_controller.enters_snare(target, cell, next):
 			return next
 		cell = next
 		if sliding > 0:

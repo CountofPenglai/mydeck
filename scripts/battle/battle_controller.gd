@@ -496,7 +496,7 @@ func _request_turn_end(unit: BattleUnitState) -> void:
 		advance_turn()
 		return
 
-	if BattleTurnPhaseService.needs_discard(self, unit):
+	if BattleTurnPhaseService.needs_discard(self, unit) or not unit.ranger_state.inspiration_draws.is_empty():
 		turn_flow_state = TurnFlowState.DISCARD_PENDING
 		BattleTurnPhaseService.discard_excess(self, unit)
 		return
@@ -831,10 +831,12 @@ func _build_card_play_context(user: BattleUnitState, card: CardData, targets: Ar
 			_emit_log("%s 已在结算队列中。" % card.card_name)
 		return null
 
+	if play_mode == CardEnums.CardPlayMode.NORMAL:
+		play_mode = RangerComboRules.hand_mode(self, user, card)
 	if not _card_source_is_valid(user, card, play_mode, write_log, strike_context):
 		return null
-	var ranger_universal_combo := _is_ranger_universal_combo(user, play_mode, card)
-	if not _card_supports_play_mode_for_user(user, card, play_mode):
+	var ranger_universal_combo := RangerComboRules.guaranteed(user, card, play_mode)
+	if not card.supports_play_mode(play_mode):
 		if write_log:
 			_emit_log("%s 不能以%s方式打出。" % [card.card_name, CardEnums.play_mode_label(play_mode)])
 		return null
@@ -856,15 +858,14 @@ func _build_card_play_context(user: BattleUnitState, card: CardData, targets: Ar
 		"card": card,
 		"play_mode": play_mode,
 		"druid_orientation": druid_orientation,
-		"ranger_universal_combo": ranger_universal_combo,
 	}
+	effective_strike_context["play_mode"] = play_mode
 	card_context_seed.merge(effective_strike_context, true)
 
 	var condition_context := _build_special_play_condition_context(user, card, play_mode)
 	condition_context.merge(effective_strike_context, true)
 	condition_context["targets"] = targets.duplicate()
 	condition_context["druid_orientation"] = druid_orientation
-	condition_context["ranger_universal_combo"] = ranger_universal_combo
 	if not ranger_universal_combo and not card.can_pay_special_conditions(condition_context, play_mode):
 		if write_log:
 			_emit_log("%s 的%s条件不足：%s。" % [card.card_name, CardEnums.play_mode_label(play_mode), card.get_special_condition_text(play_mode)])
@@ -897,7 +898,6 @@ func _build_card_play_context(user: BattleUnitState, card: CardData, targets: Ar
 	extra_context["actual_ap_cost"] = effective_ap_cost
 	extra_context["play_mode"] = play_mode
 	extra_context["druid_orientation"] = druid_orientation
-	extra_context["ranger_universal_combo"] = ranger_universal_combo
 	if not extra_context.has("adventure_infusion_cell"):
 		extra_context["adventure_infusion_cell"] = _resolve_card_primary_cell(user, targets)
 	var context := CardPlayContext.create(self, user, card, equipment_slot, extra_context, play_mode)
@@ -935,8 +935,6 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 	condition_context.merge(refreshed_context.extra, true)
 	condition_context["targets"] = frame.targets.duplicate()
 	condition_context["druid_orientation"] = druid_orientation
-	var ranger_universal_combo := bool(refreshed_context.extra.get("ranger_universal_combo", false))
-	condition_context["ranger_universal_combo"] = ranger_universal_combo
 
 	var payment_snapshot := _snapshot_card_payment_state(frame.user)
 	var payment_queue_size := resolution_runner.create_effect_checkpoint()
@@ -948,16 +946,10 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 		_rollback_card_payment(frame.user, payment_snapshot, payment_queue_size)
 		return
 	condition_context["ap_conditions_settled"] = true
-	if not ranger_universal_combo and not frame.card.pay_special_conditions(condition_context, play_mode):
+	if play_mode == CardEnums.CardPlayMode.MOMENTUM and not frame.card.pay_special_conditions(condition_context, play_mode):
 		_rollback_card_payment(frame.user, payment_snapshot, payment_queue_size)
 		_emit_log("%s 的%s条件支付失败。" % [frame.card.card_name, CardEnums.play_mode_label(play_mode)])
 		return
-	if play_mode == CardEnums.CardPlayMode.COMBO and frame.user.is_ranger():
-		frame.user.ranger_state.combo_window_open = false
-		if ranger_universal_combo and not RangerTalentRules.free_combo(frame.user, frame.card, play_mode):
-			frame.user.ranger_state.universal_combo_ready = false
-			frame.user.ranger_state.universal_combo_expires_turn_serial = -1
-
 	if play_mode == CardEnums.CardPlayMode.MOMENTUM:
 		if not frame.user.banish_discard_card(frame.card):
 			_rollback_card_payment(frame.user, payment_snapshot, payment_queue_size)
@@ -1002,6 +994,7 @@ func _resolve_card_play_frame(frame: BattleCardFrame) -> void:
 		frame.user.battle_action_flags["abyss_card_surcharge_turn"] = frame.user.turn_serial
 	frame.user.bind_next_card_damage_bonus(frame.card)
 
+	RangerComboRules.committed(frame.user, frame.card, play_mode)
 	frame.resolved_successfully = true
 	enqueue_effect(
 		Callable(self, "_resolve_paid_card_effect"),
@@ -1151,6 +1144,8 @@ func _complete_card_play(frame: BattleCardFrame) -> void:
 	EnemyRuleDispatcher.on_card_played(self, frame.user, frame.card)
 	_apply_adventure_card_infusion(frame.user, frame.card, frame.context.extra)
 	_notify_opponents_card_completed(frame.user, frame.card)
+	if frame.card.effect != null:
+		frame.card.effect.on_play_completed(frame.user)
 	if frame.user.is_ranger():
 		frame.user.ranger_state.cards_played_this_turn += 1
 		var count := 2 if frame.card.has_combo and BattleTalentRules.has(frame.user, "chameleon") else 1
@@ -1159,7 +1154,6 @@ func _complete_card_play(frame: BattleCardFrame) -> void:
 			"play_mode": frame.context.play_mode,
 			"equipment_slot": frame.context.equipment_slot,
 		})
-		frame.user.ranger_state.combo_window_open = true
 		_resolve_ranger_no_place_recall(frame.user)
 	_emit_log("%s打出「%s」，消耗 %d AP。" % [frame.user.get_display_name(), frame.card.card_name, actual_ap_cost])
 	state_changed.emit()
@@ -1205,7 +1199,7 @@ func finish_core_curse_to_zone(frame: BattleCardFrame) -> void:
 		frame.user.hand.remove_at(index)
 	frame.user.clear_card_runtime_state(frame.card)
 	frame.user.add_curse_to_zone(curse, {"controller": self, "reason": "industry_resolved", "source_card": frame.card})
-	_emit_log("%s 的%s进入诅咒区。本图后续战斗生效，战后危险度 +1。" % [frame.user.get_display_name(), curse.get_display_name()])
+	_emit_log("%s 的%s进入诅咒区。本图后续战斗生效，战后全队腐化 +1（上限 %d）。" % [frame.user.get_display_name(), curse.get_display_name(), PartyRunState.MAX_CORRUPTION])
 
 
 func _snapshot_card_payment_state(user: BattleUnitState) -> Dictionary:
@@ -1397,7 +1391,6 @@ func _resolve_basic_attack_action(attacker: BattleUnitState, target: BattleUnitS
 		_emit_log("攻击路径被战场对象阻挡。")
 		return
 
-	_close_ranger_combo_window(attacker)
 	attacker.current_ap -= config.basic_attack_ap_cost
 	_record_action_ap_spent(attacker, config.basic_attack_ap_cost)
 	resolution_runner.timing.mark_primary_effect()
@@ -1453,7 +1446,6 @@ func _resolve_basic_attack_object_action(
 		return
 	if attacker.current_ap < config.basic_attack_ap_cost:
 		return
-	_close_ranger_combo_window(attacker)
 	attacker.current_ap -= config.basic_attack_ap_cost
 	_record_action_ap_spent(attacker, config.basic_attack_ap_cost)
 	resolution_runner.timing.mark_primary_effect()
@@ -1524,6 +1516,8 @@ func card_cost_before_terrain(user: BattleUnitState, card: CardData, context: Di
 	cost_context["card"] = card
 	if not cost_context.has("druid_orientation"):
 		cost_context["druid_orientation"] = _get_druid_orientation_for_card(user, card)
+	if RangerComboRules.hand_mode(self, user, card) == CardEnums.CardPlayMode.COMBO:
+		return 0
 	return 0 if DruidTalentRules.orbit_free(user, card) else user.get_card_ap_cost(card, cost_context)
 
 
@@ -1541,7 +1535,7 @@ func get_card_ap_cost_for_mode(user: BattleUnitState, card: CardData, play_mode:
 	if play_mode == CardEnums.CardPlayMode.NORMAL:
 		return get_card_ap_cost(user, card, context)
 	var extra := int(_is_abyss_card_surcharge_pending(user, card))
-	if _is_ranger_universal_combo(user, play_mode, card):
+	if RangerComboRules.guaranteed(user, card, play_mode):
 		return extra
 	return extra + PayAPCondition.total(user, card, play_mode)
 
@@ -1560,9 +1554,11 @@ func can_play_card_with_mode(user: BattleUnitState, card: CardData, play_mode: i
 func can_play_variant(user: BattleUnitState, card: CardData, play_mode: int, options: Dictionary) -> bool:
 	if card == null or not _can_submit_turn_action(user, "出牌", false):
 		return false
+	if play_mode == CardEnums.CardPlayMode.NORMAL:
+		play_mode = RangerComboRules.hand_mode(self, user, card)
 	if not _card_source_is_valid(user, card, play_mode, false):
 		return false
-	if not _card_supports_play_mode_for_user(user, card, play_mode):
+	if not card.supports_play_mode(play_mode):
 		return false
 	if not _is_druid_card_play_state_valid(user, card, false, options):
 		return false
@@ -1583,7 +1579,7 @@ func can_play_variant(user: BattleUnitState, card: CardData, play_mode: int, opt
 	if not card.can_play(context):
 		return false
 
-	if _is_ranger_universal_combo(user, play_mode, card):
+	if RangerComboRules.guaranteed(user, card, play_mode):
 		return true
 	var condition_context := _build_special_play_condition_context(user, card, play_mode)
 	condition_context["equipment_slot"] = str(context.get("equipment_slot", ""))
@@ -1595,6 +1591,8 @@ func can_preview_card_targets(user: BattleUnitState, card: CardData, targets: Ar
 	if card == null or card.is_movement_blocked_for(user, extra_context) or not _is_druid_card_play_state_valid(user, card, false, extra_context) or not _can_submit_turn_action(user, "选择目标", false):
 		return false
 
+	if play_mode == CardEnums.CardPlayMode.NORMAL:
+		play_mode = RangerComboRules.hand_mode(self, user, card)
 	if not _targets_are_valid(user, card, targets, false, equipment_slot, play_mode, extra_context):
 		return false
 	var condition_context := _build_special_play_condition_context(user, card, play_mode)
@@ -1603,7 +1601,7 @@ func can_preview_card_targets(user: BattleUnitState, card: CardData, targets: Ar
 	condition_context["targets"] = targets.duplicate()
 	if play_mode != CardEnums.CardPlayMode.NORMAL and not WarriorTalentRules.affordable(user, get_card_ap_cost_for_mode(user, card, play_mode, extra_context)):
 		return false
-	if _is_ranger_universal_combo(user, play_mode, card):
+	if RangerComboRules.guaranteed(user, card, play_mode):
 		return true
 	return card.can_pay_special_conditions(condition_context, play_mode)
 
@@ -1637,10 +1635,7 @@ func activate_discard_card(user: BattleUnitState, card: CardData, extra_context:
 	context["ranger_discard_activation"] = true
 	if not can_activate_discard_card(user, card):
 		return false
-	var activated := card.activate_from_discard(context)
-	if activated:
-		_close_ranger_combo_window(user)
-	return activated
+	return card.activate_from_discard(context)
 
 
 func can_activate_enchant_card(user: BattleUnitState, card: CardData) -> bool:
@@ -1737,30 +1732,6 @@ func _build_special_play_condition_context(user: BattleUnitState, card: CardData
 		"play_mode_label": CardEnums.play_mode_label(play_mode),
 		"druid_orientation": _get_druid_orientation_for_card(user, card),
 	}
-
-
-func _card_supports_play_mode_for_user(user: BattleUnitState, card: CardData, play_mode: int) -> bool:
-	if card == null:
-		return false
-	if play_mode != CardEnums.CardPlayMode.COMBO:
-		return card.supports_play_mode(play_mode)
-	if user == null:
-		return false
-	if not user.is_ranger():
-		return card.supports_play_mode(play_mode)
-	return card.supports_play_mode(play_mode) or (user.ranger_state.combo_window_open and user.ranger_state.universal_combo_ready)
-
-
-func _is_ranger_universal_combo(user: BattleUnitState, play_mode: int, card: CardData = null) -> bool:
-	if RangerTalentRules.free_combo(user, card, play_mode):
-		return true
-	return (
-		play_mode == CardEnums.CardPlayMode.COMBO
-		and user != null
-		and user.is_ranger()
-		and user.ranger_state.combo_window_open
-		and user.ranger_state.universal_combo_ready
-	)
 
 
 func _resolve_ranger_no_place_recall(unit: BattleUnitState) -> void:
@@ -1916,7 +1887,7 @@ func apply_transfer_to_cell(unit: BattleUnitState, cell: Vector2i, label: String
 	unit.set_hex_cell(cell, map_data)
 	BattleCardPathMovement.reveal_adjacent(self, unit)
 	process_surface_entry(unit, cell)
-	trap_controller.on_unit_moved(unit, start_cell, cell, false)
+	trap_controller.on_unit_moved(unit, start_cell, cell)
 	if notify_movement:
 		_complete_card_movement(unit, start_cell, label, -1, &"transfer")
 	return true
@@ -2501,11 +2472,6 @@ func gain_ranger_combo(unit: BattleUnitState, amount: int, context: Dictionary =
 	return amount
 
 
-func _close_ranger_combo_window(unit: BattleUnitState) -> void:
-	if unit != null and unit.is_ranger():
-		unit.ranger_state.combo_window_open = false
-
-
 func apply_base_surface_element(cell: Vector2i, element: int, source_context: Dictionary = {}) -> int:
 	return apply_base_surface_elements(cell, [element], source_context)
 
@@ -2981,10 +2947,6 @@ func _resolve_stealth_and_combo_end(unit: BattleUnitState) -> void:
 	if unit.is_stealthed() and unit.turn_serial >= unit.stealth_expires_turn_serial:
 		unit.leave_stealth()
 		_emit_log("%s 的潜行自然结束。" % unit.get_display_name())
-	if not unit.is_ranger():
-		return
-	unit.ranger_state.universal_combo_ready = false
-	unit.ranger_state.universal_combo_expires_turn_serial = -1
 
 
 func _queue_ranger_combo_reward(unit: BattleUnitState, threshold: int) -> void:
@@ -2993,7 +2955,7 @@ func _queue_ranger_combo_reward(unit: BattleUnitState, threshold: int) -> void:
 
 
 func _grant_ranger_finisher(unit: BattleUnitState) -> void:
-	var card := CardRegistry.get_card(&"ranger_010")
+	var card := CardRegistry.get_card(CardIds.RANGER_HUNT_MOMENT)
 	if unit == null or card == null:
 		return
 	unit.hand.append(card)
@@ -3708,6 +3670,10 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 					])
 				return false
 			var object_range := card.get_effective_range(user, equipment_slot, object_context)
+			if card.attack_mode == CardEnums.AttackMode.THROWN:
+				if not AttackComponentRules.can_aim(self, user, origin, target_object.cell, object_range, card.attack_mode):
+					return false
+				continue
 			if card.effect != null and card.effect.uses_strike:
 				var object_profile := user.build_strike_profile_object(
 					equipment_slot,
@@ -3764,7 +3730,9 @@ func _targets_are_valid(user: BattleUnitState, card: CardData, targets: Array, w
 			continue
 		var distance := BattleTargetProjection.distance(self, user, target, origin, target_context)
 		var card_range := card.get_effective_range(user, equipment_slot, target_context)
-		if card.effect != null and card.effect.uses_weapon_target_geometry(target_context):
+		if card.attack_mode == CardEnums.AttackMode.THROWN:
+			card_range = AttackComponentRules.ranged_reach(self, user, origin, target_context.get("projected_target_cells", {}).get(target.unit_id, target.cell), card_range)
+		elif card.effect != null and card.effect.uses_weapon_target_geometry(target_context):
 			var profile := user.build_strike_profile_object(equipment_slot, {"controller": self, "target": target})
 			var projected_cell: Vector2i = target_context.get("projected_target_cells", {}).get(target.unit_id, target.cell)
 			var effective_weapon_range := BattleTargetProjection.attack_range(self, user, projected_cell, equipment_slot, origin, target)

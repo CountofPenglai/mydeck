@@ -1,4 +1,4 @@
-extends RangerCardEffectBase
+extends CardEffect
 class_name RangerStealthPreparationCardEffect
 
 const NEXT_TURN_AP_STATUS := preload("res://scripts/status/ranger_next_turn_ap_status.gd")

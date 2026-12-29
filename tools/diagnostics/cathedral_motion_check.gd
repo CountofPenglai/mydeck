@@ -183,11 +183,11 @@ func _exercise(id: StringName, speed: int) -> Array:
 	if id == &"cut_off":
 		u.set_hex_cell(Vector2i(2,6), c.map_data)
 		t.set_hex_cell(Vector2i(7,6), c.map_data)
-		var trap := c.spawn_battle_object(BattleObjectDefinition.Kind.TRIPWIRE_TRAP, Vector2i(3,6))
+		var trap := c.spawn_battle_object(BattleObjectDefinition.Kind.SNARE_TRAP, Vector2i(4,6))
 		trap.owner = t
 		trap.owner_faction = t.faction
 		trap.is_trap = true
-		trap.trap_endpoint = Vector2i(3,5)
+
 	_commit(c, key)
 	if id == &"cut_off":
 		u.enemy_state.intent_plan.declarations[0].warning_direction = 0
@@ -207,7 +207,7 @@ func _exercise(id: StringName, speed: int) -> Array:
 			_expect(seen.has(CathedralBattle.WING_LANDED) and seen.has(CathedralBattle.WING_SLAM) == (id == key), "wing conditional " + id)
 		if id == &"oracle":
 			_expect(seen.has(CathedralBattle.ORACLE_REVEALED) and seen.has(CardIds.ENEMY_GOD_BLADES), "oracle before normal move")
-		if id == &"cut_off": _expect(u.cell == Vector2i(3,6), "charge ends on real trap")
+		if id == &"cut_off": _expect(u.cell == Vector2i(4,6), "charge ends on real trap")
 		if id == &"paladin_guard":
 			_expect(CathedralPose.frame(u, false, null, fx.cathedral) == CathedralPose.Pose.BRACE, "guard persists")
 		if key in CathedralMoves.MIRACLES:

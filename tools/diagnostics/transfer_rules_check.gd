@@ -1,8 +1,8 @@
-extends SceneTree
+extends Node
 
 var failures := 0
 
-func _initialize() -> void:
+func _ready() -> void:
 	_test_transfer_traps()
 	_test_shadow_passage()
 	_test_shadow_secondary_body()
@@ -10,7 +10,7 @@ func _initialize() -> void:
 	_test_rooted_card_submission()
 	_test_rooted_card_tags()
 	print("TRANSFER_RULES: %d failures" % failures)
-	quit(1 if failures else 0)
+	get_tree().quit(1 if failures else 0)
 
 func _test_transfer_traps() -> void:
 	var f := WarriorWeaponTestFixture.create("clockwork_gear_pair")
@@ -21,9 +21,11 @@ func _test_transfer_traps() -> void:
 	mover.set_hex_cell(Vector2i(2, 4), c.map_data)
 	owner.set_hex_cell(Vector2i(4, 3), c.map_data)
 	owner.trap_limit_modifier = 3
-	var wire := c.trap_controller.place_movement_trap(owner, Vector2i(3, 4), Vector2i(3, 5), BattleObjectDefinition.Kind.TRIPWIRE_TRAP)
-	_expect(wire != null and c.apply_transfer_to_cell(mover, Vector2i(4, 4), "测试转移"), "transfer crosses wire")
-	_expect(wire.is_active() and not mover.has_status("ranger_rooted"), "transfer does not cross tripwire")
+	var snare := c.trap_controller.place_movement_trap(owner, Vector2i(4, 4), BattleObjectDefinition.Kind.SNARE_TRAP)
+	_expect(snare != null and c.apply_transfer_to_cell(mover, Vector2i(6, 4), "测试转移"), "transfer crosses trigger area")
+	_expect(snare.is_active() and not mover.has_status("ranger_rooted"), "only transfer destination triggers")
+	_expect(c.apply_transfer_to_cell(mover, Vector2i(5, 4), "测试转移"), "transfer enters trigger area")
+	_expect(not snare.is_active() and mover.cell == Vector2i(4, 4) and mover.has_status("ranger_rooted"), "snare pulls on arrival")
 	var g := WarriorWeaponTestFixture.create("clockwork_gear_pair")
 	c = g.c
 	mover = g.u
@@ -33,7 +35,7 @@ func _test_transfer_traps() -> void:
 	owner.set_hex_cell(Vector2i(4, 3), c.map_data)
 	owner.trap_limit_modifier = 3
 	var wall := c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(3, 4))
-	var shock := c.trap_controller.place_movement_trap(owner, Vector2i(4, 4), BattleHexGrid.INVALID_CELL, BattleObjectDefinition.Kind.SHOCK_TRAP)
+	var shock := c.trap_controller.place_movement_trap(owner, Vector2i(4, 4), BattleObjectDefinition.Kind.SHOCK_TRAP)
 	_expect(wall != null and shock != null, "transfer fixture places obstacle and landing trap")
 	_expect(c.apply_transfer_to_cell(mover, Vector2i(4, 4), "测试转移"), "transfer crosses obstacle")
 	_expect(mover.cell == Vector2i(4, 4) and not shock.is_active() and mover.has_status("stun"), "transfer triggers landing shock trap")
@@ -52,7 +54,7 @@ func _test_shadow_passage() -> void:
 	enemy.set_hex_cell(Vector2i(4, 3), c.map_data)
 	var wall := c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(3, 4))
 	enemy.trap_limit_modifier = 3
-	var shock := c.trap_controller.place_movement_trap(enemy, Vector2i(4, 4), BattleHexGrid.INVALID_CELL, BattleObjectDefinition.Kind.SHOCK_TRAP)
+	var shock := c.trap_controller.place_movement_trap(enemy, Vector2i(4, 4), BattleObjectDefinition.Kind.SHOCK_TRAP)
 	var card := CardRegistry.get_card(CardIds.RANGER_SHADOW_PASSAGE)
 	ranger.hand.assign([card])
 	_expect(wall != null and c.play_card(ranger, card, [Vector2i(4, 4)]), "shadow passage plays over obstacle")

@@ -19,7 +19,7 @@ func open(service: AdventureSessionService, destroy: bool) -> void:
 		for hero in run.get_active_party():
 			_button(hero.get_character_name(), _confirm.bind("destroy", hero.adventure_character_id, "", ""))
 		return
-	_text("选择牌库中尚未打出的诅咒。每次移除一张，持有者的净化进度 +1。")
+	_text("选择牌库中尚未打出的诅咒。每次移除一张。%s。" % AdventureAltarService.purification_preview(run))
 	var amount := 0
 	for hero in run.get_active_party():
 		for curse in hero.curse_instances:

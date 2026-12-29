@@ -1,4 +1,4 @@
-extends RangerCardEffectBase
+extends CardEffect
 class_name RangerWeaponCardEffect
 
 const NEXT_DAGGER_STATUS_ID := "ranger_next_dagger_multiplier"

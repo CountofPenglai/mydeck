@@ -213,6 +213,7 @@ func _serialize_run(run_state: PartyRunState) -> Dictionary:
 		"floor_count": run_state.floor_count,
 		"gold": run_state.gold,
 		"scrap": run_state.scrap,
+		"corruption": run_state.corruption,
 		"card_removals_used": run_state.card_removals_used,
 		"enemy_health_percent": run_state.enemy_health_percent,
 		"run_complete": run_state.run_complete,
@@ -231,6 +232,8 @@ func _serialize_run(run_state: PartyRunState) -> Dictionary:
 
 func _deserialize_run(data: Dictionary) -> PartyRunState:
 	var source_version := int(data.get("version", 0))
+	if not AdventureSaveSchema.valid_corruption(data.get("corruption")):
+		return null
 	if source_version != PartyRunState.SAVE_VERSION or not CardSaveReferences.validate(data) or not CardSaveReferences.validate_instances(data):
 		return null
 	data = data.duplicate(true)
@@ -247,6 +250,7 @@ func _deserialize_run(data: Dictionary) -> PartyRunState:
 	result.floor_count = int(data.get("floor_count", 2))
 	result.gold = int(data.get("gold", 40))
 	result.scrap = int(data.get("scrap", 0))
+	result.corruption = int(data.corruption)
 	if result.scrap < 0:
 		return null
 	result.card_removals_used = int(data.get("card_removals_used", 0))

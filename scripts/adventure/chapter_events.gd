@@ -233,8 +233,8 @@ func _heal(percent: int, skip: CharacterState = null) -> void:
 			h.current_health = mini(h.get_max_health(), h.current_health + floori(h.get_max_health() * percent / 100.0))
 
 
-func _scout(count := 1) -> void:
-	var ids := AdventureRevealService.scout(run, count)
+func _scout() -> void:
+	var ids := AdventureRevealService.scout(run)
 	notes.append("侦查标出 %d 处地点。" % ids.size() if not ids.is_empty() else "附近没有新情报。")
 
 
@@ -372,7 +372,7 @@ func _resolve(action: String, picks: Array, h: CharacterState) -> bool:
 			d.choosing = false
 			return _receive(picks[0])
 		return _armory(action, h)
-	if action in ["drill", "watch", "letter", "story", "escort", "wait", "crack"]:
+	if action in ["drill", "watch", "letter", "escort", "wait", "crack"]:
 		_danger()
 	if action in ["swim", "rush", "donate"]:
 		h.current_health -= health_cost(h, action)
@@ -416,7 +416,12 @@ func _resolve(action: String, picks: Array, h: CharacterState) -> bool:
 			_heal(20 if action == "stitch" else 30)
 		"meal": _heal(10)
 		"eat", "sit": _heal(15)
-		"directions", "walk", "follow", "story": _scout(2 if action == "story" else 1)
+		"directions", "walk", "follow": _scout()
+		"story":
+			_scout()
+			var before := run.corruption
+			run.corruption -= 1
+			notes.append("全队腐化 %d → %d" % [before, run.corruption])
 		"teach":
 			if s._remove_card_stack(h, picks[1]).is_empty() or not _add_card(h, picks[2]):
 				return false

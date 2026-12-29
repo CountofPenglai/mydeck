@@ -17,8 +17,6 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 	var actual_shops := 0
 	var hidden_shops := 0
 	var chest_count := 0
-	var curse_count := 0
-	var near_curse := false
 	for room in floor.rooms:
 		if room == null:
 			errors.append("null room")
@@ -36,11 +34,6 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 			actual_shops += 1
 			if room.back_type == AdventureEnums.BackType.MYSTERY:
 				hidden_shops += 1
-		if room.room_type == AdventureEnums.RoomType.EVENT and AdventureEventCurses.OFFERS.has(room.content_id):
-			curse_count += 1
-			near_curse = near_curse or AdventureHexGeometry.distance(room.cell, Vector2i.ZERO) <= 3
-			if not AdventureEventCurses.valid(room.to_dict(), EnemyCatalogRouter.chapter_for_floor(floor.floor_index)):
-				errors.append("invalid event curse offer " + room.room_id)
 		if room.room_type == AdventureEnums.RoomType.CHEST:
 			chest_count += 1
 		_validate_back_and_content(room, errors)
@@ -51,8 +44,6 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 			errors.append("back-type quota mismatch")
 	if actual_shops != 2 or hidden_shops != 1:
 		errors.append("expected one visible and one hidden actual shop")
-	if curse_count != 1 or (floor.floor_index == 0 and not near_curse):
-		errors.append("expected one curse event, with the weaver near the start")
 	if chest_count != AdventureContentAllocator.CHEST_COUNT:
 		errors.append("expected exactly three hidden chests")
 	var start := _single_room(floor, AdventureEnums.BackType.START)
@@ -161,11 +152,8 @@ static func _validate_back_and_content(room: AdventureRoomState, errors: PackedS
 			elif room.room_type == AdventureEnums.RoomType.CHEST:
 				if room.content_id != "chest":
 					errors.append("mystery chest has invalid content")
-			elif room.room_type == AdventureEnums.RoomType.EVENT:
-				if not AdventureContentCatalog.EVENT_DEFINITIONS.has(room.content_id):
-					errors.append("mystery event content is invalid")
-			elif room.room_type != AdventureEnums.RoomType.NORMAL_BATTLE or not room.content_id.begins_with("normal_chapter_"):
-				errors.append("mystery back has incompatible actual type")
+			elif room.room_type != AdventureEnums.RoomType.MYSTERY or room.content_id != "mystery" or not room.runtime_data.is_empty():
+				errors.append("mystery contents must be rolled on entry")
 		_:
 			errors.append("unknown back type")
 

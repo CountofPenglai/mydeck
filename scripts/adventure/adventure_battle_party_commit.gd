@@ -25,9 +25,6 @@ static func apply(run: PartyRunState, result: BattleResult) -> bool:
 		hero.next_battle_ap_penalty = 0
 		hero.consumable_slots.assign(state.consumable_slots)
 		hero.ranger_element_inventory = state.ranger_element_inventory.duplicate(true)
-	if uses > 0:
-		var floor := run.floor_state
-		if floor == null or run.random_streams == null:
-			return false
-		AdventureDangerService.advance(floor, floor.current_room_id, run.random_streams.get_stream(&"map_events"), uses)
+	# 只计这场刚从业转为报的永久实例。重开、旧报和临时副本均不计入。
+	run.corruption += uses
 	return true

@@ -13,7 +13,8 @@ func _ready() -> void:
 	var run := AdventureRunLifecycle.build_run(827, AdventureDefinition.new())
 	run.floor_index = 1
 	run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, 1, null, run.random_streams)
-	var site: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.EVENT and r.content_id != "ward")[0]
+	var site: AdventureRoomState = run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.MYSTERY)[0]
+	site.room_type = AdventureEnums.RoomType.EVENT
 	site.runtime_data.clear()
 	site.content_id = "supper"
 	run.floor_state.current_room_id = site.room_id

@@ -73,8 +73,6 @@ static func _commit(c: BattleController, u: BattleUnitState, effect: EquipmentEf
 		return
 	payment.commit()
 	c._record_action_ap_spent(u, cost)
-	if c.phase == BattleController.Phase.BATTLE:
-		c._close_ranger_combo_window(u)
 	c._emit_log("%s 使用 %s。" % [u.get_display_name(), action.label])
 	c.state_changed.emit()
 

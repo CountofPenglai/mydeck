@@ -4,6 +4,6 @@
 
 [resource]
 script = ExtResource("1_effect")
-effect_priority = 0
 uses_strike = true
-momentum_damage_bonus = 2
+damage_bonus = 2
+momentum_damage_bonus = 4

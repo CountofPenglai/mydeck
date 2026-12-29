@@ -28,11 +28,15 @@ static func prepare_move(run: PartyRunState, target_id: String, operation_id: St
 		origin.runtime_data["shop_revisit_available"] = false
 	var danger_change: Dictionary = {}
 	if first_visit:
+		if AdventureDangerService.will_overrun(after, target):
+			AdventureEncounterContent.freeze_overrun(after, target, random_after.get_stream(&"enemies"))
 		danger_change = AdventureDangerService.advance(after, target_id, random_after.get_stream(&"map_events"))
+		if not target.is_overrun() and target.room_type == AdventureEnums.RoomType.MYSTERY:
+			AdventureContentAllocator.resolve_mystery(after, target, random_after, run.corruption_band())
 	after.current_room_id = target_id
 	target.visited = true
 	target.content_revealed = true
-	if target.room_type == AdventureEnums.RoomType.SHOP:
+	if target.room_type == AdventureEnums.RoomType.SHOP and not target.is_overrun():
 		target.runtime_data["shop_revisit_available"] = not first_visit
 		target.runtime_data["shop_visit_serial"] = int(target.runtime_data.get("shop_visit_serial", 0)) + 1
 	var result := {

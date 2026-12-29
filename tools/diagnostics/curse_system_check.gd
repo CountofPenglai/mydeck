@@ -8,6 +8,7 @@ func _ready() -> void:
 	_test_resources()
 	_test_persistent_lifecycle()
 	_test_battle_projection()
+	_test_party_corruption()
 	_test_curse_ui()
 	print("CURSE_SYSTEM: %d failures" % _exit_code)
 	get_tree().quit(_exit_code)
@@ -57,6 +58,7 @@ func _test_persistent_lifecycle() -> void:
 
 func _test_battle_projection() -> void:
 	var run := AdventureRunLifecycle.build_run(336, AdventureDefinition.new())
+	run.floor_state.danger = 3
 	var hero := run.party[0]
 	hero.acquire_curse(CurseCatalog.find("scale"))
 	hero.acquire_curse(CurseCatalog.find("scale"))
@@ -83,17 +85,38 @@ func _test_battle_projection() -> void:
 	if not c.play_card(u, selected, []) or u.curse_zone.size() != 1 or u.discard_pile.has(selected) or u.hand.has(selected):
 		_fail("curse failed to enter zone")
 		return
-	if u.get_agility() != agi or hero.create_industry_cards().size() != 2:
+	if u.get_agility() != agi or hero.create_industry_cards().size() != 2 or run.corruption != 5:
 		_fail("premature report or permanent mutation")
 	if not AdventureBattlePartyCommit.apply(run, BattleResult.from_controller(c, true)):
 		_fail("commit failed")
-	if hero.curse_progress != 1 or hero.get_agility() != agi - 2 or run.floor_state.danger != 1:
+	if hero.curse_progress != 1 or hero.get_agility() != agi - 2 or run.corruption != 6:
 		_fail("report missing after battle")
+	if run.floor_state.danger != 3 or not run.floor_state.curse_countdowns.is_empty():
+		_fail("played curse crossed a danger threshold")
+	if not AdventureBattlePartyCommit.apply(run, BattleResult.from_controller(c, true)) or run.corruption != 6:
+		_fail("same report counted twice")
 	var fresh := BattleController.new()
 	fresh.setup(scenario)
 	fresh.player_units[0].prepare_battle_deck(fresh.rng)
 	if fresh.player_units[0].curse_zone.size() != 1 or fresh.player_units[0].get_curse_damage_reduction() != 1:
 		_fail("report missing next battle")
+
+
+func _test_party_corruption() -> void:
+	var run := AdventureRunLifecycle.build_run(382, AdventureDefinition.new())
+	var result := BattleResult.new()
+	result.victory = true
+	run.corruption = 9
+	for hero in run.party:
+		var id := hero.acquire_curse(CurseCatalog.find("blood")).instance_id
+		var battle_hero := hero.duplicate(true) as CharacterState
+		battle_hero.find_curse_instance(id).transform_to_report()
+		result.hero_states.append(battle_hero)
+	if not AdventureBattlePartyCommit.apply(run, result) or run.corruption != 10 or run.floor_state.danger != 0:
+		_fail("party corruption did not cap at ten")
+	for hero in run.party:
+		if hero.curse_progress != 1:
+			_fail("cap blocked personal progress")
 
 
 func _test_curse_ui() -> void:
