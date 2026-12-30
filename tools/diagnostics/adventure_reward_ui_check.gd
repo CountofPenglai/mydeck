@@ -82,6 +82,8 @@ func _make_reward() -> Dictionary:
 
 func _test_ui() -> void:
 	var reward := _make_reward()
+	var room := session.current_run.floor_state.get_room(reward.room_id)
+	_check(AdventureCurseReward.attach(session.current_run, room, "reward_ui", ["blood"]), "missing curse offer")
 	var scene := (load("res://scenes/adventure_map_scene.tscn") as PackedScene).instantiate() as AdventureMapScene
 	scene.session = session
 	add_child(scene)
@@ -129,8 +131,9 @@ func _test_ui() -> void:
 				_check(face.safe_area.get_global_rect().encloses(label.get_global_rect()), "equipment text exceeds safe area")
 		_check(screen._category_faces.sealed_reliquary.range_label.text == "全职业", "non-weapon shows false attack range")
 		await _capture("equipment_%d" % target.x)
-		screen._show_special("sealed_reliquary")
+		screen._show_special("blood")
 		await _settle()
+		_check(screen.receiver_buttons.size() == session.current_run.party.size(), "missing curse recipients")
 		_check_layout(screen, target)
 	# Long titles/rules must stay inside fixed reading and card-face bounds.
 	get_window().size = Vector2i(1280,720)

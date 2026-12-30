@@ -7,7 +7,7 @@ enum State {
 	FRUIT,
 }
 
-## 同名诅咒逐张签发。新打出的牌已经入区，战后成功提交才在本图启用报。
+## 同名诅咒逐张签发。新打出的牌已经入区，战后成功提交才启用报，跨章保留。
 @export var instance_id := ""
 @export var report_active := false
 @export var definition: CurseDefinition
@@ -58,4 +58,4 @@ func get_summary() -> String:
 	var badge := str(persistent_data.get("miracle", ""))
 	if get_curse_id() == "devotion" and DevotionEffect.OPTIONS.has(badge):
 		label += " · " + str(DevotionEffect.OPTIONS[badge][0])
-	return label + " · " + ("本图生效" if report_active else "留在诅咒区")
+	return label + " · " + ("本局生效" if report_active else "留在诅咒区")

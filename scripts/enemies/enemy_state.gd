@@ -9,8 +9,7 @@ class_name EnemyState
 @export var fixed_max_health_override: int = -1
 @export var danger_bonus_percent: int = 0
 @export var danger_damage_bonus_percent: int = 0
-@export var curse_health_bonus := 0
-@export var curse_damage_bonus := 0
+@export var danger_curses := PackedStringArray()
 @export var battle_curse_id := ""
 var regular_plan: EnemyIntentPlan
 var curse_move: EnemyMoveDefinition
@@ -88,7 +87,7 @@ func get_max_health_with_danger(bonus_percent: int) -> int:
 		base_health = enemy_data.base_max_health + get_strength() * MAX_HEALTH_PER_STRENGTH + level_growth \
 			+ int(runtime_state.get("max_health_bonus", 0))
 	var scaled := floori(float(base_health) * float(max_health_percent) * float(100 + bonus_percent) / 10000.0)
-	var initial := maxi(1, scaled + enemy_data.unscaled_health_bonus + curse_health_bonus + int(runtime_state.get("danger_unscaled_health_bonus", 0)))
+	var initial := maxi(1, scaled + enemy_data.unscaled_health_bonus + int(runtime_state.get("danger_unscaled_health_bonus", 0)))
 	return initial * 2 if runtime_state.get("revived_remains", false) else initial
 
 

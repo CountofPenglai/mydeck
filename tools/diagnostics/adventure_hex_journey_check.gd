@@ -106,8 +106,8 @@ func _settle(session: AdventureSessionService) -> void:
 		_check(session.settle_pending_event_reward().ok, "resolve optional event rewards")
 	if session.has_pending_reward():
 		var reward: Dictionary = run.adventure_flags.pending_reward
-		if not str(reward.get("curse_id", "")).is_empty():
-			_check(session.claim_reward_curse(reward.curse_battle, reward.curse_id, run.party[0].adventure_character_id), "collect actual curse")
+		for curse_id in reward.get("curse_choices", {}):
+			_check(session.claim_reward_curse(reward.curse_battle, curse_id, run.party[0].adventure_character_id), "collect actual curse")
 		_check(session.settle_pending_reward(), "release pending reward")
 
 

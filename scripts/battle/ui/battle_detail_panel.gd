@@ -236,6 +236,12 @@ func is_locked() -> bool:
 	return not _locked_model.is_empty()
 
 
+func select_enemy_status(key: String) -> void:
+	if locked_enemy() != null:
+		enemy_content.select_status(key)
+		$Margin/Stack/Scroll.scroll_vertical = 0
+
+
 func locked_enemy() -> BattleUnitState:
 	if _locked_model.get("kind") == "unit":
 		var unit := _locked_model.identity as BattleUnitState

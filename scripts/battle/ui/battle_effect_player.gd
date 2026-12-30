@@ -14,6 +14,7 @@ class Visual:
 	var duration := 0.25
 	var count := 1
 	var damage_scale := 1.0
+	var custom_trace := false
 	var damage_color := Color.WHITE
 	var direction := Vector2.RIGHT
 
@@ -144,7 +145,7 @@ func play(event: BattleEffectEvent) -> void:
 		if source != null and actions.has(source):
 			hint = actions[source].hit_delay(event)
 		contact = figures.play(event, hint)
-		if hint >= 0.0 and event.kind == BattleEffectEvent.Kind.STRIKE:
+		if hint >= 0.0 and event.kind == BattleEffectEvent.Kind.STRIKE and event.shadow_ref == null:
 			# 专属招式已有武器轨迹，保留实际受击和格挡反馈。
 			return
 		if event.kind == BattleEffectEvent.Kind.HEAL:
@@ -170,6 +171,7 @@ func play(event: BattleEffectEvent) -> void:
 		_release(replace_index)
 	var visual: Visual = _pool.pop_back()
 	visual.event = event
+	visual.custom_trace = hint >= 0.0
 	visual.age = 0.0
 	# 刀痕从目标身侧起笔。命中闪光和后撤在武器实际接触时出现。
 	visual.start = maxf(0.0, contact - 0.029) if event.kind == BattleEffectEvent.Kind.STRIKE else contact
@@ -211,6 +213,10 @@ func draw_effects(canvas: BattleMapView) -> void:
 		var alpha := pow(1.0 - progress, 0.7) * (0.72 if event.is_trigger else 1.0)
 		match event.kind:
 			BattleEffectEvent.Kind.STRIKE:
+				if event.shadow_ref != null:
+					BattleFigureDraw.draw_shadow(canvas, event, progress)
+				if visual.custom_trace:
+					continue
 				var direction := _screen_strike_direction(canvas, visual)
 				BattleStrikeDraw.draw(canvas, event.motion, center, direction, radius * visual.damage_scale, progress, visual.damage_color, alpha, visual.count)
 			BattleEffectEvent.Kind.SHIELD, BattleEffectEvent.Kind.BLOCK:
@@ -233,7 +239,7 @@ func _can_merge(visual: Visual, event: BattleEffectEvent) -> bool:
 	return visual.age < 0.035 and previous.kind == event.kind \
 		and previous.target_ref != null and event.target_ref != null \
 		and previous.target_ref.get_ref() != null and previous.target_ref.get_ref() == event.target_ref.get_ref() \
-		and previous.source_id == event.source_id and previous.action_id == event.action_id \
+		and previous.source_id == event.source_id and previous.action_id == event.action_id and previous.shadow_ref == event.shadow_ref \
 		and previous.motion == event.motion and previous.amount == event.amount \
 		and previous.is_trigger == event.is_trigger and previous.source_position == event.source_position \
 		and previous.target_position == event.target_position

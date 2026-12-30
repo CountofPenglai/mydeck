@@ -1,10 +1,7 @@
 extends RefCounted
 class_name AdventureBattleDangerService
 
-## 本场受咒者由编队槽位决定，进战事务一次性冻结种类。预览只显示确定的增强，不推进任何序列。
-const HEALTH := {1: 6, 2: 10}
-const DAMAGE := {1: 1, 2: 2}
-## 冒险中的阶级加成按单位身份计算。与危险度相加后统一取整，受咒的固定值最后加入。
+## 危险诅咒和单场携咒分别保存。前者只在地图升档时抽取，后者由精英或首领自身提供。
 const RANK_BONUS := {
 	EnemyEnums.EnemyRank.STRONG: Vector2i(35, 15),
 	EnemyEnums.EnemyRank.ELITE: Vector2i(50, 20),
@@ -12,31 +9,38 @@ const RANK_BONUS := {
 }
 
 
-static func forecast(danger: int, chapter: int, tier: int, encounter: Dictionary, due: bool) -> Dictionary:
+static func forecast(danger: int, chapter: int, tier: int, encounter: Dictionary, floor: AdventureFloorState) -> Dictionary:
+	var curses := Array(floor.danger_curses) if floor != null else []
 	var snapshot := {
 		"danger": danger, "bonus_percent": AdventureDangerService.bonus_percent(danger), "chapter": chapter,
-		"empowered_slot": -1, "curse_id": "", "source": "",
+		"empowered_slot": -1, "curse_id": "", "source": "", "danger_curses": curses,
 	}
 	if tier == AdventureEnums.EncounterTier.BOSS:
 		snapshot.source = "boss"
 		snapshot.curse_id = AdventureCursePool.BOSSES.get(str(encounter.enemies[0]), "")
-	elif due:
+		if not curses.is_empty():
+			snapshot.empowered_slot = 0
+	elif not curses.is_empty():
 		snapshot.source = "danger"
 		snapshot.empowered_slot = int(encounter.empowered_slot)
 	return snapshot
 
 
 static func lock_entry(floor: AdventureFloorState, chapter: int, tier: int, encounter: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
-	var snapshot := forecast(floor.danger if floor != null else 0, chapter, tier, encounter, AdventureDangerService.due(floor))
-	if tier == AdventureEnums.EncounterTier.BOSS:
-		return snapshot
-	# 已到期的强化优先，携咒精英不再额外掷一次概率。
-	if snapshot.source == "" and tier == AdventureEnums.EncounterTier.ELITE and rng.randi_range(0, 1) == 1:
+	var snapshot := forecast(floor.danger if floor != null else 0, chapter, tier, encounter, floor)
+	if tier == AdventureEnums.EncounterTier.ELITE and rng.randi_range(0, 1) == 1:
 		snapshot.source = "elite"
 		snapshot.empowered_slot = int(encounter.empowered_slot)
-	if snapshot.empowered_slot >= 0:
-		snapshot.curse_id = AdventureCursePool.draw(chapter, rng, tier == AdventureEnums.EncounterTier.ELITE)
+		snapshot.curse_id = AdventureCursePool.draw(chapter, rng, true, PackedStringArray(snapshot.danger_curses))
 	return snapshot
+
+
+## 只有胜利发奖才推进本层游标。领取、放弃、重开和只读预览都不消耗它。
+static func drops(snapshot: Dictionary, floor: AdventureFloorState) -> Array:
+	var result: Array = snapshot.get("danger_curses", []).slice(floor.offered_curse_count)
+	if not str(snapshot.get("curse_id", "")).is_empty():
+		result.append(snapshot.curse_id)
+	return result
 
 
 static func apply_enemy(state: EnemyState, snapshot: Dictionary, slot: int, reinforcement := false) -> void:
@@ -49,9 +53,9 @@ static func apply_enemy(state: EnemyState, snapshot: Dictionary, slot: int, rein
 	state.danger_bonus_percent = danger + rank_bonus.x
 	state.danger_damage_bonus_percent = danger + rank_bonus.y
 	var empowered := not reinforcement and slot >= 0 and int(snapshot.get("empowered_slot", -1)) == slot
-	state.curse_health_bonus = HEALTH[int(snapshot.chapter)] if empowered else 0
-	state.curse_damage_bonus = DAMAGE[int(snapshot.chapter)] if empowered else 0
-	state.battle_curse_id = str(snapshot.curse_id) if empowered else ""
+	state.danger_curses = PackedStringArray(snapshot.get("danger_curses", [])) if empowered else PackedStringArray()
+	# 首领的专属诅咒仍在其自己的招式中生效，不作为额外被动安装。
+	state.battle_curse_id = str(snapshot.get("curse_id", "")) if empowered and snapshot.get("source") != "boss" else ""
 
 
 static func scale_damage(amount: int, source: BattleUnitState, metadata: Dictionary = {}) -> int:
@@ -62,7 +66,7 @@ static func scale_damage(amount: int, source: BattleUnitState, metadata: Diction
 			return amount
 	var state := source.enemy_state
 	var scaled := floori(float(amount) * float(100 + state.danger_damage_bonus_percent) / 100.0)
-	return maxi(1, scaled) + state.curse_damage_bonus
+	return maxi(1, scaled) + EnemyCurseRules.damage_bonus(source, metadata.get("target") as BattleUnitState)
 
 
 static func transfer_form(old_state: EnemyState, new_state: EnemyState) -> void:
@@ -70,8 +74,7 @@ static func transfer_form(old_state: EnemyState, new_state: EnemyState) -> void:
 		return
 	new_state.danger_bonus_percent = old_state.danger_bonus_percent
 	new_state.danger_damage_bonus_percent = old_state.danger_damage_bonus_percent
-	new_state.curse_health_bonus = old_state.curse_health_bonus
-	new_state.curse_damage_bonus = old_state.curse_damage_bonus
+	new_state.danger_curses = old_state.danger_curses.duplicate()
 	new_state.battle_curse_id = old_state.battle_curse_id
 
 
@@ -85,8 +88,8 @@ static func valid_lineup(encounter: Dictionary, tier: int) -> bool:
 	return (slot is float or slot is int) and int(slot) == slot and slot >= 0 and slot < enemies.size()
 
 
-## 存档校验不抽随机，避免错误快照把首领专属诅咒或双重强化带入普通战。
-static func valid_snapshot(battle: Dictionary) -> bool:
+## 重开必须与本层已经抽到的诅咒一致。
+static func valid_snapshot(battle: Dictionary, floor: Dictionary) -> bool:
 	if not battle.get("danger_snapshot") is Dictionary:
 		return false
 	var record: Dictionary = battle.danger_snapshot
@@ -98,12 +101,18 @@ static func valid_snapshot(battle: Dictionary) -> bool:
 		return false
 	if record.danger < 0 or record.bonus_percent != AdventureDangerService.bonus_percent(int(record.danger)) or record.chapter != battle.enemy_chapter:
 		return false
+	if record.danger != floor.danger or record.get("danger_curses") != floor.danger_curses:
+		return false
 	var enemies: Array = battle.enemy_archetypes
 	var tier := int(battle.get("encounter_tier", -1))
+	var active: bool = not floor.danger_curses.is_empty()
 	if tier == AdventureEnums.EncounterTier.BOSS:
-		return record.source == "boss" and record.empowered_slot == -1 and not enemies.is_empty() and record.curse_id == AdventureCursePool.BOSSES.get(str(enemies[0]))
-	if record.source == "":
-		return record.curse_id == "" and record.empowered_slot == -1
-	if record.source != "danger" and not (record.source == "elite" and tier == AdventureEnums.EncounterTier.ELITE):
+		return record.source == "boss" and record.empowered_slot == (0 if active else -1) and not enemies.is_empty() and record.curse_id == AdventureCursePool.BOSSES.get(str(enemies[0]))
+	if record.source == "elite":
+		if tier != AdventureEnums.EncounterTier.ELITE or record.curse_id == "unrest" or floor.danger_curses.has(record.curse_id) or not AdventureCursePool.is_ordinary(int(record.chapter), record.curse_id):
+			return false
+	elif not record.curse_id.is_empty() or record.source != ("danger" if active else ""):
 		return false
-	return record.empowered_slot >= 0 and record.empowered_slot < enemies.size() and AdventureCursePool.is_ordinary(int(record.chapter), record.curse_id)
+	if not active and record.source.is_empty():
+		return record.empowered_slot == -1
+	return record.empowered_slot >= 0 and record.empowered_slot < enemies.size()

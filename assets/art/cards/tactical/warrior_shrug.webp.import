@@ -2,29 +2,32 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmyleo1ipa6vu"
-path="res://.godot/imported/stand_firm.webp-f3ab51e9e66523a0f69fed25975f3709.ctex"
+uid="uid://jfwaaypygjbu"
+path="res://.godot/imported/warrior_shrug.webp-e1f86a3e37aa590a2b9e06074e2627de.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/cards/sketches/stand_firm.webp"
-dest_files=["res://.godot/imported/stand_firm.webp-f3ab51e9e66523a0f69fed25975f3709.ctex"]
+source_file="res://assets/art/cards/tactical/warrior_shrug.webp"
+dest_files=["res://.godot/imported/warrior_shrug.webp-e1f86a3e37aa590a2b9e06074e2627de.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.82
+compress/high_quality_mode=0
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

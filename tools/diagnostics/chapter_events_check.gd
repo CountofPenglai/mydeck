@@ -55,7 +55,7 @@ func _fixture(key: String) -> AdventureRoomState:
 	room.visited = true
 	room.content_revealed = true
 	if key == "harbor":
-		run.floor_state.danger = 8
+		AdventureDangerService.advance(run.floor_state, run.random_streams.get_stream(&"enemies"), 8)
 	run.gold = 100
 	run.party[0].current_health -= 3
 	for item in ["giant", "small", "insight", "flight", "stone"]:

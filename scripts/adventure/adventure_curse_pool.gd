@@ -7,10 +7,14 @@ const CHAPTERS := {1: ["drowning", "isolation", "scale"], 2: ["martyrdom", "alms
 const BOSSES := {"high_priest": "universal_love", "abyss_scale": "gluttony", "gray_bastion_paladin": "devotion"}
 
 
-static func draw(chapter: int, rng: RandomNumberGenerator, elite := false) -> String:
-	var pool: Array = CHAPTERS[chapter]
-	if rng.randi_range(0, 1) == 0:
-		pool = COMMON.filter(func(id): return id != "unrest") if elite else COMMON
+static func draw(chapter: int, rng: RandomNumberGenerator, elite := false, excluded := PackedStringArray()) -> String:
+	# 仍先选池，只有一侧还有候选时直接选该池。预先排除同层已生效项，不重掷。
+	var common := COMMON.filter(func(id): return not excluded.has(id) and (not elite or id != "unrest"))
+	var local: Array = CHAPTERS[chapter].filter(func(id): return not excluded.has(id))
+	var pool := common if local.is_empty() or (not common.is_empty() and rng.randi_range(0, 1) == 0) else local
+	if pool.is_empty():
+		push_error("第 %d 章诅咒候选已耗尽" % chapter)
+		return ""
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 

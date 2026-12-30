@@ -1,6 +1,8 @@
 extends Control
 class_name AdventureMapScene
 
+const Folio := preload("res://scripts/adventure/adventure_folio.gd")
+
 var session: AdventureSessionService
 var navigation: GameNavigationService
 var menu_return_feedback: Label
@@ -19,7 +21,8 @@ var corruption_label: Label
 var danger_label: Label
 var seed_edit: LineEdit
 var enemy_health_spin_box: SpinBox
-var status_label: Label
+var _notice: Label
+var _notice_fade: Tween
 var map_view: AdventureMapView
 var detail_title: Label
 var detail_body: RichTextLabel
@@ -27,11 +30,14 @@ var action_list: VBoxContainer
 var party_list: HBoxContainer
 var modal_layer: ColorRect
 var modal_title: Label
+var _member_tabs: HBoxContainer
+var _page_icon: TextureRect
 var modal_body: VBoxContainer
 const ACTION_LIST := preload("res://scripts/adventure/adventure_card_list.gd")
 const INVENTORY_VIEW := preload("res://scripts/adventure/adventure_inventory_view.gd")
 var inventory_hero_id: String = ""
 var _bag_offset := 0
+var _bag_filter := 0
 var _compact_party := false
 var modal_footer_button: Button
 var modal_scroll: ScrollContainer
@@ -57,7 +63,7 @@ func _ready() -> void:
 		return
 	_build_ui()
 	session.state_changed.connect(_refresh)
-	session.status_message.connect(_show_status)
+	session.operation_failed.connect(_show_status)
 	run_state = session.ensure_run()
 	if run_state == null:
 		_show_start_required()
@@ -98,27 +104,28 @@ func _build_ui() -> void:
 	map_panel.add_child(map_view)
 	body.add_child(_build_detail_panel())
 	root_stack.add_child(_build_party_bar())
-	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 12)
-	status_label = Label.new()
-	status_label.custom_minimum_size = Vector2(0.0, 26.0)
-	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	status_label.add_theme_color_override("font_color", Color("#d7c797"))
-	footer.add_child(status_label)
-	status_label.text = "悬停预览路线，选定地点后在右侧确认前往。"
-	root_stack.add_child(footer)
 	_build_modal_layer()
+	_notice = Folio.label("", 16, Color("ffdfaa"))
+	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice.add_theme_stylebox_override("normal", Folio.plate(Color("33231afa"), MenuTheme.ACCENT, 10))
+	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_notice.offset_left = -220
+	_notice.offset_right = 220
+	_notice.offset_top = 72
+	_notice.hide()
+	_notice.z_index = 10
+	add_child(_notice)
 	resized.connect(_fit_travel_bar)
 	_fit_travel_bar()
 
 
 func _fit_travel_bar() -> void:
-	var compact := size.x < 1220
+	var compact := size.x < 1190
 	if compact == _compact_party:
 		return
 	_compact_party = compact
-	floor_label.custom_minimum_size.x = 132 if compact else 246
+	floor_label.custom_minimum_size.x = 132 if compact else 212
 	floor_label.get_parent().add_theme_constant_override("separation", 6 if compact else 14)
 	if run_state != null:
 		_refresh_party()
@@ -131,7 +138,7 @@ func _build_top_bar() -> Control:
 	panel.add_child(row)
 	row.add_theme_constant_override("separation", 14)
 	floor_label = MenuTheme.label("", 23)
-	floor_label.custom_minimum_size.x = 246
+	floor_label.custom_minimum_size.x = 212
 	row.add_child(floor_label)
 	gold_label = _top_label()
 	camp_label = _top_label()
@@ -141,9 +148,15 @@ func _build_top_bar() -> Control:
 		PartyRunState.START_CORRUPTION, PartyRunState.LOW_CORRUPTION_MAX, PartyRunState.LOW_CORRUPTION_MAX + 1,
 		PartyRunState.HIGH_CORRUPTION_MIN - 1, PartyRunState.HIGH_CORRUPTION_MIN, PartyRunState.MAX_CORRUPTION]
 	danger_label = _top_label()
-	for pair in [["gold", gold_label], ["camp", camp_label]]:
-		row.add_child(FolioTrim.seal(pair[0], 26))
-		row.add_child(pair[1])
+	row.add_child(FolioTrim.seal("gold", 26))
+	row.add_child(gold_label)
+	var chest := TextureRect.new()
+	chest.texture = preload("res://assets/art/adventure/hex_tiles/symbols/chest.svg")
+	chest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	chest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	chest.custom_minimum_size.x = 29
+	row.add_child(chest)
+	row.add_child(camp_label)
 	row.add_child(corruption_label)
 	row.add_child(FolioTrim.seal("danger", 26))
 	row.add_child(danger_label)
@@ -152,14 +165,10 @@ func _build_top_bar() -> Control:
 	danger_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	danger_label.add_theme_color_override("font_color", Color("f7ac8a"))
 	_build_itinerary()
-	var options := Button.new()
-	options.text = "旅程设置"
-	options.pressed.connect(func() -> void: itinerary.popup_centered(Vector2i(480, 310)))
+	var options := Folio.command("旅程设置", func() -> void: itinerary.popup_centered(Vector2i(480, 310)), 0)
 	row.add_child(options)
-	var menu_button := Button.new()
+	var menu_button := Folio.command("保存并返回标题", _return_to_main_menu, 1)
 	menu_button.name = "MainMenuButton"
-	menu_button.text = "保存并返回标题"
-	menu_button.pressed.connect(_return_to_main_menu)
 	row.add_child(menu_button)
 	return panel
 
@@ -302,9 +311,18 @@ func _build_modal_layer() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 10)
 	margin.add_child(stack)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 12)
+	stack.add_child(heading)
+	_page_icon = Folio.seal(Folio.Seal.TREE, 40)
+	heading.add_child(_page_icon)
 	modal_title = MenuTheme.label("", 25)
-	modal_title.add_theme_font_size_override("font_size", 25)
-	stack.add_child(modal_title)
+	modal_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(modal_title)
+	_member_tabs = HBoxContainer.new()
+	_member_tabs.custom_minimum_size.x = 354
+	heading.add_child(_member_tabs)
 	var scroll := ScrollContainer.new()
 	modal_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -312,17 +330,21 @@ func _build_modal_layer() -> void:
 	stack.add_child(scroll)
 	modal_body = VBoxContainer.new()
 	modal_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	modal_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	modal_body.add_theme_constant_override("separation", 7)
 	scroll.add_child(modal_body)
-	var menu_button := Button.new()
-	modal_footer_button = menu_button
-	menu_button.name = "ModalMainMenuButton"
-	menu_button.text = "保存并回到主菜单"
-	menu_button.custom_minimum_size.y = 36
-	menu_button.pressed.connect(_on_modal_footer_pressed)
-	stack.add_child(menu_button)
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 15)
+	stack.add_child(footer)
+	footer.add_child(Folio.rule())
+	modal_footer_button = Folio.action("保存并回到主菜单", _on_modal_footer_pressed, 36)
+	modal_footer_button.name = "ModalMainMenuButton"
+	modal_footer_button.custom_minimum_size.x = 172
+	footer.add_child(modal_footer_button)
+	footer.add_child(Folio.rule())
 	menu_return_feedback = Label.new()
 	menu_return_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	menu_return_feedback.hide()
 	stack.add_child(menu_return_feedback)
 
 
@@ -331,10 +353,13 @@ func _return_to_main_menu() -> void:
 		return
 	var result := navigation.return_to_menu(false)
 	if not result.ok:
-		_show_status(result.message)
-		menu_return_feedback.text = result.message
 		if reward_screen != null and reward_screen.visible:
 			reward_screen.feedback.text = result.message
+		elif modal_layer.visible:
+			menu_return_feedback.text = result.message
+			menu_return_feedback.show()
+		else:
+			_show_status(result.message)
 
 
 func _refresh() -> void:
@@ -358,11 +383,16 @@ func _refresh() -> void:
 		danger_label.text += " · 新格将遭拦截"
 	elif danger > AdventureDangerService.LIMIT:
 		danger_label.text += " · 强敌拦截"
-	var countdown := AdventureDangerService.countdown_text(run_state.floor_state)
-	if not countdown.is_empty():
-		danger_label.text += " · " + countdown
+	var curses := run_state.floor_state.danger_curses
+	if not curses.is_empty():
+		danger_label.text += " · 受咒 %d" % curses.size()
 	var remaining := AdventureTravelService.remaining_to_boss(run_state.floor_state)
 	danger_label.tooltip_text = "%s\n危险 4 / 8 / 12 / 16 时，敌人生命与伤害分别提高 10%% / 20%% / 40%% / 60%%。\n超过 16 后，新格只会遇到强敌，营地和首领照常。已访问地点仍可返回。" % danger_label.text
+	danger_label.tooltip_text += "\n每档新增一种本层诅咒，强化每战的核心敌人，含首领。首次胜利后掉落，超限拦截顺延。"
+	for i in curses.size():
+		var id := curses[i]
+		var reward := " · 待掉落" if i >= run_state.floor_state.offered_curse_count else ""
+		danger_label.tooltip_text += "\n%s%s　%s" % [CurseCatalog.find(id).display_name, reward, EnemyCurseRules.EFFECTS[id]]
 	if remaining >= 0:
 		danger_label.tooltip_text += "\n到首领至少还需探索 %d 格，预计危险至少为 %d。" % [remaining, danger + remaining]
 	seed_edit.text = str(run_state.run_seed)
@@ -395,10 +425,14 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 	var lines := PackedStringArray()
 	if steps > 0:
 		lines.append("[color=#edc276]行程  %d 格[/color]" % steps)
+	if not room.visited and (not room.content_revealed or not room.is_combat_room()):
+		var arrival := AdventureDangerService.arrival_danger(run_state.floor_state, room)
+		if AdventureDangerService.gains_curse(run_state.floor_state, arrival):
+			lines.append("[color=#f7ac8a]危险升至 %d，新增一种诅咒。若在此处战斗，立即生效。[/color]" % arrival)
 	if presentation.current and room.room_type == AdventureEnums.RoomType.START:
 		lines.append("沿河岸前进，寻找穿过隘口的路。" if run_state.floor_index == 0 else "「最后一名伤员撤出前，灰垒不得撤防。」\n城门上仍贴着联军的最后一道军令。")
-		lines.append("\n[color=#edc276]首次探索[/color]　危险 +1\n沿原路折返不增加危险。")
-		lines.append("建议在第 12–15 步抵达首领。危险超过 16 后，未访问的地点将遭遇强敌，营地和首领除外。")
+		lines.append("\n[color=#edc276]首次探索[/color]　危险 +1")
+		lines.append("沿原路折返不增加危险。")
 	if room.room_type == AdventureEnums.RoomType.BOSS_BATTLE or presentation.current:
 		var remaining := AdventureTravelService.remaining_to_boss(run_state.floor_state)
 		if remaining > 0:
@@ -419,14 +453,13 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 				lines.append("已领取 " + ChapterChoices.describe(room.runtime_data.received))
 		else:
 			lines.append("全队休息恢复 %d%% 最大生命，领取一次专属奖励，共用三次行动。" % (30 + int(AdventureCurios.powers(run_state).get("rest", 0))))
-		lines.append("包扎、侦查、战术推演、整理行装、加固防具或自然灌注。调药和加工不消耗行动。离开后剩余次数作废。")
+		if not room.camp_visit_closed:
+			lines.append("调药和加工不消耗行动。离开后剩余次数作废。")
 	elif room.back_type == AdventureEnums.BackType.MYSTERY and not room.visited and (not room.content_revealed or room.room_type == AdventureEnums.RoomType.MYSTERY):
 		if room.scouted:
-			lines.append("已侦查。进入时随机遇到事件，跳过普通战斗判定，基础概率不变。仍可主动挑战事件中的敌人。")
+			lines.append("已侦查。随机事件，跳过普通战斗判定。")
 		else:
-			lines.append("可能藏有宝箱或商店。其余问号进入时随机遭遇事件或普通战斗。\n当前普通战斗概率 %d%%（已计入腐化）。抽到事件后基础概率增加 10 个百分点，抽到战斗后重置为 10%%。" % run_state.floor_state.battle_chance(run_state.corruption_band()))
-			lines.append("侦查半径 2 格，标出范围内的宝箱、隐藏商店和安全问号。")
-		lines.append("危险超过 16 后，未访问的问号仍会遭遇强敌。")
+			lines.append("可能藏有宝箱或商店。否则遭遇事件或战斗。\n当前普通战斗概率 %d%%" % run_state.floor_state.battle_chance(run_state.corruption_band()))
 	elif not room.content_revealed:
 		lines.append("\n抵达后揭示。")
 	elif room.is_combat_room():
@@ -456,32 +489,24 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		_append_encounter_preview(lines, room)
 		if presentation.current and room.runtime_data.has("outcome"):
 			lines.append("[color=#e7c786]守军已被击败。[/color]")
-	if displayed_room_id != selected_room_id:
-		lines.append("\n点击房间后可确认移动。")
-	elif room.room_id != run_state.floor_state.current_room_id:
-		if steps > 0:
-			lines.append("\n沿原路返回，危险不变。" if room.visited else "\n首次探索时危险 +1。")
-			_add_action("前往此处", _move_to_selected)
-		else:
-			lines.append("\n该房间当前不可直接到达。")
-	elif room.is_overrun():
-		if not room.completed:
-			_add_action("开始战斗", _start_battle)
-	elif room.content_revealed and not room.completed:
-		_build_current_room_actions(room)
-	elif room.content_revealed and room.room_type in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.SHOP]:
-		_build_current_room_actions(room)
+	if displayed_room_id == selected_room_id:
+		if not presentation.current:
+			if steps > 0:
+				lines.append("折返　危险不变" if room.visited else "首次探索　危险 +1")
+				_add_action("前往此处", _move_to_selected)
+			else:
+				lines.append("暂不可达。")
+		elif room.is_overrun():
+			if not room.completed:
+				_add_action("开始战斗", _start_battle)
+		elif room.content_revealed and (not room.completed or room.room_type in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.SHOP]):
+			_build_current_room_actions(room)
 	if presentation.current:
 		var waiting: Array = room.runtime_data.get("waiting", [])
 		for path in waiting:
 			var name := (load(path) as ItemData).item_name
 			_add_action("领取 " + name, _collect.bind(path, false), not session.has_bag_space(), ChapterChoices.describe(path))
 			_add_action("放弃 " + name, _collect.bind(path, true))
-	if lines.is_empty() and presentation.current:
-		if room.room_type == AdventureEnums.RoomType.SHOP:
-			lines.append("卡牌归队员，装备和药剂收入共享背包。")
-		elif room.completed:
-			lines.append("这里的事情已经告一段落。选择下一个地点继续前进。")
 	detail_body.text = "\n".join(lines)
 	detail_body.scroll_to_line(0)
 	action_list.get_parent().visible = action_list.get_child_count() > 0
@@ -571,7 +596,7 @@ func _show_talents(hero_id: String) -> void:
 	if hero == null:
 		return
 	_open_modal(true, true)
-	modal_title.text = "%s · 天赋树" % hero.get_character_name()
+	_browser_heading("天赋树", Folio.Seal.TREE, hero, _show_talents)
 	_clear_children(modal_body)
 	var panel := AdventureTalentPanel.new()
 	modal_body.add_child(panel)
@@ -590,40 +615,42 @@ func _refresh_curse_zone_modal() -> void:
 		_hide_modal()
 		return
 	_open_modal(true)
-	modal_title.text = "%s · 诅咒区" % hero.get_character_name()
+	_browser_heading("诅咒区", Folio.Seal.CURSE, hero, _show_curse_zone)
 	_clear_children(modal_body)
-	_add_curse_hero_selector()
-	var overview := MenuTheme.label("", 19)
-	overview.add_theme_color_override("font_color", MenuTheme.ACCENT)
-	overview.text = "诅咒进度 %d　祝福进度 %d　天赋待选 %d 层　已生效的报 %d" % [
-		hero.curse_progress, hero.blessing_progress, hero.pending_talent_routes.size(), hero.get_active_curses().size()]
+	var overview := HBoxContainer.new()
+	overview.add_theme_constant_override("separation", 19)
 	modal_body.add_child(overview)
-	var rules := Label.new()
-	rules.text = "打出业，战后全队腐化 +1。祭坛净化未打出的业，全队腐化 −1。\n报留在诅咒区，只在本图的后续战斗生效。"
-	rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	modal_body.add_child(rules)
+	overview.add_child(Folio.label("诅咒进度 %d" % hero.curse_progress, 17, Folio.CORAL))
+	overview.add_child(Folio.label("祝福进度 %d" % hero.blessing_progress, 17, Folio.JADE))
+	if not hero.pending_talent_routes.is_empty():
+		overview.add_child(Folio.label("待选天赋 %d 层" % hero.pending_talent_routes.size(), 17, Folio.GOLD))
+	overview.add_child(Folio.rule())
+	overview.add_child(Folio.label("已生效的报 %d" % hero.get_active_curses().size(), 17))
+	overview.tooltip_text = "打出业，战后全队腐化 +1。净化业，全队腐化 −1。\n报从下一场战斗起持续到本局结束。"
 	if hero.curse_instances.is_empty():
-		var empty := Label.new()
-		empty.text = "尚未获得诅咒。"
+		var empty := VBoxContainer.new()
+		empty.alignment = BoxContainer.ALIGNMENT_CENTER
+		empty.size_flags_vertical = SIZE_EXPAND_FILL
+		empty.add_theme_constant_override("separation", 16)
 		modal_body.add_child(empty)
+		var seal := Folio.seal(Folio.Seal.CURSE, 132)
+		seal.modulate = Color("cebb9aab")
+		empty.add_child(seal)
+		var caption := Folio.label("尚未获得诅咒", 18, MenuTheme.MUTED)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_child(caption)
+		return
 	for curse in hero.curse_instances:
 		if curse != null and curse.definition != null:
 			modal_body.add_child(InspectionLeaf.curse_entry(curse))
 
 
-func _add_curse_hero_selector() -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	for hero in run_state.party:
-		if hero == null:
-			continue
-		var button := Button.new()
-		button.text = hero.get_character_name()
-		button.disabled = hero.adventure_character_id == curse_hero_id
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_show_curse_zone.bind(hero.adventure_character_id))
-		row.add_child(button)
-	modal_body.add_child(row)
+func _browser_heading(title: String, icon: int, hero: CharacterState, select: Callable) -> void:
+	modal_title.text = title
+	_page_icon.texture = Folio.tile(Folio.SEALS, icon)
+	_page_icon.show()
+	_member_tabs.show()
+	Folio.member_tabs(_member_tabs, run_state.party, hero, select)
 
 
 func _show_deck(hero_id: String) -> void:
@@ -631,19 +658,8 @@ func _show_deck(hero_id: String) -> void:
 	if hero == null:
 		return
 	_open_modal(true, true)
-	modal_title.text = "%s · 当前卡组" % hero.get_character_name()
+	_browser_heading("%s · 当前卡组" % hero.get_character_name(), Folio.Seal.DECK, hero, _show_deck)
 	_clear_children(modal_body)
-	var selector := HBoxContainer.new()
-	for member in run_state.party:
-		if member == null:
-			continue
-		var button := Button.new()
-		button.text = member.get_character_name()
-		button.disabled = member == hero
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(_show_deck.bind(member.adventure_character_id))
-		selector.add_child(button)
-	modal_body.add_child(selector)
 	var deck_view := DECK_VIEW.new()
 	modal_body.add_child(deck_view)
 	deck_view.bind_hero(hero)
@@ -652,6 +668,7 @@ func _show_deck(hero_id: String) -> void:
 func _show_inventory(hero_id: String) -> void:
 	inventory_hero_id = hero_id
 	_bag_offset = 0
+	_bag_filter = 0
 	_refresh_inventory_modal()
 
 
@@ -662,16 +679,20 @@ func _refresh_inventory_modal() -> void:
 		return
 	_open_modal(true, true)
 	modal_title.text = "装备与背包"
+	_page_icon.texture = Folio.tile(Folio.SEALS, Folio.Seal.BAG)
+	_page_icon.show()
 	_clear_children(modal_body)
 	var view := INVENTORY_VIEW.new()
 	modal_body.add_child(view)
-	view.bind(session, hero, _bag_offset)
+	view.bind(session, hero, _bag_offset, _bag_filter)
 	view.wearer_changed.connect(func(id: String) -> void:
 		inventory_hero_id = id
+		_bag_filter = view.category
 		_bag_offset = view.bag_scroll.scroll_vertical
 		_refresh_inventory_modal()
 	)
 	view.inspect.connect(func(gear: EquipmentData, modifiers: Dictionary) -> void:
+		_bag_filter = view.category
 		_bag_offset = view.bag_scroll.scroll_vertical
 		_show_equipment_detail(gear, modifiers)
 	)
@@ -774,9 +795,7 @@ func _show_equipment_detail(equipment: EquipmentData, adventure_modifiers: Dicti
 	showcase.add_child(page)
 	page.face_changed.connect(face.bind_equipment)
 	page.configure(equipment, adventure_modifiers)
-	var back := MenuTheme.button("返回")
-	back.pressed.connect(_refresh_inventory_modal)
-	row.add_child(back)
+	row.add_child(Folio.action("返回", _refresh_inventory_modal, 36))
 
 
 func _show_pending_state() -> void:
@@ -920,8 +939,9 @@ func _add_action(label: String, callback: Callable, disabled: bool = false, tool
 	button.tooltip_text = tooltip
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.custom_minimum_size = Vector2(0.0, 38.0)
-	if action_list.get_child_count() == 0:
-		FolioTrim.emphasize(button)
+	Folio.style(button, action_list.get_child_count() == 0)
+	button.add_theme_font_override("font", MenuTheme.titles())
+	button.add_theme_font_size_override("font_size", 17)
 	button.pressed.connect(FolioMotion.cue.bind(&"click"))
 	button.pressed.connect(callback)
 	action_list.add_child(button)
@@ -975,10 +995,12 @@ func _append_encounter_preview(lines: PackedStringArray, room: AdventureRoomStat
 		if not enemy_data is Dictionary:
 			continue
 		var enemy := enemy_data as Dictionary
-		var suffix := " · %s 伤害+%d" % [enemy.curse_label, int(enemy.curse_damage_bonus)] if enemy.empowered else ""
+		var suffix := " · " + str(enemy.curse_label) if enemy.empowered else ""
 		var damage := int(enemy.get("damage_bonus_percent", 0))
 		var boost := " · 伤害合计 +%d%%" % damage if damage > 0 else ""
 		lines.append("• %s %s  HP %d%s%s" % [enemy.rank, enemy.name, enemy.max_health, boost, suffix])
+		for id in enemy.passives:
+			lines.append("　%s　%s" % [CurseCatalog.find(id).display_name, EnemyCurseRules.EFFECTS[id]])
 
 
 func _begin_item_delivery(stack_id: String) -> void:
@@ -1210,6 +1232,10 @@ func _copy_seed() -> void:
 
 
 func _open_modal(close_to_map: bool = false, wide: bool = false) -> void:
+	_clear_children(_member_tabs)
+	_member_tabs.hide()
+	_page_icon.hide()
+	menu_return_feedback.hide()
 	_modal_close_to_map = close_to_map
 	_wide_modal = wide
 	_layout_modal()
@@ -1225,7 +1251,7 @@ func _layout_modal() -> void:
 	if modal_panel == null:
 		return
 	modal_panel.custom_minimum_size = Vector2(
-		minf(1000 if _wide_modal else 832, size.x - 48),
+		minf(1060 if _wide_modal else 832, size.x - 48),
 		minf(760 if _wide_modal else 604, size.y - 48)
 	)
 
@@ -1259,8 +1285,18 @@ func _hide_modal() -> void:
 
 
 func _show_status(message: String) -> void:
-	if status_label != null:
-		status_label.text = message
+	if _notice == null or message.is_empty():
+		return
+	if _notice_fade and _notice_fade.is_valid():
+		_notice_fade.kill()
+	_notice.text = message
+	_notice.size.y = 0
+	_notice.modulate.a = 1
+	_notice.show()
+	_notice_fade = _notice.create_tween()
+	_notice_fade.tween_interval(3.2)
+	_notice_fade.tween_property(_notice, "modulate:a", 0.0, FolioMotion.duration(0.24))
+	_notice_fade.tween_callback(_notice.hide)
 
 
 func _hero_name(hero_id: String) -> String:

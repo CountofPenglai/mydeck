@@ -98,6 +98,8 @@ static func can_traverse(controller: BattleController, unit: BattleUnitState, ce
 	var kind := controller.map_data.get_cell_kind(cell)
 	if kind in [BattleMapData.CellKind.SOLID, BattleMapData.CellKind.OUTSIDE]:
 		return false
+	if kind == BattleMapData.CellKind.GAP and unit.has_status("enemy_curse_ascension"):
+		return true
 	if unit.is_flying():
 		var object := controller.get_battle_object_at_cell(cell)
 		return object == null or not object.blocks_flying()
@@ -115,12 +117,14 @@ static func create_search(map_data: BattleMapData, surfaces: BattleSurfaceState,
 		return search
 	if walker != null and walker.battle_controller != null and not flying and not ignore_elemental_surface_penalties:
 		search.walker = walker
+	# 升天只解锁缺口通行。落脚、占格、地表和登高仍按步行裁定。
+	var crosses_gaps := flying or (walker != null and walker.has_status("enemy_curse_ascension"))
 	search.setup(start,
 		func(cell: Vector2i) -> Array[Vector2i]:
 			var result: Array[Vector2i] = []
 			for neighbor in BattleHexGrid.neighbors(cell):
 				var kind := map_data.get_cell_kind(neighbor)
-				if kind != BattleMapData.CellKind.FLOOR and not (flying and kind == BattleMapData.CellKind.GAP):
+				if kind != BattleMapData.CellKind.FLOOR and not (crosses_gaps and kind == BattleMapData.CellKind.GAP):
 					continue
 				if is_clear.is_valid() and not bool(is_clear.call(neighbor)):
 					continue

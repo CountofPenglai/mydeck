@@ -16,6 +16,7 @@ func _init() -> void:
 	theme = MenuTheme.create_theme(true)
 	custom_minimum_size = Vector2(820, 456)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 8)
 	summary.add_theme_font_size_override("font_size", 16)
 	add_child(summary)

@@ -16,7 +16,7 @@ func _ready() -> void:
 	target.content_id = "case"
 	target.runtime_data.clear()
 	AdventureEncounterContent.populate(floor)
-	floor.danger = 15
+	AdventureDangerService.advance(floor, session.current_run.random_streams.get_stream(&"enemies"), 15)
 	var before_gold := session.current_run.gold
 	var result := session.request_move(target.room_id)
 	_check(result.ok, "entry accepted")

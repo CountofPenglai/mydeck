@@ -53,7 +53,7 @@ func _ready() -> void:
 	session.current_run.floor_state = AdventureMapGenerator.new().generate(777, 1)
 	AdventureShopService.initialize_map(session.current_run)
 	var floor := session.current_run.floor_state
-	AdventureDangerService.advance(floor, floor.current_room_id, session.current_run.random_streams.get_stream(&"map_events"), 12)
+	AdventureDangerService.advance(floor, session.current_run.random_streams.get_stream(&"enemies"), 12)
 	for room in floor.rooms:
 		if room.room_type == AdventureEnums.RoomType.CHEST:
 			floor.current_room_id = floor.get_adjacent_rooms(room.room_id)[0].room_id
@@ -63,8 +63,7 @@ func _ready() -> void:
 	scene._refresh()
 	_check(scene.detail_title.text == "宝箱" and scene.detail_body.text.contains("20 金币"), "chest revealed with loot")
 	await _capture("map_treasure.png", Vector2i(1280, 720), scene)
-	floor.danger = 17
-	floor.curse_countdowns = PackedInt32Array([1])
+	AdventureDangerService.advance(floor, session.current_run.random_streams.get_stream(&"enemies"), 5)
 	for room in floor.rooms:
 		if room.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:
 			room.content_revealed = true
@@ -72,15 +71,19 @@ func _ready() -> void:
 			break
 	scene._refresh()
 	_check(scene.detail_title.text == "强敌拦截" and scene.detail_body.text.contains("预计危险 18") and scene.detail_body.text.contains("5 金币"), "interception forecast and reward")
-	_check(scene.danger_label.text.contains("下一场战斗受到诅咒强化"), "public countdown")
-	_check(scene.detail_body.text.contains("诅咒强化") and not scene.detail_body.text.contains("HP"), "no names before interception roll")
+	_check(scene.danger_label.text.contains("受咒 4"), "public curse count")
+	_check(scene.detail_body.text.contains("本层受咒") and not scene.detail_body.text.contains("HP"), "no names before interception roll")
 	await _capture("map_chapter2_scout.png", Vector2i(1280, 720), scene)
 	_check(not scene.detail_body.text.contains("可选行动"), "normal battles have no event choices")
 	floor.danger = 11
+	floor.danger_curses.resize(2)
 	for room in floor.rooms:
 		if room.room_type == AdventureEnums.RoomType.NORMAL_BATTLE:
-			room.content_revealed = true
 			scene.selected_room_id = room.room_id
+			room.content_revealed = false
+			scene._refresh()
+			_check(scene.detail_body.text.contains("危险升至 12") and not scene.detail_body.text.contains("HP"), "unrevealed tile warns about threshold without revealing encounter")
+			room.content_revealed = true
 			break
 	scene._refresh()
 	_check(scene.detail_body.text.contains("HP") and scene.detail_body.text.contains("40%"), "scouted combat shows health and danger damage")

@@ -28,9 +28,9 @@ func _ready() -> void:
 	var run := AdventureRunLifecycle.build_run(34573, AdventureDefinition.new())
 	var floor := run.floor_state
 	var room: AdventureRoomState = floor.rooms.filter(func(r): return r.room_type == R.MYSTERY)[0]
-	floor.danger = 7
+	AdventureDangerService.advance(floor, run.random_streams.get_stream(&"enemies"), 7)
 	_check(not AdventureContentAllocator.event_pool(floor, room).has("harbor"), "no harbor before eight")
-	AdventureDangerService.advance(floor, "")
+	AdventureDangerService.advance(floor, run.random_streams.get_stream(&"enemies"))
 	_check(AdventureContentAllocator.event_pool(floor, room).has("harbor"), "harbor at eight")
 	room.room_type = R.EVENT
 	room.content_id = "harbor"
@@ -59,8 +59,7 @@ func _enter(type: int, danger: int, visited := false) -> void:
 	site.visited = visited
 	site.content_revealed = true
 	site.scouted = type in [R.CHEST, R.EVENT, R.MYSTERY]
-	floor.danger = danger
-	floor.curse_countdowns = PackedInt32Array([1])
+	AdventureDangerService.advance(floor, run.random_streams.get_stream(&"enemies"), danger)
 	var intercepted := danger >= 16 and not visited and type not in [R.BOSS_BATTLE, R.SHELTER]
 	var label := "%d/%d/%s" % [type, danger, visited]
 	var rng := run.random_streams.to_dict()
@@ -77,7 +76,7 @@ func _enter(type: int, danger: int, visited := false) -> void:
 	_check(move.ok and site.is_overrun() == intercepted, "entry " + label + str(move.get("message", "")))
 	if intercepted and s.has_pending_battle():
 		var payload := run.pending_transaction.payload
-		_check(payload.encounter_tier == AdventureEnums.EncounterTier.STRONG and not payload.danger_snapshot.curse_id.is_empty(), "strong cursed battle " + label)
+		_check(payload.encounter_tier == AdventureEnums.EncounterTier.STRONG and payload.danger_snapshot.danger_curses.size() == 4, "strong cursed battle " + label)
 		_check(not s.pending_battle_grants_reward() and not s.has_pending_reward(), "no normal reward")
 		_check(not site.runtime_data.get("prepared", false) and run.gold == before, "original content disabled")
 		var after: Dictionary = run.random_streams.to_dict().streams

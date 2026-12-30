@@ -150,7 +150,7 @@ func _test_purify() -> void:
 	_check(not Altar.execute(session, "sacrifice", id, instances[3], payer, 0, 4).ok and run.random_streams.to_dict() == rng, "shared limit and no rolls")
 	_check(Altar.execute(session, "normal", id, instances[3], "", 0, 4).ok, "fourth")
 	_check(hero.current_health == hp - 21 and hero.blessing_progress == 0 and hero.pending_talent_routes == PackedStringArray(["blessing", "blessing", "blessing"]) and run.corruption == 1, "escalating health only")
-	_check(hero.deck.size() == deck and run.floor_state.danger == 0 and run.floor_state.curse_countdowns.is_empty(), "no junk or danger")
+	_check(hero.deck.size() == deck and run.floor_state.danger == 0 and run.floor_state.danger_curses.is_empty(), "no junk or danger")
 	druid.learned_talents = PackedStringArray(["kick", "inspiration", "regrowth", Altar.RITUAL])
 	_check(Altar.execute(session, "backlash", id, instances[4], payer, 0, 5).ok, "ritual")
 	var restored := store._deserialize_run(store.saved)

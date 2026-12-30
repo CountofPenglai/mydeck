@@ -22,7 +22,7 @@ func requires_card_choice(context: Dictionary = {}) -> bool:
 
 
 func get_card_choice_prompt(_context: Dictionary = {}) -> String:
-	return "选择奇迹。本图后续战斗生命上限降低6点并获得对应加护。"
+	return "选择奇迹。本局后续战斗生命上限降低6点并获得对应加护。"
 
 
 func get_card_choice_options(context: Dictionary = {}) -> Array[Dictionary]:

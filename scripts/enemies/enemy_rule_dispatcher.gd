@@ -3,6 +3,10 @@ class_name EnemyRuleDispatcher
 
 
 static func on_battle_started(controller: BattleController) -> void:
+	# 此时出生格已经确定。与开战地表一起结算，预览、后续回合和换形都不重复造水。
+	for unit in controller.enemy_units:
+		if unit.is_deployed and unit.is_alive() and unit.has_status("enemy_curse_drowning"):
+			controller.enqueue_trigger(Callable(controller, "apply_base_surface_element"), [unit.cell, BattleSurfaceState.Element.WATER, {"source": unit}], BattleEffectPriority.SURFACE, "溺亡地表")
 	controller.resolution_runner.invoke_trigger(Callable(ChapterOneEnemyRules, "on_battle_started"), [controller])
 	controller.resolution_runner.invoke_trigger(Callable(ChapterTwoEnemyRules, "on_battle_started"), [controller])
 

@@ -3,8 +3,8 @@ class_name AdventureSaveSchema
 
 const SLOT_NAME := "adventure_hex_run"
 const LEGACY_SLOT_NAME := "adventure_run"
-# 旧档未保存各层先达标的路线，无法从两侧进度还原解锁顺序。
-const VERSION := 24
+# 危险升档抽取及首胜发放记录无法从旧版战斗倒计时重建。
+const VERSION := 25
 
 enum LoadStatus {
 	NONE,
@@ -43,8 +43,7 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 	var reward: Variant = payload.adventure_flags.get("pending_reward", {})
 	if not reward is Dictionary:
 		return PayloadStatus.CORRUPT
-	if reward.has("curse_id") and (not reward.curse_id is String or CurseCatalog.find(reward.curse_id) == null \
-			or not reward.get("curse_battle") is String or reward.curse_battle.is_empty() or not reward.get("curse_recipient") is String):
+	if not AdventureCurseReward.valid(reward, payload.party):
 		return PayloadStatus.CORRUPT
 	var random_data: Variant = payload.get("random_streams")
 	if random_data is Dictionary and random_data.get("version") != RunRandomStreams.VERSION:
@@ -66,7 +65,7 @@ static func get_payload_status(payload: Dictionary) -> PayloadStatus:
 			return PayloadStatus.CORRUPT
 		if not _is_integer(battle.get("enemy_chapter")) or not AdventureEnemySnapshot.validate(battle.get("enemy_archetypes"), battle.get("enemy_configs"), int(battle.enemy_chapter)):
 			return PayloadStatus.CORRUPT
-		if not AdventureBattleDangerService.valid_snapshot(battle):
+		if not AdventureBattleDangerService.valid_snapshot(battle, payload.floor):
 			return PayloadStatus.CORRUPT
 		var generation: Variant = battle.get("battlefield_generation_version")
 		if not _is_integer(generation):
@@ -121,14 +120,15 @@ static func _is_valid_floor(value: Variant) -> bool:
 	var chance: Variant = floor.get("mystery_battle_chance")
 	if not _is_integer(chance) or chance < AdventureFloorState.MYSTERY_CHANCE_STEP or chance > 100 or int(chance) % AdventureFloorState.MYSTERY_CHANCE_STEP != 0:
 		return false
-	var queue: Variant = floor.get("curse_countdowns")
-	if not queue is Array or queue.size() > AdventureDangerService.THRESHOLDS.size() or int(floor.danger) < 0:
+	var curses: Variant = floor.get("danger_curses")
+	var offered: Variant = floor.get("offered_curse_count")
+	if floor.danger < 0 or not curses is Array or curses.size() != AdventureDangerService.curse_count(int(floor.danger)):
 		return false
-	var previous := 0
-	for remaining in queue:
-		if not _is_integer(remaining) or remaining < previous or remaining > 2:
+	if not _is_integer(offered) or offered < 0 or offered > curses.size():
+		return false
+	for id in curses:
+		if not id is String or curses.count(id) != 1 or not AdventureCursePool.is_ordinary(EnemyCatalogRouter.chapter_for_floor(int(floor.floor_index)), id):
 			return false
-		previous = int(remaining)
 	var wins: Variant = floor.get("battle_victories", 0)
 	if not _is_integer(floor["normal_battle_victories"]) or not _is_integer(wins) or wins < 0:
 		return false

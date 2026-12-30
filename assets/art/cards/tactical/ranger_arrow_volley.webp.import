@@ -2,29 +2,32 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://k1yr5v7ds58q"
-path="res://.godot/imported/ranger_farthest_arrow.png-3dc02f0795a4dd2e773403ec01318593.ctex"
+uid="uid://cv5ut54t0ojhs"
+path="res://.godot/imported/ranger_arrow_volley.webp-e0e4562b91c711799fd5a939a75e6b64.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/cards/tactical/ranger_farthest_arrow.png"
-dest_files=["res://.godot/imported/ranger_farthest_arrow.png-3dc02f0795a4dd2e773403ec01318593.ctex"]
+source_file="res://assets/art/cards/tactical/ranger_arrow_volley.webp"
+dest_files=["res://.godot/imported/ranger_arrow_volley.webp-e0e4562b91c711799fd5a939a75e6b64.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

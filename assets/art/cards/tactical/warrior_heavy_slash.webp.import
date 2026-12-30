@@ -2,29 +2,32 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ibjo7xviypec"
-path="res://.godot/imported/warrior_unfinished_guard.webp-3354794c6850954c0163d3c8cf5cc291.ctex"
+uid="uid://dlugesmfm4kda"
+path="res://.godot/imported/warrior_heavy_slash.webp-30443b64f23671b064201df7717514a6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/cards/sketches/warrior_unfinished_guard.webp"
-dest_files=["res://.godot/imported/warrior_unfinished_guard.webp-3354794c6850954c0163d3c8cf5cc291.ctex"]
+source_file="res://assets/art/cards/tactical/warrior_heavy_slash.webp"
+dest_files=["res://.godot/imported/warrior_heavy_slash.webp-30443b64f23671b064201df7717514a6.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.82
+compress/high_quality_mode=0
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

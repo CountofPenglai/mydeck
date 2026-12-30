@@ -9,10 +9,14 @@ static func amounts(c: BattleController, warning: Dictionary, intent_damage: Dic
 	var id: StringName = d.card_id if d != null else warning.get("card_id", &"")
 	var values: Dictionary[Vector2i, int] = {}
 	var pair := _powers(c, u, id, warning)
+	# 空格只显示无条件数值。已站人的格子按实战的目标判定计算凭依和孤绝。
+	var occupied: Dictionary[Vector2i, Vector2i] = {}
+	if EnemyCurseRules.ready(u, "possession") or u.has_status("enemy_curse_isolation"):
+		for player in c.player_units:
+			if player.is_alive() and player.is_deployed and warning.cells.has(player.cell):
+				occupied[player.cell] = _powers(c, u, id, warning, player)
 	if d != null and (pair != Vector2i.ZERO or id == CardIds.ENEMY_PALADIN_PRESS):
 		intent_damage[d] = _rank(pair)
-	var base := pair.x
-	var alternate := pair.y
 	var special: Array[Vector2i] = []
 	match id:
 		CardIds.ENEMY_PHALANX_BRAKE, CardIds.ENEMY_PHALANX_HAMMER, CardIds.ENEMY_PHALANX_DERAIL, CardIds.ENEMY_ANCHOR_RECALL, CardIds.ENEMY_SPECTRAL_CHARGE:
@@ -32,7 +36,6 @@ static func amounts(c: BattleController, warning: Dictionary, intent_damage: Dic
 				special.append(t.cell)
 		CardIds.ENEMY_GOD_WING:
 			special.append(warning.center)
-			alternate += base
 		CardIds.ENEMY_GOD_FALL:
 			special = c.map_data.get_cells_in_range(warning.landing, 2)
 		CardIds.ENEMY_PENITENT_STAMPEDE:
@@ -51,17 +54,21 @@ static func amounts(c: BattleController, warning: Dictionary, intent_damage: Dic
 					special.append_array(t.get_occupied_cells())
 	# 同一招的多段覆盖用实际命中次数，不按多边形数量或透明度推断。
 	for cell: Vector2i in warning.cells:
-		var amount := alternate if special.has(cell) else base
+		var powers: Vector2i = occupied.get(cell, pair)
+		var amount := powers.y if special.has(cell) else powers.x
 		match id:
+			CardIds.ENEMY_GOD_WING:
+				if special.has(cell):
+					amount += powers.x
 			CardIds.ENEMY_GOD_RAIN:
 				amount *= int(warning.counts[cell])
 			CardIds.ENEMY_GOD_FALL:
-				amount = (base if warning.charge_cells.has(cell) else 0) + (alternate if special.has(cell) else 0)
+				amount = (powers.x if warning.charge_cells.has(cell) else 0) + (powers.y if special.has(cell) else 0)
 			CardIds.ENEMY_SPECTRAL_RANK:
 				amount = 0
 				for center in d.target_cells:
 					if c.map_data.get_distance(center, cell) <= 1:
-						amount += base
+						amount += powers.x
 			CardIds.ENEMY_SIEGE_FIRE:
 				amount = c.surface_state.water_damage(cell, amount, {"explosion": true, "damage_kind": CardEnums.DamageKind.FIRE})
 		values[cell] = maxi(0, amount)
@@ -71,7 +78,7 @@ static func amounts(c: BattleController, warning: Dictionary, intent_damage: Dic
 ## 头顶徽记与地格预警取同一组单段值。徽记按高低排列，不把重叠地格的合计误作一击。
 static func intent(c: BattleController, u: BattleUnitState, d: EnemyIntentDeclaration, first: Variant) -> Vector2i:
 	if d == null or d.mode == EnemyIntentDeclaration.Mode.NORMAL:
-		return Vector2i(_weapon(u, 0), 0)
+		return Vector2i(_weapon(u, first as BattleUnitState, 0), 0)
 	var pair := _powers(c, u, d.card_id, {})
 	if pair == Vector2i.ZERO and d.card_id != CardIds.ENEMY_PALADIN_PRESS:
 		var targets: Array[BattleUnitState] = []
@@ -86,7 +93,7 @@ static func _rank(pair: Vector2i) -> Vector2i:
 
 
 ## x 为普通区域，y 为特殊区域或另一段。没有第二段时为 0。
-static func _powers(c: BattleController, u: BattleUnitState, id: StringName, warning: Dictionary) -> Vector2i:
+static func _powers(c: BattleController, u: BattleUnitState, id: StringName, warning: Dictionary, target: BattleUnitState = null) -> Vector2i:
 	var base := 0
 	var alternate := 0
 	var bonus := u.get_damage_bonus({"controller": c, "resolved_damage_type": CardEnums.DamageType.STRENGTH})
@@ -141,10 +148,10 @@ static func _powers(c: BattleController, u: BattleUnitState, id: StringName, war
 			if count > 0:
 				alternate = DamageContext.scale_outgoing(floori(30.0 / count) + divine, u)
 		CardIds.ENEMY_PALADIN_DOUBLE:
-			base = _weapon(u, -2)
+			base = _weapon(u, target, -2)
 		CardIds.ENEMY_GOD_WING:
 			base = DamageContext.scale_outgoing(8 + divine, u)
-			alternate = _weapon(u, 8)
+			alternate = _weapon(u, target, 8)
 		CardIds.ENEMY_PALADIN_VERDICT:
 			base = DamageContext.scale_outgoing(16 + divine, u)
 		CardIds.ENEMY_GOD_RAIN:
@@ -164,30 +171,30 @@ static func _powers(c: BattleController, u: BattleUnitState, id: StringName, war
 			alternate = DamageContext.scale_outgoing(BattleHexCharge.direct_damage(c, u, null, options, true) + attack, u)
 		CardIds.ENEMY_ABYSS_MAW, CardIds.ENEMY_ABYSS_SINK:
 			# 震荡区内仅中心受直接伤害。巨口在发动时才真正锁人。
-			alternate = _weapon(u, 0)
+			alternate = _weapon(u, target, 0)
 		CardIds.ENEMY_GOD_BLADES:
-			base = _weapon(u, 6)
+			base = _weapon(u, target, 6)
 		CardIds.ENEMY_CHAMPION_CLEAVE:
 			# 断潮重劈出手时会换回主武器，预览只读剑的面板。
 			var sword := u.enemy_state.enemy_data.weapon_equipment
-			base = DamageContext.scale_outgoing(sword.base_damage + u.get_damage_bonus({"resolved_damage_type": sword.damage_type}) + 6 + attack, u)
+			base = DamageContext.scale_outgoing(sword.base_damage + u.get_damage_bonus({"resolved_damage_type": sword.damage_type}) + 6 + attack + EnemyCurseRules.preview_strike_bonus(u, target), u, {"target": target})
 		CardIds.ENEMY_BANNER_SURROUND:
-			base = _weapon(u, 12)
-			alternate = _weapon(u, 3)
+			base = _weapon(u, target, 12)
+			alternate = _weapon(u, target, 3)
 		CardIds.ENEMY_RELIC_LANCE:
-			base = _weapon(u, 3)
+			base = _weapon(u, target, 3)
 		CardIds.ENEMY_SPECTRAL_CHARGE:
-			base = _weapon(u, SpectralKnightRules.CHARGE_SIDE)
-			alternate = _weapon(u, SpectralKnightRules.CHARGE_CENTER)
+			base = _weapon(u, target, SpectralKnightRules.CHARGE_SIDE)
+			alternate = _weapon(u, target, SpectralKnightRules.CHARGE_CENTER)
 		CardIds.ENEMY_ABYSS_CHARGE, CardIds.ENEMY_ABYSS_RETURN, CardIds.ENEMY_SIEGE_ROLL:
-			base = _weapon(u, 4)
+			base = _weapon(u, target, 4)
 		CardIds.ENEMY_CHAMPION_CHARGE, CardIds.ENEMY_CHAMPION_THRUST:
 			# 起手换长枪，回旋斩沿用长枪。预览期间不修改现用武器。
-			base = _weapon(u, 4 if id == CardIds.ENEMY_CHAMPION_CHARGE else 6, "reserve")
+			base = _weapon(u, target, 4 if id == CardIds.ENEMY_CHAMPION_CHARGE else 6, "reserve")
 		CardIds.ENEMY_SIEGE_BREACH, CardIds.ENEMY_SIEGE_LEFT:
-			base = _weapon(u, 0)
+			base = _weapon(u, target, 0)
 		CardIds.ENEMY_SIEGE_RIGHT:
-			base = _weapon(u, 2)
+			base = _weapon(u, target, 2)
 		CardIds.ENEMY_SIEGE_EARTH:
 			base = DamageContext.scale_outgoing(5 + bonus + attack, u)
 		CardIds.CURSE_INDUSTRY_ASCENSION:
@@ -229,7 +236,7 @@ static func _powers(c: BattleController, u: BattleUnitState, id: StringName, war
 		CardIds.ENEMY_HUNTER_EXTRACT, CardIds.ENEMY_BANNER_PLANT:
 			var agility := u.get_damage_bonus({"controller": c, "resolved_damage_type": CardEnums.DamageType.AGILITY})
 			if id == CardIds.ENEMY_BANNER_PLANT:
-				base = _weapon(u, 4, "reserve")
+				base = _weapon(u, target, 4, "reserve")
 				alternate = DamageContext.scale_outgoing(6 + agility + attack, u)
 			else:
 				base = DamageContext.scale_outgoing(8 + agility + attack, u)
@@ -251,19 +258,19 @@ static func _direct(c: BattleController, u: BattleUnitState, id: StringName, tar
 	var secondary := 0
 	match id:
 		CardIds.ENEMY_CHAMPION_DOUBLE, CardIds.ENEMY_CHAMPION_RECALL:
-			return Vector2i(_weapon(u, int(id == CardIds.ENEMY_CHAMPION_RECALL), "reserve"), 0)
+			return Vector2i(_weapon(u, target as BattleUnitState, int(id == CardIds.ENEMY_CHAMPION_RECALL), "reserve"), 0)
 		CardIds.ENEMY_HUNTER_PULL, CardIds.ENEMY_CHAMPION_PARRY:
 			extra = -2
 		CardIds.ENEMY_RELIC_BOLT, CardIds.ENEMY_OMEN_MELEE:
 			extra = 1
 		CardIds.ENEMY_SPECTRAL_VOLLEY:
-			return Vector2i(_weapon(u, 2, "paired"), 0)
+			return Vector2i(_weapon(u, target as BattleUnitState, 2, "paired"), 0)
 		CardIds.ENEMY_HUNTER_SPEAR, CardIds.ENEMY_GUARD_STAB:
 			extra = 2
 		CardIds.ENEMY_WALL_WATCH, CardIds.ENEMY_HOLY_SWEEP, CardIds.ENEMY_SIEGE_SLAM, CardIds.ENEMY_SIEGE_CHASE:
 			extra = 3
 			if id == CardIds.ENEMY_SIEGE_CHASE:
-				secondary = _weapon(u, 0)
+				secondary = _weapon(u, target as BattleUnitState, 0, "", false)
 		CardIds.ENEMY_SIEGE_THROAT, CardIds.ENEMY_HUNTER_CUT:
 			extra = 5
 		CardIds.ENEMY_HOLY_BLOOM:
@@ -292,10 +299,12 @@ static func _direct(c: BattleController, u: BattleUnitState, id: StringName, tar
 	if card.effect is EnemyBasicStrikeEffect:
 		extra += card.effect.base_strike_bonus
 	var profile := BattleDamagePreview.profile_for({"controller": c, "user": u, "card": card}, target as BattleUnitState)
-	var value := DamageContext.scale_outgoing(profile.primary_base_damage + profile.primary_damage_bonus + extra, u)
+	var value := DamageContext.scale_outgoing(profile.primary_base_damage + profile.primary_damage_bonus + extra, u, {"target": target as BattleUnitState})
 	return Vector2i(value, secondary)
 
 
-static func _weapon(u: BattleUnitState, extra: int, slot := "") -> int:
+static func _weapon(u: BattleUnitState, target: BattleUnitState, extra: int, slot := "", first := true) -> int:
 	var profile := u.build_strike_profile_object(slot)
-	return DamageContext.scale_outgoing(profile.primary_base_damage + profile.primary_damage_bonus + extra, u)
+	if first:
+		extra += EnemyCurseRules.preview_strike_bonus(u, target)
+	return DamageContext.scale_outgoing(profile.primary_base_damage + profile.primary_damage_bonus + extra, u, {"target": target})

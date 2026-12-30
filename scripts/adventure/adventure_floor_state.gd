@@ -10,8 +10,9 @@ class_name AdventureFloorState
 ## 只在未侦查的普通问号首次进格时推进，换章随地图重置。
 const MYSTERY_CHANCE_STEP := 10
 @export var mystery_battle_chance: int = MYSTERY_CHANCE_STEP
-## 按升档先后保存离强化还差几场，0 表示已到期、排队等待下一场。
-@export var curse_countdowns: PackedInt32Array = []
+## 按升档顺序记录本章危险诅咒。已经发放过的仍会强化之后的敌人。
+@export var danger_curses := PackedStringArray()
+@export var offered_curse_count := 0
 
 @export var normal_battle_victories: int = 0
 ## 本章全部胜场用于卡牌品质。普通遭遇的分档仍只读普通胜场。
@@ -105,7 +106,8 @@ func to_dict() -> Dictionary:
 		"current_room_id": current_room_id,
 		"danger": danger,
 		"mystery_battle_chance": mystery_battle_chance,
-		"curse_countdowns": Array(curse_countdowns),
+		"danger_curses": Array(danger_curses),
+		"offered_curse_count": offered_curse_count,
 		"normal_battle_victories": normal_battle_victories,
 		"battle_victories": battle_victories,
 	}
@@ -124,7 +126,8 @@ static func from_dict(data: Dictionary) -> AdventureFloorState:
 	result.current_room_id = str(data.get("current_room_id", ""))
 	result.danger = int(data.get("danger", 0))
 	result.mystery_battle_chance = int(data.get("mystery_battle_chance", MYSTERY_CHANCE_STEP))
-	result.curse_countdowns = PackedInt32Array(data.get("curse_countdowns", []))
+	result.danger_curses = PackedStringArray(data.get("danger_curses", []))
+	result.offered_curse_count = int(data.get("offered_curse_count", 0))
 	result.normal_battle_victories = int(data.get("normal_battle_victories", 0))
 	result.battle_victories = int(data.get("battle_victories", 0))
 	return result

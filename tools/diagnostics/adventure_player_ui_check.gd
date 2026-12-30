@@ -14,6 +14,15 @@ func _ready() -> void:
 	await _settle()
 	var hero := scene.run_state.party[0]
 	hero.inventory.clear()
+	session.status_message.emit("常规行动")
+	_check(not scene._notice.visible, "routine actions should stay silent")
+	session.report_failure("保存失败")
+	_check(scene._notice.visible and scene._notice.text == "保存失败", "failed actions must remain visible")
+	scene._notice.hide()
+	scene._show_inventory(hero.adventure_character_id)
+	_check(scene.modal_body.find_child("EmptyBag", true, false) != null, "empty shared bag lacks its illustration")
+	scene._close_browser()
+	hero.gain_talent_progress("curse")
 	var items := ["heavy_greatsword", "arcane_pendant", "ranger_dagger_crossbow", "druid_star_firefly", "potion_haste", "sealed_reliquary"]
 	for index in range(hero.inventory_capacity):
 		var item := InventoryStack.new()
@@ -35,6 +44,7 @@ func _ready() -> void:
 		get_window().size = target
 		get_window().content_scale_size = target
 		await _settle()
+		_check_strip(scene.party_list)
 		await _capture("map_%d" % target.x)
 		scene._show_inventory(hero.adventure_character_id)
 		await _settle()
@@ -53,6 +63,12 @@ func _ready() -> void:
 			await _settle()
 			var offset := bag.scroll_vertical
 			_check(offset > 0 and close.get_global_rect() == close_position and gear.scroll_vertical == 0, "bag should scroll alone")
+			_find_button(gear, "详情").pressed.emit()
+			await _settle()
+			_find_button(scene.modal_body, "返回").pressed.emit()
+			await _settle()
+			bag = scene.modal_body.find_child("SharedBagScroll", true, false) as ScrollContainer
+			_check(bag.scroll_vertical == offset, "equipment details lost bag position")
 			_find_button(scene.modal_body, druid.get_character_name()).pressed.emit()
 			await _settle()
 			bag = scene.modal_body.find_child("SharedBagScroll", true, false) as ScrollContainer
@@ -60,10 +76,20 @@ func _ready() -> void:
 			bag.scroll_vertical = int(bag.get_v_scroll_bar().max_value)
 			await _settle()
 			_check(bag.scroll_vertical > offset, "cannot reach last shared item")
+			var consumables := scene.modal_body.find_child("Consumables", true, false) as Button
+			consumables.button_pressed = true
+			consumables.pressed.emit()
+			await _settle()
+			var count := hero.inventory.filter(func(stack: InventoryStack) -> bool: return stack.item_data is ConsumableData).size()
+			_check(bag.scroll_vertical == 0 and bag.get_child(0).get_child_count() == count, "consumable filter kept stale rows or offset")
+			_find_button(scene.modal_body, hero.get_character_name()).pressed.emit()
+			await _settle()
+			consumables = scene.modal_body.find_child("Consumables", true, false) as Button
+			_check(consumables.button_pressed, "wearer switch lost bag filter")
 		if close != null:
 			close.pressed.emit()
 			_check(not scene.modal_layer.visible and scene.is_inside_tree(), "close did not return to the map")
-		var deck_button := _find_button(scene.party_list.get_child(0), "查看卡组")
+		var deck_button := scene.party_list.get_child(0).find_child("DeckButton", true, false) as Button
 		_check(deck_button != null, "party member has no deck entry")
 		if deck_button == null:
 			continue
@@ -83,7 +109,7 @@ func _ready() -> void:
 		_check(Rect2(Vector2.ZERO, target).encloses(detail.get_global_rect()) and detail.scroll.size.y >= 144, "deck detail lacks visible reading space")
 		_check(scene.modal_scroll.get_global_rect().encloses(detail.get_global_rect()), "deck detail is clipped by the modal")
 		await _capture("deck_%d" % target.x)
-		var druid_button := _find_button(scene.modal_body, druid.get_character_name())
+		var druid_button := _find_button(scene.modal_panel, druid.get_character_name())
 		_check(druid_button != null, "deck browser cannot switch heroes")
 		if druid_button != null:
 			druid_button.pressed.emit()
@@ -148,6 +174,16 @@ func _ready() -> void:
 		for failure in failures:
 			push_error("ADVENTURE_PLAYER_UI_CHECK: " + failure)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+func _check_strip(strip: Control) -> void:
+	var width: float = strip.get_child(0).size.x
+	var labels := {"BagButton": "背包", "DeckButton": "卡组", "CurseButton": "诅咒"}
+	for panel in strip.get_children():
+		_check(absf(panel.size.x - width) <= 1, "pending talent changes relative party widths")
+		for key in labels:
+			var button := panel.find_child(key, true, false) as Button
+			_check(button != null and button.text == labels[key] and button.icon != null and button.vertical_icon_alignment == VERTICAL_ALIGNMENT_TOP, "expected icon above caption for " + key)
 
 
 func _check_moonlight_face(detail: CardInspectionContent, card: CardData, orientation: CardEnums.DruidOrientation) -> void:

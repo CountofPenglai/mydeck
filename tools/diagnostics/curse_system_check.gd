@@ -49,11 +49,18 @@ func _test_persistent_lifecycle() -> void:
 	remote.curse_instances[0].transform_to_report()
 	if remote.commit_curse_state_to(hero) != 1 or a.report_active or not b.report_active:
 		_fail("wrong instance committed")
-	hero.end_map_reports()
-	if hero.curse_progress != 0 or not TalentCatalog.ready(hero, "curse") or not hero.get_active_curses().is_empty() or hero.create_industry_cards().size() != 1:
+	run.adventure_flags.interfloor_camp = true
+	var session := AdventureSessionService.new()
+	session.save_store = DiagnosticArtifacts.chapter_store("persistent_curse_diag")
+	session.current_run = run
+	if not session.enter_next_floor() or not hero.find_curse_instance(b.instance_id).report_active:
+		_fail("old report lost on next floor")
+	session.save_store.delete_save()
+	session.free()
+	if hero.curse_progress != 0 or not TalentCatalog.ready(hero, "curse") or hero.get_active_curses().size() != 1 or hero.create_industry_cards().size() != 1:
 		_fail("map changed ownership or progress")
-	if remote.commit_curse_state_to(hero) != 0 or b.report_active:
-		_fail("old report reactivated")
+	if remote.commit_curse_state_to(hero) != 0 or not hero.find_curse_instance(b.instance_id).report_active:
+		_fail("old report counted twice or cleared")
 
 
 func _test_battle_projection() -> void:
@@ -105,7 +112,7 @@ func _test_battle_projection() -> void:
 		_fail("commit failed")
 	if hero.pending_talent_routes != earned or hero.curse_progress != 0 or hero.get_agility() != agi - 4 or run.corruption != 7:
 		_fail("report missing after battle")
-	if run.floor_state.danger != 3 or not run.floor_state.curse_countdowns.is_empty():
+	if run.floor_state.danger != 3 or not run.floor_state.danger_curses.is_empty():
 		_fail("played curse crossed a danger threshold")
 	if not AdventureBattlePartyCommit.apply(run, BattleResult.from_controller(c, true)) or run.corruption != 7 or hero.pending_talent_routes != earned:
 		_fail("same report counted twice")

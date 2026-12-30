@@ -33,26 +33,27 @@ func _floor():
 	return result
 
 func _test_danger() -> void:
+	var rng := RunRandomStreams.create(427).get_stream(&"enemies")
 	for row in [[0,0],[3,0],[4,10],[7,10],[8,20],[11,20],[12,40],[15,40],[16,60],[17,60],[99,60]]:
 		_check(danger_service.bonus_percent(row[0]) == row[1], "danger multiplier boundary")
 	var floor = _floor()
 	floor.danger = 3
-	danger_service.advance(floor, "b")
+	danger_service.advance(floor, rng)
 	_check(floor.danger == 4 and _visible_chests(floor) == 0, "first threshold does not reveal")
 	_check(floor.get_room("a").content_revealed and not floor.get_room("b").content_revealed, "exclude revealed and entering tiles")
 	for i in range(4):
-		danger_service.advance(floor, "b")
+		danger_service.advance(floor, rng)
 	_check(floor.danger == 8 and _visible_chests(floor) == 0, "second threshold does not reveal")
 	var restored = AdventureFloorState.from_dict(floor.to_dict())
-	danger_service.advance(restored, "b")
+	danger_service.advance(restored, rng)
 	_check(_visible_chests(restored) == 0, "restore never repeats reveals")
 	var scarce = _floor()
 	for room in scarce.rooms:
 		room.room_type = AdventureEnums.RoomType.EVENT
 	scarce.danger = 5
-	danger_service.advance(scarce, "b")
+	danger_service.advance(scarce, rng)
 	scarce.rooms[2].room_type = AdventureEnums.RoomType.CHEST
-	danger_service.advance(scarce, "b")
+	danger_service.advance(scarce, rng)
 	_check(_visible_chests(scarce) == 0, "no deferred compensation")
 
 func _test_reveal() -> void:

@@ -491,7 +491,7 @@ func _test_curse_map_ui() -> void:
 	map_scene.selected_room_id = run.floor_state.current_room_id
 	map_scene._build_ui()
 	map_scene._refresh()
-	var button := _find_button_with_text(map_scene, "诅咒区")
+	var button := map_scene.party_list.find_child("CurseButton", true, false) as Button
 	if button == null:
 		_fail("ADVENTURE_DIAG: curse zone entry missing")
 	map_scene._show_curse_zone(hero.adventure_character_id)

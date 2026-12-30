@@ -33,7 +33,7 @@ static func execute(session: AdventureSessionService, operation: Callable) -> Va
 	if not ok:
 		session.pending_battle_scenario = old_scenario
 		if error != OK:
-			session.status_message.emit("保存失败，操作未应用：%s" % error_string(error))
+			session.report_failure("保存失败，操作未应用：%s" % error_string(error))
 			return {"ok": false, "message": "保存失败，操作未应用。"} if result is Dictionary else false
 		return result
 	_publish(original, draft)

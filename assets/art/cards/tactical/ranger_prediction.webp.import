@@ -2,29 +2,32 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddkubuw2kh63u"
-path="res://.godot/imported/warrior_defensive_pursuit.webp-b5d5e4f6fbbb3be3c2fb1e18de3fe4b6.ctex"
+uid="uid://x1n5af1vo166"
+path="res://.godot/imported/ranger_prediction.webp-c9f6a828dc87a1a54e66c7f4d308a662.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/cards/sketches/warrior_defensive_pursuit.webp"
-dest_files=["res://.godot/imported/warrior_defensive_pursuit.webp-b5d5e4f6fbbb3be3c2fb1e18de3fe4b6.ctex"]
+source_file="res://assets/art/cards/tactical/ranger_prediction.webp"
+dest_files=["res://.godot/imported/ranger_prediction.webp-c9f6a828dc87a1a54e66c7f4d308a662.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.82
+compress/high_quality_mode=0
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

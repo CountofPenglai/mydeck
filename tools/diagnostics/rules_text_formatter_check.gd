@@ -187,7 +187,7 @@ func _test_curse_text() -> void:
 	_expect(curse_text.contains(definition.report_description), "curse current-state rules body")
 	curse.report_active = true
 	var active_text := RulesTextFormatter.format_curse(curse)
-	_expect(active_text.contains("鲜血之报 · 本图生效") and active_text.contains(definition.report_description), "active report")
+	_expect(active_text.contains("鲜血之报 · 本局生效") and active_text.contains(definition.report_description), "active report")
 
 
 func _test_dynamic_enemy_text() -> void:

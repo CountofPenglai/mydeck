@@ -1,27 +1,166 @@
 extends RefCounted
 class_name EnemyCurseRules
 
-## 首领的专属诅咒由各自阶段触发。随机受咒者中只有法拉克斯以鸣钟追加主动施咒。
+## 升档增益与玩家的业、报分离。共用角色状态钩子，不占用意图或 AP。
+const EFFECTS := {
+	"blood": "每回合首次使敌人损失生命时，自身恢复 3 生命。",
+	"cripple": "每回合首次武器打击使目标致残，持续至其下个回合结束。",
+	"possession": "每回合首次武器打击时，若目标与另一名冒险者相邻，借其影子使本击伤害 +3。",
+	"unrest": "开战获得 1 层坚韧。",
+	"drowning": "开战时在脚下施加水元素。位于水格时，伤害减免 +2。",
+	"isolation": "目标 2 格内没有其他友军时，伤害 +2。",
+	"scale": "自身回合开始获得 4 护甲。",
+	"martyrdom": "开战获得 1 层抵挡，自身或相邻友军均可消耗。",
+	"alms": "自身回合开始，为生命比例最低的其他友军恢复 4 生命。",
+	"ascension": "移动距离 +1，移动时可跨越裂缝和缺口，不能停在上面。",
+	"judgment": "每回合首次武器打击伤害 +3。",
+}
+
+
+class Passive extends StatusEffect:
+	var curse_id: String
+	var triggered_turn := -1
+
+	func _init(id: String) -> void:
+		curse_id = id
+		status_id = "enemy_curse_" + id
+		display_name = "受咒·" + CurseCatalog.find(id).display_name
+
+	func on_turn_start(unit: BattleUnitState, context: Dictionary = {}) -> void:
+		var c := unit.battle_controller
+		if c == null or not unit.is_alive():
+			return
+		if curse_id == "scale":
+			unit.gain_armor(4, context)
+		elif curse_id == "alms":
+			var lowest: BattleUnitState
+			for ally in c.units:
+				if ally == unit or ally.faction != unit.faction or not ally.is_deployed or not ally.is_alive() or not ally.can_receive_healing():
+					continue
+				if lowest == null or ally.get_current_health() * lowest.get_max_health() < lowest.get_current_health() * ally.get_max_health():
+					lowest = ally
+			if lowest != null and lowest.get_current_health() < lowest.get_max_health():
+				c.heal_unit(unit, lowest, 4, display_name)
+
+	func on_after_damage_dealt(unit: BattleUnitState, context: Dictionary = {}) -> void:
+		if curse_id != "blood" or triggered_turn == unit.turn_serial or not unit.is_alive():
+			return
+		var target := context.get("target") as BattleUnitState
+		if target != null and target.faction != unit.faction and int(context.get("amount", 0)) > 0:
+			triggered_turn = unit.turn_serial
+			unit.battle_controller.heal_unit(unit, unit, 3, display_name)
+
+	func on_after_strike(unit: BattleUnitState, context: Dictionary = {}) -> void:
+		if curse_id != "cripple" or triggered_turn == unit.turn_serial:
+			return
+		var target := context.get("target") as BattleUnitState
+		if target == null or target.faction == unit.faction:
+			return
+		triggered_turn = unit.turn_serial
+		if not target.is_alive():
+			return
+		# 致残在目标回合开始衰减，给足两次衰减，并只刷新较短的持续时间。
+		var status := CrippleStatus.new()
+		var prior := target.get_status("cripple")
+		status.stacks = maxi(0, 2 - prior.stacks) if prior != null else 2
+		target.add_status(status)
+
+	func get_damage_reduction(unit: BattleUnitState, _context: Dictionary = {}) -> int:
+		return 2 if curse_id == "drowning" and unit.battle_controller != null and BattleCombatConditions.on_water(unit.battle_controller, unit.cell) else 0
+
+	func modify_move_distance(_unit: BattleUnitState, current: int, _context: Dictionary = {}) -> int:
+		return current + int(curse_id == "ascension")
+
+
+## 首击在武器打击通过合法性检查后占用，整次范围打击共用机会。每名实际受击者独立检查凭依。
+const FIRST_STRIKE_BONUS := 3
+
+
+static func _available(unit: BattleUnitState, id: String) -> Passive:
+	var passive := unit.get_status("enemy_curse_" + id) as Passive
+	return passive if passive != null and passive.triggered_turn != unit.turn_serial else null
+
+
+static func ready(unit: BattleUnitState, id: String) -> bool:
+	return _available(unit, id) != null
+
+
+static func reserve_strike(unit: BattleUnitState, context: Dictionary) -> void:
+	if unit.enemy_state == null:
+		return
+	for id in ["judgment", "possession"]:
+		var passive := _available(unit, id)
+		if passive == null:
+			continue
+		passive.triggered_turn = unit.turn_serial
+		if id == "judgment":
+			context.shared_bonus += FIRST_STRIKE_BONUS
+		else:
+			context.borrow_shadow = true
+
+
+static func shadow_partner(target: BattleUnitState) -> BattleUnitState:
+	if target == null or target.battle_controller == null or target.faction != BattleUnitState.Faction.PLAYER:
+		return null
+	for ally in target.battle_controller.player_units:
+		if ally != target and ally.character_state != null and ally.is_deployed and ally.is_alive() and target.cell_distance_to(ally) == 1:
+			return ally
+	return null
+
+
+static func preview_strike_bonus(unit: BattleUnitState, target: BattleUnitState = null) -> int:
+	if unit.enemy_state == null:
+		return 0
+	var bonus := FIRST_STRIKE_BONUS if ready(unit, "judgment") else 0
+	if ready(unit, "possession") and shadow_partner(target) != null:
+		bonus += FIRST_STRIKE_BONUS
+	return bonus
+
+
+## 孤绝与武器首击无关。无具体目标时不预测孤绝。
+static func damage_bonus(unit: BattleUnitState, target: BattleUnitState) -> int:
+	var c := unit.battle_controller
+	if c == null or target == null or not unit.has_status("enemy_curse_isolation"):
+		return 0
+	for ally in c.units:
+		if ally != target and ally.faction == target.faction and ally.is_deployed and ally.is_alive() and c.map_data.get_distance(ally.cell, target.cell) <= 2:
+			return 0
+	return 2
+
+
 static func is_passive(state: EnemyState) -> bool:
 	return state.enemy_data.archetype_id != &"phalanx" and state.enemy_data.enemy_rank != EnemyEnums.EnemyRank.BOSS
 
 
+static func passives(state: EnemyState) -> PackedStringArray:
+	var ids := state.danger_curses.duplicate()
+	if not state.battle_curse_id.is_empty() and is_passive(state):
+		ids.append(state.battle_curse_id)
+	return ids
+
+
 static func label(state: EnemyState) -> String:
-	if state.battle_curse_id.is_empty():
-		return "受咒"
-	var curse := CurseCatalog.find(state.battle_curse_id)
-	return ("受咒·" if is_passive(state) else "施咒·") + curse.display_name
+	var names := PackedStringArray()
+	for id in passives(state):
+		names.append(CurseCatalog.find(id).display_name)
+	var text := "受咒·" + "、".join(names) if not names.is_empty() else ""
+	if not state.battle_curse_id.is_empty() and not is_passive(state):
+		text += ("　" if not text.is_empty() else "") + "施咒·" + CurseCatalog.find(state.battle_curse_id).display_name
+	return text
 
 
-## 受咒固定数值已由冒险快照计入。状态只公开来源，不复制玩家的业、报或重复加成。
-static func show_passive(unit: BattleUnitState) -> void:
-	var state := unit.enemy_state
-	if state.battle_curse_id.is_empty() or not is_passive(state):
-		return
-	var status := StatusEffect.new()
-	status.status_id = "enemy_curse_" + state.battle_curse_id
-	status.display_name = label(state)
-	unit.add_status(status)
+static func show_passive(unit: BattleUnitState, battle_start := true) -> void:
+	for id in passives(unit.enemy_state):
+		if unit.has_status("enemy_curse_" + id):
+			continue
+		unit.add_status(Passive.new(id))
+		if not battle_start:
+			continue
+		if id == "unrest":
+			unit.add_status(TenacityStatus.new())
+		elif id == "martyrdom":
+			unit.add_status(BlockStatus.new())
+			(unit.get_status("block") as BlockStatus).shared = true
 
 
 static func install(state: EnemyState) -> void:

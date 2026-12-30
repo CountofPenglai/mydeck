@@ -120,8 +120,6 @@ static func try_create_payload(run: PartyRunState, room: AdventureRoomState, tie
 				payload["battlefield_generation_version"] = 2
 				payload["battlefield_layout"] = BattleLayoutSnapshot.encode(map, &"fixed_boss" if use_scene_map else template.template_id, 1 if use_scene_map else template.version, spawn.cells)
 				payload["generate_battlefield_features"] = false
-				if not is_boss:
-					AdventureDangerService.enter_battle(run.floor_state)
 				_finish_random_snapshot(run, payload)
 				return {"ok": true, "payload": payload, "errors": PackedStringArray()}
 	room.runtime_data = original_room

@@ -30,7 +30,7 @@ static func prepare_move(run: PartyRunState, target_id: String, operation_id: St
 	if first_visit:
 		if AdventureDangerService.will_overrun(after, target):
 			AdventureEncounterContent.freeze_overrun(after, target, random_after.get_stream(&"enemies"))
-		danger_change = AdventureDangerService.advance(after, target_id, random_after.get_stream(&"map_events"))
+		danger_change = AdventureDangerService.advance(after, random_after.get_stream(&"enemies"))
 		if not target.is_overrun() and target.room_type == AdventureEnums.RoomType.MYSTERY:
 			AdventureContentAllocator.resolve_mystery(after, target, random_after, run.corruption_band())
 	after.current_room_id = target_id

@@ -110,6 +110,39 @@ static func draw_damage(view: Control, baseline: Vector2, row: Dictionary) -> vo
 		baseline += Vector2(font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2, 5)
 
 
+static func compact_size(threat: BattleThreat, pitch: float) -> Vector2:
+	var width := 26.0
+	if not threat.steps.is_empty() and threat.steps[0].damage.x > 0:
+		var row := threat.steps[0]
+		width += MenuTheme.titles().get_string_size(str(row.damage.x), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 9 * int(row.estimate)
+	return Vector2(minf(ceilf(width), maxf(24, floorf(pitch) - 4)), 22)
+
+
+static func draw_compact(view: Control, rect: Rect2, threat: BattleThreat, focused: bool) -> void:
+	var edge := Marks.LOCK if threat.fixed_area else Marks.TRACKING if not threat.locks.is_empty() else Marks.GOLD
+	Marks.plaque(view, rect, Marks.PAPER if focused else edge)
+	var center := rect.get_center().round()
+	if threat.hidden:
+		Marks.eye(view, center, Color("c3bedb"), true)
+	elif threat.steps.is_empty():
+		draw_step(view, center, EnemyIntentCategory.Type.APPROACH if threat.wandering else -1, 0.98)
+	else:
+		var row := threat.steps[0]
+		var value := ("≈" if row.estimate else "") + str(row.damage.x) if row.damage.x > 0 else ""
+		var font := MenuTheme.titles()
+		var px := 15
+		while px > 11 and font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > rect.size.x - 21:
+			px -= 1
+		if value.is_empty() or font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > rect.size.x - 18:
+			draw_action(view, center, row, 0.96)
+		else:
+			draw_action(view, Vector2(rect.position.x + 11, center.y), row, 0.92)
+			view.draw_string(font, Vector2(rect.position.x + 19, center.y + 5), value, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 20, px, Marks.PAPER)
+		if threat.steps.size() > 1:
+			view.draw_line(rect.position + Vector2(6, 1), rect.end - Vector2(6, rect.size.y - 1), Marks.GOLD, 2)
+			view.draw_circle(rect.end - Vector2(3, 3), 2.5, Marks.PAPER, true, -1, true)
+
+
 static func draw_badge(view: Control, font: Font, rect: Rect2, threat: BattleThreat, focused: bool) -> void:
 	Marks.plaque(view, rect, Marks.PAPER if focused else Marks.GOLD)
 	var center := rect.get_center().round()

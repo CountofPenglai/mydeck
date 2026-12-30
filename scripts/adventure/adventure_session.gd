@@ -5,6 +5,7 @@ const CurseCatalog = preload("res://scripts/curses/curse_catalog.gd")
 
 signal state_changed
 signal status_message(message: String)
+signal operation_failed(message: String)
 
 const MAP_SCENE_PATH := "res://scenes/adventure_map_scene.tscn"
 const BATTLE_SCENE_PATH := "res://scenes/battle_scene.tscn"
@@ -54,7 +55,7 @@ func ensure_run() -> PartyRunState:
 func start_new_demo(seed_value: int = 0) -> PartyRunState:
 	var result := start_new_game(seed_value, true)
 	if not result.ok:
-		status_message.emit(result.message)
+		report_failure(result.message)
 		return null
 	status_message.emit("新的两层冒险已生成。")
 	return current_run
@@ -261,7 +262,7 @@ func pending_battle_grants_reward() -> bool:
 	if room == null or room.is_overrun():
 		return false
 	return (payload.get("event_id") == "salvage" or not bool(payload.get("event_battle", false)) \
-			or not str(payload.get("danger_snapshot", {}).get("curse_id", "")).is_empty())
+			or not AdventureBattleDangerService.drops(payload.danger_snapshot, current_run.floor_state).is_empty())
 
 
 func complete_pending_battle(result: BattleResult) -> void:
@@ -293,7 +294,7 @@ func _resolve_pending_battle_result(result: BattleResult) -> bool:
 	var room := current_run.floor_state.get_room(str(payload.get("room_id", ""))) \
 		if current_run.floor_state != null else null
 	var event_battle := bool(payload.get("event_battle", false))
-	var curse_id := str(payload.get("danger_snapshot", {}).get("curse_id", ""))
+	var curse_drops := AdventureBattleDangerService.drops(payload.danger_snapshot, current_run.floor_state)
 	pending_battle_scenario = null
 	if not result.victory:
 		current_run.run_failed = true
@@ -309,7 +310,7 @@ func _resolve_pending_battle_result(result: BattleResult) -> bool:
 		room.completed = true
 		current_run.add_gold(AdventureDangerService.OVERRUN_GOLD)
 		current_run.commit_transaction()
-		curse_id = ""
+		curse_drops.clear()
 	elif event_battle and payload.get("event_id") != "salvage":
 		if room == null or room.content_id != payload.event_id or not ChapterEvents.new(self).victory():
 			return false
@@ -333,7 +334,7 @@ func _resolve_pending_battle_result(result: BattleResult) -> bool:
 	# 本场用入场前的胜场数生成奖励。事件、精英和首领也只在胜利事务中计入一次。
 	if current_run.floor_state != null:
 		current_run.floor_state.battle_victories += 1
-	if not AdventureCurseReward.attach(current_run, room, result.battle_id, curse_id):
+	if not AdventureCurseReward.attach(current_run, room, result.battle_id, curse_drops):
 		return false
 	_save_only()
 	return true
@@ -341,6 +342,10 @@ func _resolve_pending_battle_result(result: BattleResult) -> bool:
 
 func claim_reward_curse(battle_id: String, id: String, hero_id: String) -> bool:
 	return bool(AdventureRunCommand.execute(self, AdventureCurseReward.claim.bind(self, battle_id, id, hero_id)))
+
+
+func decline_reward_curse(battle_id: String, id: String) -> bool:
+	return bool(AdventureRunCommand.execute(self, AdventureCurseReward.claim.bind(self, battle_id, id, "", true)))
 
 
 func has_pending_reward() -> bool:
@@ -538,8 +543,6 @@ func _enter_next_floor() -> bool:
 	if current_run == null or not bool(current_run.adventure_flags.get("interfloor_camp", false)) or has_pending_reward() or has_pending_event_reward():
 		return false
 	_heal_party_percent(0.25)
-	for hero in current_run.party:
-		hero.end_map_reports()
 	current_run.floor_index += 1
 	current_run.floor_state = map_generator.generate(current_run.run_seed, current_run.floor_index, definition, current_run.random_streams)
 	AdventureShopService.initialize_map(current_run)
@@ -856,20 +859,18 @@ func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payl
 	var original_room := room.runtime_data.duplicate(true)
 	var original_flags := current_run.adventure_flags.duplicate(true)
 	var original_random := current_run.random_streams.to_dict()
-	var original_countdowns := current_run.floor_state.curse_countdowns.duplicate()
 	var original_pending := current_run.pending_transaction
 	var original_scenario := pending_battle_scenario
 	var result := AdventureBattleSetupService.try_create_payload(current_run, room, tier, extra_payload)
 	if not result.ok:
-		status_message.emit("无法建立战斗：%s" % "；".join(result.errors))
+		report_failure("无法建立战斗：%s" % "；".join(result.errors))
 		return false
 	var candidate := _build_battle_scenario(result.payload)
 	if candidate == null:
 		room.runtime_data = original_room
-		current_run.floor_state.curse_countdowns = original_countdowns
 		current_run.adventure_flags = original_flags
 		current_run.random_streams = RunRandomStreams.from_dict(original_random)
-		status_message.emit("无法载入战斗布局。")
+		report_failure("无法载入战斗布局。")
 		return false
 	# Do not mutate the original transaction object before persistence succeeds.
 	current_run.pending_transaction = PendingAdventureTransaction.new()
@@ -877,7 +878,6 @@ func _prepare_battle_transaction(room: AdventureRoomState, tier: int, extra_payl
 	pending_battle_scenario = candidate
 	if not _save_only():
 		room.runtime_data = original_room
-		current_run.floor_state.curse_countdowns = original_countdowns
 		current_run.adventure_flags = original_flags
 		current_run.random_streams = RunRandomStreams.from_dict(original_random)
 		current_run.pending_transaction = original_pending
@@ -905,7 +905,7 @@ func _enter_pending_battle_scene() -> bool:
 		random_command_enter_battle = true
 		return true
 	if pending_battle_scenario == null or pending_battle_scenario.players.is_empty():
-		status_message.emit("没有可以参加战斗的冒险者。")
+		report_failure("没有可以参加战斗的冒险者。")
 		return false
 	if not _save_only():
 		return false
@@ -1040,7 +1040,7 @@ func _save_only() -> bool:
 		current_run.adventure_flags = original_flags
 		if room != null:
 			room.runtime_data = original_room_data
-		status_message.emit("自动存档失败：%s" % error_string(error))
+		report_failure("自动存档失败：%s" % error_string(error))
 	return error == OK
 
 
@@ -1053,6 +1053,11 @@ func _save_and_emit(message: String) -> void:
 	state_changed.emit()
 
 
-func _failure(message: String) -> Dictionary:
+func report_failure(message: String) -> void:
 	status_message.emit(message)
+	operation_failed.emit(message)
+
+
+func _failure(message: String) -> Dictionary:
+	report_failure(message)
 	return {"ok": false, "message": message}

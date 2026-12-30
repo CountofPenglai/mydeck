@@ -89,6 +89,9 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 	profile.primary_range_type = component.range_type
 	var judgment := int(profile_context.judgment)
 	damage_modifier += int(profile_context.shared_bonus)
+	var shadow := EnemyCurseRules.shadow_partner(target) if profile_context.get("borrow_shadow", false) else null
+	if shadow != null:
+		damage_modifier += EnemyCurseRules.FIRST_STRIKE_BONUS
 	var resolved_multiplier := damage_multiplier * float(profile_context.shared_multiplier) * profile.target_multiplier
 	var primary_weapon_damage := int(options.get("primary_base_damage_override", profile.primary_base_damage))
 	var primary_base_damage := maxi(0, primary_weapon_damage + profile.primary_damage_bonus + damage_modifier)
@@ -112,6 +115,8 @@ func perform_strike_with_modifier_and_multiplier(attacker: BattleUnitState, targ
 		"ignore_armor": bool(profile_context.get("ignore_armor", false)),
 		"surface_element": int(profile_context.get("surface_element", BattleSurfaceState.Element.NONE)),
 	}
+	if shadow != null:
+		damage_metadata["shadow_partner"] = shadow
 	var actual_damage := controller.apply_damage(attacker, target, primary_damage, label, damage_metadata)
 	var hit_results: Array[StrikeHitResult] = [
 		StrikeHitResult.create(profile.primary_slot, profile.primary_equipment, primary_damage, actual_damage)
@@ -328,6 +333,7 @@ func _prepare_strike(attacker: BattleUnitState, context: Dictionary, range_type:
 	var blessing := BattleReportRules.claim_judgment(controller, attacker, true) if context.has("target") else 0
 	context["judgment"] = judgment
 	context["shared_bonus"] = (judgment + blessing) * 3 + CathedralBattle.claim_sword(attacker)
+	EnemyCurseRules.reserve_strike(attacker, context)
 	attacker.reserve_weapon_strike(context, range_type)
 	context = attacker.notify_before_strike(context)
 	var multiplier := float(context.get("ranger_attack_multiplier", 1.0))

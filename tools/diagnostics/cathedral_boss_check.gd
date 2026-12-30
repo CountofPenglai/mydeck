@@ -148,6 +148,9 @@ func _half_only() -> void:
 func _awakening() -> void:
 	var c := _start()
 	var p := c.current_unit
+	p.enemy_state.danger_curses = PackedStringArray(["judgment", "martyrdom"])
+	EnemyCurseRules.show_passive(p)
+	_expect(p.has_status("block"), "paladin receives opening block")
 	var altar := c.cathedral.altar.cell
 	c.turn_order.assign([p, c.player_units[0]])
 	c.current_turn_index = 0
@@ -157,6 +160,8 @@ func _awakening() -> void:
 	var u := c.enemy_units.back() as BattleUnitState
 	_expect(p.is_death_confirmed() and u != p and c.phase == BattleController.Phase.BATTLE and not c._check_battle_end(), "revive before victory")
 	_expect(u.cell == altar and u.get_current_health() == 127 and u.get_max_health() == 254 and u.get_damage_reduction() == 2 and not c.turn_order.has(u), "fresh unit, later initiative")
+	_expect(u.has_status("enemy_curse_judgment") and EnemyCurseRules.preview_strike_bonus(u, c.player_units[0]) == 3, "remains inherit danger passives")
+	_expect(u.has_status("enemy_curse_martyrdom") and not u.has_status("block"), "revival does not repeat opening block")
 	_expect(u.enemy_state.last_move_id == &"god_fall" and u.get_max_ap(c.config) == 4, "broken wing first")
 	c._finish_enemy_decision_action(p, {"action_started": true})
 	_expect(c.current_unit == c.player_units[0], "counter death advances turn after awakening")

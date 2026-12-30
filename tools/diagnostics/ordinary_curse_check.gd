@@ -176,7 +176,7 @@ func _anchor() -> void:
 	var state := c.current_unit.enemy_state
 	AdventureBattleDangerService.apply_enemy(state, {"chapter": 1, "empowered_slot": 0, "curse_id": "scale"}, 0)
 	EnemyCurseRules.install(state)
-	_expect(state.curse_move == null and state.battle_curse_id == "scale" and state.curse_health_bonus == 6 and state.curse_damage_bonus == 1, "passive curse keeps stats and reward")
+	_expect(state.curse_move == null and state.battle_curse_id == "scale" and EnemyCurseRules.passives(state).has("scale"), "passive curse keeps effect and reward")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	var found := false

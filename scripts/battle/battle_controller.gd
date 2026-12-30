@@ -1208,7 +1208,7 @@ func finish_core_curse_to_zone(frame: BattleCardFrame) -> void:
 		if TalentCatalog.unlocked_count(hero) > before:
 			_emit_log("%s 解锁第 %d 层诅咒与通用天赋，战后可选。" % [hero.get_character_name(), before])
 	frame.user.add_curse_to_zone(curse, {"controller": self, "reason": "industry_resolved", "source_card": frame.card})
-	_emit_log("%s 的%s进入诅咒区。本图后续战斗生效，战后全队腐化 +1（上限 %d）。" % [frame.user.get_display_name(), curse.get_display_name(), PartyRunState.MAX_CORRUPTION])
+	_emit_log("%s 的%s进入诅咒区。本局后续战斗生效，战后全队腐化 +1（上限 %d）。" % [frame.user.get_display_name(), curse.get_display_name(), PartyRunState.MAX_CORRUPTION])
 
 
 func _snapshot_card_payment_state(user: BattleUnitState) -> Dictionary:
@@ -4294,6 +4294,14 @@ func _resource_script_defines_method(resource: Resource, method_name: String) ->
 
 
 func _process_before_damage(target: BattleUnitState, damage_context: DamageContext) -> void:
+	# 自身抵挡优先。邻接者只共享抵挡，保留本段目标和伤害归属，耗盾触发仍由持有者结算。
+	if not target.has_status("block"):
+		var owner := BlockStatus.adjacent_owner(target)
+		if owner != null:
+			owner.get_status("block").on_before_damage(owner, damage_context)
+			owner.remove_expired_statuses()
+			if damage_context.prevented:
+				return
 	var statuses := target.statuses.duplicate()
 	statuses.sort_custom(func(left, right):
 		if _get_effect_priority(left) != _get_effect_priority(right):

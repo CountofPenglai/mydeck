@@ -156,7 +156,7 @@ func _test_deployment() -> void:
 				var u := c.enemy_units[i]
 				var id := String(u.enemy_state.enemy_data.archetype_id)
 				var hp: int = expected[id]
-				if preview.enemies[i].max_health != hp or u.get_max_health() != hp + u.enemy_state.curse_health_bonus:
+				if preview.enemies[i].max_health != hp or u.get_max_health() != hp:
 					_fail("entry hp " + id)
 				if u.is_aquatic() != (id not in ["sunken_anchor", "bandit_blade", "bandit_bow"]):
 					_fail("aquatic marker " + id)

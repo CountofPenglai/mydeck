@@ -8,19 +8,25 @@ class Result:
 	var target: BattleUnitState
 	var health: int
 	var armor: int
-	var blocks: int
+	var private_blocks: int
+	var shares_block: bool
+	var spent_shared: Dictionary
+	var blocks: int:
+		get: return private_blocks + int(shares_block and not spent_shared.has(target))
 	var tenacity := 0
 	var extra_incoming := 0
 	var consumed := {}
 	var hits: Array[int] = []
 	var condition := ""
 
-	func _init(unit: BattleUnitState) -> void:
+	func _init(unit: BattleUnitState, shared: Dictionary = {}) -> void:
 		target = unit
+		spent_shared = shared
 		health = unit.get_current_health()
 		armor = unit.get_armor_stacks()
-		var block := unit.get_status("block")
-		blocks = block.stacks if block != null else 0
+		var block := unit.get_status("block") as BlockStatus
+		shares_block = block != null and block.shared
+		private_blocks = block.stacks - int(shares_block) if block != null else 0
 		var protection := unit.get_status("tenacity")
 		tenacity = protection.stacks if protection != null else 0
 
@@ -55,9 +61,18 @@ class Result:
 			damage.amount += extra_incoming
 			damage.metadata.preview_armor = armor
 			damage.apply_reduction()
-		if damage.amount > 0 and blocks > 0:
-			blocks -= 1
-			damage.amount = 0
+		if damage.amount > 0:
+			if blocks > 0:
+				if shares_block and not spent_shared.has(target):
+					spent_shared[target] = true
+				else:
+					private_blocks -= 1
+				damage.amount = 0
+			else:
+				var owner := BlockStatus.adjacent_owner(target, spent_shared)
+				if owner != null:
+					spent_shared[owner] = true
+					damage.amount = 0
 		hits.append(damage.amount)
 		if not damage.metadata.get("ignore_armor", false):
 			armor -= damage.reduce_amount(armor)
@@ -109,7 +124,7 @@ static func profile_for(context: Dictionary, target: BattleUnitState = null, ind
 	var profile := u.build_strike_profile_object(slot, query)
 	var bonus := pending(u, card)
 	if index == 0 and not context.get("followup_strike", false):
-		bonus += CathedralBattle.sword_bonus(u)
+		bonus += CathedralBattle.sword_bonus(u) + EnemyCurseRules.preview_strike_bonus(u, target)
 		if not context.has("target_object"):
 			bonus += 3 * (BattleReportRules.claim_judgment(context.controller, u, false, true) + BattleReportRules.claim_judgment(context.controller, u, true, true))
 	profile.primary_damage_bonus += bonus
@@ -118,9 +133,9 @@ static func profile_for(context: Dictionary, target: BattleUnitState = null, ind
 	return profile
 
 
-static func charge(context: Dictionary, t: BattleUnitState, line: Dictionary) -> Result:
+static func charge(context: Dictionary, t: BattleUnitState, line: Dictionary, shared: Dictionary = {}) -> Result:
 	if not line.options.has("base"):
-		var preview := Result.new(t)
+		var preview := Result.new(t, shared)
 		var along := false
 		var sweep := false
 		for cell in t.get_occupied_cells():
@@ -134,7 +149,7 @@ static func charge(context: Dictionary, t: BattleUnitState, line: Dictionary) ->
 	var amount := BattleHexCharge.direct_damage(context.controller, context.user, t, line.options, line.route.has(t.cell))
 	var hit := DamageContext.create(context.controller, context.user, t, amount)
 	hit.metadata = {"attack": true, "source_card": context.card, "fixed_damage": line.options.get("fixed", false)}
-	var result := Result.new(t)
+	var result := Result.new(t, shared)
 	result.apply(hit)
 	return result
 
@@ -240,17 +255,18 @@ static func known_bonus(context: Dictionary, target: BattleUnitState = null) -> 
 static func direct_area(context: Dictionary, center: Vector2i) -> Dictionary[BattleUnitState, Result]:
 	var card := context.card as CardData
 	var results: Dictionary[BattleUnitState, Result] = {}
+	var shared := {}
 	var weapon_hits := card.effect.area_weapon_hits(context, center)
 	for t in weapon_hits:
 		var modifiers: Dictionary = weapon_hits[t]
-		results[t] = weapon(context.merged({"zone_multiplier": modifiers.multiplier}), t, modifiers.bonus)
+		results[t] = weapon(context.merged({"zone_multiplier": modifiers.multiplier}), t, modifiers.bonus, Result.new(t, shared))
 	if card.effect is DruidRampartEffect and not weapon_hits.is_empty():
 		_preview_rampart(context, center, weapon_hits.keys(), results)
 	for hit in card.effect.preview_area_hits(context, center):
 		if results.has(hit.target):
 			results[hit.target].apply(hit)
 			continue
-		var result := _direct(hit)
+		var result := _direct(hit, shared)
 		result.condition = "直接" + result.condition
 		results[hit.target] = result
 	return results
@@ -289,8 +305,8 @@ static func _collision(result: Result, context: Dictionary, amount: int) -> void
 	result.apply(hit)
 
 
-static func _direct(hit: DamageContext) -> Result:
-	var result := Result.new(hit.target)
+static func _direct(hit: DamageContext, shared: Dictionary = {}) -> Result:
+	var result := Result.new(hit.target, shared)
 	if hit.source.faction != hit.target.faction and hit.target.is_stealthed():
 		result.condition = "闪避　"
 		result.hits.append(0)

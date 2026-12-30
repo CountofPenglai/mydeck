@@ -803,11 +803,6 @@ func find_curse_instance(id: String) -> CurseInstance:
 	return null
 
 
-func end_map_reports() -> void:
-	for curse in curse_instances:
-		curse.report_active = false
-
-
 ## 只扣达标一侧的本层费用。多张业在战后一起提交时，逐层扣除，余量归下一层。
 func gain_talent_progress(route: String, amount := 1) -> void:
 	if amount <= 0:
@@ -827,7 +822,7 @@ func gain_talent_progress(route: String, amount := 1) -> void:
 		blessing_progress = points
 
 
-## 只提交已持有原牌的单向变化。复制品、其他角色的牌及上一张地图的报不会被重新启用。
+## 只提交已持有原牌的单向变化。临时副本和已生效的报不重复计入进度。
 func commit_curse_state_to(target: CharacterState) -> int:
 	if target == null:
 		return -1

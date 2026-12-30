@@ -25,32 +25,31 @@ static func will_overrun(floor: AdventureFloorState, room: AdventureRoomState) -
 		and room.room_type not in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.BOSS_BATTLE]
 
 
-## Caller persists this mutation together with the triggering travel/restock.
-static func advance(floor: AdventureFloorState, _excluded_tile_id: String, _rng: RandomNumberGenerator = null, amount := 1) -> Dictionary:
-	var before: int = floor.danger
+## 随移动、补货或事件事务一起提交。仅跨档时消费敌人序列，升档当格的战斗也受影响。
+static func advance(floor: AdventureFloorState, rng: RandomNumberGenerator, amount := 1) -> Dictionary:
+	var before := floor.danger
 	floor.danger += maxi(0, amount)
 	for threshold in THRESHOLDS:
 		if before < threshold and threshold <= floor.danger:
-			floor.curse_countdowns.append(2)
-	return {"before": before, "after": floor.danger, "revealed_chests": []}
+			var chapter := EnemyCatalogRouter.chapter_for_floor(floor.floor_index)
+			floor.danger_curses.append(AdventureCursePool.draw(chapter, rng, false, floor.danger_curses))
+	return {"before": before, "after": floor.danger}
 
 
-## 预测时只读首个到期项。升档新增的记录初值为 2，不会强化刚进格的这一战。
-static func due(floor: AdventureFloorState) -> bool:
-	return floor != null and not floor.curse_countdowns.is_empty() and floor.curse_countdowns[0] <= 1
+static func curse_count(danger: int) -> int:
+	var count := 0
+	for threshold in THRESHOLDS:
+		if danger >= threshold:
+			count += 1
+	return count
 
 
-static func countdown_text(floor: AdventureFloorState) -> String:
-	if floor == null or floor.curse_countdowns.is_empty():
-		return ""
-	return "下一场战斗受到诅咒强化" if due(floor) else "诅咒逼近 · 2"
+static func gains_curse(floor: AdventureFloorState, predicted: int) -> bool:
+	return curse_count(predicted) > floor.danger_curses.size()
 
 
-## 全部倒计时一起走，只兑现最早一条。首领和重新进入已锁定的战斗不调用此入口。
-static func enter_battle(floor: AdventureFloorState) -> void:
-	if floor == null or floor.curse_countdowns.is_empty():
-		return
-	for i in floor.curse_countdowns.size():
-		floor.curse_countdowns[i] = maxi(0, floor.curse_countdowns[i] - 1)
-	if floor.curse_countdowns[0] == 0:
-		floor.curse_countdowns.remove_at(0)
+static func curse_text(floor: AdventureFloorState) -> String:
+	var names := PackedStringArray()
+	for id in floor.danger_curses:
+		names.append(CurseCatalog.find(id).display_name)
+	return "、".join(names)

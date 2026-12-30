@@ -1,157 +1,262 @@
-extends VBoxContainer
+extends HBoxContainer
 class_name AdventureTalentPanel
 
-## 六层始终可浏览。只在确认按钮处提交，换路线或关闭面板不改变冒险。
+## 左侧始终可浏览六层，右侧只提交当前层。预览、切人和关闭都不消费进度。
 signal ritual_started
 
-const COLORS := [Color("ffaf99"), Color("f1d78c"), Color("9fdfda")]
+const Folio := preload("res://scripts/adventure/adventure_folio.gd")
+const Branches := preload("res://scripts/talents/adventure_talent_branches.gd")
+const OAK := preload("res://assets/art/ui/folio/talent_oak.webp")
 var session: AdventureSessionService
 var hero: CharacterState
 var tier := 0
 var selected := ""
 var choices: Array[OptionButton] = []
 var message := ""
+var branches: Branches
+var progress: HBoxContainer
+var status: Label
+var _heading: HBoxContainer
+var _scroll: ScrollContainer
+var _description: VBoxContainer
+var _actions: VBoxContainer
+var _confirm_button: Button
+var _reforge_note: Label
+var _painting: TextureRect
 
 
 func setup(adventure: AdventureSessionService, member: CharacterState) -> void:
 	session = adventure
 	hero = member
-	add_theme_constant_override("separation", 9)
+	name = "AdventureTalentPanel"
+	add_theme_constant_override("separation", 14)
+	custom_minimum_size.y = 480
+	size_flags_vertical = SIZE_EXPAND_FILL
+	if TalentCatalog.tree(hero).is_empty():
+		add_child(Folio.label("此职业尚无天赋树。", 18))
+		return
+	var tree := _column(Color("0d1b1e"), 10, 1.85)
+	progress = HBoxContainer.new()
+	progress.name = "Progress"
+	progress.custom_minimum_size.y = 37
+	tree.add_child(progress)
+	tree.add_child(Folio.rule())
+	branches = Branches.new()
+	tree.add_child(branches)
+	branches.setup(hero)
+	branches.preview.connect(_select)
+	var pane := _column(Color("18292b"), 14)
+	pane.custom_minimum_size.x = 284
+	pane.add_theme_constant_override("separation", 12)
+	_painting = TextureRect.new()
+	_painting.texture = OAK
+	_painting.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_painting.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_painting.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_painting.mouse_filter = MOUSE_FILTER_IGNORE
+	pane.add_child(_painting)
+	_heading = HBoxContainer.new()
+	_heading.custom_minimum_size.y = 38
+	pane.add_child(_heading)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.follow_focus = true
+	pane.add_child(_scroll)
+	_description = VBoxContainer.new()
+	_description.size_flags_horizontal = SIZE_EXPAND_FILL
+	_description.add_theme_constant_override("separation", 10)
+	_scroll.add_child(_description)
+	status = Folio.label("", 16, MenuTheme.MUTED)
+	status.name = "ChoiceStatus"
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pane.add_child(status)
+	_actions = VBoxContainer.new()
+	pane.add_child(_actions)
 	_refresh()
 
 
+func _column(fill: Color, pad: int, stretch := 1.0) -> VBoxContainer:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = SIZE_EXPAND_FILL
+	frame.size_flags_stretch_ratio = stretch
+	FolioTrim.frame(frame, fill, MenuTheme.LINE, pad)
+	add_child(frame)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	frame.add_child(column)
+	return column
+
+
 func _refresh() -> void:
-	for child in get_children():
-		remove_child(child)
-		child.queue_free()
-	choices.clear()
 	tier = hero.learned_talents.size()
 	var rows := TalentCatalog.tree(hero)
-	if rows.is_empty():
-		_label(self, "此职业尚无天赋树。")
-		return
 	if selected.is_empty():
 		selected = rows[tier][1] if tier < rows.size() else hero.learned_talents[-1]
 		if not AdventureFlask.pending(session.current_run, hero).is_empty():
 			selected = "secret_recipes"
 		elif hero.ritual_choices > 0:
 			selected = "cycle_ritual"
+	_progress()
+	_detail()
+
+
+func _progress() -> void:
+	_empty(progress)
+	var pending := hero.pending_talent_routes.size()
 	var cost := TalentCatalog.next_cost(hero)
-	var progress := "全部六层已解锁" if cost == 0 else "第 %d 层进度    诅咒 %d/%d    祝福 %d/%d" % [
-		TalentCatalog.unlocked_count(hero), hero.curse_progress, cost, hero.blessing_progress, cost]
-	if not hero.pending_talent_routes.is_empty():
-		progress = "待选 %d 层    ·    %s" % [hero.pending_talent_routes.size(), progress]
-	_label(self, progress, Color("f7e4ac"), 18)
-	var headers := _row()
-	_label(headers, "层级", Color("bbb7ad")).custom_minimum_size.x = 68
-	for i in 3:
-		var header := _label(headers, TalentCatalog.LABELS[i], COLORS[i])
-		header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for i in rows.size():
-		var row := _row()
-		var route := TalentCatalog.pending_route(hero, i)
-		var status := "已选" if i < tier else "未开"
-		if not route.is_empty():
-			status = TalentCatalog.LABELS[TalentCatalog.ROUTES.find(route)]
-		var badge := _label(row, "%d  ·  %s" % [i, status], Color("f7e4ac") if i == tier else Color("bbb7ad"))
-		badge.custom_minimum_size.x = 68
-		for j in 3:
-			var key: String = rows[i][j]
-			var button := Button.new()
-			var learned := hero.learned_talents.has(key)
-			var unlocked := TalentCatalog.unlocked(hero, i, key) and TalentCatalog.available(key)
-			var ready := unlocked and i == tier
-			var prefix := "已学  " if learned else ("可选  " if ready else ("待选  " if unlocked else ""))
-			button.text = prefix + str(TalentCatalog.DETAILS[key].name)
-			button.tooltip_text = TalentCatalog.DETAILS[key].effect
-			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			button.custom_minimum_size.y = 39
-			button.toggle_mode = true
-			button.button_pressed = key == selected
-			button.add_theme_color_override("font_color", COLORS[j] if learned or unlocked else Color("bbb7ad"))
-			button.add_theme_color_override("font_pressed_color", COLORS[j])
-			var tile := BattleTheme.panel(Color("203437") if ready else Color("162327"), Color(COLORS[j], 0.8 if learned or unlocked else 0.3))
-			tile.border_width_left = 4 if ready or learned else 1
-			button.add_theme_stylebox_override("normal", tile)
-			var studying := BattleTheme.panel(Color("473932"), COLORS[j])
-			studying.border_width_left = 4
-			button.add_theme_stylebox_override("pressed", studying)
-			button.pressed.connect(FolioMotion.cue.bind(&"click"))
-			button.pressed.connect(_select.bind(key))
-			row.add_child(button)
-	add_child(HSeparator.new())
+	var text := "待选 %d 层" % pending if pending else "已学 %d / %d" % [tier, TalentCatalog.tree(hero).size()]
+	var badge := Folio.label(text, 16, Folio.GOLD)
+	badge.name = "Learned"
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.custom_minimum_size.x = 99
+	badge.add_theme_stylebox_override("normal", Folio.plate(Color("533521") if pending else Color("1d3030"), MenuTheme.LINE, 5))
+	progress.add_child(badge)
+	var goal := Folio.label("第 %d 层进度" % TalentCatalog.unlocked_count(hero) if cost else "六层已解锁", 16)
+	goal.name = "NextGoal"
+	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	goal.size_flags_horizontal = SIZE_EXPAND_FILL
+	progress.add_child(goal)
+	if cost == 0:
+		return
+	for side in [0,2]:
+		var value := hero.curse_progress if side == 0 else hero.blessing_progress
+		var tone: Color = Branches.COLORS[side]
+		var readout := Folio.label("%s %d/%d" % [TalentCatalog.LABELS[side], value, cost], 16, tone)
+		readout.mouse_filter = MOUSE_FILTER_STOP
+		readout.tooltip_text = ("打出永久诅咒牌" if side == 0 else "在祭坛净化诅咒") + "获得进度。先达标的一侧解锁本分支和通用天赋。"
+		progress.add_child(readout)
+		var pips := Control.new()
+		pips.custom_minimum_size.x = cost * 12
+		pips.draw.connect(_draw_progress.bind(pips, tone, value, cost))
+		progress.add_child(pips)
+
+
+func _draw_progress(pips: Control, tone: Color, amount: int, cost: int) -> void:
+	for i in cost:
+		var p := Vector2(6+i*12, floorf(pips.size.y / 2))
+		Folio.diamond(pips, p, 5, tone)
+		if i >= amount:
+			Folio.diamond(pips, p, 3.5, MenuTheme.DARK)
+
+
+func _select(key: String) -> void:
+	if key == selected:
+		return
+	selected = key
+	message = ""
 	_detail()
 
 
 func _detail() -> void:
-	_label(self, TalentCatalog.DETAILS[selected].name, Color("f7e4ac"), 18)
-	_label(self, TalentCatalog.DETAILS[selected].effect).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if not message.is_empty():
-		_label(self, message, Color("ffce96"))
+	for parent in [_heading, _description, _actions]:
+		_empty(parent)
+	_scroll.scroll_vertical = 0
+	choices.clear()
+	_confirm_button = null
+	_reforge_note = null
+	branches.focus_talent(selected)
+	var rows := TalentCatalog.tree(hero)
+	var level := 0
+	for i in rows.size():
+		if selected in rows[i]:
+			level = i
+			break
+	var side: int = rows[level].find(selected)
+	var tone: Color = Branches.COLORS[side]
+	var glyph := TextureRect.new()
+	glyph.texture = Branches.mark(selected)
+	glyph.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	glyph.custom_minimum_size = Vector2(34,34)
+	glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	glyph.modulate = tone
+	_heading.add_child(glyph)
+	var info: Dictionary = TalentCatalog.DETAILS[selected]
+	var title := Folio.label(info.name, 23, Folio.GOLD)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	_heading.add_child(title)
+	_heading.add_child(Folio.label("%s · %d 层" % [TalentCatalog.LABELS[side], level], 15, tone))
+	var effect := Folio.label(info.effect, 17)
+	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	effect.add_theme_constant_override("line_spacing", 5)
+	_description.add_child(effect)
+	_status("", tone)
 	var routes := TalentCatalog.routes(hero, tier, selected)
 	if selected == "cycle_ritual" and hero.ritual_choices > 0:
 		_ritual()
 	elif selected == "secret_recipes" and not AdventureFlask.pending(session.current_run, hero).is_empty():
-		var button := Button.new()
-		button.text = "整理背包或空出消耗品栏后，领取不竭药瓶"
-		button.pressed.connect(_claim_flask)
-		add_child(button)
+		_actions.add_child(Folio.action("领取不竭药瓶", _claim_flask, 42, true))
 	elif hero.learned_talents.has(selected):
-		_label(self, "已习得此天赋。")
-	elif routes.is_empty():
-		var chosen_tier := -1
-		var rows := TalentCatalog.tree(hero)
-		for i in rows.size():
-			if selected in rows[i]:
-				chosen_tier = i
-				break
-		if chosen_tier < tier:
-			_label(self, "此层已选择其他天赋。")
-		elif TalentCatalog.pending_route(hero, chosen_tier).is_empty():
-			_label(self, "本层尚未解锁。诅咒或祝福先达标的一侧将解锁对应分支和通用天赋。")
-		elif TalentCatalog.unlocked(hero, chosen_tier, selected):
-			_label(self, "此天赋已解锁，请先完成第 %d 层的选择。" % tier)
+		_status("已习得", Folio.JADE)
+	elif level < tier:
+		_status("此层已选「%s」" % TalentCatalog.DETAILS[hero.learned_talents[level]].name)
+	elif TalentCatalog.pending_route(hero, level).is_empty():
+		if level == TalentCatalog.unlocked_count(hero):
+			_status("诅咒或祝福达到 %d 点解锁" % TalentCatalog.next_cost(hero))
 		else:
-			_label(self, "本层已锁定另一条路线，仍可选择通用天赋。")
+			_status("第 %d 层未解锁" % level)
+	elif not TalentCatalog.unlocked(hero, level, selected):
+		var route := TalentCatalog.pending_route(hero, level)
+		_status("本层可选%s或通用" % TalentCatalog.LABELS[TalentCatalog.ROUTES.find(route)])
+	elif routes.is_empty():
+		_status("请先完成第 %d 层" % tier)
 	elif not TalentCatalog.available(selected):
-		_label(self, "当前版本仅可预览。")
+		_status("仅供预览")
 	elif session._loadout_change_is_blocked() or session.pending_battle_scenario != null:
-		_label(self, "请先完成战斗和奖励领取。")
+		_status("请先完成战斗和奖励领取")
+	elif not session.current_run.get_active_party().has(hero):
+		_status("无法习得")
 	else:
-		if selected == "secret_recipes":
-			_option_picker("免费装入", AdventureFlask.choices(session.current_run, hero))
-		if selected == "forge":
-			_option_picker("重铸武器", AdventureReforge.weapons(session.current_run))
-			_option_picker("重铸效果", AdventureReforge.NAMES)
-			for key in AdventureReforge.NAMES:
-				_label(self, AdventureReforge.NAMES[key] + "  " + AdventureReforge.EFFECTS[key])
-		if selected in ["revelation", "forbidden_copy"]:
-			_card_picker("绑定牌" if selected == "revelation" else "保留原牌")
-			if selected == "forbidden_copy":
-				_card_picker("替换第一张")
-				_card_picker("替换第二张", true)
-		for route in routes:
-			var button := Button.new()
-			button.text = "确认习得%s" % TalentCatalog.DETAILS[selected].name
-			button.pressed.connect(_confirm.bind(route, tier, selected))
-			add_child(button)
+		_learning(routes[0])
+	_actions.visible = _actions.get_child_count() > 0
+	_painting.custom_minimum_size.y = 112 if not choices.is_empty() else 135
+	if not message.is_empty():
+		_status(message, Folio.GOLD)
+	FolioMotion.reveal(_heading, 0.10)
+
+
+func _status(text: String, tint := MenuTheme.MUTED) -> void:
+	status.text = text
+	status.visible = not text.is_empty()
+	status.add_theme_color_override("font_color", tint)
+
+
+func _learning(route: String) -> void:
+	match selected:
+		"secret_recipes":
+			_picker("装入药剂", AdventureFlask.choices(session.current_run, hero))
+		"forge":
+			_picker("重铸武器", AdventureReforge.weapons(session.current_run))
+			_picker("重铸效果", AdventureReforge.NAMES)
+			_reforge_note = Folio.label("", 15, Folio.GOLD)
+			_reforge_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_description.add_child(_reforge_note)
+		"revelation":
+			_card_picker("绑定牌")
+		"forbidden_copy":
+			_card_picker("保留原牌")
+			_card_picker("替换牌 1")
+			_card_picker("替换牌 2", true)
+	_confirm_button = Folio.action("确认习得「%s」" % TalentCatalog.DETAILS[selected].name, _confirm.bind(route, tier, selected), 44, true)
+	_confirm_button.name = "ConfirmTalent"
+	_actions.add_child(_confirm_button)
+	_validate_choices()
 
 
 func _claim_flask() -> void:
-	message = "已领取不竭药瓶。" if AdventureFlask.claim(session, hero.adventure_character_id) else "领取失败，请确认有空位。"
+	message = "已领取不竭药瓶" if AdventureFlask.claim(session, hero.adventure_character_id) else "请先腾出背包或消耗品栏"
 	_refresh()
 
 
 func _ritual() -> void:
-	_label(self, "还可调整 %d 次。移除后必须从三张职业牌中选一张。" % hero.ritual_choices)
+	_status("剩余 %d 次" % hero.ritual_choices, Folio.GOLD)
 	_card_picker("永久移除")
-	var row := _row()
-	for skip in [false, true]:
-		var button := Button.new()
-		button.text = "放弃本次机会" if skip else "确认移除并选牌"
-		button.pressed.connect(_resolve_ritual.bind(hero.ritual_choices, skip))
-		row.add_child(button)
+	_confirm_button = Folio.action("移除并选牌", _resolve_ritual.bind(hero.ritual_choices, false), 40, true)
+	_actions.add_child(_confirm_button)
+	_actions.add_child(Folio.action("放弃本次机会", _resolve_ritual.bind(hero.ritual_choices, true), 34))
+	_validate_choices()
 
 
 func _resolve_ritual(count: int, skip: bool) -> void:
@@ -166,40 +271,57 @@ func _resolve_ritual(count: int, skip: bool) -> void:
 	_refresh()
 
 
-func _option_picker(title: String, entries: Dictionary) -> void:
-	var row := _row()
-	_label(row, title).custom_minimum_size.x = 108
+func _picker(title: String, entries: Dictionary, optional := false) -> void:
+	var row := HBoxContainer.new()
+	_description.add_child(row)
+	var caption := Folio.label(title, 15, MenuTheme.MUTED)
+	caption.custom_minimum_size.x = 66
+	row.add_child(caption)
 	var picker := OptionButton.new()
-	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	picker.add_item("请选择")
+	picker.size_flags_horizontal = SIZE_EXPAND_FILL
+	picker.custom_minimum_size.y = 35
+	picker.fit_to_longest_item = false
+	picker.clip_text = true
+	picker.add_theme_font_size_override("font_size", 15)
+	picker.add_item("不替换" if optional else "请选择")
 	picker.set_item_metadata(0, "")
 	for id in entries:
 		picker.add_item(entries[id])
 		picker.set_item_metadata(picker.item_count - 1, id)
+	picker.item_selected.connect(func(_index: int) -> void: _validate_choices())
 	row.add_child(picker)
 	choices.append(picker)
 
 
 func _card_picker(title: String, optional := false) -> void:
-	var row := _row()
-	_label(row, title).custom_minimum_size.x = 108
-	var picker := OptionButton.new()
-	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	picker.add_item("不替换" if optional else "请选择一张牌")
-	picker.set_item_metadata(0, "")
 	var cards := AdventureTalentService.eligible_cards(hero)
+	var names := {}
 	for id in cards:
 		var stack: CardStack = cards[id]
-		picker.add_item("%02d   %s" % [hero.deck.find(stack) + 1, stack.card_data.card_name])
-		picker.set_item_metadata(picker.item_count - 1, id)
-	row.add_child(picker)
-	choices.append(picker)
+		names[id] = "%02d   %s" % [hero.deck.find(stack) + 1, stack.card_data.card_name]
+	_picker(title, names, optional)
 
 
-func _select(key: String) -> void:
-	selected = key
-	message = ""
-	_refresh()
+func _validate_choices() -> void:
+	var valid := true
+	for i in choices.size():
+		var picker := choices[i]
+		var key := str(picker.get_item_metadata(picker.selected))
+		picker.tooltip_text = picker.text if picker.selected > 0 else ""
+		if key.is_empty() and not (selected == "forbidden_copy" and i == 2):
+			valid = false
+		if selected == "forbidden_copy":
+			for j in range(1, picker.item_count):
+				var taken := false
+				for other in choices:
+					if picker != other and other.selected == j:
+						taken = true
+				picker.set_item_disabled(j, taken)
+				if taken and picker.selected == j:
+					valid = false
+		if _reforge_note and i == 1:
+			_reforge_note.text = AdventureReforge.EFFECTS.get(key, "")
+	_confirm_button.disabled = not valid
 
 
 func _confirm(route: String, expected: int, key: String) -> void:
@@ -215,24 +337,14 @@ func _confirm(route: String, expected: int, key: String) -> void:
 		elif not id.is_empty():
 			options.targets.append(id)
 	if AdventureTalentService.learn(session, hero.adventure_character_id, expected, key, route, options):
-		message = "已习得%s。" % TalentCatalog.DETAILS[key].name
+		message = ""
 		selected = ""
 	else:
-		message = "未能习得。请确认当前分支、所选牌互不重复且存档可写。"
+		message = "未能习得，请检查选择或存档。"
 	_refresh()
 
 
-func _row() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	add_child(row)
-	return row
-
-
-func _label(parent: Control, text: String, tint := Color.WHITE, font_size := 16) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_color_override("font_color", tint)
-	label.add_theme_font_size_override("font_size", font_size)
-	parent.add_child(label)
-	return label
+func _empty(parent: Control) -> void:
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()

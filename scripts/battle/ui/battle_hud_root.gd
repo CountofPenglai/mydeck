@@ -351,11 +351,13 @@ func _on_unit_unhovered(_unit: BattleUnitState) -> void:
 	clear_detail_preview()
 
 
-func inspect_unit(unit: BattleUnitState) -> void:
-	if unit == detail_panel.locked_enemy():
-		clear_detail_inspection()
-	else:
+func inspect_unit(unit: BattleUnitState, status_key := "") -> void:
+	if unit != detail_panel.locked_enemy():
 		preview_unit(unit, true)
+	elif status_key.is_empty():
+		clear_detail_inspection()
+	if not status_key.is_empty():
+		detail_panel.select_enemy_status(status_key)
 
 
 func _on_warning_category(mode: BattleWarningZones.Filter) -> void:

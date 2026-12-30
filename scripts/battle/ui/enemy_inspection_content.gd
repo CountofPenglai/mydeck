@@ -6,6 +6,10 @@ const GUARDIAN_RULES := "友方召唤单位，初始具有【根系】。\n【�
 const Page = preload("res://scripts/folio/inspection_leaf.gd")
 const Marks = preload("res://scripts/battle/ui/battle_map_marks.gd")
 var _traits_expanded := false
+var _selected_status := ""
+var _status_strip: HFlowContainer
+var _status_title: Label
+var _status_text: Label
 var _model: Dictionary = {}
 
 
@@ -23,9 +27,14 @@ func _reset() -> void:
 func configure(model: Dictionary, preserve_scroll: bool) -> void:
 	if not preserve_scroll:
 		_traits_expanded = false
+		_selected_status = ""
 	_model = model
 	_reset()
 	_vitals(model.stats)
+	if not model.statuses.is_empty():
+		_statuses(model.statuses)
+	else:
+		_selected_status = ""
 	var target := HBoxContainer.new()
 	target.add_theme_constant_override("separation", 6)
 	if model.movement >= 0:
@@ -78,6 +87,56 @@ func configure(model: Dictionary, preserve_scroll: bool) -> void:
 	add_child(toggle)
 	if _traits_expanded:
 		_more()
+
+
+## 每次只展开一条说明，避免多重诅咒把意图推到面板底部。
+func _statuses(icons: Array[BattleStatusIcon]) -> void:
+	_status_strip = HFlowContainer.new()
+	_status_strip.add_theme_constant_override("h_separation", 3)
+	_status_strip.add_theme_constant_override("v_separation", 3)
+	add_child(_status_strip)
+	for icon in icons:
+		var button := BaseButton.new()
+		button.custom_minimum_size = Vector2(34, 36)
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.tooltip_text = icon.title
+		button.pressed.connect(select_status.bind(icon.key))
+		button.draw.connect(func() -> void:
+			var active := icon.key == _selected_status
+			icon.draw(button, Rect2(1, 0, 32, 32), active or button.is_hovered() or button.has_focus())
+			if active:
+				button.draw_line(Vector2(6, 35), Vector2(28, 35), Page.BRASS, 2)
+		)
+		_status_strip.add_child(button)
+	var caption := VBoxContainer.new()
+	caption.add_theme_constant_override("separation", 1)
+	_status_title = _label("", 16)
+	_status_title.add_theme_font_override("font", Page.reading(600))
+	_status_text = _label("", 15)
+	caption.add_child(_status_title)
+	caption.add_child(_status_text)
+	add_child(caption)
+	select_status(_selected_status)
+	add_child(Page.rule())
+
+
+func select_status(key: String) -> void:
+	var icons: Array[BattleStatusIcon] = _model.statuses
+	if icons.is_empty():
+		return
+	var selected := icons[0]
+	for icon in icons:
+		if icon.key == key:
+			selected = icon
+			break
+	_selected_status = selected.key
+	_status_title.text = selected.title
+	_status_title.add_theme_color_override("font_color", selected.color)
+	_status_text.text = selected.description
+	_status_text.visible = not selected.description.is_empty()
+	for button in _status_strip.get_children():
+		button.queue_redraw()
 
 
 func configure_ally(unit: BattleUnitState) -> void:

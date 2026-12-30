@@ -66,7 +66,7 @@ func _play(lineup: Dictionary, tier: int) -> void:
 		var u := c.enemy_units[i]
 		var id := u.enemy_state.enemy_data.archetype_id
 		var expected: int = EXPECTED_HP.get(id, preview.enemies[i].max_health)
-		if preview.enemies[i].max_health != expected or u.get_max_health() != expected + u.enemy_state.curse_health_bonus:
+		if preview.enemies[i].max_health != expected or u.get_max_health() != expected:
 			_fail(lineup.id, "health " + id)
 		if not u.enemy_state.battle_curse_id.is_empty() and not u.has_status("enemy_curse_" + u.enemy_state.battle_curse_id):
 			_fail(lineup.id, "passive curse")

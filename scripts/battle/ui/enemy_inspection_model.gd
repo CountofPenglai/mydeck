@@ -32,8 +32,9 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	stats.append({"label": "伤害计算", "value": ["力量", "敏捷", "智力"][clampi(damage_type, 0, 2)]})
 	if u.enemy_state.danger_damage_bonus_percent > 0:
 		stats.append({"band": "immediate", "label": data.get_rank_label() + "与危险", "value": "生命+%d%%  伤害+%d%%" % [u.enemy_state.danger_bonus_percent, u.enemy_state.danger_damage_bonus_percent]})
-	if not u.enemy_state.battle_curse_id.is_empty():
-		stats.append({"band": "immediate", "label": EnemyCurseRules.label(u.enemy_state), "value": "生命+%d  伤害+%d" % [u.enemy_state.curse_health_bonus, u.enemy_state.curse_damage_bonus]})
+	var statuses := BattleStatusIcon.collect(u)
+	if not u.enemy_state.battle_curse_id.is_empty() and not EnemyCurseRules.is_passive(u.enemy_state):
+		stats.append({"band": "immediate", "label": "送葬钟声", "value": CurseCatalog.find(u.enemy_state.battle_curse_id).display_name})
 	var threat: Variant = EnemyTargetSelectionService.first_threat(c, u)
 	if threat != null and not u.is_stealthed():
 		stats.append({"band": "immediate", "id": &"target", "label": "第一仇恨", "value": threat.get_display_name()})
@@ -95,6 +96,8 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 		lines.append("可移动 %d 格" % movement)
 	for stat in stats:
 		lines.append("%s：%s" % [stat.label, stat.value])
+	for icon in statuses:
+		lines.append("%s　%s" % [icon.title, icon.description])
 	lines.append("战斗风格\n" + style)
 	var alerts := PackedStringArray()
 	var exposure := u.get_status(BreachStatus.ID) as BreachStatus
@@ -149,6 +152,6 @@ static func build(u: BattleUnitState, c: BattleController) -> Dictionary:
 	if p != null:
 		for step in p.forced_steps:
 			specials.append(str(step.get("label", "特性行动")))
-	return {"movement": movement, "alerts": alerts, "no_turn": no_turn, "hidden": hidden, "title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
+	return {"statuses": statuses, "movement": movement, "alerts": alerts, "no_turn": no_turn, "hidden": hidden, "title": u.get_display_name(), "portrait": data.portrait, "stats": stats, "style_text": style, "intent_rows": intent_rows,
 		"compact_text": "潜行中" if hidden else ("无主动意图" if no_turn else EnemyIntentPresentation.compact(p)), "traits_text": traits.replace("【收尾·驻足】", "行动后留在原地。"), "plain_text": "\n".join(lines),
 		"move_summary": summary.replace("【收尾·驻足】", "行动后留在原地。"), "uses_moves": not data.moves.is_empty(), "scheme": scheme, "specials": specials, "unallocated": p != null and p.move == null and not p.execution_prepared}

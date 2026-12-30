@@ -50,6 +50,7 @@ func _ready() -> void:
 	_check_steps(alan)
 	_check_enemy_walk(alan, target)
 	_check_combat(alan, target)
+	await _check_curse_figures(alan, c.enemy_units[1])
 	await get_tree().process_frame
 	scene.queue_free()
 	await get_tree().process_frame
@@ -276,3 +277,35 @@ func _check_combat(alan: BattleUnitState, target: BattleUnitState) -> void:
 	expect(fx.figures.tracks.is_empty(), "no surviving poses after death")
 	fx.clear()
 	expect(fx.figures.tracks.is_empty() and fx._active.is_empty(), "scene reset releases poses")
+
+
+func _check_curse_figures(victim: BattleUnitState, source: BattleUnitState) -> void:
+	source.set_hex_cell(Vector2i(7, 4), c.map_data)
+	victim.set_hex_cell(Vector2i(6, 4), c.map_data)
+	victim.set_current_health(victim.get_max_health())
+	c.player_units[1].set_hex_cell(Vector2i(5, 4), c.map_data)
+	c.player_units[2].set_hex_cell(Vector2i(2, 4), c.map_data)
+	source.enemy_state.danger_curses = PackedStringArray(["judgment", "possession"])
+	EnemyCurseRules.show_passive(source)
+	c.current_unit = source
+	view._zoom_at(view.map_to_screen(victim.position), 1.8)
+	scene._refresh()
+	expect(EnemyCurseRules.ready(source, "judgment"), "first weapon strike still armed")
+	await _curse_frame("judgment")
+	c.perform_strike(source, victim)
+	fx.advance(0.15)
+	expect(not EnemyCurseRules.ready(source, "judgment"), "sword dismissed after attack")
+	expect(fx._active.any(func(v): return v.event.shadow_ref != null and v.event.shadow_ref.get_ref() == c.player_units[1]), "strike borrows the adjacent hero's shadow")
+	expect(not fx.figures.tracks.has(c.player_units[1]), "shadow never animates the real hero")
+	await _curse_frame("possession")
+	fx.advance(0.4)
+	expect(fx._active.is_empty(), "shadow expires with strike")
+
+
+func _curse_frame(label: String) -> void:
+	view.queue_redraw()
+	await get_tree().process_frame
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var path := DiagnosticArtifacts.path("screenshots/curse-flavor/%s.png" % label)
+		expect(get_viewport().get_texture().get_image().save_png(path) == OK, "save " + label)

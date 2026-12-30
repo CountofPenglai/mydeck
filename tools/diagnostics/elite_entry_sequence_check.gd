@@ -52,7 +52,7 @@ func _test_entry() -> void:
 			room.runtime_data = {"encounter_pending": true}
 			room.content_revealed = true
 			elites.append(room)
-	AdventureDangerService.advance(run.floor_state, "", run.random_streams.get_stream(&"map_events"), 6)
+	AdventureDangerService.advance(run.floor_state, run.random_streams.get_stream(&"enemies"), 6)
 	var initial := store._serialize_run(run)
 	for room in elites:
 		var preview := AdventureEncounterPreviewService.describe(run, room)
@@ -68,11 +68,8 @@ func _test_entry() -> void:
 		_check(session._activate_current_room(room), "entry retry succeeds")
 		var payload := run.pending_transaction.payload.duplicate(true)
 		ids.append(payload.encounter_id)
-		if ids.size() == 1:
-			_check(AdventureDangerService.due(run.floor_state), "first entry advances curse once")
-		if ids.size() == 2:
-			_check(payload.danger_snapshot.source == "danger" and run.floor_state.curse_countdowns.is_empty(), "due elite consumes one countdown")
-			_check(payload.enemy_archetypes[int(payload.danger_snapshot.empowered_slot)] in ["phalanx", "sunken_anchor"], "correct elite member")
+		_check(payload.danger_snapshot.danger_curses == Array(run.floor_state.danger_curses), "elite retains floor effects")
+		_check(payload.enemy_archetypes[int(payload.danger_snapshot.empowered_slot)] in ["phalanx", "sunken_anchor"], "correct elite member")
 		var after := store._serialize_run(run)
 		_check(session._activate_current_room(room) and store._serialize_run(run) == after, "same pending entry does not redraw")
 		var loaded := store._deserialize_run(JSON.parse_string(JSON.stringify(after)))

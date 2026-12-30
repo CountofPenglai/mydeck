@@ -92,13 +92,15 @@ func check_labels(map: BattleMapView, state: String) -> void:
 	for label in labels:
 		var rect: Rect2 = label.rect
 		expect(safe.encloses(rect), "%s clipped/obscured label %s at %s, safe %s" % [state, label.text, rect, safe])
-		# 检查当前实际排出的生命、手牌、意图和立绘位置。密集站位下生命牌会移到人物两侧或上方。
+		# 路径数字避开固定血条、状态图标和头顶意图。
 		for unit in map.controller.units:
 			if unit.is_deployed and unit.is_alive():
 				expect(not rect.intersects(BattleFigureDraw.bounds(map, unit)), "%s label covers figure" % state)
 		for token in tokens.labels:
 			var kind := "HP/hand count" if token.intent == null else "enemy intent"
 			expect(not rect.intersects(token.rect), "%s label covers %s" % [state, kind])
+		for mark in tokens.icons:
+			expect(not rect.intersects(mark.rect), "%s label covers status" % state)
 		for prior in occupied:
 			expect(not rect.intersects(prior), "%s labels overlap" % state)
 		occupied.append(rect)

@@ -54,15 +54,13 @@
 | 精英 | +50% | +20% | 沉湖猎团、法拉克斯、军士长四人组、鬼灵骑士 |
 | 首领 | +60% | +25% | 大湖主祭、渊鳞、灰垒圣骑与军神圣骸 |
 
-阶级和危险度的百分比相加。生命和伤害均向下取整，最后加受咒固定值。固定伤害、环境伤害、自伤与直接失去生命均不吃伤害提升。例如危险 8 时，渊鳞的生命为 ⌊182 × (1 + 60% + 20%)⌋ = 327。撞礁仍损失 6 点。
+阶级和危险度的百分比相加。凭依与裁决的加值计入武器打击，再计算阶级和危险度倍率。生命和伤害均向下取整，孤绝的加值在倍率之后计入。固定伤害、环境伤害、自伤与直接失去生命均不吃伤害提升。例如危险 8 时，渊鳞的生命为 ⌊182 × (1 + 60% + 20%)⌋ = 327。撞礁仍损失 6 点。
 
-[地图危险度](../../scripts/adventure/adventure_danger_service.gd)在 0～3 无加成，4／8／12／16 起对敌方生命和伤害分别提高 10%／20%／40%／60%。每跨过一个门槛，排入一个倒计时为 2 的强化。新进入的非首领战同时推进各项倒计时，每战最多兑现最早的一项。首领与重开不消耗次数。
+[地图危险度](../../scripts/adventure/adventure_danger_service.gd)在 0～3 无加成，4／8／12／16 起对敌方生命和伤害分别提高 10%／20%／40%／60%。每到一档立即[抽取](../../scripts/adventure/adventure_curse_pool.gd)一张本章未抽过的危险诅咒，先等概率选有候选的通用池或章节池，再在池内等概率抽取。
 
-[受咒者](../../scripts/adventure/adventure_battle_danger_service.gd)按编队中预设的位置固定，表中用粗体标出。第一章额外生命 +6、伤害 +1，第二章 +10、+2。未被危险强化的精英战有 50% 概率携咒，已强化时不再抽第二次。首领带专属诅咒。胜利后可指定一名队员获得本场诅咒或放弃，打断施咒不影响领取。危险度超过 16 后的[强敌拦截](../design/PLAN.md#treasure)只给 5 金币并保留奇物效果，携咒者也不掉落诅咒。
+从升档当格到本章结束，每场战斗由[编队指定的核心敌人](../../scripts/adventure/adventure_battle_danger_service.gd)（表中粗体）承担所有危险诅咒，最多四种。首领战由首领承担。首领换形延续被动，开战效果只发一次。敌人获得[对应被动](PLAN.md#enemy-curse-enhancement)，不花 AP，不占招式顺位。精英[另有 50% 概率携咒](PLAN.md#elite-curse-pool)，法拉克斯在鸣钟后主动施放自己的携咒，首领保留专属施咒。
 
-[随机受咒](../../scripts/enemies/enemy_curse_rules.gd)默认从开战起生效，状态栏标出咒名，保留章节固定加成，不消耗 AP 或占用招式顺位。目前逐咒额外被动尚未定稿。法拉克斯在鸣钟后尝试施咒一次，三位首领各有专属触发时机。详见[诅咒强化](PLAN.md#enemy-curse-enhancement)和[玩家的业与报](../card_lists/README.md#curse-pools)。
-
-[抽取](../../scripts/adventure/adventure_curse_pool.gd)先等概率选通用池或章节池，再在池内等概率选取。[精英](PLAN.md#elite-curse-pool)无论随机携咒或危险强化，都从通用池中排除不休。
+升档后的首次胜利一次提供所有待掉落的危险诅咒，精英或首领的携咒另计。玩家可逐张分配或放弃，不影响本章后续强化。重试沿用入场结果，打断施咒不影响掉落。危险度超过 16 后的[强敌拦截](../design/PLAN.md#treasure)只给 5 金币并保留奇物效果，待掉落诅咒顺延至本章下次可掉落的胜利。[玩家的报](../card_lists/README.md#curse-pools)跨章保留。
 
 - 通用　[鲜血之业](../../resources/enemy_moves/curse_blood.tres)（[neutral_002](../../resources/cards/curse_industry_blood.tres)）、[跛行之业](../../resources/enemy_moves/curse_cripple.tres)（[neutral_004](../../resources/cards/curse_industry_cripple.tres)）、[凭依之业](../../resources/enemy_moves/curse_possession.tres)（[neutral_011](../../resources/cards/curse_industry_possession.tres)）、[不休之业](../../resources/enemy_moves/curse_unrest.tres)（[neutral_015](../../resources/cards/curse_industry_unrest.tres)）
 - 第一章　[溺亡之业](../../resources/enemy_moves/curse_drowning.tres)（[neutral_019](../../resources/cards/curse_industry_drowning.tres)）、[孤绝之业](../../resources/enemy_moves/curse_isolation.tres)（[neutral_020](../../resources/cards/curse_industry_isolation.tres)）、[鳞化之业](../../resources/enemy_moves/curse_scale.tres)（[neutral_021](../../resources/cards/curse_industry_scale.tres)）

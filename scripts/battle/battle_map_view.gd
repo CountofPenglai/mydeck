@@ -52,6 +52,9 @@ var inspected_enemy: BattleUnitState:
 	get: return warning_zones.selected_owner
 var _hover_target: Variant
 var _badge_rects: Dictionary[BattleUnitState, Rect2] = {}
+var _health_rects: Dictionary[BattleUnitState, Rect2] = {}
+var _status_marks: Array[Dictionary] = []
+var _hover_position := Vector2.INF
 var _shift_down := false
 var _observe_button_down := false
 var observing: bool:
@@ -192,6 +195,7 @@ func _set_observe_button(value: bool) -> void:
 
 
 func _clear_threat_hover() -> void:
+	_hover_position = Vector2.INF
 	if _hover_target != null:
 		_hover_target = null
 		queue_redraw()
@@ -240,7 +244,9 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 		queue_redraw()
 	if not _pointer_down and _can_inspect():
 		var target: Variant = _inspect_at(event.position)
-		if target != _hover_target:
+		var changed_icon := _status_at(event.position) != _status_at(_hover_position)
+		_hover_position = event.position
+		if target != _hover_target or changed_icon:
 			_hover_target = target
 			queue_redraw()
 	else:
@@ -289,7 +295,8 @@ func _finish_pointer(position: Vector2) -> void:
 	_pointer_down = false
 	_is_panning = false
 	if was_click and battle_scene != null:
-		battle_scene.handle_map_click(_pick_map_position(position))
+		var mark := _status_at(position) if _can_inspect() else {}
+		battle_scene.handle_map_click(_pick_map_position(position), false, mark.icon.key if not mark.is_empty() else "")
 
 
 func _update_pointer_drag(position: Vector2, relative: Vector2) -> void:
@@ -361,6 +368,10 @@ func _draw() -> void:
 	_draw_damage_preview(font)
 	if effect_player != null:
 		effect_player.numbers.draw(self, labels)
+	if _can_inspect():
+		var mark := _status_at(_hover_position)
+		if not mark.is_empty():
+			mark.icon.draw_tip(self, mark.unit, mark.rect, _get_label_safe_rect())
 
 
 ## 数字跟随实际路线起段，折返重叠时分别偏到两侧。撞礁提示随点名角色的位置更新。
@@ -1071,8 +1082,9 @@ func _draw_damage_preview(font: Font) -> void:
 			_draw_landing_shadow(u, line.path.back())
 			var affected: Array[Vector2i] = line.cells.duplicate()
 			affected.append_array(line.get("sweep", []))
+			var shared := {}
 			for t in BattleHexLines.opponents(controller, u, affected):
-				results[t.cell] = BattleDamagePreview.charge(info, t, line).text()
+				results[t.cell] = BattleDamagePreview.charge(info, t, line, shared).text()
 			for point in line.cells:
 				var obj := controller.get_battle_object_at_cell(point)
 				if obj != null and obj.can_be_damaged():
@@ -1231,25 +1243,37 @@ func _draw_unit_label_links(layout: BattleTokenLabels) -> void:
 		var origin: Vector2 = entry.origin
 		var rect: Rect2 = entry.rect
 		var end := origin.clamp(rect.position, rect.end)
-		var start := origin + origin.direction_to(end) * float(entry.radius)
+		var start := origin + origin.direction_to(end) * _display_token_radius(entry.unit) * view_zoom
 		draw_line(start, end, BattleMapMarks.INK, 3.0, true)
 		draw_line(start, end, BattleMapMarks.GOLD, 1.0, true)
 
 
 func _draw_screen_space_unit_labels(layout: BattleTokenLabels, font: Font, focus: Variant) -> void:
 	_badge_rects.clear()
+	_health_rects.clear()
+	_status_marks.clear()
 	for entry in layout.labels:
 		# 行进时只携带小血条。落地后再展开完整名牌，避免数字先跳到空格或沿途挡住旁人。
 		if _in_transit(entry.unit):
 			continue
 		if entry.intent == null:
+			if entry.unit.enemy_state != null:
+				_health_rects[entry.unit] = entry.rect
 			_draw_unit_label(entry.unit, font, entry.rect)
 		else:
 			var intent := entry.intent as BattleThreat
 			_badge_rects[entry.unit] = entry.rect
 			var focused: bool = entry.unit == inspected_enemy if inspected_enemy != null else (
 				focus != null and (focus == entry.unit or focus == intent.first or focus in intent.locks))
-			BattleThreatOverlay.draw_badge(self, font, entry.rect, intent, focused)
+			if entry.compact:
+				BattleThreatOverlay.draw_compact(self, entry.rect, intent, focused)
+			else:
+				BattleThreatOverlay.draw_badge(self, font, entry.rect, intent, focused)
+	for mark in layout.icons:
+		if _in_transit(mark.unit):
+			continue
+		_status_marks.append(mark)
+		mark.icon.draw(self, mark.rect, _can_inspect() and mark.rect.has_point(_hover_position))
 	if layout.legend.has_area():
 		BattleThreatOverlay.draw_legend(self, font, layout.legend)
 
@@ -1266,48 +1290,72 @@ func _warning_amount(unit: BattleUnitState) -> int:
 	return warning_zones.total.get(unit.cell, 0)
 
 
+## 只按格宽和棋子脚点排版。生命、护甲和手牌数字变化不会改变血条锚点。
 func _unit_label_rect(unit: BattleUnitState, font: Font) -> Rect2:
-	var label_position := Vector2(map_to_screen(unit.position).x, BattleFigureDraw.bounds(self, unit).end.y + 8)
-	var width := font.get_string_size(_unit_label_text(unit), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14
-	if unit.get_armor_stacks() > 0:
-		width += font.get_string_size(str(unit.get_armor_stacks()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 19
+	var center := map_to_screen(unit.position)
+	var pitch := controller.map_data.hex_size * BattleHexGrid.SQRT_THREE * view_zoom
+	var width := clampf(floorf(pitch) - 4, 22, 90 if unit.enemy_state == null else 80)
+	var height := clampf(roundf(pitch * 0.36), 14, 21)
 	var amount := _warning_amount(unit)
 	if amount > 0:
-		width += font.get_string_size(str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 23
-	return Rect2((label_position - Vector2(width * 0.5, 0)).round(), Vector2(ceilf(width), 22))
+		width += ceilf(font.get_string_size(str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x) + 22
+	var pos := center + Vector2(-width * 0.5, clampf(roundf(pitch * 0.14), 4, 13))
+	return Rect2(pos.round(), Vector2(width, height))
 
 
 func _draw_unit_label(unit: BattleUnitState, font: Font, rect: Rect2) -> void:
-	var hp := "%d/%d" % [unit.get_current_health(), unit.get_max_health()]
+	var hp := str(unit.get_current_health())
+	var maximum := "/" + str(unit.get_max_health())
 	var ratio := clampf(float(unit.get_current_health()) / maxi(1, unit.get_max_health()), 0, 1)
-	var color := Color("e58369") if unit.faction == BattleUnitState.Faction.ENEMY else Color("80d6b7")
+	var color := Color("ec856c") if unit.faction == BattleUnitState.Faction.ENEMY else Color("80d6b7")
 	if ratio <= 0.25:
-		color = Color("ff5e49")
-	BattleMapMarks.plaque(self, rect, Color("ab9466"))
-	var bar := Rect2(rect.position + Vector2(4, 2), Vector2(rect.size.x - 8, 3))
-	draw_rect(bar, Color("563332"))
-	bar.size.x = roundf(bar.size.x * ratio)
-	draw_rect(bar, color)
-	bar.size.y = 1
-	draw_rect(bar, color.lightened(0.4))
-	var at := rect.position + Vector2(7, 18)
-	draw_string(font, at, hp, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, BattleMapMarks.PAPER)
-	at.x += font.get_string_size(hp, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	if unit.get_armor_stacks() > 0:
-		var armor := str(unit.get_armor_stacks())
-		BattleMapMarks.shield(self, at + Vector2(10, -5), 0.77)
-		draw_string(font, at + Vector2(18, 0), armor, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("b3ddec"))
-		at.x += 19 + font.get_string_size(armor, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	if not unit.uses_enemy_moves():
-		BattleMapMarks.cards(self, at + Vector2(11, -5))
-		draw_string(font, at + Vector2(19, 0), str(unit.hand.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, BattleMapMarks.PAPER)
+		color = Color("ff5542")
+	var focused: bool = _can_inspect() and (unit == _hover_target or unit == inspected_enemy)
+	draw_rect(rect.grow(1), BattleMapMarks.GOLD if focused else Color("0e1619"))
+	draw_rect(rect, Color("172124"))
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 3)), Color("66332c"))
+	var fill := Rect2(rect.position, Vector2(roundf(rect.size.x * ratio), 3))
+	draw_rect(fill, color)
+	fill.size.y = 1
+	draw_rect(fill, color.lightened(0.4))
 	var amount := _warning_amount(unit)
+	var warning_width := ceilf(font.get_string_size(str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x) + 22 if amount > 0 else 0.0
+	var px := clampi(roundi(rect.size.y * 0.65), 10, 13)
+	var stacks := unit.get_armor_stacks()
+	var armor := str(stacks) if stacks > 0 else ""
+	var cards := str(unit.hand.size()) if not unit.uses_enemy_moves() else ""
+	var available := rect.size.x - warning_width - 4
+	var width := font.get_string_size(hp, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if stacks > 0:
+		width += font.get_string_size(armor, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 14
+	if not cards.is_empty():
+		width += font.get_string_size(cards, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 15
+	var max_width := font.get_string_size(maximum, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if width + max_width <= available:
+		width += max_width
+		hp += maximum
+	# 极小缩放时横向压紧数字，护甲盾和数值始终留在原来的生命栏里。
+	var scale_x := minf(1.0, available / width)
+	var start := rect.position + Vector2(roundf((rect.size.x - warning_width - width * scale_x) * 0.5), roundf((rect.size.y + px) * 0.5) + 1)
+	draw_set_transform(start, 0, Vector2(scale_x, 1))
+	var p := Vector2.ZERO
+	draw_string(font, p, hp, HORIZONTAL_ALIGNMENT_LEFT, -1, px, BattleMapMarks.PAPER)
+	p.x += font.get_string_size(hp, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if stacks > 0:
+		BattleMapMarks.shield(self, p + Vector2(7, -4), 0.67)
+		p.x += 14
+		draw_string(font, p, armor, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("a7deff"))
+		p.x += font.get_string_size(armor, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if not cards.is_empty():
+		BattleMapMarks.cards(self, p + Vector2(8, -4))
+		draw_string(font, p + Vector2(15, 0), cards, HORIZONTAL_ALIGNMENT_LEFT, -1, px, BattleMapMarks.PAPER)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	p.y = start.y
 	if amount > 0:
-		var number := str(amount)
-		var p := Vector2(rect.end.x - 7 - font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, at.y)
+		p.x = rect.end.x - warning_width + 17
 		var ink := BattleMapMarks.LOCK if warning_zones.fixed.amounts.has(unit.cell) else BattleMapMarks.TRACKING
-		BattleMapMarks.step(self, p + Vector2(-12, -5), EnemyIntentCategory.Type.ATTACK)
-		draw_string(font, p, number, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
+		BattleMapMarks.step(self, p + Vector2(-9, -5), EnemyIntentCategory.Type.ATTACK)
+		draw_string(font, p, str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
 
 
 func _reset_view_to_fit() -> void:
@@ -1412,6 +1460,13 @@ func _can_inspect() -> bool:
 		and (battle_scene == null or battle_scene.input_mode == BattleScene.InputMode.NONE)
 
 
+func _status_at(point: Vector2) -> Dictionary:
+	for mark in _status_marks:
+		if mark.rect.has_point(point) and mark.unit.is_alive() and mark.unit.is_deployed:
+			return mark
+	return {}
+
+
 func _inspect_at(at_position: Vector2) -> Variant:
 	var cell := controller.map_data.map_to_cell(_pick_map_position(at_position, true))
 	var unit := controller.get_unit_at_cell(cell)
@@ -1423,6 +1478,8 @@ func _inspect_at(at_position: Vector2) -> Variant:
 func _get_tooltip(at_position: Vector2) -> String:
 	if controller == null or controller.map_data == null:
 		return ""
+	if _can_inspect() and not _status_at(at_position).is_empty():
+		return "" # 图标即时显示说明，避免系统提示重复遮住它。
 	var cell := controller.map_data.map_to_cell(_pick_map_position(at_position, true))
 	var ground := controller.get_cell_detail_text(cell)
 	var warning := warning_zones.tooltip(cell)
@@ -1485,6 +1542,12 @@ func _pick_map_position(local_position: Vector2, inspecting := false) -> Vector2
 	var mode := battle_scene.input_mode
 	# 非选目标状态下，点意图牌与点角色相同。出牌和移动始终走原有命中检测。
 	if _can_inspect():
+		var mark := _status_at(local_position)
+		if not mark.is_empty():
+			return controller.map_data.cell_to_map(mark.unit.cell)
+		for enemy in _health_rects:
+			if _health_rects[enemy].has_point(local_position) and enemy.is_alive() and enemy.is_deployed:
+				return controller.map_data.cell_to_map(enemy.cell)
 		for enemy in _badge_rects:
 			if _badge_rects[enemy].has_point(local_position) and enemy.is_deployed and enemy.is_alive():
 				return controller.map_data.cell_to_map(enemy.cell)

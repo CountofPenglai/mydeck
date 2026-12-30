@@ -6,6 +6,8 @@ enum Kind { STRIKE, SHIELD, HIT, BLOCK, DRAW, HEAL }
 
 var kind: Kind
 var source_ref: WeakRef
+var shadow_ref: WeakRef
+var shadow_position: Vector2
 var starts_attack := false
 var attack_contact := false
 var range_type := -1
@@ -44,6 +46,9 @@ static func publish(controller: BattleController, event_kind: Kind, source, targ
 	var event := BattleEffectEvent.new()
 	event.kind = event_kind
 	event.source_ref = weakref(source) if source is BattleUnitState else null
+	if event_kind == Kind.STRIKE and attack.get("shadow_partner") is BattleUnitState:
+		event.shadow_ref = weakref(attack.shadow_partner)
+		event.shadow_position = attack.shadow_partner.position
 	# 无武器的直接攻击也有出手姿势。持续伤害、环境伤害以及打击附带的 HIT 不重复起手。
 	var weapon_trace := _uses_strike_trace(attack)
 	event.attack_contact = not bool(attack.get("environmental", false)) and (weapon_trace or bool(attack.get("attack", false)))

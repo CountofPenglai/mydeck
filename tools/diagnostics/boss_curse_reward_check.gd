@@ -33,8 +33,8 @@ func _reward(boss: bool) -> void:
 	var run := AdventureRunLifecycle.build_run(8111, AdventureDefinition.new())
 	session.current_run = run
 	var floor := run.floor_state
-	floor.danger = 6
-	floor.curse_countdowns = PackedInt32Array([1])
+	AdventureDangerService.advance(floor, run.random_streams.get_stream(&"enemies"), 12)
+	var expected := Array(floor.danger_curses)
 	var type := AdventureEnums.RoomType.BOSS_BATTLE if boss else AdventureEnums.RoomType.NORMAL_BATTLE
 	var room: AdventureRoomState
 	for entry in floor.rooms:
@@ -47,18 +47,26 @@ func _reward(boss: bool) -> void:
 	var tier := AdventureEnums.EncounterTier.BOSS if boss else AdventureEnums.EncounterTier.WEAK
 	_check(session._prepare_battle_transaction(room, tier, {}), "prepare battle")
 	var payload := run.pending_transaction.payload
-	var id := str(payload.danger_snapshot.curse_id)
+	if boss:
+		expected.append(payload.danger_snapshot.curse_id)
+	var id := str(expected[0])
+	_check(payload.danger_snapshot.danger_curses.size() == 3, "all crossed thresholds apply")
+	_check(not boss or payload.danger_snapshot.empowered_slot == 0, "boss also carries floor curses")
 	var result := BattleResult.new()
 	result.battle_id = payload.battle_id
 	result.battle_rng_after = payload.battle_rng_start
 	result.victory = true
+	store.reject = true
+	_check(not session.resolve_pending_battle_result(result) and floor.offered_curse_count == 0, "failed victory preserves drops")
+	store.reject = false
 	_check(not id.is_empty() and session.resolve_pending_battle_result(result), "frozen victory")
-	_check(session.get_pending_reward().get("curse_id") == id, "same curse despite no casts")
+	_check(session.get_pending_reward().get("curse_choices", {}).keys() == expected and floor.offered_curse_count == 3, "all new curses plus native")
+	_check(session.resolve_pending_battle_result(result) and session.get_pending_reward().curse_choices.size() == expected.size(), "victory is idempotent")
 	if not session.has_pending_reward():
 		session.free()
 		return
 	var invalid := store.saved.duplicate(true)
-	invalid.adventure_flags.pending_reward.curse_id = "absent"
+	invalid.adventure_flags.pending_reward.curse_choices["absent"] = ""
 	_check(AdventureSaveSchema.get_payload_status(invalid) == AdventureSaveSchema.PayloadStatus.CORRUPT, "invalid persisted reward")
 	var pending := store.saved.duplicate(true)
 	session.current_run = store._deserialize_run(pending)
@@ -76,15 +84,33 @@ func _reward(boss: bool) -> void:
 	add_child(screen)
 	screen.open(session)
 	var count := screen._cards_left()
-	screen._show_special("battle_curse")
+	screen._show_special(id)
 	screen.receiver_buttons[who].pressed.emit()
 	_check(hero.curse_instances.size() == before + 1 and hero.curse_instances.back().get_curse_id() == id, "UI receipt")
-	_check(screen._cards_left() == count and hero.curse_progress == 0 and session.current_run.floor_state.danger == 6, "no incidental costs")
+	_check(screen._cards_left() == count and hero.curse_progress == 0 and session.current_run.floor_state.danger == 12, "no incidental costs")
 	_check(session.current_run.random_streams.to_dict() == rng, "no reroll")
+	screen._show_special(expected[1])
+	screen._decline_curse(result.battle_id, expected[1])
+	_check(not session.claim_reward_curse(result.battle_id, expected[1], who), "declined card cannot be taken")
+	var other := session.current_run.party[0]
+	_check(session.claim_reward_curse(result.battle_id, expected[2], other.adventure_character_id) and other.curse_instances.size() == 1, "split drops between heroes")
 	screen.free()
 	session.current_run = store._deserialize_run(store.saved)
+	_check(not session.decline_reward_curse(result.battle_id, expected[1]), "decline persisted")
 	_check(not session.claim_reward_curse(result.battle_id, id, who), "duplicate after restore")
 	_check(session.settle_pending_reward() and not session.has_pending_reward(), "finish")
+	if not boss:
+		var next_floor := session.current_run.floor_state
+		var second: AdventureRoomState = next_floor.rooms.filter(func(r): return r.room_type == type and not r.visited)[0]
+		next_floor.current_room_id = second.room_id
+		second.visited = true
+		second.content_revealed = true
+		_check(session._activate_current_room(second), "second fight")
+		var second_payload := session.current_run.pending_transaction.payload
+		_check(second_payload.danger_snapshot.danger_curses == expected, "buffs repeat")
+		result.battle_id = second_payload.battle_id
+		result.battle_rng_after = second_payload.battle_rng_start
+		_check(session.resolve_pending_battle_result(result) and not session.get_pending_reward().has("curse_choices"), "drops do not repeat")
 	session.current_run = store._deserialize_run(pending)
 	_check(session.settle_pending_reward() and session.current_run.party[1].curse_instances.size() == before, "decline")
 	session.free()
@@ -141,8 +167,12 @@ func _devotion() -> void:
 	for curse in restored.party[0].curse_instances:
 		badges.append(curse.persistent_data.get("miracle"))
 	_check(badges.has("judgment") and badges.has("martyrdom") and hero.get_max_health() == hp - 12, "independent saved badges")
-	hero.end_map_reports()
-	_check(hero.get_max_health() == hp, "badges expire")
+	var session := AdventureSessionService.new()
+	session.save_store = store
+	session.current_run = restored
+	restored.adventure_flags.interfloor_camp = true
+	_check(session.enter_next_floor() and restored.party[0].get_max_health() == hp - 12 and restored.party[0].get_active_curses().size() == 2, "badges persist across chapters")
+	session.free()
 
 
 func _reports() -> void:

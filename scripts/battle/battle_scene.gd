@@ -352,7 +352,7 @@ func _on_return_to_map_pressed() -> void:
 	adventure_session.call("complete_pending_battle", _adventure_result)
 
 
-func handle_map_click(position: Vector2, cancel_on_rejection := false) -> void:
+func handle_map_click(position: Vector2, cancel_on_rejection := false, status_key := "") -> void:
 	if _actions_locked():
 		return
 	var cell := controller.map_data.map_to_cell(position)
@@ -367,7 +367,7 @@ func handle_map_click(position: Vector2, cancel_on_rejection := false) -> void:
 	var clicked_object := controller.get_battle_object_at_cell(cell)
 	if input_mode == InputMode.NONE:
 		if clicked_unit != null and clicked_unit.faction == BattleUnitState.Faction.ENEMY:
-			battle_hud_root.inspect_unit(clicked_unit)
+			battle_hud_root.inspect_unit(clicked_unit, status_key)
 			_refresh()
 			return
 		if clicked_unit == null and clicked_object == null:

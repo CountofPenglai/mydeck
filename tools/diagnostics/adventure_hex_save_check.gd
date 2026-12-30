@@ -278,7 +278,7 @@ func _make_complete_run(seed: int) -> PartyRunState:
 	floor.floor_index = 1
 	floor.floor_seed = 9001
 	floor.grid_size = Vector2i(5, 1)
-	floor.danger = 12
+	AdventureDangerService.advance(floor, run.random_streams.get_stream(&"enemies"), 12)
 	var room := AdventureRoomState.new()
 	room.room_id = "runtime_shop"
 	room.cell = Vector2i(1, 0)

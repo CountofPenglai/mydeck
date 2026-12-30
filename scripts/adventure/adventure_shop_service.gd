@@ -61,7 +61,7 @@ static func prepare_restock(run: PartyRunState, tile_id: String, operation_id: S
 	after_room.shop_stock.append(item.duplicate(true))
 	after_room.shop_restock_count += 1
 	after_room.runtime_data["shop_revisit_available"] = false
-	var danger_change := AdventureDangerService.advance(after, tile_id, random_after.get_stream(&"map_events"))
+	var danger_change := AdventureDangerService.advance(after, random_after.get_stream(&"enemies"))
 	var result := {
 		"ok": true, "operation_id": operation_id, "danger": after.danger,
 		"danger_change": danger_change, "item": item.duplicate(true),

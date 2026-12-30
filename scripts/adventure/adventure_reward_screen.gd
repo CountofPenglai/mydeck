@@ -172,11 +172,15 @@ func show_overview() -> void:
 	var bag := _overview_row(rows, "共享背包", "整理与装配  ›")
 	bag.pressed.connect(func() -> void: inventory_requested.emit())
 	if not event_mode:
-		if _reward.has("curse_id"):
-			var curse := CurseCatalog.find(_reward.curse_id)
-			var hero_id := str(_reward.curse_recipient)
-			var state := "选择承受者  ›" if hero_id.is_empty() else _hero_name(hero_id) + " 已领取"
-			_overview_row(rows, curse.display_name + "之业 · 诅咒", state, not hero_id.is_empty()).pressed.connect(_show_special.bind("battle_curse"))
+		for id in _reward.get("curse_choices", {}):
+			var curse := CurseCatalog.find(id)
+			var choice: Variant = _reward.curse_choices[id]
+			var state := "选择承受者  ›"
+			if choice is bool:
+				state = "已放弃"
+			elif not choice.is_empty():
+				state = _hero_name(choice) + " 已领取"
+			_overview_row(rows, curse.display_name + "之业 · 诅咒", state, choice is bool or not choice.is_empty()).pressed.connect(_show_special.bind(id))
 		for item in _reward.get("consumables", []):
 			var taken := bool(_reward.get("potion_taken", false))
 			var button := _overview_row(rows, str(item.name), "已选择" if taken else ("选一件入包" if session.has_bag_space() else "共享背包已满"), taken or not session.has_bag_space())
@@ -460,8 +464,9 @@ func _build_receivers(parent: Control, action: String) -> void:
 		receiver_buttons[hero.adventure_character_id] = button
 
 
-func _show_special(action: String) -> void:
+func _show_special(id: String) -> void:
 	_reset("recipient")
+	_selected = {"id": id}
 	title.text = "选择受咒者"
 	hint.text = "选择一名冒险者承受诅咒。返回列表可稍后决定。"
 	var papers := ScrollContainer.new()
@@ -472,12 +477,12 @@ func _show_special(action: String) -> void:
 	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	notes.add_theme_constant_override("separation", 12)
 	papers.add_child(notes)
-	var curse := CurseCatalog.find(str(_reward.get("curse_id", "")))
+	var curse := CurseCatalog.find(id)
 	if curse != null:
 		title.text = curse.display_name + "之业"
 		hint.text = "领取后加入牌库，不占普通选牌次数。打出时诅咒进度 +1，达标即解锁该层，战后全队腐化 +1。"
 		notes.add_child(InspectionLeaf.curse_note("业", curse.display_name + "之业 · 加入牌库", curse.industry_description))
-		notes.add_child(InspectionLeaf.curse_note("报", curse.display_name + "之报 · 本图后续战斗生效", curse.report_description))
+		notes.add_child(InspectionLeaf.curse_note("报", curse.display_name + "之报 · 本局后续战斗生效", curse.report_description))
 	var stack := VBoxContainer.new()
 	stack.custom_minimum_size.x = InspectionLeaf.WIDTH
 	stack.add_theme_constant_override("separation", 12)
@@ -485,7 +490,17 @@ func _show_special(action: String) -> void:
 	var caption := MenuTheme.label("选择承受者", 23)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(caption)
-	_build_receivers(stack, action)
+	_build_receivers(stack, "battle_curse")
+	var skip := MenuTheme.button("放弃这张诅咒")
+	skip.pressed.connect(_decline_curse.bind(_reward.curse_battle, id))
+	stack.add_child(skip)
+
+
+func _decline_curse(battle_id: String, id: String) -> void:
+	if session.decline_reward_curse(battle_id, id):
+		show_overview()
+	else:
+		feedback.text = "未能放弃，请重新查看奖励。"
 
 
 func _take_potion(id: String) -> void:
@@ -516,7 +531,7 @@ func _claim_for_hero(action: String, hero_id: String) -> void:
 	if event_mode:
 		_after_event_claim(session.claim_pending_event_reward(action, hero_id, str(_selected.get("id", ""))))
 	elif action == "battle_curse":
-		if not session.claim_reward_curse(_reward.curse_battle, _reward.curse_id, hero_id):
+		if not session.claim_reward_curse(_reward.curse_battle, _selected.id, hero_id):
 			feedback.text = "未能领取，请重新查看奖励。"
 			return
 		feedback.text = "诅咒已加入 %s 的牌库。" % _hero_name(hero_id)
@@ -587,7 +602,7 @@ func _equipment_unavailable(entry: Dictionary) -> bool:
 
 
 func _has_unclaimed() -> bool:
-	if _reward.has("curse_id") and _reward.get("curse_recipient") == "":
+	if _reward.get("curse_choices", {}).values().has(""):
 		return true
 	if not (_reward.get("consumables", []) as Array).is_empty() and not _reward.get("potion_taken", false):
 		return true

@@ -218,7 +218,7 @@ func _battle(tier: int) -> bool:
 
 
 func _danger() -> void:
-	AdventureDangerService.advance(run.floor_state, room.room_id, rng)
+	AdventureDangerService.advance(run.floor_state, run.random_streams.get_stream(&"enemies"))
 	notes.append("危险 +1")
 
 

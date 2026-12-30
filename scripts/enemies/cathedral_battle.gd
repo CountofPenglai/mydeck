@@ -153,6 +153,9 @@ func revive(c: BattleController, fallen: BattleUnitState) -> void:
 	if u == null:
 		push_error("军神圣骸复起失败 " + str(altar.cell))
 		return
+	# 圣骸延续首领的危险诅咒。复起不会再次发放开战的坚韧或抵挡。
+	AdventureBattleDangerService.transfer_form(fallen.enemy_state, state)
+	EnemyCurseRules.show_passive(u, false)
 	state.runtime_state.revived_remains = true
 	holder_id = u.unit_id
 	c._emit_log("一块铜牌从裹尸布里掉了出来。还是墓志上的名字，落款却是决战后第三天。『零号伤员。不得宣告死亡。』")

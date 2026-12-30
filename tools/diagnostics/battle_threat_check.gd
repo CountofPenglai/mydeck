@@ -54,6 +54,7 @@ func _ready() -> void:
 	await _aim()
 	await _red_zones()
 	await _multi_hit_zones()
+	await _enemy_hud()
 	viewport.queue_free()
 	await get_tree().process_frame
 	print("BATTLE_THREAT_CHECK: %d failures" % failures)
@@ -439,6 +440,139 @@ func _multi_hit_zones() -> void:
 	battle._refresh()
 	await _capture("zones-water")
 	_expect(zones.total.get(wet) == 4 and zones.tracking.amounts.get(c.current_unit.cell) == 4, "moving the target must only move blue damage")
+
+
+## 同一排相邻敌人，覆盖两章与公共池所有受咒图案。确认图标和原有战斗输入互不抢占。
+func _enemy_hud() -> void:
+	battle._clear_input()
+	var panel := battle.battle_hud_root.detail_panel as BattleDetailPanel
+	panel.dismiss()
+	c.battle_objects.clear()
+	view.warning_zones.select(Filter.ALL)
+	c.current_unit.set_hex_cell(Vector2i(4, 4), c.map_data)
+	var groups := [PackedStringArray(["blood", "cripple", "possession", "scale"]),
+		PackedStringArray(["martyrdom", "alms", "ascension", "judgment"]),
+		PackedStringArray(["drowning", "isolation", "unrest"])]
+	for i in 3:
+		var u := c.enemy_units[i]
+		u.leave_stealth()
+		u.statuses.clear()
+		u.enemy_state.battle_curse_id = ""
+		u.enemy_state.danger_curses = groups[i]
+		u.set_hex_cell(Vector2i(6 + i, 4), c.map_data)
+		EnemyCurseRules.show_passive(u)
+	var target := c.enemy_units[0]
+	target.enemy_state.intent_plan = EnemyMovePlanner.commit(c, target, preload("res://resources/enemy_moves/phalanx_hammer.tres"), 2)
+	view._reset_view_to_fit()
+	var font := view.get_theme_default_font()
+	var hp := view._unit_label_rect(target, font)
+	target.gain_armor(4)
+	var poison := PoisonStatus.new()
+	poison.stacks = 3
+	target.add_status(poison)
+	target.add_status(StunStatus.new())
+	var before := _snapshot()
+	battle._refresh()
+	battle.battle_hud_root.battle_message_panel.hide()
+	await _settle()
+	var chosen := _check_status_layout()
+	await _capture_hud("dense")
+	_shift(true)
+	await _settle()
+	_expect(hp == view._unit_label_rect(target, font) and target.get_armor_stacks() > 0, "armor/observe moved health")
+	_shift(false)
+	await _settle()
+	if DisplayServer.get_name() != "headless":
+		_expect(not view._status_marks.is_empty(), "map did not register interactive statuses")
+		var motion := InputEventMouseMotion.new()
+		motion.position = chosen
+		motion.global_position = chosen
+		viewport.push_input(motion, true)
+		await _settle()
+		_expect(view._hover_target == target and view._health_rects.get(target) == hp, "status hover changed owner or health position")
+		await _capture_hud("hover")
+		_click_at(chosen)
+		await _settle()
+		_expect(panel.locked_enemy() == target and panel.enemy_content._selected_status == "poison", "click did not pin the selected status")
+		for mark in view._status_marks:
+			if mark.icon.key == "enemy_curse_scale":
+				_click_at(mark.rect.get_center())
+				break
+		await _settle()
+		_expect(panel.locked_enemy() == target and panel.enemy_content._selected_status == "enemy_curse_scale", "second icon closed the panel")
+		view._clear_threat_hover()
+		await _capture_hud("pinned")
+		var first := panel.enemy_content._status_strip.get_child(0) as BaseButton
+		_click_at(first.get_global_rect().get_center())
+		await _settle()
+		_expect(panel.enemy_content._selected_status == "enemy_curse_blood" and panel.enemy_content._status_text.text == EnemyCurseRules.EFFECTS.blood, "could not switch effect in pinned strip")
+		panel.refresh_unit_inspection(c)
+		_expect(panel.enemy_content._selected_status == "enemy_curse_blood", "refresh changed selected effect")
+		panel.dismiss()
+		battle.input_mode = BattleScene.InputMode.MOVE
+		_expect(view._pick_map_position(chosen) == view.screen_to_map(chosen), "status intercepted movement")
+		battle.input_mode = BattleScene.InputMode.CARD_LANDING
+		_expect(view._pick_map_position(chosen) == view.screen_to_map(chosen), "status intercepted card landing")
+		battle._clear_input()
+	_expect(_snapshot() == before, "status inspection affected combat")
+	c.enemy_units[2].set_hex_cell(Vector2i(6, 5), c.map_data)
+	battle._refresh()
+	_check_status_layout()
+	await _capture_hud("cluster")
+	view._zoom_at(view.map_to_screen(target.position), 0.5)
+	_check_status_layout()
+	await _capture_hud("distant")
+	if OS.get_cmdline_user_args().has("--enemy-hud"):
+		viewport.size = Vector2i(1920, 1080)
+		c.enemy_units[1].set_hex_cell(Vector2i(7, 7), c.map_data)
+		c.enemy_units[2].set_hex_cell(Vector2i(8, 2), c.map_data)
+		battle._refresh()
+		await _settle()
+		view._reset_view_to_fit()
+		await _capture_hud("battle")
+	target.remove_status("poison")
+	var model := EnemyInspectionModel.build(target, c)
+	_expect(not model.plain_text.contains("中毒") and not model.statuses.any(func(icon): return icon.key == "poison"), "expired status still shown")
+
+
+func _check_status_layout() -> Vector2:
+	var font := view.get_theme_default_font()
+	var layout := BattleTokenLabels.new(view, font)
+	var symbols := {}
+	var seen: Array[Rect2] = []
+	var chosen := Vector2.ZERO
+	var badge_count := 0
+	for entry in layout.labels:
+		if entry.intent != null:
+			badge_count += 1
+			_expect(absf(entry.origin.x - entry.rect.get_center().x) <= 35, "intent left the enemy's head")
+		for rect in seen:
+			_expect(not rect.intersects(entry.rect), "overlap in crowded formation %s / %s" % [rect, entry.rect])
+		seen.append(entry.rect)
+	_expect(badge_count == 3, "dense formation lost intent")
+	for mark in layout.icons:
+		var icon := mark.icon as BattleStatusIcon
+		_expect(mark.rect.position.y >= view._unit_label_rect(mark.unit, font).end.y, "status above health")
+		_expect(icon.key != "armor", "armor duplicated in status ribbon")
+		for rect in seen:
+			_expect(not rect.intersects(mark.rect), "status overlaps another label")
+		seen.append(mark.rect)
+		if icon.key.begins_with("enemy_curse_"):
+			symbols[icon.symbol] = true
+		if icon.key == "poison":
+			chosen = mark.rect.get_center()
+			_expect(icon.count == "3", "poison missing stacks")
+	_expect(symbols.size() == 11 and chosen != Vector2.ZERO, "missing unique curse or poison icon")
+	return chosen
+
+
+func _capture_hud(label: String) -> void:
+	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().has("--enemy-hud"):
+		return
+	await _settle()
+	await RenderingServer.frame_post_draw
+	var file := DiagnosticArtifacts.path("screenshots/enemy-hud/%s.png" % label)
+	_expect(viewport.get_texture().get_image().save_png(file) == OK, "HUD screenshot failed")
 
 
 func _click_filter(picker: BattleWarningPicker, category: BattleWarningZones.Filter) -> void:

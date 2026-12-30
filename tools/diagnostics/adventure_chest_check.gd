@@ -42,10 +42,11 @@ func _thresholds() -> void:
 	for room in rooms:
 		_check(found.has(room.room_id) == expected.has(room) and not room.visited and not room.completed, "only in radius")
 	_check(AdventureRevealService.chest_count(floor, true) == 3 - expected.size(), "all nearby hidden chests")
-	for i in 3:
-		_check(AdventureDangerService.advance(floor, floor.current_room_id, null, 4).revealed_chests.is_empty(), "danger does not scout")
-	_check(AdventureRevealService.chest_count(floor, true) == 3 - expected.size(), "no automatic reveal")
 	_check(run.random_streams.to_dict() == before, "scout never rolls")
+	AdventureDangerService.advance(floor, run.random_streams.get_stream(&"enemies"), 12)
+	_check(AdventureRevealService.chest_count(floor, true) == 3 - expected.size(), "no automatic reveal")
+	for key in before.streams:
+		_check((before.streams[key] != run.random_streams.to_dict().streams[key]) == (key == "enemies"), "only enemy stream advances")
 
 
 ## 构造已探索过的出发格时，不能提前把相邻的另一个宝箱标为已开启。

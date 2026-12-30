@@ -57,7 +57,7 @@ func _test_danger_event_previews_match_session_entry() -> void:
 	AdventureEncounterContent.populate(run.floor_state, run.random_streams.get_stream(&"enemies"))
 	room.visited = true
 	room.content_revealed = true
-	run.floor_state.danger = 18
+	AdventureDangerService.advance(run.floor_state, run.random_streams.get_stream(&"enemies"), 18)
 	run.floor_state.current_room_id = room.room_id
 	session._activate_current_room(room)
 	var preview := AdventureEncounterPreviewService.describe(run, room)
@@ -115,7 +115,7 @@ func _approach_normal(session: AdventureSessionService, danger: int) -> Adventur
 			floor.current_room_id = past.room_id
 			past.visited = true
 			candidate.content_revealed = true
-			floor.danger = danger
+			AdventureDangerService.advance(floor, session.current_run.random_streams.get_stream(&"enemies"), danger)
 			return candidate
 	_check(false, "no normal encounter")
 	return null
@@ -131,7 +131,7 @@ func _assert_preview_matches_pending_payload(preview: Dictionary, pending: Pendi
 	if snapshot.is_empty():
 		_check(false, label + " missing danger snapshot")
 		return
-	_check(not snapshot.has("initial_assignments") and snapshot.source == "", "%s first battle after crossing has no mutation or forced curse" % label)
+	_check(snapshot.source == "danger" and snapshot.danger_curses.size() == AdventureDangerService.curse_count(snapshot.danger), "%s threshold applies immediately" % label)
 	_check(int(preview.get("damage_bonus_percent", -1)) == int(snapshot.get("bonus_percent", -2)), "%s preview exposes the locked damage bonus" % label)
 	_check(_preview_healths(preview) == _runtime_healths(null, payload), "%s preview health matches actual battle" % label)
 

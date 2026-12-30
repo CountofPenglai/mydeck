@@ -83,6 +83,9 @@ static func draw_all(view: BattleMapView) -> void:
 		var team := FOE if unit.faction == BattleUnitState.Faction.ENEMY else FRIEND
 		var current := unit == view.controller.current_unit
 		var focused: bool = unit == view.inspected_enemy or unit == view._hover_target
+		if unit.is_alive() and unit.enemy_state != null and EnemyCurseRules.ready(unit, "judgment"):
+			var top := bounds(view, unit)
+			_judgment(view, top.position + Vector2(top.size.x * 0.84, 3), clampf(top.size.y * 0.18, 9, 15))
 		if art == null:
 			UnitPortraitToken.draw_token(view, unit, view.map_to_screen(unit.position),
 				view._display_token_radius(unit) * view.view_zoom, team, current, focused)
@@ -109,6 +112,44 @@ static func draw_all(view: BattleMapView) -> void:
 					view.draw_rect(meter, team)
 				_arc(view, landing, extent * 0.31, Color(team, 0.82), 1.7)
 		_body(view, unit, art, track, foot, extent)
+
+
+## 裁决的剑只读首击是否仍可用。偏到头顶外侧，给正中的意图图标留位。
+static func _judgment(view: BattleMapView, point: Vector2, radius: float) -> void:
+	view.draw_circle(point, radius * 0.94, Color("211323d9"))
+	view.draw_arc(point, radius * 0.86, 0, TAU, 24, GOLD, 1.2, true)
+	view.draw_line(point - Vector2.DOWN * radius * 0.73, point, GOLD, 2.3, true)
+	view.draw_line(point + Vector2(-0.42, -0.28) * radius, point + Vector2(0.42, -0.28) * radius, GOLD, 2.1, true)
+	view.draw_colored_polygon(PackedVector2Array([point + Vector2(-0.15, -0.15) * radius,
+		point + Vector2(0.15, -0.15) * radius, point + Vector2(0, 0.77) * radius]), Color("fff9da"))
+
+
+## 凭依借用队员已有的挥击姿势。只画影子，不让队员行动，也不创建第二次打击。
+static func draw_shadow(view: BattleMapView, event: BattleEffectEvent, t: float) -> void:
+	var partner := event.shadow_ref.get_ref() as BattleUnitState
+	if partner == null:
+		return
+	var art := Art.for_unit(partner)
+	var origin := view.map_to_screen(event.shadow_position)
+	var target := view.map_to_screen(event.target_position)
+	if FolioMotion.speed == 2:
+		t = 0.47
+	var amount := sin(PI * t)
+	var foot := origin.lerp(target, 0.49 * amount) - Vector2(0, 9 * amount)
+	var direction := 1.0 if target.x >= origin.x else -1.0
+	var opacity := 0.9 * (1.0 - smoothstep(0.58, 1.0, t))
+	if art != null and art.hero:
+		var scale := side(view, partner, art) / Art.UNIT
+		var wind := PartyPose.Pose.WIND if art.style == Art.Style.MELEE else PartyPose.Pose.ALT_WIND
+		var frame := int(Art.PARTY_FIRST[art.alternative]) + wind + (0 if t < 0.18 else (1 if t < 0.69 else 2))
+		var dst := Rect2(-PartyPose.FOOT * scale, PartyPose.SIZE * scale)
+		view.draw_set_transform(foot, 0, Vector2(direction, 1))
+		view.draw_texture_rect_region(PartyPose.ATLAS, Rect2(dst.position - Vector2(1, 1), dst.size), PartyPose.region(frame), Color(1.5, 0.55, 2, opacity))
+		view.draw_texture_rect_region(PartyPose.ATLAS, dst, PartyPose.region(frame), Color(0.065, 0.018, 0.1, opacity))
+		view.draw_set_transform(Vector2.ZERO)
+	var axis := (target - origin).angle()
+	var sweep := axis + (t - 0.5) * 2.2
+	view.draw_arc(foot - Vector2(0, 12), maxf(15, origin.distance_to(target) * 0.53), sweep - 0.73, sweep + 0.58, 14, Color(0.76, 0.44, 0.98, opacity), 2.5, true)
 
 
 static func _draw_stride(view: BattleMapView, track: Motion.Track, foot: Vector2, extent: float, team: Color) -> void:
