@@ -2,11 +2,19 @@ extends RefCounted
 class_name BattleStandard
 
 ## 战旗状态由携带武器与场上物件确定。拾旗保存剩余生命，毁旗后留在佩剑形态。
+const AURA_RADIUS := 3
+
+
 static func placed(c: BattleController, u: BattleUnitState) -> BattleObjectState:
 	for flag in c.battle_objects:
 		if flag.definition.kind == BattleObjectDefinition.Kind.BATTLE_STANDARD and flag.owner == u and flag.is_active():
 			return flag
 	return null
+
+
+static func is_carrier(u: BattleUnitState) -> bool:
+	return u.enemy_state != null and u.enemy_state.enemy_data.archetype_id == &"standard_bearer" \
+		and u.enemy_state.active_weapon_index == 0 and u.is_alive() and u.is_deployed
 
 
 static func aura(u: BattleUnitState, planted_only := false) -> int:
@@ -15,12 +23,11 @@ static func aura(u: BattleUnitState, planted_only := false) -> int:
 		return 0
 	if not planted_only:
 		for other in c.enemy_units:
-			if other.enemy_state != null and other.enemy_state.enemy_data.archetype_id == &"standard_bearer" and other.enemy_state.active_weapon_index == 0 \
-					and other.is_alive() and other.is_deployed and u.cell_distance_to(other) <= 3:
+			if is_carrier(other) and u.cell_distance_to(other) <= AURA_RADIUS:
 				return 2
 	for flag in c.battle_objects:
 		if flag.definition.kind == BattleObjectDefinition.Kind.BATTLE_STANDARD and flag.is_active() and flag.owner_faction == u.faction \
-				and c.map_data.get_distance(flag.cell, u.cell) <= 3:
+				and c.map_data.get_distance(flag.cell, u.cell) <= AURA_RADIUS:
 			return 2
 	return 0
 
@@ -64,7 +71,7 @@ static func should_plant(c: BattleController, u: BattleUnitState) -> bool:
 	var state := u.enemy_state
 	if state.active_weapon_index != 0 or state.runtime_state.has("must_command") or not u.can_start_voluntary_movement():
 		return false
-	var player_nearby := c.player_units.any(func(t): return t.is_deployed and t.is_alive() and u.cell_distance_to(t) <= 3)
+	var player_nearby := c.player_units.any(func(t): return t.is_deployed and t.is_alive() and u.cell_distance_to(t) <= AURA_RADIUS)
 	var engaged := state.runtime_state.has("attacked") or player_nearby or army_engaged(c, u)
 	return engaged and placement(c, u) != BattleHexGrid.INVALID_CELL
 
@@ -98,7 +105,7 @@ static func placement(c: BattleController, u: BattleUnitState) -> Vector2i:
 		var score := float(EnemyTendencyRules.nearest_distance(c, u, cell))
 		if approach.has(cell):
 			score -= 50.0
-		for ally in BastionInfantry.allies(c, u, cell, 3):
+		for ally in BastionInfantry.allies(c, u, cell, AURA_RADIUS):
 			score += 100.0 + (10.0 if BastionInfantry.adjacent_count(c, ally, ally.cell) > 0 else 0.0)
 		if score > value:
 			best = cell

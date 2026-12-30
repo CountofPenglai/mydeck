@@ -1,5 +1,40 @@
 # Art Asset Manifest
 
+## 德鲁伊的双面牌 · 2026-12-30
+
+[26 幅成图](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/gallery.png) · [1280 正逆位手牌](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/hands-1280.png) · [1920 正逆位手牌](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/hands-1920.png) · [零行动力与重叠](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/overlap-1280.png) · [取景前后](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/reframe.png) · [遮名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/details.png) · [冒险卡组](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/deck-1280.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/pick-druid_rampart-1280.png) · [绘制记录](../../../art_source_archive/2026-12-30/druid-murals/绘制记录.md)
+
+本批 26 张奖励牌各用一份 512 × 512 WebP，正逆位共用，全部开启多级缩小纹理。新插画共 2,304,440 字节。已将 17 张无人引用的旧草图及导入设置移至[项目外归档](../../../art_source_archive/2026-12-30/druid-murals/retired/)，旧图共 145,436 字节。项目内插画净增 2,159,004 字节，未计导入设置与引擎缓存。
+
+| 牌名 | 游戏插画 | 取景 |
+|---|---|---|
+| [树灵结契／树灵法力](../../resources/cards/druid_binding_enchantment.tres) | [druid_binding_enchantment.webp](cards/tactical/druid_binding_enchantment.webp) | 额间翅果 |
+| [根脉结契／群根怒袭](../../resources/cards/druid_bloodwood_covenant.tres) | [druid_bloodwood_covenant.webp](cards/tactical/druid_bloodwood_covenant.webp) | 赤根破土 |
+| [植根／循根击](../../resources/cards/druid_root_guard.tres) | [druid_root_guard.webp](cards/tactical/druid_root_guard.webp) | 靴下生根 |
+| [群根盟誓／荒野化身](../../resources/cards/druid_root_oath.tres) | [druid_root_oath.webp](cards/tactical/druid_root_oath.webp) | 根生鹿角 |
+| [万灵低语／盘根守望](../../resources/cards/druid_spirit_whisper.tres) | [druid_spirit_whisper.webp](cards/tactical/druid_spirit_whisper.webp) | 鸮的耳语 |
+| [森灵珍藏／冬眠甲壳](../../resources/cards/druid_canopy_cycle.tres) | [druid_canopy_cycle.webp](cards/tactical/druid_canopy_cycle.webp) | 两枚橡实 |
+| [汲灵／汲生爪击](../../resources/cards/druid_channeling_claws.tres) | [druid_channeling_claws.webp](cards/tactical/druid_channeling_claws.webp) | 爪下红光 |
+| [灵击／灌魔爪](../../resources/cards/druid_mana_claw.tres) | [druid_mana_claw.webp](cards/tactical/druid_mana_claw.webp) | 杖端化爪 |
+| [法脉寄生／血潮连击](../../resources/cards/druid_overgrowth_graft.tres) | [druid_overgrowth_graft.webp](cards/tactical/druid_overgrowth_graft.webp) | 寄生红花 |
+| [逐野／掠袭](../../resources/cards/druid_wild_pounce.tres) | [druid_wild_pounce.webp](cards/tactical/druid_wild_pounce.webp) | 蹚水追猎 |
+| [野性变形／返生本能](../../resources/cards/druid_wild_shape.tres) | [druid_wild_shape.webp](cards/tactical/druid_wild_shape.webp) | 水下兽影 |
+| [引灵／唤灵](../../resources/cards/druid_element_invocation.tres) | [druid_element_invocation.webp](cards/tactical/druid_element_invocation.webp) | 杖下四灵 |
+| [强制汲取／根系汲取](../../resources/cards/druid_forced_drain.tres) | [druid_forced_drain.webp](cards/tactical/druid_forced_drain.webp) | 盔中红脉 |
+| [灵契／协猎](../../resources/cards/druid_spirit_pact.tres) | [druid_spirit_pact.webp](cards/tactical/druid_spirit_pact.webp) | 并肩伏猎 |
+| [蓄灵／唤流](../../resources/cards/druid_spirit_reserve.tres) | [druid_spirit_reserve.webp](cards/tactical/druid_spirit_reserve.webp) | 露珠藏树 |
+| [灵泉归流／怒潮奔涌](../../resources/cards/druid_wellspring_return.tres) | [druid_wellspring_return.webp](cards/tactical/druid_wellspring_return.webp) | 鱼形涌泉 |
+| [随风入野／万物为途](../../resources/cards/druid_wild_wander.tres) | [druid_wild_wander.webp](cards/tactical/druid_wild_wander.webp) | 越隘成风 |
+| [石衣／岩爪](../../resources/cards/druid_stone_coat.tres) | [druid_stone_coat.webp](cards/tactical/druid_stone_coat.webp) | 岩甲前爪 |
+| [荆衣／棘背](../../resources/cards/druid_thorns.tres) | [druid_thorns.webp](cards/tactical/druid_thorns.webp) | 棘刺折箭 |
+| [林间庇护／巨兽守护](../../resources/cards/druid_rescue.tres) | [druid_rescue.webp](cards/tactical/druid_rescue.webp) | 林中护卫 |
+| [根须庇护／共生甲胄](../../resources/cards/druid_root_shelter.tres) | [druid_root_shelter.webp](cards/tactical/druid_root_shelter.webp) | 根下躲雨 |
+| [奔流／落石](../../resources/cards/druid_rockfall.tres) | [druid_rockfall.webp](cards/tactical/druid_rockfall.webp) | 峡谷激浪 |
+| [暮歌／晨歌](../../resources/cards/druid_twilight_song.tres) | [druid_twilight_song.webp](cards/tactical/druid_twilight_song.webp) | 日月对歌 |
+| [岩垒／撼山](../../resources/cards/druid_rampart.tres) | [druid_rampart.webp](cards/tactical/druid_rampart.webp) | 城下岩墙 |
+| [丰饶之雨／灾厄之雨](../../resources/cards/druid_rain.tres) | [druid_rain.webp](cards/tactical/druid_rain.webp) | 一云两雨 |
+| [生命之树／灰烬之树](../../resources/cards/druid_twin_trees.tres) | [druid_twin_trees.webp](cards/tactical/druid_twin_trees.webp) | 焦黑倒影 |
+
 ## 游侠的准备与灵感 · 2026-12-29
 
 [四张定稿](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/four.png) · [战斗手牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/hand.png) · [潜行与免费连击](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/states.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-29-ranger-inspiration/pick-pair.png) · [原画与绘制记录](../../../art_source_archive/2026-12-29/ranger-inspiration/绘制记录.md)

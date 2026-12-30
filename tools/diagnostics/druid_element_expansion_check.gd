@@ -10,6 +10,7 @@ func _ready() -> void:
 	_map_elements()
 	_surfaces()
 	_search()
+	_rockfall()
 	_rain()
 	_trees()
 	_wall()
@@ -80,14 +81,14 @@ func _surfaces() -> void:
 	var s := c.surface_state
 	var cell := u.cell
 	var tag := {"source_card": f.card, "resolved_damage_type": CardEnums.DamageType.INTELLIGENCE}
-	_check(DamageContext.resolve_kind(tag) == K.EARTH and DamageContext.resolve_kind(tag.merged({"inverted": true})) == K.WATER, "damage kind is independent from weapon scaling")
+	_check(DamageContext.resolve_kind(tag) == K.WATER and DamageContext.resolve_kind(tag.merged({"inverted": true})) == K.EARTH, "damage kind is independent from weapon scaling")
 	_check(DamageContext.resolve_kind({"resolved_damage_type": CardEnums.DamageType.INTELLIGENCE}) == K.SPELL, "spell fallback")
 	_check(DamageContext.resolve_kind({"fixed_damage": true}) == K.PHYSICAL, "fixed is a calculation, not a damage kind")
 	_check(DamageContext.element_kind(E.AIR) == K.AIR and DamageContext.element_kind(E.WATER) == K.WATER, "wind and water map to their damage kinds")
 	var weapon := EquipmentData.new()
 	weapon.damage_kind = K.AIR
 	_check(DamageContext.resolve_kind({"damage_weapon": weapon}) == K.AIR, "weapon kind")
-	_check(DamageContext.resolve_kind(tag.merged({"damage_weapon": weapon})) == K.EARTH, "card overrides weapon")
+	_check(DamageContext.resolve_kind(tag.merged({"damage_weapon": weapon})) == K.WATER, "card overrides weapon")
 	s.set_base_element(cell, E.WATER)
 	s.advance_round(50)
 	_check(s.is_water(cell), "initial water has no deadline")
@@ -139,6 +140,39 @@ func _search() -> void:
 		_check(c.play_card(u, other, []) and c.resolution_runner.has_pending_hand_card_choice(), "search again")
 		c.resolution_runner.cancel_pending_hand_card_choice()
 		_check(u.get_available_mana() == 2, "skip is free")
+
+
+func _rockfall() -> void:
+	var f := _fixture("druid_rockfall", true)
+	var c: BattleController = f.c
+	var u: BattleUnitState = f.u
+	var card: CardData = f.card
+	var center: BattleUnitState = f.enemy
+	var side: BattleUnitState = c.enemy_units[1]
+	side.is_deployed = true
+	side.statuses.clear()
+	side.set_hex_cell(center.cell + Vector2i.RIGHT, c.map_data)
+	var aim := center.cell
+	var ctx := {"controller": c, "user": u, "card": card}
+	var pay := {"pay_resonance": true}
+	u.gain_temporary_mana(1)
+	_check(not c.play_card(u, card, [aim], pay) and u.current_ap == 10 and u.get_available_mana() == 1, "insufficient resonance does not spend AP or mana")
+	u.gain_temporary_mana(1)
+	_check(card.requires_preplay_configuration(ctx) and card.get_preplay_configuration(ctx).resonance_cost == 2, "rockfall offers optional resonance")
+	_check(card.effect.preview_affected_cells(ctx, aim) == [aim] and not BattleDamagePreview.direct_area(ctx, aim).has(side), "base rockfall stays single with mana available")
+	ctx.merge(pay)
+	var cells := c.map_data.get_cells_in_range(aim, 1)
+	var terrain := BattleSurfaceService.preview_card(c, u, card, [aim], ctx)
+	var hits := BattleDamagePreview.direct_area(ctx, aim)
+	_check(terrain.changed.size() == 7 and cells.all(func(cell: Vector2i) -> bool: return terrain.changed.has(cell)), "resonance previews center and ring")
+	_check(hits.size() == 2 and hits.has(center) and hits.has(side), "both enemies but not adjacent caster")
+	_check(u.get_available_mana() == 2 and c.surface_state.get_element(aim) == E.NONE, "previews do not spend or place earth")
+	_check(c.play_card(u, card, [aim], pay) and u.current_ap == 8 and u.get_available_mana() == 0, "one payment for the whole area")
+	for victim in [center, side]:
+		_check(hits.has(victim) and hits[victim].hits.size() == 1 and hits[victim].health == victim.get_current_health(), "each victim takes the previewed hit once")
+	for cell in cells:
+		_check(c.surface_state.has_base(cell, E.EARTH), "rockfall covers units and empty ground")
+	_check(not c.surface_state.has_base(side.cell + Vector2i.RIGHT, E.EARTH), "earth stops after one ring")
 
 
 func _rain() -> void:

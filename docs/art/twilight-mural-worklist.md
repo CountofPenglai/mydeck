@@ -1,8 +1,14 @@
 # 黄昏带重绘清单
 
-[返回制作计划](twilight-mural-redraw-plan.md) · [三位主角的设定与视觉锚点](twilight-hero-reference.md) · 2026-12-17 建表，2026-12-29 更新起始牌与插画。按[正式图鉴](../../resources/card_catalog.tres)、[冒险奖励](../../resources/adventure_reward_catalog.tres)、[诅咒目录](../../scripts/curses/curse_catalog.gd)及实际起始牌组核对。资源文件名和链接用于定位，旧图供查现状。
+[返回制作计划](twilight-mural-redraw-plan.md) · [三位主角的设定与视觉锚点](twilight-hero-reference.md) · 2026-12-17 建表，2026-12-30 更新德鲁伊插画。按[正式图鉴](../../resources/card_catalog.tres)、[冒险奖励](../../resources/adventure_reward_catalog.tres)、[诅咒目录](../../scripts/curses/curse_catalog.gd)及实际起始牌组核对。资源文件名和链接用于定位，旧图供查现状。
 
 **读表方法**　状态从“待画”依次改为“草图通过、成图通过、小图通过、实机通过”。需要返工时直接写明原因。角色与敌人的进度按详情像和战斗棋子分别登记。正式替换时补成品路径与验收截图。扩充前先核对新增、下架和共用绑定。
+
+## 2026-12-30 德鲁伊奖励牌
+
+[图鉴](../../resources/card_catalog.tres)里的 30 张德鲁伊牌已有 30 幅独立插画。沿用 4 张起始牌的成图，本次完成 [26 张奖励牌](../../resources/adventure_reward_catalog.tres)，其中 9 张曾借用其他牌的草图。每张双面牌的人形与兽形共用一幅画，切换时按实际形态显示名称、费用和效果。
+
+[26 幅成图](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/gallery.png) · [1280 正逆位手牌](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/hands-1280.png) · [1920 正逆位手牌](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/hands-1920.png) · [零行动力与重叠](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/overlap-1280.png) · [取景前后](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/reframe.png) · [遮名灰度对照](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/readability.png) · [战斗详情](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/details.png) · [冒险卡组](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/deck-1280.png) · [奖励选牌](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/pick-druid_rampart-1280.png) · [绘制记录](../../../art_source_archive/2026-12-30/druid-murals/绘制记录.md)
 
 ## 2026-12-29 起始牌
 
@@ -266,41 +272,64 @@
 
 ### 第四批 · 9　德鲁伊的根系与结契（5）
 
-区分缠绕、扎根与联结，正逆位共用画面时不暗示单一方向。
+翅果、破土的根、靴底、鹿角和仓鸮各自形成轮廓。让两双眼睛和根脉的落点避开费用角标。
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| druid_001 | [树灵结契／树灵法力](../../resources/cards/druid_binding_enchantment.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_binding_enchantment.webp) | 待画 |
-| druid_002 | [根脉结契／群根怒袭](../../resources/cards/druid_bloodwood_covenant.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_bloodwood_covenant.webp) | 待画 |
-| druid_011 | [植根／循根击](../../resources/cards/druid_root_guard.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_root_guard.webp) | 待画 |
-| druid_012 | [群根盟誓／荒野化身](../../resources/cards/druid_root_oath.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_root_oath.webp) | 待画 |
-| druid_016 | [万灵低语／盘根守望](../../resources/cards/druid_spirit_whisper.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_spirit_whisper.webp) | 待画 |
+| druid_001 | [树灵结契／树灵法力](../../resources/cards/druid_binding_enchantment.tres) | 奖励 | [额间翅果](../../assets/art/cards/tactical/druid_binding_enchantment.webp) | 米拉与树灵额头相抵，双翅种子悬在两人之间。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_binding_enchantment-1280.png) |
+| druid_002 | [根脉结契／群根怒袭](../../resources/cards/druid_bloodwood_covenant.tres) | 奖励 | [赤根破土](../../assets/art/cards/tactical/druid_bloodwood_covenant.webp) | 赤色根脉缠腰而上，铁盔被抛向半空。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_bloodwood_covenant-1280.png) |
+| druid_011 | [植根／循根击](../../resources/cards/druid_root_guard.tres) | 奖励 | [靴下生根](../../assets/art/cards/tactical/druid_root_guard.webp) | 从土层侧面看靴底，三道金根紧紧抓住碎石。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_root_guard-1280.png) |
+| druid_012 | [群根盟誓／荒野化身](../../resources/cards/druid_root_oath.tres) | 奖励 | [根生鹿角](../../assets/art/cards/tactical/druid_root_oath.webp) | 米拉仰望树根结成的鹿首，鹿角在黄昏里展开成树冠。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_root_oath-1280.png) |
+| druid_016 | [万灵低语／盘根守望](../../resources/cards/druid_spirit_whisper.tres) | 奖励 | [鸮的耳语](../../assets/art/cards/tactical/druid_spirit_whisper.webp) | 米拉侧目听仓鸮低语，一缕浅色气息飘向耳畔。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_spirit_whisper-1280.png) |
 
 ### 第四批 · 10　德鲁伊的化形与行动（6）
 
-用角色的月牙和叶饰保持身份，比较人形与兽形剪影。
+人形与熊形沿用一绺白发。把收回的红光和挥出的青光分开，水面让两种形态同时入画。
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| druid_003 | [蓄翠化形／冬眠甲壳](../../resources/cards/druid_canopy_cycle.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_canopy_cycle.webp) | 待画 |
-| druid_004 | [灵脉爪击／汲生爪击](../../resources/cards/druid_channeling_claws.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_channeling_claws.webp) | 待画 |
-| druid_008 | [灵击／灌魔爪](../../resources/cards/druid_mana_claw.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_mana_claw.webp) | 待画 |
-| druid_010 | [法脉寄生／血潮连击](../../resources/cards/druid_overgrowth_graft.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_overgrowth_graft.webp) | 待画 |
-| druid_019 | [逐野／掠袭](../../resources/cards/druid_wild_pounce.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_wild_pounce.webp) | 待画 |
-| druid_020 | [野性变形／返生本能](../../resources/cards/druid_wild_shape.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_wild_shape.webp) | 待画 |
+| druid_003 | [森灵珍藏／冬眠甲壳](../../resources/cards/druid_canopy_cycle.tres) | 奖励 | [两枚橡实](../../assets/art/cards/tactical/druid_canopy_cycle.webp) | 从树洞上方俯看，蜷起的熊把两枚橡实抱在怀里。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_canopy_cycle-1280.png) |
+| druid_004 | [汲灵／汲生爪击](../../resources/cards/druid_channeling_claws.tres) | 奖励 | [爪下红光](../../assets/art/cards/tactical/druid_channeling_claws.webp) | 熊爪从肩甲裂隙中勾回一缕红光，亮点收在爪心。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_channeling_claws-1280.png) |
+| druid_008 | [灵击／灌魔爪](../../resources/cards/druid_mana_claw.tres) | 奖励 | [杖端化爪](../../assets/art/cards/tactical/druid_mana_claw.webp) | 米拉挥出木杖，顺着杖头的弧线留下青色爪光。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_mana_claw-1280.png) |
+| druid_010 | [法脉寄生／血潮连击](../../resources/cards/druid_overgrowth_graft.tres) | 奖励 | [寄生红花](../../assets/art/cards/tactical/druid_overgrowth_graft.webp) | 枯木上的花汲取青色树液，根端凝成一滴血红。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_overgrowth_graft-1280.png) |
+| druid_019 | [逐野／掠袭](../../resources/cards/druid_wild_pounce.tres) | 奖励 | [蹚水追猎](../../assets/art/cards/tactical/druid_wild_pounce.webp) | 白鬓巨熊迎面冲来，前爪压开水花。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_wild_pounce-1280.png) |
+| druid_020 | [野性变形／返生本能](../../resources/cards/druid_wild_shape.tres) | 奖励 | [水下兽影](../../assets/art/cards/tactical/druid_wild_shape.webp) | 米拉俯身靠近水面，一道金色涟漪隔开她和白鬓熊的倒影。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_wild_shape-1280.png) |
 
 ### 第四批 · 11　德鲁伊的灵力与自然（6）
 
-检验不同形态的力量流动，逐张复核正逆位名称。
+取景从甲虫托着的露珠到山隘的风。用木杖、掌心和水流的方向说明力量从哪里来。
 
 | 编号 | 牌名 | 出现 | 现图 | 进度 |
 |---|---|---|---|---|
-| druid_006 | [引灵／赋灵](../../resources/cards/druid_element_invocation.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_element_invocation.webp) | 待画 |
-| druid_007 | [强制汲取／根系汲取](../../resources/cards/druid_forced_drain.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_forced_drain.webp) | 待画 |
-| druid_014 | [灵契／协猎](../../resources/cards/druid_spirit_pact.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_spirit_pact.webp) | 待画 |
-| druid_015 | [蓄灵／唤流](../../resources/cards/druid_spirit_reserve.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_spirit_reserve.webp) | 待画 |
-| druid_018 | [灵泉归流／怒潮奔涌](../../resources/cards/druid_wellspring_return.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_wellspring_return.webp) | 待画 |
-| druid_021 | [随风入野／万物为途](../../resources/cards/druid_wild_wander.tres) | 奖励 | [草图](../../assets/art/cards/sketches/druid_wild_wander.webp) | 待画 |
+| druid_006 | [引灵／唤灵](../../resources/cards/druid_element_invocation.tres) | 奖励 | [杖下四灵](../../assets/art/cards/tactical/druid_element_invocation.webp) | 风、水、火和岩石围着木杖触地的一点升起。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_element_invocation-1280.png) |
+| druid_007 | [强制汲取／根系汲取](../../resources/cards/druid_forced_drain.tres) | 奖励 | [盔中红脉](../../assets/art/cards/tactical/druid_forced_drain.webp) | 握紧的手沿着树根从旧铁盔里抽出一道红光。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_forced_drain-1280.png) |
+| druid_014 | [灵契／协猎](../../resources/cards/druid_spirit_pact.tres) | 奖励 | [并肩伏猎](../../assets/art/cards/tactical/druid_spirit_pact.webp) | 莉娜和熊形米拉伏在黄草里，视线落在同一处。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_spirit_pact-1280.png) |
+| druid_015 | [蓄灵／唤流](../../resources/cards/druid_spirit_reserve.tres) | 奖励 | [露珠藏树](../../assets/art/cards/tactical/druid_spirit_reserve.webp) | 甲虫托起一颗发光的露珠，里面悬着一棵倒生的树。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_spirit_reserve-1280.png) |
+| druid_018 | [灵泉归流／怒潮奔涌](../../resources/cards/druid_wellspring_return.tres) | 奖励 | [鱼形涌泉](../../assets/art/cards/tactical/druid_wellspring_return.webp) | 洞口透出港湾的暮色，泉水逆流跃成一尾鱼。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_wellspring_return-1280.png) |
+| druid_021 | [随风入野／万物为途](../../resources/cards/druid_wild_wander.tres) | 奖励 | [越隘成风](../../assets/art/cards/tactical/druid_wild_wander.webp) | 米拉越过云海间的断崖，紫披肩的边缘散成金叶。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_wild_wander-1280.png) |
+
+### 第四批 · 12　德鲁伊的护甲与庇护（4）
+
+同样是护甲，岩片和荆棘贴在身上，熊和树根则护着别人。
+
+| 编号 | 牌名 | 出现 | 现图 | 进度 |
+|---|---|---|---|---|
+| druid_022 | [石衣／岩爪](../../resources/cards/druid_stone_coat.tres) | 奖励 | [岩甲前爪](../../assets/art/cards/tactical/druid_stone_coat.webp) | 岩片沿前爪层叠，爪尖踏裂地面。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_stone_coat-1280.png) |
+| druid_024 | [荆衣／棘背](../../resources/cards/druid_thorns.tres) | 奖励 | [棘刺折箭](../../assets/art/cards/tactical/druid_thorns.webp) | 熊背上的荆棘挡断来箭，飞开的箭头与红羽分列火花两侧。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_thorns-1280.png) |
+| druid_025 | [林间庇护／巨兽守护](../../resources/cards/druid_rescue.tres) | 奖励 | [林中护卫](../../assets/art/cards/tactical/druid_rescue.webp) | 白鬓巨熊护住阿兰，林间斜光映亮他右脸的伤疤和左胸的日轮扣。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_rescue-1280.png) |
+| druid_026 | [根须庇护／共生甲胄](../../resources/cards/druid_root_shelter.tres) | 奖励 | [根下躲雨](../../assets/art/cards/tactical/druid_root_shelter.webp) | 盘根顶住坠落的石板，给野兔撑出一块避雨的地方。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_root_shelter-1280.png) |
+
+### 第四批 · 13　德鲁伊的地貌与昼夜（5）
+
+按现行正逆位排列。把水与落石、日与月、雨与火、活树与焦木画在同一处。
+
+| 编号 | 牌名 | 出现 | 现图 | 进度 |
+|---|---|---|---|---|
+| druid_027 | [奔流／落石](../../resources/cards/druid_rockfall.tres) | 奖励 | [峡谷激浪](../../assets/art/cards/tactical/druid_rockfall.webp) | 崖间巨石撞进急流，扇形白浪在索桥下展开。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_rockfall-1280.png) |
+| druid_028 | [暮歌／晨歌](../../resources/cards/druid_twilight_song.tres) | 奖励 | [日月对歌](../../assets/art/cards/tactical/druid_twilight_song.webp) | 日月同天，米拉与枝头的鸟隔着一缕气息对唱。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_twilight_song-1280.png) |
+| druid_029 | [岩垒／撼山](../../resources/cards/druid_rampart.tres) | 奖励 | [城下岩墙](../../assets/art/cards/tactical/druid_rampart.webp) | 灰垒城门前斜岩成墙，右下角的米拉只有岩墙的几分之一高。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_rampart-1280.png) |
+| druid_030 | [丰饶之雨／灾厄之雨](../../resources/cards/druid_rain.tres) | 奖励 | [一云两雨](../../assets/art/cards/tactical/druid_rain.webp) | 同一片风暴把水送给港边的麦田，也把火雨送向山坡。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_rain-1280.png) |
+| druid_031 | [生命之树／灰烬之树](../../resources/cards/druid_twin_trees.tres) | 奖励 | [焦黑倒影](../../assets/art/cards/tactical/druid_twin_trees.webp) | 水面之上树冠金绿，倒影里只余焦黑枝干与红色余烬。[实机通过](../../../mydeck-artifacts/screenshots/2026-12-30-druid-murals/catalog-druid_twin_trees-1280.png) |
 
 ## 奖励物品清单
 

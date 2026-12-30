@@ -155,13 +155,31 @@ static func lost_anchor(owner: BattleUnitState) -> void:
 		plan.anchor_sweep = true
 
 
+## 猎手移开后原格不再挡锚。只为尚未出手的点名投锚留出通道。
+static func pending_throw_lane(c: BattleController, owner: BattleUnitState) -> Array[Vector2i]:
+	var plan := owner.enemy_state.intent_plan
+	if plan == null:
+		return []
+	for d in plan.declarations:
+		if d.card_id != CardIds.ENEMY_ANCHOR_THROW or d.status != &"pending":
+			continue
+		var targets := EnemyMoveWarning.locked_units(c, d)
+		if not targets.is_empty():
+			return _throw_line(owner, targets[0])
+	return []
+
+
+static func _throw_line(u: BattleUnitState, target: BattleUnitState) -> Array[Vector2i]:
+	return BattleHexGrid.line(u.cell, target.cell).slice(1, 6)
+
+
 ## 碰撞点决定震荡，落锚另沿投掷路径从末端向前查找。
 static func trajectory(c: BattleController, u: BattleUnitState, target: BattleUnitState) -> Dictionary:
 	var path: Array[Vector2i] = []
 	var end := u.cell
 	var victim: BattleUnitState
 	# 投向点名者当前格，越出射程时仍沿同一条线飞满五格。途中可以替队友拦锚。
-	for cell in BattleHexGrid.line(u.cell, target.cell).slice(1, 6):
+	for cell in _throw_line(u, target):
 		if c.map_data.get_cell_kind(cell) == BattleMapData.CellKind.OUTSIDE:
 			break
 		end = cell

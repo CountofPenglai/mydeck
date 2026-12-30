@@ -9,6 +9,8 @@ func _ready() -> void:
 	_cycle()
 	_tracking()
 	_sprint()
+	_formation()
+	_clear_throw_lane()
 	_throw_boundary()
 	_broken()
 	_solo()
@@ -117,6 +119,49 @@ func _sprint() -> void:
 	c.player_units[0].set_hex_cell(Vector2i(6, 4), c.map_data)
 	_advance(c)
 	_check(a.enemy_state.last_move_id == &"anchor_throw" and h.enemy_state.last_move_id == &"hunter_net" and c.rng.state == before, "resume pair after approach")
+
+
+## 猎手先行动，原先能用一次疾跑从 6 格外直接贴身。队友离场后不再等人。
+func _formation() -> void:
+	for paired in [true, false]:
+		var c := EnemyReworkFixture.create([&"drowned_hunter", &"sunken_anchor"])
+		var h := c.enemy_units[0]
+		var a := c.enemy_units[1]
+		var t := c.player_units[0]
+		a.set_hex_cell(Vector2i(1, 4), c.map_data)
+		t.set_hex_cell(Vector2i(9, 4), c.map_data)
+		c._lock_all_enemy_intents()
+		_check(h.enemy_state.last_move_id == &"sprint_close", "hunter starts out of anchor reach")
+		a.is_deployed = paired
+		var before := c.rng.state
+		_check(behavior.choose_action({"controller": c}, h).action_started, "advance on a movement turn")
+		_check(c.rng.state == before, "formation scoring consumes no random numbers")
+		if not paired:
+			_check(h.cell_distance_to(t) == 1 and h.current_ap == 2, "solo chase uses real dash cost")
+			continue
+		_check(h.cell_distance_to(a) <= 3 and h.cell_distance_to(t) >= 3 and h.current_ap == 4, "hunter advances with the anchor without wasting a dash")
+		_check(_step(c, a) and a.cell_distance_to(t) < 8, "anchor still closes")
+		_advance(c)
+		_check(a.enemy_state.last_move_id == &"anchor_throw" and h.enemy_state.last_move_id == &"hunter_net", "formation advances into the pair")
+
+
+func _clear_throw_lane() -> void:
+	var c := EnemyReworkFixture.create([&"drowned_hunter", &"sunken_anchor"])
+	var h := c.enemy_units[0]
+	var a := c.enemy_units[1]
+	var t := c.player_units[0]
+	a.set_hex_cell(Vector2i(2, 4), c.map_data)
+	h.set_hex_cell(Vector2i(3, 5), c.map_data)
+	t.set_hex_cell(Vector2i(9, 4), c.map_data)
+	c._lock_all_enemy_intents()
+	_check(h.enemy_state.last_move_id == &"hunter_net", "net at the outer edge of the shockwave")
+	# 7 格间距，出手时必须离开 3 格队形。投网后再按实时位置收尾。
+	_check(behavior.choose_action({"controller": c}, h).action_started and h.cell_distance_to(t) <= 3, "net range before spacing")
+	_check(not SunkenHuntCoordination.pending_throw_lane(c, a).has(h.cell), "opening leaves an anchor lane")
+	_check(behavior.choose_action({"controller": c}, h).action_started and t.has_status("ranger_rooted"), "net reaches named target")
+	behavior.choose_action({"controller": c}, h)
+	_check(not SunkenHuntCoordination.pending_throw_lane(c, a).has(h.cell), "closing leaves an anchor lane")
+	_check(SunkenHuntCoordination.trajectory(c, a, t).area.has(t.cell), "hunter does not block the planned hit")
 
 
 func _throw_boundary() -> void:

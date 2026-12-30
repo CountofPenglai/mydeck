@@ -11,6 +11,7 @@ func _ready() -> void:
 	_dual_guard()
 	_guard_actions()
 	_priest()
+	_support_spacing()
 	_blessed_charge()
 	_sword()
 	_diagonal_charge()
@@ -63,6 +64,18 @@ func _declare(c: BattleController, key: StringName) -> void:
 
 func _step(c: BattleController) -> bool:
 	return behavior.choose_action({"controller": c}, c.current_unit).action_started
+
+
+func _support_spacing() -> void:
+	for id in [&"fish_priest", &"high_priest"]:
+		var c := EnemyReworkFixture.create([id, &"fish_guard"])
+		var u := c.current_unit
+		var guard := c.enemy_units[1]
+		guard.set_hex_cell(Vector2i(1, 4), c.map_data)
+		var target := c.player_units[0]
+		target.set_hex_cell(Vector2i(9, 4), c.map_data)
+		u.enemy_state.intent_plan = EnemyMovePlanner.commit(c, u, null, 1)
+		_expect(_step(c) and u.cell_distance_to(guard) <= 3 and u.cell_distance_to(target) < 6, "support keeps pace with the guard " + str(id))
 
 
 func _guard() -> void:
@@ -184,7 +197,8 @@ func _priest() -> void:
 	_declare(c, &"priest_tide")
 	var d := u.enemy_state.intent_plan.declarations[0]
 	_expect(d.warning_cells.has(ally.cell) and d.warning_cells.size() == 19, "tide preannounced")
-	_expect(_step(c) and u.current_ap == 2 and ally.get_current_health() == 11, "tide heals")
+	# 唤雨祷歌先铺水，基础治疗 5 享受水格加成后向下取整为 7。
+	_expect(_step(c) and u.current_ap == 2 and ally.get_current_health() == 13, "tide heals after flooding")
 	for cell in d.warning_cells:
 		_expect(BattleCombatConditions.on_water(c, cell), "water on empty announced cell")
 	c = _new(&"fish_priest")
@@ -236,6 +250,7 @@ func _sword() -> void:
 		var u := c.current_unit
 		var t := c.player_units[0]
 		var w := _weights(c)
+		_expect(u.get_agility() == 6 and u.get_move_distance(c.config) == 4, "champion sword agility and movement")
 		_expect(w.size() == 1 and w.get(&"champion_parry") == 10, "sword set")
 		_declare(c, &"champion_parry")
 		if mode != "interrupted":
@@ -246,6 +261,7 @@ func _sword() -> void:
 		_declare(c, &"champion_charge")
 		var before := t.get_current_health()
 		_expect(_step(c) and u.enemy_state.active_weapon_index == 1 and t.get_current_health() < before, "charge and equip spear")
+		_expect(u.get_agility() == 6 and u.get_move_distance(c.config) == 4, "champion spear agility and movement")
 		var ap := u.current_ap
 		var again := _step(c)
 		_expect(again == (mode == "normal") and u.current_ap == (0 if again else ap), "independent finisher cost " + mode)

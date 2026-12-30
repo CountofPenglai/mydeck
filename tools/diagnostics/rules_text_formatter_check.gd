@@ -87,8 +87,10 @@ func _test_weapon_range_labels() -> void:
 		_expect("武器范围" not in page.body and "配件射程" not in page.body, "no repeated reach " + name)
 	var rock := load("res://resources/cards/druid_rockfall.tres") as CardData
 	var both := RulesTextFormatter.card_sections(rock)
-	_expect("正位 武器范围 +2／逆位 武器范围 +1" in both.focus, "dual range summary")
-	var wave := RulesTextFormatter.card_sections(rock, {"druid_orientation": CardEnums.DruidOrientation.INVERTED})
+	_expect("正位 武器范围 +1／逆位 武器范围 +2" in both.focus, "dual range summary")
+	var stone := RulesTextFormatter.card_sections(rock, {"druid_orientation": CardEnums.DruidOrientation.INVERTED})
+	_expect(stone.traits.range == "武器范围 +2" and "法力共鸣2" in stone.body and "投掷" in stone.body, "inverted rockfall")
+	var wave := RulesTextFormatter.card_sections(rock, {"druid_orientation": CardEnums.DruidOrientation.UPRIGHT})
 	_expect(wave.traits.range == "武器范围 +1" and "120°" in wave.body and "武器范围" not in wave.body,
 		"weapon reach moves to header and attack shape stays in body")
 

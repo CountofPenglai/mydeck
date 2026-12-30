@@ -54,6 +54,7 @@ func _ready() -> void:
 	_slash_at_landing()
 	_martin_assist()
 	_banner()
+	_banner_formation()
 	_defend()
 	_risk()
 	_lineups()
@@ -233,6 +234,22 @@ func _slash_at_landing() -> void:
 	t.set_hex_cell(Vector2i(7,5), c.map_data)
 	before = t.get_current_health()
 	_expect(_step(c) and before - t.get_current_health() == 20, "slash at landing")
+
+
+func _banner_formation() -> void:
+	var c := _new([&"standard_bearer", &"gray_shield_guard", &"holy_spearman"], 8)
+	var bearer := c.current_unit
+	var guard := c.enemy_units[1]
+	var spear := c.enemy_units[2]
+	guard.set_hex_cell(Vector2i(2, 4), c.map_data)
+	spear.set_hex_cell(Vector2i(3, 5), c.map_data)
+	_declare(c, &"banner_advance")
+	var start := bearer.cell
+	_expect(_step(c) and bearer.cell != start, "standard advances instead of waiting")
+	_expect(guard.get_armor_stacks() == 9 and spear.get_armor_stacks() == 9, "march keeps both allies under the flag")
+	_step(c)
+	_expect(BattleStandard.aura(guard) > 0 and BattleStandard.aura(spear) > 0, "closing does not abandon the formation")
+	_expect(bearer.current_ap == 2, "does not dash out of aura after march")
 
 
 func _banner() -> void:

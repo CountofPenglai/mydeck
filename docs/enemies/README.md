@@ -15,6 +15,8 @@
 3. **逐步执行。** 每步重验当前 AP、目标、射程、阻挡和使用次数。实际发动才付费、消耗次数，走共用[出牌结算](../card_lists/README.md#action-kinds)。一步及其所有触发、死亡检查结清后再处理下一步。指定继承目标的追击不能换人。
 4. **收尾。** 开场和收尾共用移动距离与每回合一次的疾跑机会。即使 AP 用尽，也可走完剩余距离。带【收尾·驻足】则停步。没有备用出牌。军令、追加意图和召唤物另见对应敌人。
 
+**配合走位**　需要配合的敌人在合法落点中考虑[队友距离](../../scripts/enemies/enemy_formation_position.gd)。支援者倾向与搭档相距 3 格以内，前排更愿意上前接敌。鱼人祭司和大湖主祭会照顾最近的在场队友。已声明的招式仍可走出队形施放，落单后恢复原有追击方式。
+
 查实现可从[选招](../../scripts/enemies/enemy_move_planner.gd)、[走位](../../scripts/enemies/enemy_move_position.gd)、[执行](../../scripts/enemies/enemy_move_executor.gd)、[追加意图](../../scripts/enemies/enemy_additional_intent.gd)进入。
 
 <a id="threat-preview"></a>
@@ -104,7 +106,7 @@
 | [流寇弩手](#bandit_bow) | 23 | 2／8／2 | 3／4 | 协同射击，受压时退射。 |
 | [饥饿鱼人](#hungry_fish) | 23 | 2／4／2 | 3／2 | 出场时获得1层坚韧。最终死亡后，在自身格及周围一圈生成水域。 |
 | [鱼叉鱼人](#harpoon_fish) | 31 | 2／5／2 | 4／2 | 交替使用攻后潜伏和钩拽追击。 |
-| [鱼人冠军](#fish_champion) | 46 → 62 | 4／4／2 | 4／2，长枪 2／3 | 大剑进入架势，换枪冲锋，可接终势。 |
+| [鱼人冠军](#fish_champion) | 46 → 62 | 4／6／2 | 4／2，长枪 2／3 | 大剑进入架势，换枪冲锋，可接终势。 |
 | [鱼人祭司](#fish_priest) | 40 → 54 | 2／5／4 | 2／3 | 造水、治疗、赐福，利用水岸位置控场。 |
 | [鱼人护卫](#fish_guard) | 52 → 70 | 3／3／2 | 4／3 | 逐人护卫，可经友军身边的水格驰援。 |
 | [沉锚者](#sunken_anchor) | 70 → 106 | 6／3／5 | 4／1 | 投锚、呼唤、回收。破坏巨锚可打断配合。 |
@@ -171,7 +173,7 @@
 
 ### 鱼人祭司 · `fish_priest`
 
-[祭司](PLAN.md#fish-priest-rework)唤雨铺水，给范围内友军各恢复 5 生命。赐福可叠加武器攻击伤害和吸血次数，施术者死亡时移除。溺水咒定身水中敌人，将岸边敌人向水格牵引 1 格。
+[祭司](PLAN.md#fish-priest-rework)唤雨先铺水，再为范围内友军各恢复 5 生命。治疗时仍处于水格的友军通常恢复 7 生命。赐福可叠加武器攻击伤害和吸血次数，施术者死亡时移除。溺水咒定身水中敌人，将岸边敌人向水格牵引 1 格。
 
 [唤雨祷歌](../../resources/enemy_moves/priest_tide.tres) 2 AP（[enemy_066](../../resources/cards/monster_cards/priest_tide.tres)） · [怒潮赐福](../../resources/enemy_moves/priest_heal.tres) 2 AP（[enemy_067](../../resources/cards/monster_cards/priest_heal.tres)） · [溺水咒](../../resources/enemy_moves/priest_strike.tres) 3 AP（[enemy_068](../../resources/cards/monster_cards/priest_strike.tres)）。
 
@@ -201,7 +203,7 @@
 
 #### 鱼人猎手 · `drowned_hunter`
 
-捕网优先配合投锚。投矛实际造成生命损失才扎穿，下轮可拔矛并牵引 2 格。落单时优先拔矛，否则在投矛和近战突刺间轮换。
+捕网优先配合投锚。双人接敌和投网收尾时，猎手倾向离对手 3 格，投矛收尾时倾向 4 格。沉锚者已经点名但尚未投锚时，猎手尽量让开投掷路线。投矛实际造成生命损失才扎穿，下轮可拔矛并牵引 2 格。落单时优先拔矛，否则在投矛和近战突刺间轮换。
 
 [定身捕网](../../resources/enemy_moves/hunter_net.tres) 2 AP（[enemy_209](../../resources/cards/monster_cards/hunter_net.tres)） · [远程投矛](../../resources/enemy_moves/hunter_spear.tres) 2 AP（[enemy_210](../../resources/cards/monster_cards/hunter_spear.tres)） · [拔矛](../../resources/enemy_moves/hunter_extract.tres) 2 AP（[enemy_211](../../resources/cards/monster_cards/hunter_extract.tres)） · [鱼叉突刺](../../resources/enemy_moves/hunter_stab.tres) 2 AP（[enemy_212](../../resources/cards/monster_cards/hunter_stab.tres)）。
 
@@ -365,7 +367,7 @@ I    -   -   -   -   #   .   .   .   .   -   -   -
 
 ### 执旗官 · `standard_bearer`
 
-**圣垒战旗**　战旗有 16 点生命，插旗挡移动、允许视线通过，拾放保留剩余生命。战旗范围内有玩家、其他友军接敌或自身遇袭时[优先插旗](PLAN.md#standard-bearer-rework)。拾旗后至少使用一次携旗招式才能再次插旗。携旗阵亡会在原格留下战旗。毁旗后永久使用佩剑。
+**圣垒战旗**　携旗时，执旗官在协同推进和收尾走位时优先让更多队友留在 3 格光环内。灰垒盾卫和圣枪兵在前压时也会考虑与执旗官的距离。插旗后执旗官恢复佩剑进攻走位。战旗有 16 点生命，插旗挡移动、允许视线通过，拾放保留剩余生命。战旗范围内有玩家、其他友军接敌或自身遇袭时[优先插旗](PLAN.md#standard-bearer-rework)。拾旗后至少使用一次携旗招式才能再次插旗。携旗阵亡会在原格留下战旗。毁旗后永久使用佩剑。
 
 | 招式与行动 ID | AP | 限制与预警 | 效果 |
 | --- | --- | --- | --- |

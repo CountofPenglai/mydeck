@@ -27,7 +27,7 @@ func _is_rock(context: Dictionary) -> bool:
 		return false
 	var u := context.get("user") as BattleUnitState
 	var face := int(context.get("druid_orientation", int(u != null and u.is_druid_transformed())))
-	return face == CardEnums.DruidOrientation.UPRIGHT
+	return face == CardEnums.DruidOrientation.INVERTED
 
 
 func provides_area_target_cells() -> bool:
@@ -69,9 +69,12 @@ func preview_affected_cells(context: Dictionary, aim: Vector2i) -> Array[Vector2
 	if pattern == Pattern.LANES:
 		return BattleHexLines.cells(c.map_data, u.cell, BattleHexGrid.direction_index(u.cell, aim), 4, 3)
 	if _is_rock(context):
+		# 选格时按共鸣选择预览，出牌后以实际支付为准。只有中心格受射程限制。
+		if context.get("druid_resonance_paid", context.get("pay_resonance", false)):
+			return c.map_data.get_cells_in_range(aim, 1)
 		return [aim]
 	var slot := get_fixed_equipment_slot(context)
-	var bonus := 1 if pattern == Pattern.ELEMENTS else 0
+	var bonus: int = context.card.range_modifier if pattern == Pattern.ELEMENTS else 0
 	# 高台只增加对低处地格的射程，按格复查实际距离与视线。
 	var radius := u.get_attack_range(slot) + bonus + 1
 	var result: Array[Vector2i] = []

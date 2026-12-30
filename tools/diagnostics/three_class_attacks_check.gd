@@ -148,18 +148,20 @@ func _spells() -> void:
 		var f := DruidExpansionFixture.make("druid_rockfall", inverse)
 		var ctx := {"controller": f.c, "user": f.u, "card": f.card}
 		var aim: Vector2i = f.enemy.cell
+		_expect(f.card.effect.weapon_bonus(ctx) == (5 if inverse else 3), "correct bonus for each face")
+		_expect((f.card.effect.spell_mode(ctx) == CardEnums.AttackMode.THROWN) == inverse, "only rockfall is thrown")
 		var hits := BattleDamagePreview.direct_area(ctx, aim)
-		if inverse:
+		if not inverse:
 			f.c.surface_state.clear_elements(aim + Vector2i.RIGHT)
 			f.c.apply_base_surface_element(aim + Vector2i.RIGHT, E.EARTH)
 			f.c.surface_state.clear_elements(Vector2i(5, 3))
 		_expect(hits.has(f.enemy) and f.c.play_card(f.u, f.card, [aim]), "element spell")
 		_expect(f.u.current_ap == 8 and hits.has(f.enemy) and hits[f.enemy].health == f.enemy.get_current_health(), "element spell damage before terrain")
-		_expect(f.c.surface_state.has_base(aim, E.WATER if inverse else E.EARTH), "ground under enemy")
-		if inverse:
+		_expect(f.c.surface_state.has_base(aim, E.EARTH if inverse else E.WATER), "ground under enemy")
+		if not inverse:
 			_expect(f.c.surface_state.get_element(aim + Vector2i.RIGHT) == E.POISON_BOG, "water reacts with earth on an empty tile")
 			_expect(f.c.surface_state.has_base(Vector2i(5, 3), E.WATER), "water covers ordinary empty tile")
-	var rock := DruidExpansionFixture.make("druid_rockfall", false)
+	var rock := DruidExpansionFixture.make("druid_rockfall", true)
 	var empty := Vector2i(7, 4)
 	rock.c.spawn_battle_object(BattleObjectDefinition.Kind.UNSTABLE_PILLAR, Vector2i(6, 4))
 	_expect(rock.c.play_card(rock.u, rock.card, [empty]) and rock.c.surface_state.has_base(empty, E.EARTH), "throw over obstacle onto empty tile")

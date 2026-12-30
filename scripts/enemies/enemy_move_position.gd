@@ -88,7 +88,9 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 			return null
 		var route := PenitentRoutes.best(c, u, named[0], d.berserk, costs, false)
 		return null if route.is_empty() else _walk(c, u, route.origin, costs)
+	var formation := EnemyFormationPosition.new(c, u)
 	for cell in origins(c, u, move, u.current_ap, costs):
+		var formation_score := formation.score(cell)
 		for option in opening_options(c, u, move, card, cell, d):
 			# 起点能打到同一目标时优先省下步数，位移牌自行决定其落点。
 			var score := -0.1 * c.map_data.get_distance(u.cell, cell) - 3.0 * EnemyOpeningMovementPlanner.landing_damage(c, u, cell)
@@ -99,6 +101,7 @@ static func opening(c: BattleController, u: BattleUnitState, move: EnemyMoveDefi
 				if card.card_id == CardIds.MONSTER_SEWAGE_SPIT:
 					# 只以主目标定朝向，能够命中时不为多喷人或规避落点代价而额外走位。
 					score = EnemyTargetSelectionService.score(c, u, option.targets[0]) - 0.01 * c.map_data.get_distance(u.cell, cell)
+			score += formation_score
 			score += SunkenHuntCoordination.position(c, u, cell, move.move_id, option.targets)
 			score += FishFormationRules.positioning(c, u, move.move_id, cell, option.targets)
 			if card.card_id in [CardIds.ENEMY_LAKE_SPRING, CardIds.ENEMY_PRIEST_HEAL]:
@@ -129,11 +132,14 @@ static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAc
 		return null
 	var ranged := EnemyTendencyRules.distance_style(u) == &"ranged"
 	var ideal := u.get_attack_range() if ranged or GuardStatus.is_fish_guard(u) else 1
-	if u.enemy_state.intent_plan.move.move_id == &"sprint_close":
+	var move_id := u.enemy_state.intent_plan.move.move_id
+	if move_id == &"sprint_close":
 		ideal = 1
 		ranged = false
-	if u.enemy_state.intent_plan.move.move_id == &"spectral_rank":
+	if move_id == &"spectral_rank":
 		ideal = 3
+	var formation := EnemyFormationPosition.new(c, u)
+	ideal = formation.preferred_distance(move_id, ideal)
 	var costs := EnemyMovementCosts.new(c, u)
 	var cells := costs.reachable_cells(u.current_ap)
 	cells.push_front(u.cell)
@@ -144,11 +150,12 @@ static func reposition(c: BattleController, u: BattleUnitState) -> EnemyIntentAc
 			continue
 		var distance := c.map_data.get_distance(cell, target.cell)
 		var score := -float(absi(distance - ideal)) - 3.0 * EnemyOpeningMovementPlanner.landing_damage(c, u, cell)
+		score += formation.score(cell)
 		if ranged and distance <= ideal:
 			var shot := CardRegistry.get_card(CardIds.ENEMY_STRIKE_RANGED)
 			if not c._targets_are_valid(u, shot, [target], false, "", CardEnums.CardPlayMode.NORMAL, {"targeting_origin": cell}):
 				score -= 5.0
-		if GuardStatus.is_fish_guard(u) and u.enemy_state.intent_plan.move.move_id != &"sprint_close":
+		if GuardStatus.is_fish_guard(u) and move_id != &"sprint_close":
 			score += FishFormationRules.positioning(c, u, &"guard_brace", cell, [])
 		if u.enemy_state.enemy_data.chapter == 2:
 			score += BastionInfantry.spacing(c, u, cell, distance)

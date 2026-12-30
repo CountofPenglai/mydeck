@@ -40,7 +40,9 @@ func play(context: Dictionary = {}, targets: Array = []) -> void:
 	match card.card_id:
 		CardIds.ENEMY_BANNER_ADVANCE:
 			u.enemy_state.runtime_state.erase("must_command")
-			BattleCardPathMovement.execute(c, u, BattleApproachPath.approach(c, u, 3), card.card_name)
+			var formation := EnemyFormationPosition.new(c, u)
+			var path := BattleApproachPath.approach(c, u, 3, false, formation.score)
+			BattleCardPathMovement.execute(c, u, path, card.card_name)
 			c.enqueue_effect(_advance, [context], 0, card.card_name)
 		CardIds.ENEMY_BANNER_SIGNAL:
 			u.enemy_state.runtime_state.erase("must_command")
@@ -88,7 +90,7 @@ func _advance(context: Dictionary) -> void:
 	if not u.is_alive():
 		return
 	for t in c.enemy_units:
-		if not t.is_alive() or not t.is_deployed or u.cell_distance_to(t) > 3:
+		if not t.is_alive() or not t.is_deployed or u.cell_distance_to(t) > BattleStandard.AURA_RADIUS:
 			continue
 		t.gain_armor(9, context)
 		var status := t.get_status("standard_march") as StandardMarchStatus
