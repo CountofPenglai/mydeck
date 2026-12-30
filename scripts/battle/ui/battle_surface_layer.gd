@@ -46,6 +46,7 @@ func _init() -> void:
 	_mesh.mesh = quad
 	_paint.shader = PAINT
 	_paint.set_shader_parameter("brush", BRUSH)
+	_paint.set_shader_parameter("rise", BattleRelief.LIFT)
 	var sheets := MultiMeshInstance2D.new()
 	sheets.multimesh = _mesh
 	sheets.material = _paint
@@ -171,7 +172,7 @@ func _update_tile(cell: Vector2i, reaction: int) -> void:
 		index = _tiles.size()
 		tile = Tile.new()
 		tile.cell = cell
-		tile.center = _map.cell_to_map(cell)
+		tile.center = BattleRelief.center(_map, cell)
 		_tiles.append(tile)
 		_slots[cell] = index
 		_place(index, tile)
@@ -181,6 +182,8 @@ func _update_tile(cell: Vector2i, reaction: int) -> void:
 	# 深水本身由船外的连续海面表现。仅有水时按观察键再显示标记。
 	tile.ocean = _map.theme_id == &"abyss_ship" and terrain == T.ABYSS and mask == WATER and ground == E.NONE and air == E.NONE
 	var paint_mask := 0 if tile.ocean else mask
+	if not tile.ocean:
+		paint_mask |= BattleRelief.occlusion(_map, cell) << 7
 	if not fresh and tile.paint.r == paint_mask and int(tile.paint.g) == ground and int(tile.paint.b) == air and reaction == E.NONE:
 		return
 	tile.components = _state.get_readable_elements(cell)

@@ -76,6 +76,10 @@ func _test_order_and_independence() -> void:
 		var b := AdventureShopService.restock(second, id, "b" + id)
 		_check(a.ok and b.ok and a.item == b.item and first.random_streams.get_stream(&"shop").state == second.random_streams.get_stream(&"shop").state, "restock reproduces by shop type and visit order")
 		_check(a.item.kind in (["equipment", "consumable"] if shop.is_black_market() else ["card", "equipment", "consumable"]), "restock belongs to shop pool")
+		_check(not a.item.has("curse_offer"), "restock never adds a bargain")
+		if shop.is_black_market():
+			var marked := shop.shop_stock.filter(AdventureShopService.is_bargain)
+			_check(marked.size() == 1 and first.floor_state.get_room(id).shop_stock.filter(AdventureShopService.is_bargain) == marked, "restock preserves unsold special")
 		if a.item.kind == "consumable":
 			_check(AdventurePotionService.SECRET.has(load(a.item.path)) == shop.is_black_market(), "restock uses the right potion pool")
 
@@ -101,9 +105,12 @@ func _test_merchandise() -> void:
 			var potions := stock.filter(func(e): return e.kind == "consumable")
 			var curios := stock.filter(func(e): return e.kind == "relic")
 			var cards := stock.filter(func(e): return e.kind == "card")
-			_check(equipment.size() == (1 if black else 2) and potions.size() == (2 if black else 3), "gear and potion counts")
-			_check(curios.size() == (2 if black else 0) and cards.size() == (0 if black else 4 * run.party.size()), "shop identity")
+			_check(equipment.size() == 2 and potions.size() == (2 if black else 3), "gear and potion counts")
+			_check(curios.size() == (3 if black else 0) and cards.size() == (0 if black else 4 * run.party.size()), "shop identity")
+			_check(stock.filter(AdventureShopService.is_bargain).size() == int(black), "one special per black market")
+			_check(stock.filter(func(e): return e.has("curse_offer")).size() == int(black), "no extra markers")
 			var seen := {}
+			var qualities := {}
 			for entry in stock:
 				if entry.kind == "card":
 					continue
@@ -115,7 +122,9 @@ func _test_merchandise() -> void:
 				elif item is ConsumableData:
 					_check(AdventurePotionService.SECRET.has(item) == black and not item.is_thrown(), "secret or ordinary potion")
 				else:
+					qualities[item.quality] = true
 					_check(item is CurioData and item.price > 0 and not run.adventure_flags.get("curios_found", []).has(entry.path), "available non-event curio")
+			_check(not black or qualities.size() >= 2, "leave enough same-tier curios for events")
 			if not black:
 				for hero in run.party:
 					var ids := {}
@@ -159,35 +168,57 @@ func _test_bargain() -> void:
 	_check(not service.buy_shop_entry(0, who), "cannot use bargain in public shop")
 	_check(AdventureShopService.bargain_curse(black) == null, "no hidden preview")
 	_visit(run, black.room_id)
+	var offer := black.shop_stock.find_custom(AdventureShopService.is_bargain)
+	_check(offer >= 0, "one assigned offer")
+	if offer < 0:
+		service.free()
+		return
+	var potion := black.shop_stock.find_custom(func(item): return item.kind == "consumable")
+	for i in black.shop_stock.size():
+		if i != offer:
+			_check(AdventureShopService.bargain_curse(black, i) == null and not service.buy_shop_entry(i, who), "reject every unmarked good including potions")
+	_check(run.gold == 500 and buyer.curse_instances.size() == count and not black.shop_stock.any(func(e): return e.sold), "no charge or curse for unmarked goods")
 	var curse := AdventureShopService.bargain_curse(black)
 	_check(curse != null and AdventureCursePool.is_ordinary(1, curse.curse_id), "locked chapter curse")
 	_check(store.save_run(run) == OK and AdventureShopService.bargain_curse(store.load_run().floor_state.get_current_room()) == curse, "preview survives reload")
+	# 原价买走标记商品不产生诅咒，折扣也不会转移到别的货位。
+	var copy := store.load_run()
+	service.current_run = copy
+	var current := copy.floor_state.get_current_room()
+	_check(AdventureShopService.bargain_curse(current, offer) == curse, "same marked item after reload")
+	_check(service.buy_shop_entry(offer) and copy.gold == 500 - int(black.shop_stock[offer].price), "pay full price for marked good")
+	_check(not current.runtime_data.has("market_bargain_used") and AdventureShopService.bargain_curse(current) == null, "no replacement deal")
+	_check(copy.party[1].curse_instances.size() == count and copy.random_streams.to_dict() == before, "full-price purchase is curse-free")
+	service.current_run = run
 	var broken := run.floor_state.to_dict()
 	for room in broken.rooms:
 		if room.id == black.room_id:
+			room.shop_stock[potion]["curse_offer"] = true
+			_check(not AdventureSaveSchema._is_valid_floor(broken), "reject extra marked potion")
+			room.shop_stock[potion].erase("curse_offer")
 			room.runtime_data.market_curse = "devotion"
 	_check(not AdventureSaveSchema._is_valid_floor(broken), "reject boss curse as market cost")
-	_check(not service.buy_shop_entry(0, "missing") and run.gold == 500, "invalid buyer cannot spend")
-	var price := int(black.shop_stock[0].price)
+	_check(not service.buy_shop_entry(offer, "missing") and run.gold == 500, "invalid buyer cannot spend")
+	var price := int(black.shop_stock[offer].price)
 	var half := AdventureShopService.half_price(price)
-	_check(AdventureShopService.half_price(51) == 26 and half == 60, "odd prices round up")
+	_check(AdventureShopService.half_price(51) == 26 and half == int((price + 1) / 2), "odd prices round up")
 	run.gold = half - 1
-	_check(not service.buy_shop_entry(0, who) and run.gold == half - 1, "insufficient gold")
+	_check(not service.buy_shop_entry(offer, who) and run.gold == half - 1, "insufficient gold")
 	run.gold = half
 	var bag := service.shared_bag()
 	var initial_size := bag.inventory.size()
 	for slot in range(bag.get_inventory_item_count(), bag.inventory_capacity):
 		bag.inventory.append(service.reward_service.create_item_stack("res://resources/items/training_sword.tres", bag.allocate_instance_id()))
-	_check(not service.buy_shop_entry(0, who), "full bag blocks bargain")
+	_check(not service.buy_shop_entry(offer, who), "full bag blocks bargain")
 	bag.inventory.resize(initial_size)
 	service.save_store = FailingStore.new()
-	_check(not service.buy_shop_entry(0, who), "save failure cancels bargain")
-	_check(buyer.curse_instances.size() == count and run.gold == half and not black.shop_stock[0].sold and bag.inventory.size() == initial_size, "failed purchase leaves all costs and goods untouched")
+	_check(not service.buy_shop_entry(offer, who), "save failure cancels bargain")
+	_check(buyer.curse_instances.size() == count and run.gold == half and not black.shop_stock[offer].sold and bag.inventory.size() == initial_size, "failed purchase leaves all costs and goods untouched")
 	_check(AdventureShopService.bargain_curse(black) == curse and before == run.random_streams.to_dict(), "failed bargain never rerolls")
 	service.save_store = store
-	_check(service.buy_shop_entry(0, who), "exact half price succeeds")
+	_check(service.buy_shop_entry(offer, who), "exact half price succeeds")
 	_check(buyer.curse_instances.size() == count + 1 and buyer.curse_instances.back().get_curse_id() == curse.curse_id, "only chosen recipient gets previewed curse")
-	_check(run.gold == 0 and black.shop_stock[0].sold and black.shop_stock[0].price == price and bag.inventory.size() == initial_size + 1, "half price and one item atomically")
+	_check(run.gold == 0 and black.shop_stock[offer].sold and black.shop_stock[offer].price == price and bag.inventory.size() == initial_size + 1, "half price and one item atomically")
 	_check(run.random_streams.to_dict() == before and run.corruption == corruption, "no reroll or curse use")
 	run = store.load_run()
 	service.current_run = run
@@ -195,8 +226,8 @@ func _test_bargain() -> void:
 	var id := black.room_id
 	_visit(run, id)
 	_check(AdventureShopService.restock(run, id, "bargain_revisit").ok and AdventureShopService.bargain_curse(run.floor_state.get_current_room()) == null, "bargain stays spent after reload and restock")
-	_check(not service.buy_shop_entry(1, run.party[0].adventure_character_id) and run.gold == 500, "second bargain rejected")
-	_check(service.buy_shop_entry(1) and run.gold == 476, "full price remains available")
+	_check(not service.buy_shop_entry(potion, run.party[0].adventure_character_id) and run.gold == 500, "second bargain rejected")
+	_check(service.buy_shop_entry(potion) and run.gold == 476, "full price remains available")
 	store.delete_save()
 	service.free()
 

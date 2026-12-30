@@ -97,7 +97,7 @@ func generate_shop_stock(run_state: PartyRunState, rng: RandomNumberGenerator, b
 			for card in candidates.slice(0, 4):
 				stock.append(_stock_entry("card", str(card.card_id), card.card_name, _card_price(card.rarity), hero.adventure_character_id))
 	var rarity := CardEnums.Rarity.EPIC if black_market or run_state.floor_index > 0 else CardEnums.Rarity.RARE
-	for equipment in _pick_shop_equipment(run_state, rng, 1 if black_market else 2, rarity):
+	for equipment in _pick_shop_equipment(run_state, rng, 2, rarity):
 		stock.append(_stock_entry("equipment", equipment.resource_path, equipment.item_name, _equipment_price(equipment.rarity)))
 	var potions: Array[ConsumableData] = []
 	if black_market:

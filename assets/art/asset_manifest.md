@@ -1,10 +1,20 @@
 # Art Asset Manifest
 
+## 高台、召唤物和货架 · 2026-12-30
+
+[圣垒高台](../../../mydeck-artifacts/screenshots/2026-12-30-platform-summons/bastion-near.png) · [礁岸高台](../../../mydeck-artifacts/screenshots/2026-12-30-platform-summons/reef-final-near.png) · [主菜单](../../../mydeck-artifacts/screenshots/2026-12-30-platform-summons/goods-title.png) · [商店](../../../mydeck-artifacts/screenshots/2026-12-30-platform-summons/goods-market.png) · [黑市](../../../mydeck-artifacts/screenshots/2026-12-30-platform-summons/goods-deal.png)
+
+[高台侧壁](environment_3d/hex_kit_v1/README.md)按章节选用风化岩层或错缝砌石，只在露出的边上拼接。台面与角色、地表、移动轮廓共用[高度投影](../../scripts/battle/ui/battle_relief.gd)。
+
+[召唤物](battle_units/summons/)有 8 幅 320 × 320 透明图。黏菌守卫、友方活根、敌方活根与血肉衍生物复用人物的绘制与受击表现。沉湖巨锚、圣垒战旗和两种腕足按[物件脚点](../../scripts/battle/ui/battle_summon_art.gd)排列。原图与提示词见[绘制记录](../../../art_source_archive/2026-12-30/platform-summons/绘制记录.md)。
+
+货架商品图缩至原尺寸的 94%，品名缩小 1 至 2 号。价签、点击范围和删牌页保持原尺寸。
+
 ## 行商与黑市 · 受咒交易和战场烟雾 · 2026-12-30
 
 [标题页](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/fonts-title.png) · [大地图](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/fonts-map.png) · [图鉴](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/fonts-catalog.png) · [战斗](../../../mydeck-artifacts/screenshots/2026-12-30-floating-haze/live-floating.png) · [补货后的整页商店](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/shop-restocked-900.png) · [七件商品的黑市](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/restock-active-900.png)
 
-[共用字体](../../scripts/menu/menu_theme.gd)按用途选择系统字体。标题和品名优先宋体，正文和按钮共用黑体，数字优先 Avenir Next，再尝试 Bahnschrift 和 Noto Sans。控件按当前字形量宽，适配不同系统的字宽。商店悬停显示附近的说明，右键固定阅读。金色价签用于原价交易，红眼价签和叠牌打开受咒选择。
+[共用字体](../../scripts/menu/menu_theme.gd)按用途选择系统字体。标题和品名使用加粗黑体、字距加 1 像素，正文和按钮使用同一字体家族的常规和中等字重，数字优先 Avenir Next，再尝试 Bahnschrift 和 Noto Sans。控件按当前字形量宽，适配不同系统的字宽。商店悬停显示附近的说明，右键固定阅读。金色价签用于原价交易，红眼价签和叠牌打开受咒选择。
 
 [普通商店](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/final-regular-1280.png) · [黑市](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/final-curio-1280.png) · [业与报](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/final-terms-1280.png) · [黑市叠牌动图](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/cursed-deal.gif) · [战场云雾动图](../../../mydeck-artifacts/screenshots/2026-12-30-floating-haze/floating-haze.gif) · [首领对照](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/boss-near.png) · [原画与绘制记录](../../../art_source_archive/2026-12-30/merchant/绘制记录.md)
 

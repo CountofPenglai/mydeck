@@ -47,7 +47,7 @@ static func powers(run: PartyRunState) -> Dictionary:
 	return totals
 
 
-static func select(run: PartyRunState, rng: RandomNumberGenerator, count: int, quality := -1, reserved: Array = []) -> Array:
+static func select(run: PartyRunState, rng: RandomNumberGenerator, count: int, quality := -1, reserved: Array = [], per_quality := 0) -> Array:
 	var excluded := reserved.duplicate()
 	excluded.append_array(run.adventure_flags.get("curios_found", []))
 	for room in run.floor_state.rooms:
@@ -59,10 +59,17 @@ static func select(run: PartyRunState, rng: RandomNumberGenerator, count: int, q
 	var pool := []
 	for item: CurioData in ITEMS.values():
 		if item.price > 0 and (quality < 0 or item.quality == quality) and not excluded.has(item.resource_path):
-			pool.append(item.resource_path)
+			pool.append(item)
 	var result := []
+	var picked := {}
 	while not pool.is_empty() and result.size() < count:
-		result.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		var item: CurioData = pool.pop_at(rng.randi_range(0, pool.size() - 1))
+		result.append(item.resource_path)
+		# 黑市新增的第三件展品不能挤占同档事件的最后名额。
+		if per_quality > 0:
+			picked[item.quality] = picked.get(item.quality, 0) + 1
+			if picked[item.quality] == per_quality:
+				pool = pool.filter(func(other): return other.quality != item.quality)
 	return result
 
 

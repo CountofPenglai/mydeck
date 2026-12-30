@@ -32,10 +32,19 @@ static func get_stock(room: AdventureRoomState) -> Array[Dictionary]:
 		return []
 	return room.shop_stock.duplicate(true)
 
-## 旧地图没有锁定的交易，读档和浏览时不补抽。
-static func bargain_curse(room: AdventureRoomState) -> CurseDefinition:
+static func is_bargain(entry: Dictionary) -> bool:
+	return entry.get("curse_offer", false) and not entry.sold and entry.kind in ["equipment", "relic"]
+
+
+## 省略货位时供地图查询。实际交易只认被标记且未售出的那一件，读档和浏览均不补抽。
+static func bargain_curse(room: AdventureRoomState, index: int = -1) -> CurseDefinition:
 	if room == null or not room.is_black_market() or not room.visited or not room.content_revealed \
 			or room.is_overrun() or room.runtime_data.get("market_bargain_used", false):
+		return null
+	if index == -1:
+		if not room.shop_stock.any(is_bargain):
+			return null
+	elif index < 0 or index >= room.shop_stock.size() or not is_bargain(room.shop_stock[index]):
 		return null
 	var id := str(room.runtime_data.get("market_curse", ""))
 	return CurseCatalog.find(id) if not id.is_empty() else null

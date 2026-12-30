@@ -7,7 +7,7 @@ static func portrait_for(unit: BattleUnitState) -> Texture2D:
 		return MenuTheme.bust_for(unit.character_state)
 	if unit.enemy_state != null and unit.enemy_state.enemy_data != null:
 		return unit.enemy_state.enemy_data.portrait
-	return null
+	return unit.get_battle_texture()
 
 
 static func draw_token(canvas: Control, unit: BattleUnitState, center: Vector2, radius: float, faction_color: Color, selected: bool, inspected: bool) -> void:

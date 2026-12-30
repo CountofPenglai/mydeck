@@ -52,12 +52,11 @@ func display(black: bool, party: Array, stock: Array[Dictionary], goods: Array) 
 	if not black:
 		_goods(goods_row, 7, 0.82)
 		return
-	# 补货后把两层均分为 3+3 或 3+4，奇物始终置于首层。
-	var wares := curios + goods_row
-	var top := wares.size() / 2
+	# 上层先摆装备，再摆秘药。补货只把多出的药剂移到下层，奇物始终放在下层。
+	var top := clampi(ceili((goods_row.size() + curios.size()) * 0.5), gear.size(), goods_row.size())
 	if top > 0:
-		_goods(wares.slice(0, top), top, 1.13)
-	_goods(wares.slice(top), 4, 1.0)
+		_goods(goods_row.slice(0, top), top, 1.13)
+	_goods(curios + goods_row.slice(top), 5, 1.0)
 
 
 func _card_rows(party: Array, groups: Dictionary) -> void:

@@ -1,6 +1,6 @@
 extends Node
 var failures := 0
-var OUTPUT := DiagnosticArtifacts.path("screenshots/adventure-market" if "--market-visual" in OS.get_cmdline_user_args() else "screenshots/hex-overworld")
+var OUTPUT := DiagnosticArtifacts.path("screenshots/market-offer" if "--market-visual" in OS.get_cmdline_user_args() else "screenshots/hex-overworld")
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUTPUT)
@@ -101,6 +101,7 @@ func _ready() -> void:
 	cancel.pressed = true
 	scene._input(cancel)
 	_check(not scene.modal_layer.visible and scene.is_inside_tree(), "escape returns to map")
+	await _check_restock(scene, session)
 	scene.free()
 	session.save_store.delete_save()
 	session.free()
@@ -133,15 +134,19 @@ func _check_markets(scene: AdventureMapScene, session: AdventureSessionService) 
 		_check(scene.detail_title.text == ("黑市" if black else "商店"), "revealed shop name")
 		_check(scene.action_list.get_child_count() == 3, "only browse, restock, remove on the map")
 		var before := run.random_streams.to_dict()
-		scene._open_market(0)
+		var special := room.shop_stock.find_custom(AdventureShopService.is_bargain)
+		var potion := room.shop_stock.find_custom(func(entry): return entry.kind == "consumable")
+		scene.action_list.get_child(0).pressed.emit()
 		var shelf := scene.market
 		await get_tree().process_frame
 		_check(shelf.get_global_rect() == scene.get_global_rect(), "shop fills map")
 		_check(shelf._buttons.size() == room.shop_stock.size() and not shelf._buttons.has(null), "every item has a tile")
 		_check(not shelf._sheet.visible, "whole shelf without a persistent reading column")
 		if black:
-			var first := shelf._buttons[0]
-			_check(first._curse_name.text == shelf._curse.industry_card.card_name and first._smoke.visible, "actual curse on selected goods")
+			_check(shelf._buttons.size() == 7 and special >= 0 and shelf._index == special, "market opens on its only bargain")
+			_check(shelf._buttons.filter(func(tile): return tile._deal != null).size() == 1, "one half-price tag")
+			var first := shelf._buttons[special]
+			_check(first._curse_name.text == first.deal_curse.industry_card.card_name and first._smoke.visible, "actual curse on selected goods")
 			first.hover.emit(true)
 			shelf._read_hover()
 			_check(shelf._sheet.visible and not shelf._sheet.pinned and shelf._discount == null, "hover displays cost without accepting")
@@ -150,14 +155,16 @@ func _check_markets(scene: AdventureMapScene, session: AdventureSessionService) 
 			shelf._choose_buyer(run.party[0].adventure_character_id)
 			shelf.back()
 			_check(not shelf._sheet.visible and shelf._buyer_id.is_empty(), "cancel leaves no recipient")
-			shelf._buttons[1].hover.emit(false)
-			_check(not first._smoke.visible and not first._curse_face.visible and shelf._buttons[1]._smoke.visible, "one highlighted bargain")
+			shelf._buttons[potion].hover.emit(false)
+			_check(not first._smoke.visible and not first._curse_face.visible and shelf._buttons[potion]._smoke == null, "other goods never acquire the curse")
+			shelf._ask_bargain(potion)
+			_check(not shelf._sheet.pinned and shelf._discount == null, "no bargain dialog on unmarked goods")
 			first._deal.pressed.emit()
 			_check(shelf._discount.disabled, "discount price also requires a fresh choice")
 			var member := shelf._sheet.actions.get_node("Buyers").get_child(1) as Button
 			member.set_pressed_no_signal(true)
 			member.pressed.emit()
-			_check(not shelf._discount.disabled and shelf._discount.text.contains("60 金") and shelf._discount.text.contains(run.party[1].get_character_name()), "recipient and cost visible")
+			_check(not shelf._discount.disabled and shelf._discount.text.contains("%d 金" % AdventureShopService.half_price(first.price)) and shelf._discount.text.contains(run.party[1].get_character_name()), "recipient and cost visible")
 			shelf.back()
 		else:
 			_check(shelf._buttons[0]._deal == null, "no ordinary discount offer")
@@ -183,20 +190,53 @@ func _check_markets(scene: AdventureMapScene, session: AdventureSessionService) 
 				_check(visible_rect.size.x >= width - 42, "full-width shelf")
 				for tile in shelf._buttons:
 					_check(visible_rect.encloses(tile.get_global_rect()), "initial goods visible " + label + str(width))
-					if black:
+					if tile._deal:
 						_check(tile.get_global_rect().encloses(tile._deal.get_global_rect()), "sale price fits " + str(width))
+					if black and tile.item is CurioData:
+						_check(tile.get_global_rect().position.y >= shelf._buttons[0].get_global_rect().end.y, "curios below equipment")
+						_check(tile._icon.size.y < tile.size.y * 0.67, "compact curio art")
 		_check(run.gold == 156 and before == run.random_streams.to_dict(), "browsing never spends or rerolls")
 		if black:
 			var who := run.party[1]
 			var curses := who.curse_instances.size()
-			shelf._buttons[2].pressed.emit()
-			_check(run.gold == 132 and who.curse_instances.size() == curses and room.shop_stock[2].sold, "clicking the goods buys at full price")
-			shelf._buttons[0]._deal.pressed.emit()
+			shelf._buttons[potion].pressed.emit()
+			_check(run.gold == 132 and who.curse_instances.size() == curses and room.shop_stock[potion].sold, "clicking the goods buys at full price")
+			var cost := AdventureShopService.half_price(room.shop_stock[special].price)
+			shelf._buttons[special]._deal.pressed.emit()
 			shelf._choose_buyer(who.adventure_character_id)
 			shelf._discount.pressed.emit()
-			_check(run.gold == 72 and not shelf._sheet.visible and room.shop_stock[0].sold, "single bargain purchase")
-			_check(shelf._buttons[1]._deal == null and shelf._buttons[1]._smoke == null, "other offers available for gold")
+			_check(run.gold == 132 - cost and not shelf._sheet.visible and room.shop_stock[special].sold, "single bargain purchase")
+			_check(who.curse_instances.size() == curses + 1 and shelf._buttons.all(func(tile): return tile._deal == null and tile._smoke == null), "other offers available for gold")
 		scene._hide_modal()
+
+
+func _check_restock(scene: AdventureMapScene, session: AdventureSessionService) -> void:
+	var run := AdventureRunLifecycle.build_run(412, AdventureDefinition.new())
+	session.current_run = run
+	run.gold = 156
+	var room := run.floor_state.rooms.filter(func(r): return r.is_black_market()).front() as AdventureRoomState
+	room.visited = true
+	room.content_revealed = true
+	run.floor_state.current_room_id = room.room_id
+	scene.selected_room_id = room.room_id
+	scene._refresh()
+	var special := room.shop_stock.find_custom(AdventureShopService.is_bargain)
+	_check(special >= 0 and room.shop_stock[special].kind == "equipment", "second fixture marks gear")
+	for i in 2:
+		room.runtime_data["shop_revisit_available"] = true
+		_check(session.request_shop_restock().ok, "physical revisit adds one item")
+	scene._open_market(special)
+	var shelf := scene.market
+	await _capture("black_market_restock.png", Vector2i(900, 720), scene)
+	_check(shelf._buttons.size() == 9 and shelf._buttons[special]._deal != null, "marked gear stays put after two restocks")
+	_check(shelf._buttons.filter(func(tile): return tile._deal != null).size() == 1, "no duplicate bargain")
+	if DisplayServer.get_name() != "headless":
+		var visible_rect := shelf._scroll.get_global_rect()
+		for tile in shelf._buttons:
+			_check(visible_rect.encloses(tile.get_global_rect()), "restock fits narrow window")
+			if tile._deal:
+				_check(tile.get_global_rect().encloses(tile._deal.get_global_rect()), "restocked offer price fits")
+	scene._hide_modal()
 
 
 func _capture(filename: String, window_size: Vector2i, scene: Control) -> void:

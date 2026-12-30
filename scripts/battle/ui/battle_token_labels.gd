@@ -38,7 +38,7 @@ func _init(view: BattleMapView, font: Font) -> void:
 			if cell != unit.cell:
 				var position := view.map_to_screen(view.controller.map_data.cell_to_map(cell))
 				occupied.append(Rect2(position - Vector2(7, 7), Vector2(14, 14)))
-	# 物件沿用实际立体投影的命中框，给血条和陷阱的仇恨标记留出位置。
+	# 为物件和召唤物的实际轮廓、血条和仇恨标记留出位置。
 	for object in view.controller.battle_objects:
 		if object != null and object.is_active():
 			var body := view.terrain_renderer.object_screen_bounds(object)

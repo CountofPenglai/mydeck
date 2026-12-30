@@ -733,7 +733,7 @@ func buy_shop_entry(index: int, curse_hero_id := "") -> bool:
 	var curse: CurseDefinition
 	if not curse_hero_id.is_empty():
 		recipient = _get_hero(curse_hero_id)
-		curse = AdventureShopService.bargain_curse(room)
+		curse = AdventureShopService.bargain_curse(room, index)
 		if recipient == null or curse == null:
 			return false
 		price = AdventureShopService.half_price(price)

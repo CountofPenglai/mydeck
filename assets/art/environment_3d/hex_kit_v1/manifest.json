@@ -613,10 +613,44 @@
           0.19005615587776037
         ]
       ]
+    },
+    {
+      "file": "models/keep_platform.glb",
+      "triangles": 456,
+      "bytes": 55820,
+      "bounds": [
+        [
+          0.7160254037844386,
+          -0.55,
+          -0.5023094010767585
+        ],
+        [
+          0.9300254037844385,
+          0.068,
+          0.5023094010767585
+        ]
+      ]
+    },
+    {
+      "file": "models/reef_platform.glb",
+      "triangles": 109,
+      "bytes": 14184,
+      "bounds": [
+        [
+          0.7160254037844386,
+          -0.5750000000000001,
+          -0.5023094010767585
+        ],
+        [
+          0.9710254037844386,
+          0.049,
+          0.5023094010767585
+        ]
+      ]
     }
   ],
-  "total_triangles": 15725,
-  "total_glb_bytes": 1496052,
+  "total_triangles": 16290,
+  "total_glb_bytes": 1566056,
   "textures": 1,
   "generation": "Use the base kit, then apply the masonry pass documented in docs/art/hex-environment-3d-style.md"
 }

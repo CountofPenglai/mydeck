@@ -6,6 +6,7 @@ render_mode unshaded;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform float clock = 1.0;
 uniform float motion = 1.0;
+uniform float rise;
 varying flat vec4 state;
 
 // 和 BattleSurfaceState.Element 保持一致。爆燃、传播中的烈焰只在生成时闪现。
@@ -36,6 +37,10 @@ void fragment() {
 	vec2 q = abs(p);
 	float edge = .8660254 - max(q.x, dot(q, vec2(.5,.8660254)));
 	int mask = int(state.r+.5);
+	// 台面只遮住后排地格相邻的半边。波纹、火焰和元素底色沿同一台沿收口。
+	if ((mask & (p.x > 0. ? 128 : 256)) != 0) {
+		edge = min(edge, .8660254 * (1. - p.y - rise) - .5 * q.x);
+	}
 	int ground = int(state.g+.5);
 	int air = int(state.b);
 	float seed = fract(state.b);

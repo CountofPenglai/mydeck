@@ -5,7 +5,7 @@ class_name BattleTerrainRenderer3D
 
 const CathedralProps := preload("res://scripts/battle/ui/cathedral_props.gd")
 const KIT := "res://assets/art/environment_3d/hex_kit_v1/"
-const PITCH := deg_to_rad(53.0)
+const PITCH := BattleRelief.PITCH
 const GROUND_Y_SCALE := sin(PITCH)
 const BRUSH := preload("res://assets/art/environment_3d/brush.webp")
 const SURFACES := {
@@ -19,7 +19,6 @@ const OBJECT_MODELS := {
 	BattleObjectDefinition.Kind.SACRED_PILLAR: "sun_pillar",
 	BattleObjectDefinition.Kind.SLEEPING_REMAINS: "reliquary",
 	BattleObjectDefinition.Kind.DORMANT_RELIC: "dormant_relic",
-	BattleObjectDefinition.Kind.BATTLE_STANDARD: "war_banner",
 	BattleObjectDefinition.Kind.EXPLOSIVE_BARREL: "explosive_barrel",
 	BattleObjectDefinition.Kind.WATER_CISTERN: "reef_water_cistern",
 	BattleObjectDefinition.Kind.ROCK_WALL: "reef_rock_cluster",
@@ -28,8 +27,6 @@ const OBJECT_MODELS := {
 	BattleObjectDefinition.Kind.ELEMENTAL_TRAP: "elemental_trap",
 	BattleObjectDefinition.Kind.SNARE_TRAP: "wire_snare",
 	BattleObjectDefinition.Kind.SHOCK_TRAP: "coil_trap",
-	BattleObjectDefinition.Kind.LAKE_ANCHOR: "ship_bitt",
-	BattleObjectDefinition.Kind.KRAKEN_ARM: "kraken_arm",
 }
 
 var camera: Camera3D
@@ -119,9 +116,6 @@ func _request_render() -> void:
 	render_target_update_mode = UPDATE_WHEN_VISIBLE if _has_water and FolioMotion.speed != 2 else UPDATE_ONCE
 
 
-const PLATFORM_HEIGHT := 0.14
-
-
 func sync_state(map: BattleMapData, surface: BattleSurfaceState, objects: Array) -> void:
 	if map == null or camera == null:
 		return
@@ -158,15 +152,20 @@ func project_world(point: Vector3) -> Vector2:
 	return camera.unproject_position(point) * _display_extent / Vector2(size)
 
 func map_to_world(point: Vector2) -> Vector3:
-	return Vector3(point.x, 0, point.y) / _map.hex_size
-
-func cell_to_world(cell: Vector2i) -> Vector3:
-	var at := map_to_world(_map.cell_to_map(cell))
-	if _map.is_high_ground(cell):
-		at.y += PLATFORM_HEIGHT
+	var at := Vector3(point.x, 0, point.y) / _map.hex_size
+	if _map.is_high_ground(_map.map_to_cell(point)):
+		at.y = BattleRelief.HEIGHT
 	return at
 
+func cell_to_world(cell: Vector2i) -> Vector3:
+	return map_to_world(_map.cell_to_map(cell))
+
 func object_screen_bounds(object: BattleObjectState) -> Rect2:
+	if object == null or not object.is_active():
+		return Rect2()
+	var sprite := BattleSummonArt.for_object(object)
+	if sprite != null:
+		return sprite.bounds(project_world(cell_to_world(object.cell)), _display_extent.y * BattleHexGrid.SQRT_THREE / camera.size)
 	var visual := object_visuals.get(object.get_instance_id()) as MeshInstance3D
 	if visual == null:
 		return Rect2()
@@ -252,13 +251,18 @@ func _rebuild_terrain(surface: BattleSurfaceState) -> void:
 				continue
 			if _map.get_cell_kind(next) == BattleMapData.CellKind.SOLID:
 				vicinity += Vector2.RIGHT.rotated(-direction * PI / 3.0)
-			if neighbor.is_empty() or (ship and neighbor == "hex_shallow_water") or (_map.is_high_ground(cell) and not _map.is_high_ground(next)):
+			var base := at
+			if _map.is_high_ground(cell) and (neighbor.is_empty() or not _map.is_high_ground(next)):
+				# 台面共用原有地砖。只向低处加一段台壁，临空处再从台脚接外沿断面。
+				_add(batches, "reef_platform" if reef else "keep_platform", at, direction * PI / 3.0)
+				base.y -= BattleRelief.HEIGHT
+			if neighbor.is_empty() or (ship and neighbor == "hex_shallow_water"):
 				var edge := "ground_exposed_edge"
 				var rotation := direction * PI / 3.0
 				if _map.get_cell_kind(next) == BattleMapData.CellKind.OUTSIDE and not shallow:
 					edge = "quay_edge" if reef else "keep_edge"
 					_add_trim(batches, at, cell, direction, reef)
-				_add(batches, edge, at - Vector3.UP * (0.06 if shallow else 0.0), rotation)
+				_add(batches, edge, base - Vector3.UP * (0.06 if shallow else 0.0), rotation)
 			elif not shallow and neighbor == "hex_shallow_water":
 				_add(batches, "reef_shore_edge", at, direction * PI / 3.0)
 		contacts[at] = Vector2(shoreline, 0) if shallow else vicinity.limit_length()
@@ -356,7 +360,7 @@ func _add(batches: Dictionary, model: String, at: Vector3, turn: float, height: 
 func _sync_objects(objects: Array) -> void:
 	var alive := {}
 	for object: BattleObjectState in objects:
-		if object == null or not object.is_active():
+		if object == null or not object.is_active() or BattleSummonArt.for_object(object) != null:
 			continue
 		var key := object.get_instance_id()
 		alive[key] = true
@@ -378,7 +382,7 @@ func _sync_objects(objects: Array) -> void:
 		visual.position = at
 		_request_render()
 		var turn := posmod(object.cell.x * 5 + object.cell.y * 3, 6) * PI / 3.0
-		visual.rotation.y = 0.0 if model == "chapel_pew" else -0.22 if model in ["sun_pillar", "war_banner", "reliquary", "wire_snare"] else turn
+		visual.rotation.y = 0.0 if model == "chapel_pew" else -0.22 if model in ["sun_pillar", "reliquary", "wire_snare"] else turn
 	for key in object_visuals.keys():
 		if not alive.has(key):
 			var visual := object_visuals[key] as MeshInstance3D

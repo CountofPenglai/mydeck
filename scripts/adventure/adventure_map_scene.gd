@@ -471,7 +471,7 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		if room.is_black_market():
 			lines.append("奇物、史诗装备与秘传药剂。")
 			if AdventureShopService.bargain_curse(room):
-				lines.append("[color=#f7ac8a]受咒换半价 · 限一次[/color]")
+				lines.append("[color=#f7ac8a]红眼标记的商品可受咒半价购买[/color]")
 		else:
 			lines.append("队员卡牌、装备与药水。")
 	elif room.room_type == AdventureEnums.RoomType.CHEST:
@@ -579,7 +579,7 @@ func _build_shop_actions() -> void:
 	var stock := session.get_shop_stock()
 	if not stock.is_empty():
 		var remaining := stock.filter(func(entry: Dictionary) -> bool: return not entry.sold)
-		var first := stock.find_custom(func(entry: Dictionary) -> bool: return not entry.sold and entry.kind == "relic")
+		var first := stock.find_custom(AdventureShopService.is_bargain)
 		if first < 0:
 			first = stock.find(remaining[0]) if not remaining.is_empty() else 0
 		_add_action("浏览货架  ·  %d 件" % remaining.size(), _open_market.bind(first))

@@ -16,7 +16,6 @@ var _stock: Array[Dictionary]
 var _index := -1
 var _buttons: Array[Offer] = []
 var _buyer_id := ""
-var _curse: CurseDefinition
 var _scroll := ScrollContainer.new()
 var _counter := Counter.new()
 var _sheet := Sheet.new()
@@ -155,7 +154,6 @@ func _rebuild(offer: int) -> void:
 	_removal_id = ""
 	_stock = _session.get_shop_stock()
 	var room := _session.current_run.floor_state.get_current_room()
-	_curse = AdventureShopService.bargain_curse(room)
 	_gold.text = str(_session.current_run.gold)
 	var bag := _session.shared_bag()
 	_bag.text = "%d / %d" % [bag.get_inventory_item_count(), bag.inventory_capacity]
@@ -171,10 +169,12 @@ func _rebuild(offer: int) -> void:
 	for i in _stock.size():
 		var tile := Offer.new()
 		tile.name = "Offer%d" % i
-		tile.configure(_stock[i], _black, _curse, gold, full and _stock[i].kind != "card")
+		var curse := AdventureShopService.bargain_curse(room, i) if _black else null
+		tile.configure(_stock[i], _black, curse, gold, full and _stock[i].kind != "card")
 		_bind(tile)
 		tile.pressed.connect(_take_offer.bind(i))
-		tile.bargain.connect(_ask_bargain.bind(i))
+		if curse:
+			tile.bargain.connect(_ask_bargain.bind(i))
 		_buttons.append(tile)
 	_counter.display(_black, _session.current_run.party, _stock, _buttons)
 	_index = -1
@@ -243,7 +243,7 @@ func _preview(tile: Offer, terms: bool, pin: bool) -> void:
 	var note := ""
 	var blocked := false
 	if terms:
-		_sheet.reading.inspect_curse(_curse)
+		_sheet.reading.inspect_curse(tile.deal_curse)
 		h = 394
 	elif tile.card:
 		_sheet.reading.inspect_card(tile.card)
@@ -292,14 +292,14 @@ func _take_offer(index: int) -> void:
 
 
 func _ask_bargain(index: int) -> void:
-	if _sheet.pinned or not _curse:
+	var tile := _buttons[index]
+	if _sheet.pinned or not tile.deal_curse:
 		return
 	_select(index)
 	_pause.stop()
 	_sheet.prepare()
-	_sheet.reading.inspect_curse(_curse)
+	_sheet.reading.inspect_curse(tile.deal_curse)
 	_buyer_id = ""
-	var tile := _buttons[index]
 	var cost := tile._half
 	var reason := _block_reason(index, true)
 	if reason.is_empty():
@@ -316,7 +316,7 @@ func _ask_bargain(index: int) -> void:
 	_discount.disabled = true
 	_sheet.actions.add_child(_discount)
 	_sheet.actions.add_child(Folio.action("取消", _close_sheet, 35))
-	_sheet.present(tile, 558, true, "受咒半价  ·  本店限一次", "%s    ·    %d 金" % [tile.item.item_name, cost])
+	_sheet.present(tile, 558, true, "受咒半价  ·  仅限此件", "%s    ·    %d 金" % [tile.item.item_name, cost])
 
 
 func _choose_buyer(hero_id: String) -> void:
@@ -349,14 +349,15 @@ func _buy(half := false) -> void:
 	var fresh := _session.get_shop_stock()
 	var room := _session.current_run.floor_state.get_current_room()
 	var buyer := _session._get_hero(_buyer_id) if half else null
+	var curse := _buttons[_index].deal_curse
 	if room == null or _room_id != room.room_id or _index >= fresh.size() or fresh[_index] != _stock[_index] \
-			or (half and (buyer == null or _curse == null or _curse != AdventureShopService.bargain_curse(room))):
+			or (half and (buyer == null or curse == null or curse != AdventureShopService.bargain_curse(room, _index))):
 		_close_sheet()
 		_note("货物已变动，请重新打开商店。")
 		return
 	var confirmation := "已购买 " + _buttons[_index].item.item_name if _buttons[_index].item else "已购买 " + _buttons[_index].card.card_name
 	if half:
-		confirmation += "，%s 获得%s之业" % [buyer.get_character_name(), _curse.display_name]
+		confirmation += "，%s 获得%s之业" % [buyer.get_character_name(), curse.display_name]
 	if not _session.buy_shop_entry(_index, _buyer_id if half else ""):
 		_note("交易未完成，金币和货物保持不变。")
 		return

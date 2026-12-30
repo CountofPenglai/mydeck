@@ -172,13 +172,14 @@ func draw_amounts(view: BattleMapView, font: Font, layout: BattleTokenLabels) ->
 func draw_ground(view: BattleMapView) -> void:
 	# 交叠格按合计伤害只铺一次底色，用格子下沿的一小段蓝线标出追踪伤害。
 	for cell in total:
-		var polygon := _map.get_cell_polygon(cell)
+		var polygon := BattleRelief.polygon(_map, cell)
 		view.draw_colored_polygon(polygon, fill(cell))
 		if fixed.amounts.has(cell) and tracking.amounts.has(cell):
-			var center := _map.cell_to_map(cell)
-			var tip := center.lerp(polygon[2], 0.79)
-			var left := tip + (polygon[3] - polygon[2]) * 0.32
-			var right := tip + (polygon[1] - polygon[2]) * 0.32
+			var center := BattleRelief.center(_map, cell)
+			var bottom := minf(polygon[2].y, polygon[3].y) if polygon.size() == 7 else polygon[2].y
+			var tip := center.lerp(Vector2(center.x, bottom), 0.79)
+			var left := tip + Vector2(-0.277, -0.16) * _map.hex_size
+			var right := tip + Vector2(0.277, -0.16) * _map.hex_size
 			var mark := PackedVector2Array([left, tip, right])
 			view.draw_polyline(mark, BattleMapMarks.INK, 4.0 / view.view_zoom, true)
 			view.draw_polyline(mark, BattleMapMarks.TRACKING, 2.3 / view.view_zoom, true)
@@ -193,9 +194,9 @@ func draw_ground(view: BattleMapView) -> void:
 		if not follows:
 			if area.cells.has(area.center) and not centers.has(area.center):
 				centers[area.center] = true
-				var center := _map.cell_to_map(area.center)
+				var center := BattleRelief.center(_map, area.center)
 				if area.get("direct_hit", false):
-					var ring := _map.get_cell_polygon(area.center)
+					var ring := BattleRelief.polygon(_map, area.center)
 					ring.append(ring[0])
 					view.draw_polyline(ring, RED, 2.5 / view.view_zoom, true)
 				view.draw_line(center - Vector2(10, 0), center + Vector2(10, 0), RED, 2.0)
@@ -204,7 +205,7 @@ func draw_ground(view: BattleMapView) -> void:
 		# 擒杀的抓取候选格没有额外的冲锋伤害，地面只画断环。
 		if area.has("grab"):
 			for cell in area.grab:
-				var point := _map.cell_to_map(cell)
+				var point := BattleRelief.center(_map, cell)
 				for side in 4:
 					var start := side * TAU / 4.0
 					view.draw_arc(point, _map.hex_size * 0.44, start + 0.17, start + 1.4, 8,
@@ -212,8 +213,8 @@ func draw_ground(view: BattleMapView) -> void:
 		var color := Color("ed8e36") if area.get("conditional", false) else BattleMapMarks.TRACKING
 		var arrows: Dictionary = area.get("arrows", {})
 		for origin in arrows:
-			var from := _map.cell_to_map(origin)
-			var to := _map.cell_to_map(arrows[origin])
+			var from := BattleRelief.center(_map, origin)
+			var to := BattleRelief.center(_map, arrows[origin])
 			view.draw_line(from, to, color, 3.0)
 			for side in [-1, 1]:
 				view.draw_line(to, to + (from - to).normalized().rotated(side * 0.5) * 12.0, color, 3.0)

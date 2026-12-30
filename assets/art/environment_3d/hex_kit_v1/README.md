@@ -11,6 +11,8 @@
 | `hex_reef_ground` | 六边格礁岸地表，Y=0 |
 | `hex_bastion_ground` | 六边格圣垒铺石，Y=0 |
 | `hex_shallow_water` | 六边格浅水表面，Y=-0.06 |
+| `reef_platform` | 礁岸高台，层岩、苔痕和磨损石沿 |
+| `keep_platform` | 圣垒高台，错缝砌石、盖石和铜扣 |
 | `ground_exposed_edge` | 地块外沿断面，只在暴露边放置 |
 | `reef_shore_edge` | 陆地一侧的湿润岸线与小石 |
 | `bastion_broken_pillar` | 独立残柱造型 |
@@ -23,7 +25,7 @@
 | `explosive_barrel` | 可破坏炸药桶 |
 | `wind_totem` | 风蚀图腾 |
 | `elemental_trap` | 元素陷阱 |
-| `kraken_arm` | 克拉肯腕足 |
+| `kraken_arm` | 旧版克拉肯腕足，实机已用 2D 图 |
 | `hex_magma_fissure` | 熔岩裂隙地面 |
 | `quay_edge` | 露在海面的护岸石 |
 | `quay_landing` | 木栈桥和缆绳 |
@@ -43,9 +45,9 @@
 | `sun_pillar` | 圣徽廊柱 |
 | `reliquary` | 沉睡神骸 |
 | `dormant_relic` | 沉睡遗兵 |
-| `war_banner` | 独立的圣垒战旗 |
+| `war_banner` | 旧版圣垒战旗，实机已用 2D 图 |
 
-文件均位于 `models/`。[清单](manifest.json)列出每个模型的边界、三角形和字节数。36 个 GLB 共 15,725 个源三角形、1,496,052 字节，未计入导入缓存与战场上的重复实例。
+文件均位于 `models/`。[清单](manifest.json)列出每个模型的边界、三角形和字节数。38 个 GLB 共 16,290 个源三角形、1,566,056 字节，未计入导入缓存与战场上的重复实例。
 
 ## 打开预览
 
@@ -60,18 +62,20 @@
 
 ## 重建与拼接
 
-请在临时副本内执行两步。基础脚本只会生成原来的 17 个模型和基础清单。第二步需要项目外的[造型脚本](../../../../../art_source_archive/2026-12-27/battle-relief/masonry.cjs)，它更新其中 5 件，增加 19 件并重算清单。以下路径假设项目与归档目录相邻。
+请在临时副本内执行三步。基础脚本只会生成原来的 17 个模型和基础清单。第二步需要项目外的[造型脚本](../../../../../art_source_archive/2026-12-27/battle-relief/masonry.cjs)，它更新其中 5 件，增加 19 件并重算清单。第三步使用项目内脚本补齐两种高台，也可在已有前两步产物时单独运行。以下路径假设项目与归档目录相邻。
 
 ```sh
 python3 tools/art/build_hex_terrain_kit.py
 cd assets/art/environment_3d/hex_kit_v1
 node ../../../../../art_source_archive/2026-12-27/battle-relief/masonry.cjs
+cd ../../../..
+python3 -B tools/art/build_platform_edges.py
 ```
 
 
 六边格半径为 1，Y 向上；逻辑二维坐标映射到 XZ。标准边法线朝 +X，绕 Y 轴旋转 `60° × direction`。轴向方向顺序为 `(1,0)`、`(1,-1)`、`(0,-1)`、`(-1,0)`、`(-1,1)`、`(0,1)`。相邻同类掩体之间只放一个连接件；地面只在暴露边放断面。礁体/残墙主体使用自由轮廓，不按六棱柱制作。实际集成见 `scripts/battle/battle_terrain_renderer_3d.gd`。
 
-当前有 13 种战斗物件。模型只承担显示，物件、缺口、浅水、甲板与岩浆的状态取自战斗数据。
+高台沿用地面顶面，向上抬高 0.52 个格子半径，仅在邻格较低或临空时拼接一段台壁。模型只承担显示，物件、缺口、浅水、甲板与岩浆的状态取自战斗数据。
 
 ## 实际战斗
 

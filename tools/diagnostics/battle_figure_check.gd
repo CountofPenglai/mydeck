@@ -48,6 +48,7 @@ func _ready() -> void:
 	scene._refresh()
 	await get_tree().process_frame
 	_check_picking(alan)
+	_check_summons(alan)
 	_check_steps(alan)
 	_check_enemy_walk(alan, target)
 	_check_smoke()
@@ -113,6 +114,33 @@ func _check_art() -> void:
 		var image := team.get_region(Rect2i(SiegePose.region(i)))
 		var opaque := image.get_used_rect()
 		expect(opaque.has_area() and opaque.position.x >= 3 and opaque.position.y >= 3 and opaque.end.x <= SiegePose.SIZE.x - 3 and absf(opaque.end.y - SiegePose.FOOT.y) <= 6, "siege feet and gutters %d" % i)
+
+
+func _check_summons(alan: BattleUnitState) -> void:
+	var before := c.rng.state
+	var guardian := DruidGuardian.new()
+	var friendly := BattleUnitState.new()
+	var hostile := BattleUnitState.new()
+	var spawn := BattleUnitState.new()
+	friendly.setup_curse_proxy(101, alan, "根", 15, false, true, 1)
+	hostile.setup_curse_proxy(102, alan, "根", 15, true, false, 1)
+	spawn.setup_enemy(103, ChapterTwoEnemyCatalog.create_enemy(&"flesh_spawn", 5), c.config.default_token_radius)
+	var art := {}
+	for unit: BattleUnitState in [guardian, friendly, hostile, spawn]:
+		var texture := unit.get_battle_texture()
+		expect(Art.for_unit(unit) != null and texture != null and not art.has(texture), "independent 2D summon " + unit.get_display_name())
+		expect(UnitPortraitToken.portrait_for(unit) != null, "summon portrait")
+		if unit != spawn:
+			expect(not view._unit_label_text(unit).contains("牌"), "no hand on root or guardian")
+		art[texture] = true
+	for id in 2:
+		var arm := BattleObjectState.create(id, BattleObjectDefinition.Kind.KRAKEN_ARM, Vector2i.ZERO)
+		var sprite := BattleSummonArt.for_object(arm)
+		expect(sprite != null and not art.has(sprite.texture), "two distinct kraken arm poses")
+		art[sprite.texture] = true
+		var rect := sprite.rect(Vector2(40, 50), 72)
+		expect(not sprite.contains(Vector2(40, 50), 72, rect.position + Vector2.ONE), "transparent corners allow clicks through")
+	expect(before == c.rng.state, "summon art never consumes battle randomness")
 
 
 func _check_picking(alan: BattleUnitState) -> void:

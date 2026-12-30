@@ -33,7 +33,7 @@
 - 六边格约束占位与接口，不要求物件是六棱柱。礁石为不规则岩块群；圣垒为窄墙片、残柱和阶梯式破口。画面中的阻挡格边界继续提示真实占位，不能根据模型中的小缝隙推断可以通行或射击。
 - 标准边模块朝向 +X，沿 Z 覆盖 `[-0.5, 0.5]`，中心位于 X=`√3/2`。按 Y 轴 60° 步长旋转复用六个方向。
 - 岩体、残墙和物件原点均在地面。固定障碍约 0.6～1.4 单位高；主体在自身格内构成轮廓，连接件只跨越两个同类阻挡格的共享边。早期六棱柱顶面/立面试样已被这一组资源替换。
-- 相邻连接采用相同连接组，而非仅凭同一种材质。后续不同高度或不同章节交界应增加少量专用收边；本轮只验证同高度、同类连续体。
+- 相邻连接采用相同连接组，而非仅凭同一种材质。后续不同高度或不同章节交界应增加少量专用收边；高台与低地的交界使用独立的台壁模型。
 - 共享边和角点必须闭合；碎石、苔痕与石缝可以变化，接缝位置不能随机偏移。
 
 自然地面的碎屑可按格坐标确定旋转；人工铺石保持统一铺设方向，避免每格随机转向造成花纹噪声。岸边和连接件服从邻接方向。运行时的外观变化由坐标计算，不调用任何随机序列；离线生成使用固定美术种子。
@@ -43,6 +43,7 @@
 [同一站位 60°](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/angle60-reef.png) · [53°](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/reef.png) · [超宽屏](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/wide.png) · [圣垒近景](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/bastion-close.png)
 
 - 采用 53° 正交俯视，保留拖动和滚轮缩放。默认取景沿用 95% 覆盖比例。场地纵向投影共用 `sin(53°)`，格线、路径、脚底与鼠标选格随镜头同步。
+- [礁岸高台](../../../mydeck-artifacts/screenshots/2026-12-30-platform-summons/reef-final-near.png)与[圣垒高台](../../../mydeck-artifacts/screenshots/2026-12-30-platform-summons/bastion-near.png)各抬高 0.52 个六边格半径。相邻高台不画内部台壁。前排高台遮住的地面、格线和预警沿可见边缘收口。
 - 镜头按顶部行动序和底栏之间的空间取景。悬停、固定或关闭详情时，棋盘位置和缩放保持不变。固定详情只给标注划出避让区域。点选可用手牌、拖牌或选择移动落点时收起详情，右键仍可展开查看。
 - 敌人血条固定在脚下。蓝色盾牌和护甲值紧跟生命值，血条下方只放其他状态。每个状态使用独立图标，数字显示层数或剩余次数。紫色表示受咒强化，灰暗表示本轮或本回合的触发机会已经用完。
 - 悬停状态图标可读效果，点击会固定该敌人的详情并选中对应状态。点同一敌人的其他图标可切换说明。意图在头顶小幅避让，拥挤时优先显示下一步，悬停或打开详情可读完整的公开意图。
@@ -57,13 +58,13 @@
 
 [36 个模型](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/kit/catalog.png) · [连接方式](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/kit/connections.png) · [模型清单](../../assets/art/environment_3d/hex_kit_v1/manifest.json) · [渲染实现](../../scripts/battle/battle_terrain_renderer_3d.gd)
 
-- 实景由两幅暮色远景和实际的 3D 模块组成。礁岸外缘伸出栈桥、系缆桩和引航灯，圣垒用台阶、城垛、垂旗和火盆收边。缺口露出地块断面。战斗中 13 种物件按当前状态生成或移除。
+- 实景由两幅暮色远景和实际的 3D 模块组成。礁岸外缘伸出栈桥、系缆桩和引航灯，圣垒用台阶、城垛、垂旗和火盆收边。缺口露出地块断面。沉湖巨锚、腕足和圣垒战旗与小人共用 2D 绘制顺序，透明部分允许点到后方。
 - [渊鳞甲板](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/ship.png)按可用的船板逐格拼接。[破损后](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/ship-breach.png)原处露水，船舷随新边界重排。平时收起整片水域的重复水滴，观察时仍能检查地形。
-- GLB 原文件共 1,496,052 字节、15,725 个源三角形。战斗使用私有视口和 4 倍多重采样抗锯齿。相同静态网格用 MultiMesh 合批，物件按实例同步。地形或边界改变时重建静态层，移动镜头不重建模型。
+- GLB 原文件共 1,566,056 字节、16,290 个源三角形。战斗使用私有视口和 4 倍多重采样抗锯齿。相同静态网格用 MultiMesh 合批，物件按实例同步。地形或边界改变时重建静态层，移动镜头不重建模型。
 - 水面有流动的笔触与贴岸浪花。有水且启用动态时随可见画面刷新。没有水面或开启减少动态效果时，视口只在内容、镜头或尺寸发生变化后重绘。人物、战术提示和战斗特效独立播放。
 
 ## 6. 复现与验收
 
-[重建步骤与独立预览](../../assets/art/environment_3d/hex_kit_v1/README.md) · [原稿与造型脚本](../../../art_source_archive/2026-12-27/battle-relief/绘制记录.md)。先生成 17 件基础模块，再执行造型脚本。已在临时目录逐个比对 36 个 GLB 与清单，结果一致。
+[重建步骤与独立预览](../../assets/art/environment_3d/hex_kit_v1/README.md) · [原稿与造型脚本](../../../art_source_archive/2026-12-27/battle-relief/绘制记录.md)。先生成 17 件基础模块，再执行造型脚本。最后运行 [高台建模脚本](../../tools/art/build_platform_edges.py) 补齐两种台壁。
 
 用 Godot 4.8 的 Metal 渲染器检查了 [1280 × 720](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/ranger-1280x720.png)、[1600 × 900](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/druid-1600x900.png)、[1920 × 1080](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/warrior-1920x1080.png) 与 [2560 × 1080](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/hand/ranger-2560x1080.png)。另用鼠标实际布阵、选格、[走完距离后疾跑](../../../mydeck-artifacts/screenshots/2026-12-27-battle-relief/sprint-demo.gif)，等敌方完成行动。检查覆盖本轮战斗功能，没有做全量玩法回归或帧率基准测试。

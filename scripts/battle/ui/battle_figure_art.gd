@@ -51,6 +51,10 @@ class Profile:
 
 
 static var _profiles := {
+	ROOT + "summons/slime_guardian.webp": Profile.new(-1, 0.90, 0.51, Style.SHIELD),
+	ROOT + "summons/living_root.webp": Profile.new(-1, 0.73, 0.50),
+	ROOT + "summons/thorn_root.webp": Profile.new(-1, 0.76, 0.55),
+	ROOT + "summons/flesh_spawn.webp": Profile.new(-1, 0.88, 0.55),
 	ROOT + "chapter_two/mural/holy_bastion_commander_battle.png": Profile.new(-1, 1.14, 0.5, Style.SERGEANT),
 	ROOT + "chapter_two/mural/siege_hammer_battle.png": Profile.new(-1, 1.18, 0.5, Style.HAMMER),
 	ROOT + "chapter_two/mural/siege_shield_battle.png": Profile.new(-1, 1.07, 0.5, Style.SENTINEL),

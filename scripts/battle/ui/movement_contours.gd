@@ -41,6 +41,8 @@ static func boundary_segments(map_data: BattleMapData, cells: Array[Vector2i]) -
 	var edges := {}
 	for cell in cells:
 		var polygon := map_data.get_cell_polygon(cell)
+		# 仍按原始共享边消去内部线，外轮廓再接到真实高度。
+		var top := BattleRelief.polygon(map_data, cell)
 		for index in range(6):
 			var a := polygon[index]
 			var b := polygon[(index + 1) % 6]
@@ -50,7 +52,9 @@ static func boundary_segments(map_data: BattleMapData, cells: Array[Vector2i]) -
 			if edges.has(reverse):
 				edges.erase(reverse)
 			else:
-				edges[[a_key, b_key]] = [a, b]
+				# 单侧被高台遮挡时第 2、3 顶点是同一格角的上下端。
+				var start := index + int(top.size() == 7 and index >= 2)
+				edges[[a_key, b_key]] = [top[start], top[(start + 1) % top.size()]]
 	var outgoing := {}
 	for key in edges:
 		outgoing[key[0]] = key
@@ -62,10 +66,12 @@ static func boundary_segments(map_data: BattleMapData, cells: Array[Vector2i]) -
 			var key: Array = outgoing[cursor]
 			var edge: Array = edges[key]
 			outgoing.erase(cursor)
-			if segment.is_empty():
+			if segment.is_empty() or not segment[-1].is_equal_approx(edge[0]):
 				segment.append(edge[0])
 			segment.append(edge[1])
 			cursor = key[1]
+		if not segment[-1].is_equal_approx(segment[0]):
+			segment.append(segment[0])
 		result.append(segment)
 	return result
 

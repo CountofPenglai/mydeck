@@ -470,4 +470,4 @@ func _get_unit_portrait(unit: BattleUnitState) -> Texture2D:
 		return unit.character_state.character_data.portrait
 	if unit.enemy_state != null and unit.enemy_state.enemy_data != null:
 		return unit.enemy_state.enemy_data.portrait
-	return null
+	return unit.get_battle_texture()

@@ -59,7 +59,10 @@ static func _flipped(view: BattleMapView, unit: BattleUnitState, art: Art.Profil
 static func draw_all(view: BattleMapView) -> void:
 	view.curse_smoke.begin_frame(view.observing)
 	var motion := view.effect_player.figures if view.effect_player != null else null
-	var ordered: Array[BattleUnitState] = []
+	var ordered := []
+	for object in view.controller.battle_objects:
+		if object != null and object.is_active() and BattleSummonArt.for_object(object) != null:
+			ordered.append(object)
 	for unit in view.controller.units:
 		if unit.is_deployed and unit.is_alive():
 			ordered.append(unit)
@@ -72,12 +75,16 @@ static func draw_all(view: BattleMapView) -> void:
 		for unit in view.effect_player.actions:
 			if not unit.is_alive() and unit.combat_tags.has("spectral_relic") and not ordered.has(unit):
 				ordered.append(unit)
-	ordered.sort_custom(func(a: BattleUnitState, b: BattleUnitState): return a.position.y < b.position.y)
+	ordered.sort_custom(func(a, b): return a.cell.y < b.cell.y)
 	var ritual := view.effect_player.cathedral if view.effect_player != null else null
 	if ritual != null and ritual.target != null and ritual.lifting(ritual.target) and ordered.has(ritual.target):
 		ordered.erase(ritual.target)
 		ordered.append(ritual.target)
-	for unit in ordered:
+	for actor in ordered:
+		if actor is BattleObjectState:
+			_draw_summon(view, actor)
+			continue
+		var unit := actor as BattleUnitState
 		if ritual != null and ritual.action == CathedralBattle.AWAKENED and ritual.target == unit:
 			continue # 旧持徽者已离开棋盘，最后行礼由转阶段演出绘制。
 		var art := Art.for_unit(unit)
@@ -115,6 +122,16 @@ static func draw_all(view: BattleMapView) -> void:
 					view.draw_rect(meter, team)
 				_arc(view, landing, extent * 0.31, Color(team, 0.82), 1.7)
 		_body(view, unit, art, track, foot, extent)
+
+
+static func _draw_summon(view: BattleMapView, object: BattleObjectState) -> void:
+	var art := BattleSummonArt.for_object(object)
+	var map := view.controller.map_data
+	var foot := view.map_to_screen(map.cell_to_map(object.cell))
+	var box := art.rect(foot, map.hex_size * BattleHexGrid.SQRT_THREE * view.view_zoom)
+	_base(view, foot, box.size.x * 0.86, FOE, false, view._hover_target == object)
+	paint(view, art.texture, Rect2(box.position - foot.round(), box.size),
+		Rect2(Vector2.ZERO, art.texture.get_size()), foot, box.size.x, 1.0, Color(1.1, 1.08, 1.04))
 
 
 ## 裁决的剑只读首击是否仍可用。偏到头顶外侧，给正中的意图图标留位。

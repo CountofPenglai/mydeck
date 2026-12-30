@@ -1250,6 +1250,8 @@ func has_equipment_subcategory(subcategory: String) -> bool:
 
 
 func get_battle_texture() -> Texture2D:
+	if is_curse_proxy:
+		return preload("res://assets/art/battle_units/summons/thorn_root.webp") if curse_proxy_hostile else preload("res://assets/art/battle_units/summons/living_root.webp")
 	if character_state != null and character_state.character_data != null:
 		return character_state.character_data.battle_sprite
 	if enemy_state != null and enemy_state.enemy_data != null:

@@ -222,7 +222,7 @@ func _curio_supply() -> void:
 	var run := AdventureRunLifecycle.build_run(2756, AdventureDefinition.new())
 	s.current_run = run
 	var rng := run.random_streams.get_stream(&"map_events")
-	# 两章黑市的四件奇物、钟楼、打捞、古物商若都拿走珍稀品，仍须给军饷和内库各留一件。
+	# 两章黑市各至多 2 件珍稀品，加上钟楼、打捞和古物商，仍须给军饷和内库各留一件。
 	for room in run.floor_state.rooms:
 		room.shop_stock.clear()
 		room.shop_initialized = false

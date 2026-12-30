@@ -14,8 +14,10 @@ const RECIPES := [&"stone", &"haste", &"insight", &"small", &"giant", &"invisibi
 const SIDE := Color("ebba70")
 const RED := Color("fd9a72")
 const IVORY := Color("ffefc8")
+const GOODS_SCALE := 0.94
 var card: CardData
 var item: ItemData
+var deal_curse: CurseDefinition
 var sold := false
 var price := 0
 var market := false
@@ -36,6 +38,7 @@ var _smoke: ColorRect
 var _name := ""
 var _tint := IVORY
 var _art_box := Rect2()
+var _hit_box := Rect2()
 var _tag_y := 0.0
 var _move: Tween
 
@@ -83,10 +86,10 @@ func _exit() -> void:
 
 
 func _has_point(point: Vector2) -> bool:
-	if _art_box.grow(7).has_point(point) or _price_box.grow(3).has_point(point):
+	if _hit_box.grow(7).has_point(point) or _price_box.grow(3).has_point(point):
 		return true
 	if _icon and point.y > _tag_y - 49 and point.y < _tag_y - 14:
-		return absf(point.x - size.x * 0.5) < minf(size.x * 0.47, maxf(_art_box.size.x * 0.56, 76))
+		return absf(point.x - size.x * 0.5) < minf(size.x * 0.47, maxf(_hit_box.size.x * 0.56, 76))
 	return false
 
 
@@ -115,6 +118,7 @@ func configure(entry: Dictionary, black: bool, curse: CurseDefinition, gold: int
 		elif market:
 			_tint = Color("d4b9ed")
 	if curse != null and not sold:
+		deal_curse = curse
 		_half = AdventureShopService.half_price(price)
 		_half_ok = not full and gold >= _half
 		_add_deal(curse)
@@ -226,14 +230,16 @@ func _position_art() -> void:
 	var top := 12 if market else 7
 	var bottom := size.y - (41 if market else 34) if price > 0 else size.y - 6
 	var w := size.x
+	# 只缩货架插画，删牌页和原有点选范围保持原尺寸。
+	var ratio := GOODS_SCALE if price > 0 else 1.0
 	if _face:
-		var h := floorf(minf(bottom - top, minf((w - 10) / 0.77, 250)))
+		var h := floorf(minf(bottom - top, minf((w - 10) / 0.77, 250)) * ratio)
 		var extent := Vector2(roundf(h * 0.77), h)
 		_face.set_face_size(extent, true)
 		_face.position = Vector2((w - extent.x) * 0.5, top + (bottom - top - h) * 0.5).round()
 		var label := _face.name_label
 		var font := label.get_theme_font("font")
-		var points := clampi(int(h * 0.112), 13, 18)
+		var points := clampi(int(h * 0.112), 12, 17) if price > 0 else clampi(int(h * 0.112), 13, 18)
 		while points > 12 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > label.size.x:
 			points -= 1
 		label.add_theme_font_size_override("font_size", points)
@@ -241,12 +247,14 @@ func _position_art() -> void:
 	elif _icon:
 		bottom -= 33 if market else 26
 		var h := maxf(1, bottom - top)
-		var art_w := minf(w * (0.66 if _curse_face else 0.86), h * _icon.texture.get_size().aspect())
+		var art_w := minf(w * (0.66 if _curse_face else 0.86), h * _icon.texture.get_size().aspect()) * ratio
+		if market and item is CurioData:
+			art_w *= 0.84
 		var art_h := art_w / _icon.texture.get_size().aspect()
 		_icon.size = Vector2(art_w, art_h).floor()
 		var x := (w - art_w) * 0.5
 		if _curse_face:
-			var cw := minf(h * 0.50, clampf(w * 0.30, 56, 126))
+			var cw := minf(h * 0.50, clampf(w * 0.30, 56, 126)) * ratio
 			var ch := cw * 4 / 3
 			x -= minf(cw * 0.09, 8)
 			_curse_face.size = Vector2(cw, ch).round()
@@ -259,6 +267,8 @@ func _position_art() -> void:
 			_smoke.position = Vector2(_curse_face.position.x - cw * 0.62, 0)
 		_icon.position = Vector2(x, top + (h - art_h) * 0.5).round()
 		_art_box = _icon.get_rect()
+	var area := (_art_box.size / ratio).ceil()
+	_hit_box = Rect2(_art_box.get_center() - area * 0.5, area)
 	_layout_price()
 	queue_redraw()
 
@@ -296,7 +306,7 @@ func _draw() -> void:
 
 func _caption() -> void:
 	var font := MenuTheme.titles()
-	var points := clampi(roundi(size.y * 0.082), 19, 24) if market else 18
+	var points := clampi(roundi(size.y * 0.076), 17, 22) if market else 16
 	var display := _name
 	var w := size.x - 12
 	while points > 14 and font.get_string_size(display, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > w:
@@ -337,7 +347,7 @@ func _price(box: Rect2, half: bool) -> void:
 	var points := 16 if compact else (20 if market else 18)
 	var start := glyph + Vector2(13, roundf(points * 0.355))
 	draw_string(font, start, str(value), HORIZONTAL_ALIGNMENT_LEFT, -1, points, ink if affordable else Color("ec8279"))
-	if half and chosen:
+	if half and chosen and box.size.x >= 114:
 		var x := box.position.x + (54 if compact else 67)
 		var width := box.end.x - x - 6
 		draw_line(Vector2(x,c.y-8),Vector2(x,c.y+8), Color("ae5649"),1)

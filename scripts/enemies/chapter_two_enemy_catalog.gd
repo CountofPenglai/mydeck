@@ -55,7 +55,7 @@ const ENEMY_ART := {
 		&"base": {"portrait": "res://assets/art/portraits/chapter_two/blood_construct_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/blood_construct_battle.png"},
 		&"inverted": {"portrait": "res://assets/art/portraits/chapter_two/blood_construct_inverted_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/blood_construct_inverted_battle.png"},
 	},
-	&"flesh_spawn": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/flesh_spawn_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/flesh_spawn_battle.png"}},
+	&"flesh_spawn": {&"base": {"portrait": "res://assets/art/portraits/chapter_two/flesh_spawn_portrait.png", "battle": "res://assets/art/battle_units/summons/flesh_spawn.webp"}},
 	&"corrupt_heart_veil": {
 		&"base": {"portrait": "res://assets/art/portraits/chapter_two/corrupt_heart_veil_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/corrupt_heart_veil_battle.png"},
 		&"phase_two": {"portrait": "res://assets/art/portraits/chapter_two/corrupt_heart_veil_phase_two_portrait.png", "battle": "res://assets/art/battle_units/chapter_two/corrupt_heart_veil_phase_two_battle.png"},

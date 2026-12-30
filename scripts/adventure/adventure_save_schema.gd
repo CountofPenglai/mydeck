@@ -246,9 +246,16 @@ static func _is_valid_room(value: Variant, room_ids: Dictionary, cells: Dictiona
 		return false
 	if bool(room["shop_initialized"]) and (room["shop_stock"] as Array).is_empty():
 		return false
+	var has_offer := false
 	for stock_value in room["shop_stock"] as Array:
 		if not _is_valid_shop_stock_entry(stock_value):
 			return false
+		if stock_value.has("curse_offer"):
+			if has_offer or stock_value.curse_offer != true or stock_value.kind not in ["equipment", "relic"]:
+				return false
+			if not room.runtime_data.has("market_curse") or (room.runtime_data.has("market_bargain_used") and not stock_value.sold):
+				return false
+			has_offer = true
 	room_ids[room["id"]] = true
 	cells[cell_id] = true
 	return true

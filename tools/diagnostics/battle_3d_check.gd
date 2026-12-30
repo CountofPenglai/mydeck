@@ -32,6 +32,15 @@ func _check_battle(id: StringName, extent: Vector2i) -> void:
 	var renderer := view.terrain_renderer
 	var revision := renderer.static_revision
 	_check_projection(view, "initial")
+	var exposed := 0
+	for high in c.map_data.high_ground:
+		for neighbor in BattleHexGrid.neighbors(high):
+			if not c.map_data.is_high_ground(neighbor):
+				exposed += 1
+	if exposed > 0:
+		var model := "reef_platform" if id == &"reef_pass" else "keep_platform"
+		var sides := renderer.static_root.get_node_or_null(model) as MultiMeshInstance3D
+		_expect(sides != null and sides.multimesh.instance_count == exposed, "one riser per exposed edge")
 	await _capture(viewport, "%s-%dx%d-deployment" % [id, extent.x, extent.y])
 	for unit in c.player_units:
 		for cell in c.map_data.player_deployment_cells:
@@ -99,9 +108,19 @@ func _check_battle(id: StringName, extent: Vector2i) -> void:
 	await _settle()
 	var distinct := {}
 	for object: BattleObjectState in fixtures.values():
-		_expect(renderer.object_visuals.has(object.get_instance_id()), "object kind %d has a visual" % object.definition.kind)
 		var bounds := renderer.object_screen_bounds(object)
 		_expect(bounds.has_area(), "object kind %d has projected body bounds" % object.definition.kind)
+		var is_sprite := object.definition.kind in [BattleObjectDefinition.Kind.LAKE_ANCHOR,
+			BattleObjectDefinition.Kind.KRAKEN_ARM, BattleObjectDefinition.Kind.BATTLE_STANDARD]
+		_expect(renderer.object_visuals.has(object.get_instance_id()) != is_sprite, "only scenery uses a model %d" % object.definition.kind)
+		if is_sprite:
+			var sprite := BattleSummonArt.for_object(object)
+			_expect(sprite != null and not distinct.has(sprite.texture), "unique summon sprite %d" % object.definition.kind)
+			var pitch := c.map_data.hex_size * BattleHexGrid.SQRT_THREE * view.view_zoom
+			var foot := view.map_to_screen(c.map_data.cell_to_map(object.cell))
+			_expect(bounds.get_center().distance_to(sprite.bounds(foot, pitch).get_center()) < 1.5, "summon bounds follow camera")
+			distinct[sprite.texture] = true
+			continue
 		var model := renderer.object_visuals[object.get_instance_id()] as MeshInstance3D
 		_expect(model.mesh != null and not distinct.has(model.mesh), "distinct silhouette for object kind %d" % object.definition.kind)
 		distinct[model.mesh] = true
@@ -183,9 +202,14 @@ func _check_projection(view: BattleMapView, context: String) -> void:
 	for cell in view.controller.map_data.get_layout_cells():
 		var map_point := view.controller.map_data.cell_to_map(cell)
 		var screen := view.map_to_screen(map_point)
-		var actual := renderer.project_world(renderer.map_to_world(map_point))
+		var actual := renderer.project_world(renderer.cell_to_world(cell))
 		_expect(actual.distance_to(screen) < 0.75, "3D/2D projections agree: " + context)
 		_expect(view.controller.map_data.map_to_cell(view.screen_to_map(actual)) == cell, "rendered cell picks back correctly: " + context)
+		if view.controller.map_data.is_high_ground(cell):
+			var flat := BattleTerrainRenderer3D.ground_transform(view.view_offset, view.view_zoom) * map_point
+			_expect(actual.y < flat.y, "platform is above the grid")
+			var rear := actual + Vector2.UP * view.controller.map_data.hex_size * view.view_zoom * 0.72
+			_expect(view.controller.map_data.map_to_cell(view.screen_to_map(rear)) == cell, "back lip selects the visible platform")
 
 func _click(view: BattleMapView, point: Vector2) -> void:
 	for pressed in [true, false]:

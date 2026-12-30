@@ -10,6 +10,10 @@ func get_display_name() -> String:
 	return "黏菌守卫"
 
 
+func get_battle_texture() -> Texture2D:
+	return preload("res://assets/art/battle_units/summons/slime_guardian.webp")
+
+
 func get_max_health() -> int:
 	return maximum
 

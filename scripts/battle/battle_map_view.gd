@@ -181,11 +181,13 @@ func _update_movement_hover(local_position: Vector2) -> void:
 
 
 func screen_to_map(local_position: Vector2) -> Vector2:
-	return TerrainRenderer.ground_transform(view_offset, view_zoom).affine_inverse() * local_position
+	var flat := TerrainRenderer.ground_transform(view_offset, view_zoom).affine_inverse() * local_position
+	return BattleRelief.pick(controller.map_data, flat) if controller != null else flat
 
 
 func map_to_screen(map_position: Vector2) -> Vector2:
-	return TerrainRenderer.ground_transform(view_offset, view_zoom) * map_position
+	var top := BattleRelief.project(controller.map_data, map_position) if controller != null else map_position
+	return TerrainRenderer.ground_transform(view_offset, view_zoom) * top
 
 
 func _input(event: InputEvent) -> void:
@@ -426,7 +428,7 @@ func _draw_map_space() -> void:
 		var supper := controller.adventure_effects.event == "supper"
 		var color := Color("#fcdb83") if supper else Color("#f16c89")
 		_draw_hex_cell(cell, Color(color, 0.34), color)
-		var center := controller.map_data.cell_to_map(cell)
+		var center := BattleRelief.center(controller.map_data, cell)
 		draw_string(get_theme_default_font(), center + Vector2(-40, 24), "领餐 +8" if supper else "钉影 −8", HORIZONTAL_ALIGNMENT_CENTER, 80, 15, color)
 	warning_zones.draw_ground(self)
 	_draw_target_preview()
@@ -443,7 +445,7 @@ func _draw_firefly_projections() -> void:
 			continue
 		var points := DruidFirefly.positions(runtime)
 		for index in points.size():
-			var center := controller.map_data.cell_to_map(points[index])
+			var center := BattleRelief.center(controller.map_data, points[index])
 			var color := Color("f5e394")
 			draw_arc(center, 19, 0, TAU, 28, color, 2.0)
 			for i in range(index + 1):
@@ -471,7 +473,7 @@ func _draw_full_bleed_background() -> void:
 
 func _draw_background() -> void:
 	for cell in controller.map_data.get_all_cells():
-		var polygon := controller.map_data.get_cell_polygon(cell)
+		var polygon := BattleRelief.polygon(controller.map_data, cell)
 		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color(0.99, 0.88, 0.63, 0.25), 1.0 / view_zoom, true)
 
 
@@ -485,9 +487,7 @@ func _draw_deployment_preview() -> void:
 	var cell := map.map_to_cell(screen_to_map(get_local_mouse_position()))
 	if not map.is_valid_cell(cell) or not controller._is_cell_valid_for_unit(unit, cell, true, false):
 		return
-	var outline := PackedVector2Array()
-	for vertex in map.get_cell_polygon(cell):
-		outline.append(map_to_screen(vertex))
+	var outline := TerrainRenderer.ground_transform(view_offset, view_zoom) * BattleRelief.polygon(map, cell)
 	draw_colored_polygon(outline, Color("71edcc66"))
 	outline.append(outline[0])
 	draw_polyline(outline, BattleMapMarks.PAPER, 2.0, true)
@@ -515,11 +515,11 @@ func _draw_elevation() -> void:
 		if not map.is_valid_cell(cell):
 			continue
 		var size := map.hex_size
-		var center := map.cell_to_map(cell)
-		var polygon := map.get_cell_polygon(cell)
+		var center := BattleRelief.center(map, cell)
+		var polygon := BattleRelief.polygon(map, cell)
 		for i in polygon.size():
 			polygon[i] = center.lerp(polygon[i], 0.92)
-		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color("eeb559dc"), 2.0, true)
+		draw_polyline(polygon + PackedVector2Array([polygon[0]]), Color("edbb6e92"), 1.15, true)
 		for y in [0.48, 0.61]:
 			var tip := center + Vector2(0, y) * size
 			var arrow := PackedVector2Array([tip + Vector2(-0.16, 0.1) * size, tip, tip + Vector2(0.16, 0.1) * size])
@@ -560,7 +560,7 @@ func _draw_blaze_direction(preview: Dictionary) -> void:
 	if unit == null:
 		return
 	var map := controller.map_data
-	var origin := map.cell_to_map(unit.cell)
+	var origin := BattleRelief.center(map, unit.cell)
 	var hovered := map.map_to_cell(_pick_map_position(get_local_mouse_position()))
 	var heading := BattleHexGrid.direction_index(unit.cell, hovered) if map.is_valid_cell(hovered) else -1
 	var neighbors := BattleHexGrid.neighbors(unit.cell)
@@ -568,7 +568,7 @@ func _draw_blaze_direction(preview: Dictionary) -> void:
 		var context: Dictionary = preview.pending_extra_context.merged({"surface_direction": heading}, true)
 		_draw_surface_prediction(unit, preview.pending_card, battle_scene.pending_surface_targets, context)
 	for i in neighbors.size():
-		var axis := (map.cell_to_map(neighbors[i]) - origin).normalized()
+		var axis := map.cell_to_map(unit.cell).direction_to(map.cell_to_map(neighbors[i]))
 		var tip := origin + axis * map.hex_size * 0.93
 		var tail := origin + axis * map.hex_size * 0.62
 		var normal := axis.orthogonal() * map.hex_size * 0.15
@@ -655,7 +655,7 @@ func _draw_move_preview() -> void:
 	if not _move_contour_layers.is_empty():
 		# Fill the cumulative region once, so nested budgets do not stack opacity.
 		for cell in _move_contour_layers.back().cells:
-			draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color("54d4d137"))
+			draw_colored_polygon(BattleRelief.polygon(controller.map_data, cell), Color("54d4d137"))
 	var drawn_edges := {}
 	for index in range(_move_contour_layers.size()):
 		var outer := index == _move_contour_layers.size() - 1
@@ -674,8 +674,8 @@ func _draw_move_preview() -> void:
 	if _move_preview_costs.has(_move_hover_cell):
 		_draw_opportunities(_move_hover_path)
 		for index in range(1, _move_hover_path.size()):
-			var a := controller.map_data.cell_to_map(_move_hover_path[index - 1])
-			var b := controller.map_data.cell_to_map(_move_hover_path[index])
+			var a := BattleRelief.center(controller.map_data, _move_hover_path[index - 1])
+			var b := BattleRelief.center(controller.map_data, _move_hover_path[index])
 			var forward := a.direction_to(b)
 			var step := a.lerp(b, 0.57)
 			var wing := forward.orthogonal() * 4.0 / view_zoom
@@ -686,14 +686,14 @@ func _draw_move_preview() -> void:
 			draw_polyline(arrow, Color("11242a"), 5.0 / view_zoom, true)
 			draw_polyline(arrow, Color("fff4ce"), 2.4 / view_zoom, true)
 		_draw_hex_cell(_move_hover_cell, Color("baefda44"), Color("fcffdd"))
-		var foot := controller.map_data.cell_to_map(_move_hover_cell)
+		var foot := BattleRelief.center(controller.map_data, _move_hover_cell)
 		var d := 7.0 / view_zoom
 		var mark := PackedVector2Array([foot+Vector2.UP*d, foot+Vector2.RIGHT*d, foot+Vector2.DOWN*d, foot+Vector2.LEFT*d])
 		draw_colored_polygon(mark, Color("ffdfa1"))
 		mark.append(mark[0])
 		draw_polyline(mark, Color("183137"), 2.1/view_zoom, true)
 	elif controller.map_data.is_valid_cell(_move_hover_cell):
-		var center := controller.map_data.cell_to_map(_move_hover_cell)
+		var center := BattleRelief.center(controller.map_data, _move_hover_cell)
 		var extent := 7.0 / view_zoom
 		draw_line(center - Vector2(extent, extent), center + Vector2(extent, extent), Color(0.85, 0.43, 0.32), 2.0 / view_zoom, true)
 		draw_line(center - Vector2(extent, -extent), center + Vector2(extent, -extent), Color(0.85, 0.43, 0.32), 2.0 / view_zoom, true)
@@ -711,7 +711,7 @@ func _draw_opportunities(path: Array[Vector2i]) -> void:
 				warned[guard.unit_id] = true
 				var warning := Color(1.0, 0.49, 0.16)
 				_draw_hex_cell(previous, Color(warning, 0.32), warning)
-				draw_dashed_line(controller.map_data.cell_to_map(guard.cell), controller.map_data.cell_to_map(previous), warning, 3.0 / view_zoom)
+				draw_dashed_line(BattleRelief.center(controller.map_data, guard.cell), BattleRelief.center(controller.map_data, previous), warning, 3.0 / view_zoom)
 				_draw_hex_cell(guard.cell, Color(warning, 0.12), warning)
 			previous = next
 
@@ -746,6 +746,7 @@ func _movement_label_layout(font: Font, layout: BattleTokenLabels = null) -> Arr
 		if rect.has_area():
 			occupied.append(rect.grow(3))
 			labels.append({"rect": rect, "anchor": anchor, "text": text, "hover": true, "color": Color(0.92, 0.96, 1.0)})
+	var projection := TerrainRenderer.ground_transform(view_offset, view_zoom)
 	var previous_edges := {}
 	for layer in _move_contour_layers:
 		var candidates: Array[Dictionary] = []
@@ -756,7 +757,7 @@ func _movement_label_layout(font: Font, layout: BattleTokenLabels = null) -> Arr
 				var key := [Vector2i((map_a * 100).round()), Vector2i((map_b * 100).round())]
 				var shared := previous_edges.has(key) or previous_edges.has([key[1], key[0]])
 				previous_edges[key] = true
-				var visible := _clip_movement_label_edge(map_to_screen(map_a), map_to_screen(map_b), safe)
+				var visible := _clip_movement_label_edge(projection * map_a, projection * map_b, safe)
 				if visible.size() == 2:
 					for fraction in [0.5, 0.25, 0.75]:
 						candidates.append({"anchor": visible[0].lerp(visible[1], fraction), "shared": shared})
@@ -1137,7 +1138,7 @@ func _draw_object_target_marker(battle_object: BattleObjectState) -> void:
 
 
 func _draw_battle_objects() -> void:
-	# Model bodies are 3D; health and target feedback stay crisp in screen space.
+	# 召唤物与人物按前后排绘制，这里只补充物件的耐久和目标反馈。
 	for battle_object in controller.battle_objects:
 		if battle_object == null or not battle_object.is_active():
 			continue
@@ -1149,8 +1150,6 @@ func _draw_battle_objects() -> void:
 			if index >= 0:
 				var d := controller.map_data.hex_size * BattleHexGrid.SQRT_THREE * view_zoom
 				CathedralDraw.badge(self, center - Vector2(0, d * .51), index, clampf(d * .18, 9.0, 16.0))
-		if battle_object.definition.kind == BattleObjectDefinition.Kind.LAKE_ANCHOR:
-			_draw_movement_label(get_theme_default_font(), center - Vector2(0, 23), "沉湖巨锚", BattleMapMarks.HIGHLIGHT)
 		if battle_object.definition.kind == BattleObjectDefinition.Kind.SNARE_TRAP:
 			for cell in controller.map_data.get_cells_in_range(battle_object.cell, 1):
 				_draw_hex_cell(cell, Color("d7972414"), Color("f7bf5378"))
@@ -1161,7 +1160,8 @@ func _draw_battle_objects() -> void:
 		var width := clampf(40.0 * view_zoom, 28.0, 60.0)
 		var bar_rect := Rect2(center + Vector2(-width * 0.5, 15.0), Vector2(width, 4.0))
 		draw_rect(bar_rect.grow(1), Color(0.05, 0.07, 0.07, 0.95))
-		draw_rect(Rect2(bar_rect.position, Vector2(width * battle_object.get_health_ratio(), 4.0)), Color(0.48, 0.73, 0.50))
+		var color := Color("ec856c") if BattleSummonArt.for_object(battle_object) != null else Color(0.48, 0.73, 0.50)
+		draw_rect(Rect2(bar_rect.position, Vector2(width * battle_object.get_health_ratio(), 4.0)), color)
 
 
 func _draw_units() -> void:
@@ -1177,12 +1177,12 @@ func _draw_units() -> void:
 		var occupied := unit.get_occupied_cells()
 		if occupied.size() > 1:
 			for cell in occupied:
-				draw_colored_polygon(controller.map_data.get_cell_polygon(cell), Color(color, 0.13))
+				draw_colored_polygon(BattleRelief.polygon(controller.map_data, cell), Color(color, 0.13))
 			for segment in MovementContours.boundary_segments(controller.map_data, occupied):
 				draw_polyline(segment, color, 2.0 / view_zoom, true)
 			for cell in occupied:
 				if cell != unit.cell:
-					var center := controller.map_data.cell_to_map(cell)
+					var center := BattleRelief.center(controller.map_data, cell)
 					draw_circle(center, 4.0 / view_zoom, color)
 		# The current operation owns the tactical overlay intensity.
 		if unit == controller.current_unit and (battle_scene == null or battle_scene.input_mode == BattleScene.InputMode.NONE):
@@ -1194,13 +1194,14 @@ func _draw_units() -> void:
 
 ## 破绽方向按地图坐标绘制。核心是本体上的提示，不产生额外可选目标。
 func _draw_exposure(unit: BattleUnitState, exposed: BreachStatus) -> void:
+	var center := BattleRelief.center(controller.map_data, unit.cell)
 	var angle := exposed.axis.angle()
 	var half := PI if exposed.full else PI / 3.0
 	var radius := controller.map_data.hex_size * 0.89
 	var color := Color("ffce72")
-	draw_arc(unit.position, radius, angle - half, angle + half, 48, Color("5c2119"), 6.0 / view_zoom, true)
-	draw_arc(unit.position, radius, angle - half, angle + half, 48, color, 2.5 / view_zoom, true)
-	var core := unit.position + exposed.axis * radius
+	draw_arc(center, radius, angle - half, angle + half, 48, Color("5c2119"), 6.0 / view_zoom, true)
+	draw_arc(center, radius, angle - half, angle + half, 48, color, 2.5 / view_zoom, true)
+	var core := center + exposed.axis * radius
 	draw_circle(core, 7.0 / view_zoom, Color("5c2119"))
 	draw_circle(core, 4.5 / view_zoom, color)
 
@@ -1219,7 +1220,7 @@ func _draw_range_cells(origin_cell: Vector2i, cell_range: int, require_clear: bo
 
 
 func _draw_hex_cell(cell: Vector2i, fill: Color, stroke: Color) -> void:
-	var polygon := controller.map_data.get_cell_polygon(cell)
+	var polygon := BattleRelief.polygon(controller.map_data, cell)
 	draw_colored_polygon(polygon, fill)
 	draw_polyline(polygon + PackedVector2Array([polygon[0]]), stroke, 1.5, true)
 
@@ -1285,9 +1286,13 @@ func _draw_screen_space_unit_labels(layout: BattleTokenLabels, font: Font, focus
 		BattleThreatOverlay.draw_legend(self, font, layout.legend)
 
 
+func _shows_hand_count(unit: BattleUnitState) -> bool:
+	return not unit.uses_enemy_moves() and not unit.is_curse_proxy and not unit is DruidGuardian
+
+
 func _unit_label_text(unit: BattleUnitState) -> String:
 	var hp := "%d/%d" % [unit.get_current_health(), unit.get_max_health()]
-	return hp if unit.uses_enemy_moves() else hp + " · %d牌" % unit.hand.size()
+	return hp + " · %d牌" % unit.hand.size() if _shows_hand_count(unit) else hp
 
 
 ## 按住观察时，角色占住的地格在血条旁读数，和空地使用同一份预警。
@@ -1302,6 +1307,8 @@ func _unit_label_rect(unit: BattleUnitState, font: Font) -> Rect2:
 	var center := map_to_screen(unit.position)
 	var pitch := controller.map_data.hex_size * BattleHexGrid.SQRT_THREE * view_zoom
 	var width := clampf(floorf(pitch) - 4, 22, 90 if unit.enemy_state == null else 80)
+	if unit.is_curse_proxy or unit is DruidGuardian:
+		width = minf(width, 56.0)
 	var height := clampf(roundf(pitch * 0.36), 14, 21)
 	var amount := _warning_amount(unit)
 	if amount > 0:
@@ -1330,7 +1337,7 @@ func _draw_unit_label(unit: BattleUnitState, font: Font, rect: Rect2) -> void:
 	var px := clampi(roundi(rect.size.y * 0.65), 10, 13)
 	var stacks := unit.get_armor_stacks()
 	var armor := str(stacks) if stacks > 0 else ""
-	var cards := str(unit.hand.size()) if not unit.uses_enemy_moves() else ""
+	var cards := str(unit.hand.size()) if _shows_hand_count(unit) else ""
 	var available := rect.size.x - warning_width - 4
 	var width := font.get_string_size(hp, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	if stacks > 0:
@@ -1388,7 +1395,7 @@ func _cover_zoom() -> float:
 
 func _zoom_at(cursor: Vector2, factor: float) -> void:
 	_clear_threat_hover()
-	var anchor := screen_to_map(cursor)
+	var anchor := TerrainRenderer.ground_transform(view_offset, view_zoom).affine_inverse() * cursor
 	var cover := _cover_zoom()
 	view_zoom = clampf(view_zoom * factor,cover * CAMERA_MIN_COVER_RATIO,cover * CAMERA_MAX_COVER_RATIO)
 	view_offset = cursor - TerrainRenderer.ground_transform(Vector2.ZERO, view_zoom) * anchor
@@ -1537,7 +1544,7 @@ func _draw_template_structures() -> void:
 		var kind := map.get_cell_kind(cell)
 		if kind not in [BattleMapData.CellKind.SOLID, BattleMapData.CellKind.GAP]:
 			continue
-		var polygon := map.get_cell_polygon(cell)
+		var polygon := BattleRelief.polygon(map, cell)
 		var color := Color(0.68, 0.64, 0.52, 0.46) if kind == BattleMapData.CellKind.SOLID else Color(0.40, 0.51, 0.54, 0.60)
 		draw_polyline(polygon + PackedVector2Array([polygon[0]]), color, 1.0 / view_zoom, true)
 
@@ -1578,24 +1585,33 @@ func _pick_map_position(local_position: Vector2, inspecting := false) -> Vector2
 		if distance <= _display_token_radius(unit) * view_zoom + 3.0 and distance < nearest_distance:
 			nearest = unit
 			nearest_distance = distance
-	if nearest != null:
-		return controller.map_data.cell_to_map(nearest.cell)
-	for unit in controller.units:
-		if not unit.is_deployed or not unit.is_alive() or not BattleFigureDraw.contains(self, unit, local_position):
+	if nearest == null:
+		for unit in controller.units:
+			if not unit.is_deployed or not unit.is_alive() or not BattleFigureDraw.contains(self, unit, local_position):
+				continue
+			if nearest == null or unit.position.y >= nearest.position.y:
+				nearest = unit
+	# 前排召唤物的实心部分可以遮住后排棋子。透明缝隙仍可点到后面的单位。
+	var chosen := nearest.cell if nearest != null else BattleHexGrid.INVALID_CELL
+	var pitch := controller.map_data.hex_size * BattleHexGrid.SQRT_THREE * view_zoom
+	for object in controller.battle_objects:
+		if object == null or not object.is_active() or object.cell.y <= chosen.y:
 			continue
-		if nearest == null or unit.position.y >= nearest.position.y:
-			nearest = unit
-	if nearest != null:
-		return controller.map_data.cell_to_map(nearest.cell)
+		var art := BattleSummonArt.for_object(object)
+		if art != null and art.contains(map_to_screen(controller.map_data.cell_to_map(object.cell)), pitch, local_position):
+			chosen = object.cell
+	if chosen != BattleHexGrid.INVALID_CELL:
+		return controller.map_data.cell_to_map(chosen)
 	terrain_renderer.set_view(size, view_offset, view_zoom)
 	var nearest_object: BattleObjectState
 	var depth := -INF
 	for object in controller.battle_objects:
-		if object == null or not object.is_active():
+		if object == null or not object.is_active() or BattleSummonArt.for_object(object) != null:
 			continue
-		if terrain_renderer.object_screen_bounds(object).grow(2).has_point(local_position):
-			var center := controller.map_data.cell_to_map(object.cell)
-			if center.y > depth:
-				depth = center.y
-				nearest_object = object
+		if not terrain_renderer.object_screen_bounds(object).grow(2).has_point(local_position):
+			continue
+		var center := controller.map_data.cell_to_map(object.cell)
+		if center.y > depth:
+			depth = center.y
+			nearest_object = object
 	return controller.map_data.cell_to_map(nearest_object.cell) if nearest_object != null else ground

@@ -20,7 +20,7 @@ const PLATES := [
 	preload("res://assets/art/ui/folio/crescent.webp"),
 	preload("res://assets/art/ui/folio/bastion.webp"),
 ]
-static var _titles: SystemFont
+static var _titles: FontVariation
 static var _body: Dictionary[int, SystemFont] = {}
 static var _numbers: SystemFont
 
@@ -40,10 +40,9 @@ static func bust_for(hero: CharacterState) -> Texture2D:
 
 static func titles() -> Font:
 	if _titles == null:
-		_titles = SystemFont.new()
-		_titles.font_names = PackedStringArray(["Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", "DejaVu Serif"])
-		_titles.font_weight = 700
-		_titles.fallbacks = [reading(600)]
+		_titles = FontVariation.new()
+		_titles.base_font = reading(700)
+		_titles.spacing_glyph = 1
 	return _titles
 
 
