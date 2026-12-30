@@ -25,6 +25,8 @@ const BattleForcedMovement = preload("res://scripts/battle/battle_forced_movemen
 signal log_message(message: String)
 signal state_changed
 signal effect_presented(event: BattleEffectEvent)
+## 已确认的瞬时反应，只供画面使用，不延长行动或效果的结算时间。
+signal surface_reaction_presented(cell: Vector2i, element: int)
 signal enemy_action_presented(action: StringName, source: BattleUnitState, aim: Vector2i, cells: Array[Vector2i])
 ## 大教堂只发布实际发生的招式与阶段，空放也有动作。预警查询不经过这里。
 signal cathedral_presented(action: StringName, source: BattleUnitState, target: BattleUnitState, warning: EnemyIntentDeclaration)

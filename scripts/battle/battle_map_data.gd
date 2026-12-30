@@ -78,10 +78,20 @@ func get_all_cells() -> Array[Vector2i]:
 
 
 func get_cells_in_range(origin_cell: Vector2i, cell_range: int) -> Array[Vector2i]:
+	# 限定每一行与六边形相交的区间。逐行从左向右，保留范围伤害和预览的旧格序。
 	var result: Array[Vector2i] = []
-	for cell in get_all_cells():
-		if get_distance(origin_cell, cell) <= maxi(0, cell_range):
-			result.append(cell)
+	var radius := maxi(0, cell_range)
+	var origin := BattleHexGrid.offset_to_axial(origin_cell)
+	for row in range(maxi(0, origin.y - radius), mini(grid_rows, origin.y + radius + 1)):
+		var dr := row - origin.y
+		# 轴坐标满足 |dq|、|dr|、|dq + dr| 均不超过半径。
+		var column := origin.x + (row >> 1)
+		var first := maxi(0, column - radius - mini(0, dr))
+		var last := mini(grid_columns - 1, column + radius - maxi(0, dr))
+		for x in range(first, last + 1):
+			var cell := Vector2i(x, row)
+			if is_valid_cell(cell):
+				result.append(cell)
 	return result
 
 

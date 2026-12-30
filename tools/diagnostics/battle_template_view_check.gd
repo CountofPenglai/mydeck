@@ -49,7 +49,17 @@ func _ready() -> void:
 				view.invalidate_preview_cache()
 				check(_instances(terrain, "hex_ship_deck") == planks - 1, "sinking removes exactly one deck tile")
 				check(_instances(terrain, "hex_shallow_water") == waves + 1, "water fills the hole")
-				check(c.get_cell_detail_text(deck).begins_with("水源"), "sunken deck shows permanent water")
+				check(c.surface_state.is_water(deck) and c.get_cell_detail_text(deck).contains("水（消耗后不恢复）"),
+					"sunken deck shows consumable water")
+				var revision := terrain.static_revision
+				c.apply_base_surface_element(deck, BattleSurfaceState.Element.AIR)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				var layer := view.surface_layer
+				var slot: int = layer._slots.get(deck, -1)
+				check(slot >= 0 and int(layer._tiles[slot].paint.g) == BattleSurfaceState.Element.ICE,
+					"ice replaces exposed sea in the live surface layer")
+				check(terrain.static_revision == revision, "freezing a sunken tile does not rebuild the ship")
 			else:
 				check(c.get_cell_detail_text(gap).contains("不能停留"), "gap explains traversal")
 			check(c.get_cell_detail_text(Vector2i(-1, -1)).is_empty(), "outside has no tooltip")

@@ -11,6 +11,7 @@ func _ready() -> void:
 		return
 	_test_coordinate_round_trip(map_data)
 	_test_distance_and_lines(map_data)
+	_test_range_order()
 	_test_controller_authority(map_data)
 	_test_migrated_ranges()
 	print("HEX_DIAG: completed")
@@ -52,6 +53,23 @@ func _test_distance_and_lines(map_data: BattleMapData) -> void:
 			if source_line != reverse_line:
 				_fail("HEX_DIAG: unstable line between %s and %s" % [source, target])
 				return
+
+
+func _test_range_order() -> void:
+	var map := BattleTemplateFixtures.map_from_rows(PackedStringArray(["..#..", "~...#", ".. ..", "....."]))
+	var cells := map.get_all_cells()
+	# 连锁反应按首次触达格确定来向。格子集合和原先逐行扫描的顺序都应相同。
+	for y in range(-1, map.grid_rows + 1):
+		for x in range(-1, map.grid_columns + 1):
+			var origin := Vector2i(x, y)
+			for radius in [-1, 0, 1, 2, 3, 64]:
+				var expected: Array[Vector2i] = []
+				for cell in cells:
+					if map.get_distance(origin, cell) <= maxi(0, radius):
+						expected.append(cell)
+				if map.get_cells_in_range(origin, radius) != expected:
+					_fail("HEX_DIAG: range changed at %s radius %d" % [origin, radius])
+					return
 
 
 func _test_controller_authority(_map_data: BattleMapData) -> void:

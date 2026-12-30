@@ -12,13 +12,32 @@ class Batch:
 	var blazes := {}
 	var victims := {}
 	var objects := {}
-	var changed: Array[Vector2i] = []
+	# 有序集合。多片扇区重合时按首次触及顺序预览，每次登记均无需线性查找。
+	var changed: Dictionary[Vector2i, bool] = {}
 	var reactions: Array[int] = []
 	var pending_fire: Array[BattleUnitState] = []
 	var choose_direction := false
 
 	func ignition_damage() -> int:
 		return 8 if ignitions.size() >= MASSIVE_CHAIN else 6 if ignitions.size() >= LARGE_CHAIN else 4
+
+
+## 只在一次同步传播中复用占格。按 get_unit_at_cell 的顺序保留先占格者及装备扩展格。
+## 桶爆、物件破坏或即时施加效果后，下一次查询重新读取实际站位。
+class WaveOccupants:
+	var _units: Dictionary[Vector2i, BattleUnitState] = {}
+	var valid := false
+
+	func at(c: BattleController, cell: Vector2i) -> BattleUnitState:
+		if not valid:
+			_units.clear()
+			for unit in c.units:
+				if unit.is_deployed and unit.is_alive():
+					for point in unit.get_occupied_cells():
+						if not _units.has(point):
+							_units[point] = unit
+			valid = true
+		return _units.get(cell)
 
 
 static func apply(c: BattleController, cell: Vector2i, elements: Array, context: Dictionary) -> int:
@@ -125,8 +144,7 @@ static func preview_card(c: BattleController, user: BattleUnitState, card: CardD
 				_propagate(c, surfaces, batch, point, [final], {"source_cell": center}, false)
 			elif BattleSurfaceState.ADVANCED_ELEMENTS.has(final):
 				surfaces.create_advanced_surface(point, final, c.battle_round)
-				if not batch.changed.has(point):
-					batch.changed.append(point)
+				batch.changed[point] = true
 	elif breath:
 		var data := context.merged({"controller": c, "user": user, "card": card})
 		request.direction = BattleHexGrid.direction_index(user.cell, targets[0])
@@ -147,21 +165,23 @@ static func _propagate(c: BattleController, surfaces: BattleSurfaceState, batch:
 	var pending_start := batch.pending_fire.size()
 	var result := int(elements[0])
 	var first := true
+	var occupants := WaveOccupants.new()
 	while not wave.is_empty():
 		var next_wave := {}
 		for request: Dictionary in wave:
 			var point: Vector2i = request.cell
 			if not c.map_data.is_valid_cell(point):
 				continue
-			var before := surfaces.get_reaction_elements(point)
-			if execute and (request.elements as Array).has(E.FIRE):
-				_touch_fire(c, point, source, request.origin)
+			var before: Array[int] = []
+			if execute:
+				before = surfaces.get_reaction_elements(point)
+				if (request.elements as Array).has(E.FIRE) and _touch_fire(c, point, source, request.origin):
+					occupants.valid = false
 			var reactions: Array = surfaces.apply_base_elements(point, request.elements, c.battle_round).reactions
 			if first and not reactions.is_empty():
 				result = int(reactions.front())
 			first = false
-			if not batch.changed.has(point):
-				batch.changed.append(point)
+			batch.changed[point] = true
 			for reaction: int in reactions:
 				batch.reactions.append(reaction)
 				match reaction:
@@ -169,13 +189,16 @@ static func _propagate(c: BattleController, surfaces: BattleSurfaceState, batch:
 						if batch.ignitions.has(point):
 							continue
 						batch.ignitions[point] = true
+						if execute:
+							c.surface_reaction_presented.emit(point, reaction)
 						for hit in c.map_data.get_cells_in_range(point, 1):
-							if BLOCK_IGNITION_BY_SOLIDS and _blocked(c, point, hit):
+							# 半径一只返回相邻地板，路径中间没有格子，也不需要再次投射。
+							var obj := c.get_battle_object_at_cell(hit)
+							if BLOCK_IGNITION_BY_SOLIDS and hit != point and _blocks_fire(obj):
 								continue
-							var victim := c.get_unit_at_cell(hit)
+							var victim := occupants.at(c, hit)
 							if victim != null:
 								batch.victims[victim] = true
-							var obj := c.get_battle_object_at_cell(hit)
 							if obj != null and obj.can_be_damaged():
 								batch.objects[obj] = true
 							if hit != point:
@@ -184,6 +207,8 @@ static func _propagate(c: BattleController, surfaces: BattleSurfaceState, batch:
 						if batch.blazes.has(point):
 							continue
 						batch.blazes[point] = true
+						if execute:
+							c.surface_reaction_presented.emit(point, reaction)
 						var heading := int(request.direction)
 						if heading < 0:
 							heading = BattleHexGrid.direction_index(request.origin, point)
@@ -196,17 +221,16 @@ static func _propagate(c: BattleController, surfaces: BattleSurfaceState, batch:
 						for hit in c.map_data.get_cells_in_range(point, 1):
 							if hit != point:
 								surfaces.create_advanced_surface(hit, reaction, c.battle_round)
-							if not batch.changed.has(hit):
-								batch.changed.append(hit)
+							batch.changed[hit] = true
 							if execute and reaction == E.SANDSTORM:
-								_creation(c, hit, reaction, context)
+								_creation(c, hit, reaction, context, null, occupants)
 					_:
 						if execute:
-							_creation(c, point, reaction, context)
+							_creation(c, point, reaction, context, null, occupants)
 			if execute:
 				for element in surfaces.get_reaction_elements(point):
 					if not before.has(element):
-						_creation(c, point, element, context, batch)
+						_creation(c, point, element, context, batch, occupants)
 		wave = next_wave.values()
 	# 整个扇区传播后再排除被爆燃波及的单位。多发投弹留待最后一枚结束。
 	if execute and not context.get("volley", false):
@@ -219,12 +243,15 @@ static func _queue_fire(wave: Dictionary, point: Vector2i, origin: Vector2i) -> 
 		wave[point] = {"cell": point, "elements": [E.FIRE], "origin": origin, "direction": -1}
 
 
+static func _blocks_fire(obj: BattleObjectState) -> bool:
+	return obj != null and obj.blocks_movement() and not obj.can_be_damaged()
+
+
 static func _blocked(c: BattleController, center: Vector2i, target: Vector2i) -> bool:
 	for point in BattleHexGrid.line(center, target):
 		if point == center:
 			continue
-		var obstacle := c.get_battle_object_at_cell(point)
-		if c.map_data.blocks_static_sight(point) or (obstacle != null and obstacle.blocks_movement() and not obstacle.can_be_damaged()):
+		if c.map_data.blocks_static_sight(point) or _blocks_fire(c.get_battle_object_at_cell(point)):
 			return true
 	return false
 
@@ -263,21 +290,28 @@ static func _settle_ignition(c: BattleController, batch: Batch) -> void:
 			c.apply_object_damage(null, obj, damage, "爆燃", {"environmental": true, "explosion": true, "damage_kind": CardEnums.DamageKind.FIRE})
 
 
-static func _touch_fire(c: BattleController, point: Vector2i, source: BattleUnitState, origin: Vector2i) -> void:
+static func _touch_fire(c: BattleController, point: Vector2i, source: BattleUnitState, origin: Vector2i) -> bool:
 	var obj := c.get_battle_object_at_cell(point)
 	if obj != null and obj.definition.kind == BattleObjectDefinition.Kind.EXPLOSIVE_BARREL:
 		c.apply_object_damage(source, obj, obj.current_health, "点燃", {"environmental": true, "source_cell": origin})
+		return true
+	return false
 
 
-static func _creation(c: BattleController, point: Vector2i, element: int, context: Dictionary, batch: Batch = null) -> void:
-	var unit := c.get_unit_at_cell(point)
+static func _creation(c: BattleController, point: Vector2i, element: int, context: Dictionary,
+		batch: Batch = null, occupants: WaveOccupants = null) -> void:
+	var unit := occupants.at(c, point) if occupants != null else c.get_unit_at_cell(point)
 	if element == E.FIRE and unit != null and batch != null:
 		batch.pending_fire.append(unit)
-	else:
+	elif unit != null:
 		c.druid_element_rules.apply_creation(unit, element, context)
+		if occupants != null:
+			occupants.valid = false
 	var obj := c.get_battle_object_at_cell(point)
 	if obj != null and obj.can_be_damaged() and element in [E.FIRE, E.LAVA]:
 		c.apply_object_damage(null, obj, 2 if element == E.FIRE else 3, "地表生成", {"environmental": true})
+		if occupants != null:
+			occupants.valid = false
 
 
 static func entry(c: BattleController, unit: BattleUnitState, cell: Vector2i) -> void:

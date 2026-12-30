@@ -1,13 +1,13 @@
 extends Control
 class_name BattleMapView
 
-const BattleSurfaceState = preload("res://scripts/battle/battle_surface_state.gd")
 const BattleHexGrid = preload("res://scripts/battle/battle_hex_grid.gd")
 const SHORE_SKY := preload("res://assets/art/environment_3d/shore_dusk.webp")
 const NAVE := preload("res://assets/art/environment_3d/cathedral_nave.webp")
 const KEEP_SKY := preload("res://assets/art/environment_3d/bastion_dusk.webp")
 const MovementContours = preload("res://scripts/battle/ui/movement_contours.gd")
 const TerrainRenderer = preload("res://scripts/battle/battle_terrain_renderer_3d.gd")
+const SurfaceLayer = preload("res://scripts/battle/ui/battle_surface_layer.gd")
 const MOVE_BLUE := Color(0.48, 0.72, 0.9, 0.95)
 const MOVEMENT_STATE_POLL_INTERVAL := 0.15
 
@@ -36,6 +36,8 @@ var _move_preview_costs: Dictionary = {}
 var _move_contour_layers: Array[Dictionary] = []
 var _move_preview_signature: Array = []
 var _surface_preview_caption := ""
+var _surface_preview_key: Array = []
+var _surface_preview: BattleSurfaceService.Batch
 var _move_hover_cell := BattleHexGrid.INVALID_CELL
 var _move_hover_path: Array[Vector2i] = []
 var _movement_state_poll_elapsed := 0.0
@@ -57,6 +59,11 @@ var observing: bool:
 		return (_shift_down or _observe_button_down) and controller != null and controller.phase == BattleController.Phase.BATTLE
 var _camera_actor_signature: Array = []
 var terrain_renderer: BattleTerrainRenderer3D
+var _backdrop: Node2D
+var _backdrop_size := Vector2.ZERO
+var _backdrop_zoom := 0.0
+var _backdrop_theme: StringName
+var surface_layer: BattleSurfaceLayer
 var effect_player: BattleEffectPlayer
 var warning_zones := BattleWarningZones.new()
 
@@ -68,6 +75,13 @@ func setup(scene: BattleScene, battle_controller: BattleController) -> void:
 		warning_zones.changed.connect(queue_redraw)
 		terrain_renderer = TerrainRenderer.new()
 		add_child(terrain_renderer)
+		# 底图和地表各自保留绘制命令，始终位于格线、预警、角色和选格反馈之下。
+		_backdrop = Node2D.new()
+		_backdrop.show_behind_parent = true
+		_backdrop.draw.connect(_draw_full_bleed_background)
+		add_child(_backdrop)
+		surface_layer = SurfaceLayer.new()
+		_backdrop.add_child(surface_layer)
 		get_viewport().size_changed.connect(queue_redraw)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -100,6 +114,7 @@ func set_layout_rects(camera: Rect2, labels: Rect2) -> void:
 func invalidate_preview_cache() -> void:
 	if terrain_renderer != null and controller != null:
 		terrain_renderer.sync_state(controller.map_data, controller.surface_state, controller.battle_objects)
+		surface_layer.bind(controller, terrain_renderer.static_revision)
 		warning_zones.refresh(controller)
 	# A scene refresh can invalidate before the non-MOVE process tick. Clear the
 	# landing independently, so subsequent MOVE entry cannot revive that hover.
@@ -108,6 +123,8 @@ func invalidate_preview_cache() -> void:
 	_move_preview_costs.clear()
 	_move_contour_layers.clear()
 	_move_preview_signature.clear()
+	_surface_preview_key.clear()
+	_surface_preview = null
 	_move_hover_path.clear()
 	_move_preview_valid = false
 	_card_target_preview_units.clear()
@@ -297,7 +314,13 @@ func _draw() -> void:
 		return
 
 	terrain_renderer.set_view(size, view_offset, view_zoom)
-	_draw_full_bleed_background()
+	# 地形视口的纹理会自行更新，镜头平移和地表变化无需重新拼接底图。
+	if size != _backdrop_size or view_zoom != _backdrop_zoom or controller.map_data.theme_id != _backdrop_theme:
+		_backdrop_size = size
+		_backdrop_zoom = view_zoom
+		_backdrop_theme = controller.map_data.theme_id
+		_backdrop.queue_redraw()
+	surface_layer.set_view(TerrainRenderer.ground_transform(view_offset, view_zoom), observing)
 	warning_zones.sync_animation(effect_player, observing)
 	if observing:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("071c205c"))
@@ -377,10 +400,7 @@ func _draw_charge_labels(warnings: Array[Dictionary], font: Font) -> void:
 func _draw_map_space() -> void:
 	draw_set_transform_matrix(TerrainRenderer.ground_transform(view_offset, view_zoom))
 	_draw_background()
-	_draw_ground_effects()
-	_draw_air_effects()
 	_draw_elevation()
-	_draw_element_markers()
 	_draw_firefly_projections()
 	_draw_static_zones()
 	_draw_template_structures()
@@ -413,6 +433,8 @@ func _draw_firefly_projections() -> void:
 
 
 func _draw_full_bleed_background() -> void:
+	if controller == null or controller.map_data == null:
+		return
 	# 顶端保留日轮和天际线。按原比例取景，宽屏裁去下沿，窄屏裁去左右。
 	var cathedral := controller.map_data.theme_id == &"gray_cathedral"
 	var bastion := cathedral or controller.map_data.theme_id == &"bastion"
@@ -420,13 +442,13 @@ func _draw_full_bleed_background() -> void:
 	var rect := Rect2(Vector2.ZERO, size)
 	var source := plate.get_size()
 	var crop := size / maxf(size.x / source.x, size.y / source.y)
-	draw_texture_rect_region(plate, rect, Rect2(Vector2((source.x - crop.x) * 0.5, 0), crop))
-	draw_rect(rect, Color("0d192c3a") if bastion else Color("11192722"))
+	_backdrop.draw_texture_rect_region(plate, rect, Rect2(Vector2((source.x - crop.x) * 0.5, 0), crop))
+	_backdrop.draw_rect(rect, Color("0d192c3a") if bastion else Color("11192722"))
 	var ground := terrain_renderer.get_texture()
 	if controller.map_data.theme_id != &"abyss_ship":
 		var cast := Vector2(5 if bastion else -6, 8) * view_zoom
-		draw_texture_rect(ground, Rect2(cast, size), false, Color("0a111944"))
-	draw_texture_rect(ground, rect, false)
+		_backdrop.draw_texture_rect(ground, Rect2(cast, size), false, Color("0a111944"))
+	_backdrop.draw_texture_rect(ground, rect, false)
 
 
 func _draw_background() -> void:
@@ -468,54 +490,6 @@ func _draw_static_zones() -> void:
 			_draw_hex_cell(cell, Color("cd492f2d"), Color("ff93657a"))
 
 
-func _draw_ground_effects() -> void:
-	if controller == null or controller.surface_state == null:
-		return
-	for cell in controller.map_data.get_all_cells():
-		if controller.surface_state.is_scorched_earth(cell):
-			_draw_scorched_earth(cell)
-		var element := controller.surface_state.get_ground_effect(cell)
-		if element == BattleSurfaceState.Element.NONE:
-			continue
-		var fill := BattleSurfaceState.color(element)
-		_draw_hex_cell(cell, fill, fill.lightened(0.18))
-
-
-## 油泥只画在尚未消耗的灰垒土格。裂纹朝向由格坐标决定，不动用战斗随机数。
-func _draw_scorched_earth(cell: Vector2i) -> void:
-	var map := controller.map_data
-	var center := map.cell_to_map(cell)
-	var angle := posmod(cell.x * 5 + cell.y * 7, 6) * PI / 3.0
-	var axis := Vector2.RIGHT.rotated(angle) * map.hex_size
-	var normal := axis.orthogonal()
-	var crack := PackedVector2Array([center - axis * 0.76, center - axis * 0.24 + normal * 0.13,
-		center - normal * 0.19, center + axis * 0.43, center + axis * 0.7 - normal * 0.23])
-	draw_colored_polygon(map.get_cell_polygon(cell), Color("361a10ad"))
-	draw_polyline(crack, Color("3b0d0aba"), 4.5, true)
-	draw_polyline(crack, Color("ac3e28cf"), 1.6, true)
-	draw_line(crack[1], center + normal * 0.55, Color("ac3e289e"), 1.2, true)
-	draw_line(crack[2] - normal * 0.2, crack[3] - normal * 0.21, Color("efb68588"), 1.4, true)
-
-
-func _draw_air_effects() -> void:
-	if controller == null or controller.surface_state == null:
-		return
-	for cell in controller.map_data.get_all_cells():
-		var element := controller.surface_state.get_air_effect(cell)
-		if element == BattleSurfaceState.Element.NONE:
-			continue
-		var polygon := controller.map_data.get_cell_polygon(cell)
-		var color := BattleSurfaceState.color(element)
-		draw_colored_polygon(polygon, Color(color.r, color.g, color.b, color.a * 0.45))
-		draw_dashed_line(
-			polygon[0],
-			polygon[3],
-			color.lightened(0.25),
-			2.0,
-			6.0
-		)
-
-
 ## 高台边线与双折纹独立于元素标记，铺火、积水后仍可辨认高度。
 func _draw_elevation() -> void:
 	var map := controller.map_data
@@ -533,30 +507,6 @@ func _draw_elevation() -> void:
 			var arrow := PackedVector2Array([tip + Vector2(-0.16, 0.1) * size, tip, tip + Vector2(0.16, 0.1) * size])
 			draw_polyline(arrow, Color("44260a"), 4.5, true)
 			draw_polyline(arrow, Color("ffdf8c"), 2.0, true)
-
-
-func _draw_element_markers() -> void:
-	if controller == null or controller.surface_state == null:
-		return
-	for cell in controller.map_data.get_all_cells():
-		var elements: Array[int] = controller.surface_state.get_readable_elements(cell)
-		if elements.is_empty():
-			continue
-		# 孤舟外的连片深水共用海面。观察时显示完整元素，遇到额外元素始终显示。
-		if not observing and controller.map_data.theme_id == &"abyss_ship" \
-				and controller.surface_state.get_terrain(cell) == BattleSurfaceState.Terrain.ABYSS \
-				and elements.size() == 1 and elements[0] == BattleSurfaceState.Element.WATER \
-				and controller.surface_state.get_ground_effect(cell) == BattleSurfaceState.Element.NONE:
-			continue
-		var center := controller.map_data.cell_to_map(cell)
-		# Keep the four possible components inside the upper half of the hex.
-		var radius := controller.map_data.hex_size
-		var step := minf(0.46, 1.1 / maxi(1, elements.size() - 1))
-		for index in elements.size():
-			var offset := Vector2(-0.42 + index * step, -0.40)
-			if elements.size() == 4:
-				offset = Vector2(-0.55 + index * step, -0.30)
-			BattleMapMarks.element(self, center + offset * radius, elements[index], radius * step * 0.48)
 
 
 func _draw_target_preview() -> void:
@@ -608,8 +558,18 @@ func _draw_blaze_direction(preview: Dictionary) -> void:
 		draw_colored_polygon(PackedVector2Array([tip, tail + normal, tail - normal]), color)
 
 
+## 鼠标在同一格内晃动、镜头或人物动画重绘时，保留同一次指向的只读预测。
+## 战斗刷新、地表变化、目标或方向变化均要重算。执行仍由战斗流程独立检查。
+func _surface_prediction(unit: BattleUnitState, card: CardData, targets: Array, context: Dictionary) -> BattleSurfaceService.Batch:
+	var key := [unit, unit.cell, card, targets, context, surface_layer.revision]
+	if _surface_preview == null or key != _surface_preview_key:
+		_surface_preview_key = key.duplicate(true)
+		_surface_preview = BattleSurfaceService.preview_card(controller, unit, card, targets, context)
+	return _surface_preview
+
+
 func _draw_surface_prediction(unit: BattleUnitState, card: CardData, targets: Array, context: Dictionary) -> void:
-	var batch := BattleSurfaceService.preview_card(controller, unit, card, targets, context)
+	var batch := _surface_prediction(unit, card, targets, context)
 	if batch.choose_direction:
 		_surface_preview_caption = "脚下触发烈焰，确认后选择方向"
 	elif not batch.ignitions.is_empty():

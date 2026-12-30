@@ -3,6 +3,7 @@ class_name BattleSurfaceState
 
 ## 仅管理初始地表、临时地表与持续时间。生成伤害和传播由 BattleSurfaceService 结算。
 signal state_changed(cell: Vector2i)
+signal cleared
 
 enum Element {
 	NONE,
@@ -45,6 +46,15 @@ const REACTION_ORDER: Array[int] = [
 	Element.STEAM, Element.ICE, Element.POISON_BOG,
 	Element.IGNITION, Element.BLAZE, Element.SANDSTORM,
 ]
+const COMPONENTS := {
+	Element.STEAM: [Element.FIRE, Element.WATER],
+	Element.IGNITION: [Element.FIRE, Element.EARTH],
+	Element.LAVA: [Element.FIRE, Element.EARTH],
+	Element.BLAZE: [Element.FIRE, Element.AIR],
+	Element.POISON_BOG: [Element.WATER, Element.EARTH],
+	Element.ICE: [Element.WATER, Element.AIR],
+	Element.SANDSTORM: [Element.EARTH, Element.AIR],
+}
 ## 按战斗轮统一计时。开局预置地表不使用这个期限。
 const SURFACE_ROUNDS := 3
 const SLIDE_STEPS := 2
@@ -58,9 +68,7 @@ var _next_source_serial: int = 1
 
 func setup(map_data: BattleMapData) -> void:
 	_map_data = map_data
-	_cells.clear()
-	_collected_sources.clear()
-	_next_source_serial = 1
+	clear()
 	if map_data == null:
 		return
 	for terrain_entry in map_data.terrain_cells:
@@ -82,6 +90,7 @@ func clear() -> void:
 	_cells.clear()
 	_collected_sources.clear()
 	_next_source_serial = 1
+	cleared.emit()
 
 
 func set_terrain(cell: Vector2i, terrain: int, initial := true) -> bool:
@@ -167,24 +176,28 @@ func apply_base_elements(cell: Vector2i, incoming: Array, current_round: int) ->
 			added.append(element)
 	var state := _get_or_create_cell(cell)
 	# 高级地表只接受明文规定的二次反应，不参与基础元素的拆分配对。
-	if get_air_effect(cell) == Element.STEAM and added.has(Element.AIR):
+	var air := get_air_effect(cell)
+	var ground := get_ground_effect(cell)
+	if air == Element.STEAM and added.has(Element.AIR):
 		state.air = {}
 		added.erase(Element.AIR)
-	if get_air_effect(cell) == Element.SANDSTORM and added.has(Element.WATER):
+	if air == Element.SANDSTORM and added.has(Element.WATER):
 		state.air = {}
 		added.erase(Element.WATER)
 		added.append(Element.EARTH)
-	if get_ground_effect(cell) == Element.ICE and added.has(Element.FIRE):
+	if ground == Element.ICE and added.has(Element.FIRE):
 		state.ground = {}
 		added.erase(Element.FIRE)
 		added.append(Element.WATER)
-	if get_ground_effect(cell) == Element.POISON_BOG and added.has(Element.FIRE):
+	if ground == Element.POISON_BOG and added.has(Element.FIRE):
 		state.ground = {}
 		added.erase(Element.FIRE)
 		reactions.append(Element.IGNITION)
 	pool.append_array(added)
 	for reaction in REACTION_ORDER:
-		var pair := get_component_elements(reaction)
+		if pool.size() < 2:
+			break
+		var pair: Array = COMPONENTS[reaction]
 		while pool.has(pair[0]) and pool.has(pair[1]):
 			pool.erase(pair[0])
 			pool.erase(pair[1])
@@ -293,7 +306,7 @@ func get_reaction_elements(cell: Vector2i) -> Array[int]:
 	var residues: Dictionary = state.get("residues", {}) as Dictionary
 	for element in BASE_ELEMENTS:
 		if residues.has(element):
-			_append_base_element(result, element)
+			result.append(element)
 	return result
 
 
@@ -405,7 +418,7 @@ func water_damage(cell: Vector2i, amount: int, metadata: Dictionary) -> int:
 
 
 func has_base(cell: Vector2i, element: int) -> bool:
-	return get_reaction_elements(cell).has(element)
+	return (_get_cell(cell).get("residues", {}) as Dictionary).has(element)
 
 
 func is_scorched_earth(cell: Vector2i) -> bool:
@@ -455,22 +468,10 @@ func wind_range_bonus(cell: Vector2i) -> int:
 
 func get_component_elements(element: int) -> Array[int]:
 	var result: Array[int] = []
-	match element:
-		Element.STEAM:
-			result.assign([Element.FIRE, Element.WATER])
-		Element.IGNITION, Element.LAVA:
-			result.assign([Element.FIRE, Element.EARTH])
-		Element.BLAZE:
-			result.assign([Element.FIRE, Element.AIR])
-		Element.POISON_BOG:
-			result.assign([Element.WATER, Element.EARTH])
-		Element.ICE:
-			result.assign([Element.WATER, Element.AIR])
-		Element.SANDSTORM:
-			result.assign([Element.EARTH, Element.AIR])
-		_:
-			if BASE_ELEMENTS.has(element):
-				result.append(element)
+	if COMPONENTS.has(element):
+		result.assign(COMPONENTS[element])
+	elif BASE_ELEMENTS.has(element):
+		result.append(element)
 	return result
 
 
