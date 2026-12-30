@@ -87,6 +87,7 @@ func setup(scene: BattleScene, battle_controller: BattleController) -> void:
 		add_child(_backdrop)
 		surface_layer = SurfaceLayer.new()
 		_backdrop.add_child(surface_layer)
+		surface_layer.clouds.visibility_changed.connect(queue_redraw)
 		curse_smoke = CurseSmoke.new()
 		_backdrop.add_child(curse_smoke)
 		get_viewport().size_changed.connect(queue_redraw)
@@ -362,6 +363,8 @@ func _draw() -> void:
 	_draw_deployment_preview()
 	if not performing:
 		_draw_battle_objects()
+	# 云雾掠过棋子，瞄准线、意图和血条始终在云层上方。
+	surface_layer.clouds.draw_over(self, surface_layer.transform, observing)
 	BattleThreatOverlay.draw_locks(self, labels.threats)
 	_draw_card_aim()
 	if effect_player != null:

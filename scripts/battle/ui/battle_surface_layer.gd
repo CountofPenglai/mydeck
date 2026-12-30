@@ -6,6 +6,7 @@ class_name BattleSurfaceLayer
 const E := BattleSurfaceState.Element
 const T := BattleSurfaceState.Terrain
 const PAINT := preload("res://scripts/battle/ui/battle_surface.gdshader")
+const AirLayer := preload("res://scripts/battle/ui/battle_air_layer.gd")
 const BRUSH := preload("res://assets/art/environment_3d/brush.webp")
 const WATER := 1 << (E.WATER - 1)
 const SCORCHED := 16
@@ -21,6 +22,7 @@ class Tile:
 	var paint: Color
 
 var revision := 0
+var clouds := AirLayer.new()
 var _controller: BattleController
 var _state: BattleSurfaceState
 var _map: BattleMapData
@@ -49,6 +51,7 @@ func _init() -> void:
 	sheets.material = _paint
 	sheets.show_behind_parent = true
 	add_child(sheets)
+	add_child(clouds)
 
 
 func _ready() -> void:
@@ -86,6 +89,7 @@ func _reset() -> void:
 	_dirty.clear()
 	_slots.clear()
 	_tiles.clear()
+	clouds.reset(_map)
 	_initial = true
 	_mesh.visible_instance_count = 0
 	if _map != null and _state != null:
@@ -99,8 +103,6 @@ func _reset() -> void:
 
 
 func set_view(projection: Transform2D, observing: bool) -> void:
-	if projection.origin != transform.origin:
-		_paint.set_shader_parameter("view_origin", projection.origin)
 	transform = projection
 	if _observe != observing:
 		_observe = observing
@@ -130,6 +132,7 @@ func _draw() -> void:
 			_update_tile(cell, _dirty[cell])
 		_dirty.clear()
 		_mesh.visible_instance_count = _tiles.size()
+		clouds.flush()
 	_initial = false
 	# 这些绘制命令由 CanvasItem 保留，单位动作、移动鼠标、缩放都不会逐帧重画符号。
 	for tile in _tiles:
@@ -181,6 +184,7 @@ func _update_tile(cell: Vector2i, reaction: int) -> void:
 	if not fresh and tile.paint.r == paint_mask and int(tile.paint.g) == ground and int(tile.paint.b) == air and reaction == E.NONE:
 		return
 	tile.components = _state.get_readable_elements(cell)
+	clouds.set_cell(cell, air, mask)
 	var start := 0.0
 	if not _initial and FolioMotion.speed != 2:
 		_last_burst = _clock
@@ -200,6 +204,7 @@ func _place(index: int, tile: Tile) -> void:
 func _remove_tile(cell: Vector2i) -> void:
 	if not _slots.has(cell):
 		return
+	clouds.set_cell(cell, E.NONE, 0)
 	# 尾项补洞，批次始终紧凑。移除一个格子最多搬动一个实例。
 	var index := _slots[cell]
 	_slots.erase(cell)
@@ -212,6 +217,7 @@ func _remove_tile(cell: Vector2i) -> void:
 
 
 func _sync_motion() -> void:
+	clouds.sync_motion()
 	_paint.set_shader_parameter("motion", 0.0 if FolioMotion.speed == 2 else 1.0)
 	if FolioMotion.speed == 2:
 		_clock = _last_burst + 1.0

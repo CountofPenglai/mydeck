@@ -6,24 +6,16 @@ render_mode unshaded;
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform float clock = 1.0;
 uniform float motion = 1.0;
-uniform vec2 view_origin;
-varying vec2 mist_pos;
-#include "res://scripts/folio/ink_cloud.gdshaderinc"
 varying flat vec4 state;
 
 // 和 BattleSurfaceState.Element 保持一致。爆燃、传播中的烈焰只在生成时闪现。
-const int STEAM = 5;
 const int LAVA = 6;
 const int BLAZE = 7;
 const int POISON_BOG = 8;
 const int ICE = 9;
-const int SANDSTORM = 10;
 
 void vertex() {
 	state = INSTANCE_CUSTOM;
-	// 相邻格共用以六角格半径为单位的坐标，平移和缩放时云层跟着地面。
-	vec2 pitch = vec2(MODEL_MATRIX[0].x, MODEL_MATRIX[1].y);
-	mist_pos = (MODEL_MATRIX[3].xy - view_origin) / pitch + VERTEX;
 }
 
 float stroke(float d, float width) {
@@ -36,23 +28,6 @@ float flame(vec2 p, float t) {
 	float w = .37 * (1. - h) * smoothstep(-.03,.22,h);
 	float d = max(abs(x) - w, abs(p.y)-.5);
 	return 1. - smoothstep(-.018,.023,d);
-}
-
-// 点的坐标和亮度由风场决定。颗粒穿过相邻地格，不生成粒子节点。
-float motes(vec2 drift) {
-	vec2 p = drift * vec2(8., 12.);
-	vec3 seed = fract(floor(p).xyx * vec3(.1031,.1030,.0973));
-	seed += dot(seed, seed.yzx + 33.33);
-	vec3 r = fract((seed.xxy + seed.yzz) * seed.zyx);
-	vec2 d = fract(p) - (.26 + .48 * r.xy);
-	return (1. - smoothstep(.04,.34,length(d))) * smoothstep(.44,.98,r.z);
-}
-
-float gust(vec2 p) {
-	// 两道横风的末端回卷，起笔较轻。
-	float line = stroke(p.y - .08*sin(5.*p.x), .014) * smoothstep(-.7,-.1,p.x) * step(p.x,0.);
-	float curl = stroke(length(p - vec2(0.,-.16))-.16,.015) * smoothstep(-.15,.0,max(p.x,-p.y-.16));
-	return max(line, curl);
 }
 
 void fragment() {
@@ -126,46 +101,6 @@ void fragment() {
 		vec3 c = mix(vec3(.60,.10,.028),vec3(1.,.43,.052),fire) + core*vec3(.18,.48,.29) + .52*grain;
 		c += coals*vec3(.6,.33,.10);
 		ink = vec4(mix(ink.rgb,c,max(.72,fire)), max(ink.a,fade*(.42+.43*fire+.14*light)));
-	}
-	// 一片空气只算一次卷云。暖沙横扫，蒸汽上升，基础风保留两道辨识用的回卷。
-	bool breeze = (mask & 8) != 0;
-	if (breeze || air == STEAM || air == SANDSTORM) {
-		float seconds = TIME * motion;
-		bool steam = air == STEAM;
-		bool sand = air == SANDSTORM;
-		vec2 wind = steam ? vec2(.08, -.31) : (sand ? vec2(.77, -.19) : vec2(.52, -.10));
-		vec2 flow = mist_pos - wind * seconds;
-		flow.y += (sand ? .28 : .12) * flow.x + .17*sin(flow.x * 2.0 + seconds * .7);
-		vec3 layers = ink_cloud(flow * (steam ? vec2(1.13, 1.45) : vec2(.72, 1.95)), seconds * .36);
-		float soft = smoothstep(.05, 1.16, layers.y + .47 * layers.z);
-		// 细砂比云身流动得快，在背风面聚成断续的亮点。
-		vec2 drift = flow - wind * seconds * .68;
-		float grit = texture(brush, drift * vec2(.055, .104)).r;
-		float dust = smoothstep(.548, .614, grit + (layers.z - .34)*.10);
-		float speck = motes(drift) * (.18 + .82 * smoothstep(.19,.49,layers.z));
-		float crest = smoothstep(.36, .60, layers.z - layers.x * .14);
-		vec3 haze;
-		float opacity;
-		if (sand) {
-			float band = smoothstep(.58, .98, sin(7.4*flow.y+layers.x*3.5+seconds*.5));
-			float light_sand = .51*soft + .15*crest + .17*band + .33*dust;
-			haze = mix(vec3(.49,.24,.09), vec3(1.,.77,.40), light_sand);
-			haze += vec3(.40,.43,.41)*speck;
-			opacity = min(.94, .39 + .29*soft + .09*band + .12*dust + .35*speck);
-		} else if (steam) {
-			haze = mix(vec3(.41,.55,.65), vec3(.97,1.,1.), min(1.,soft+.18*crest+.13*dust))+.10*speck;
-			opacity = .25 + .51*soft + .10*crest + .05*dust;
-		} else {
-			haze = mix(vec3(.045,.49,.56), vec3(.73,1.,.92), .60*soft + .18*crest + .22*dust)+.25*speck;
-			opacity = .24 + .32*soft + .07*crest + .13*dust + .15*speck;
-		}
-		float cover = (steam || sand) ? opacity : opacity * .42;
-		ink = vec4(mix(ink.rgb,haze,ink.a > .0 ? cover : 1.),max(ink.a,opacity*fade));
-		if (breeze) {
-			vec2 a = vec2(p.x-.18-.06*sin(t*1.6),p.y+.26*p.x);
-			float wind_mark = max(gust(a),gust((a-vec2(-.13,.26))*1.37));
-			ink = mix(ink,vec4(.88,1.,.92,.98),wind_mark*fade);
-		}
 	}
 	ink.rgb += rim * .17;
 	// 瞬时反应只加强同一格的一次波纹，无需独立粒子或等待。

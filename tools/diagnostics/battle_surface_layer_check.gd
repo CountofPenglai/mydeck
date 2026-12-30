@@ -19,6 +19,7 @@ func _ready() -> void:
 	layer.bind(c, 1)
 	await _flush()
 	_expect(layer._slots.size() == 2 and layer._mesh.visible_instance_count == 2, "预置水和焦土")
+	_expect(layer.clouds._field == null and layer.clouds.render_target_update_mode == SubViewport.UPDATE_DISABLED, "无云时不启动空中画层")
 	_expect(int(_paint(bank).r) & BattleSurfaceLayer.SCORCHED != 0, "焦土标志")
 	var previous := draws
 	var rng := c.rng.state
@@ -36,6 +37,7 @@ func _ready() -> void:
 	await _flush()
 	var paint := _paint(pool)
 	_expect(draws == previous + 1 and int(paint.g) == E.ICE and int(paint.b) == E.STEAM, "冰面和蒸汽同格")
+	_expect(layer.clouds._visible and layer.clouds._mask.get_pixelv(pool) == Color.GREEN, "蒸汽单独悬在冰面上方")
 	_expect(int(paint.r) & 4 != 0 and int(paint.r) & BattleSurfaceLayer.DRY_BED != 0, "覆盖水面并保留独立的土")
 	state.commit_collection(pool, "druid", state.get_collectible_entries(pool, "druid"), [E.EARTH])
 	await _flush()
@@ -44,6 +46,7 @@ func _ready() -> void:
 	await _flush()
 	paint = _paint(pool)
 	_expect(paint.g == 0 and int(paint.b) == 0 and int(paint.r) == BattleSurfaceLayer.DRY_BED, "到期后水域不恢复")
+	_expect(not layer.clouds._visible and layer.clouds.render_target_update_mode == SubViewport.UPDATE_DISABLED, "最后一团雾到期后停止渲染")
 	state.set_terrain(pool, T.NONE)
 	await _flush()
 	_expect(layer._slots.size() == 1 and layer._slots.get(bank) == 0 and layer._tiles[0].cell == bank, "删除后尾格补位")
@@ -51,15 +54,50 @@ func _ready() -> void:
 	await _flush()
 	_expect(layer._slots.is_empty() and layer._mesh.visible_instance_count == 0, "清空无残影")
 
+	await _check_clouds(c, pool, bank)
 	await _chain(c)
 	var other := _battle()
+	state.create_advanced_surface(bank, E.STEAM, 1)
+	await _flush()
 	layer.bind(other, 2)
 	await _flush()
+	_expect(not layer.clouds._visible, "切换战场不带入云雾")
 	state.clear_elements(bank)
 	_expect(layer._dirty.is_empty() and layer._tiles.is_empty(), "下一场战斗不接收旧地图信号")
 	await _check_ocean(other, pool)
 	print("BATTLE_SURFACE_LAYER: ", failures, " failures")
 	get_tree().quit(int(failures > 0))
+
+
+func _check_clouds(c: BattleController, a: Vector2i, b: Vector2i) -> void:
+	var state := c.surface_state
+	var clouds := layer.clouds
+	var previous := draws
+	state.set_base_element(a, E.AIR)
+	state.create_advanced_surface(b, E.STEAM, 1)
+	state.create_advanced_surface(b, E.SANDSTORM, 1)
+	await _flush()
+	_expect(draws == previous + 1 and clouds._mask.get_used_rect() == Rect2i(a, Vector2i(2, 1)), "同帧只提交两格最终云雾")
+	_expect(clouds._mask.get_pixelv(a) == Color.RED and clouds._mask.get_pixelv(b) == Color.BLUE, "风和沙暴相邻")
+	var map := c.map_data
+	var center := clouds.bounds.position + Vector2.ONE * clouds.MARGIN * map.hex_size
+	_expect(is_equal_approx(center.x, map.grid_origin.x) and center.y < map.grid_origin.y, "云心抬高且不水平偏移")
+	var field := clouds._field
+	layer.set_view(BattleTerrainRenderer3D.ground_transform(Vector2(-45, 20), 1.75), false)
+	state.clear_elements(a)
+	await _flush()
+	_expect(clouds._field == field and clouds._mask.get_used_rect() == Rect2i(b, Vector2i.ONE), "平移、缩放和散雾复用同一遮罩")
+	_expect(clouds._sheet.size.x < clouds.size.x, "一格云雾只计算局部画面")
+	_expect(clouds._mask.get_pixelv(a) == Color(0, 0, 0, 0), "局部散雾后风、蒸汽和沙暴通道全部为零")
+	var speed := FolioMotion.speed
+	FolioMotion.speed = 2
+	FolioMotion.preferences_changed.emit()
+	_expect(clouds.render_target_update_mode == SubViewport.UPDATE_ONCE, "关闭动画时仅生成一帧静态雾")
+	FolioMotion.speed = speed
+	FolioMotion.preferences_changed.emit()
+	state.clear()
+	await _flush()
+	_expect(not clouds._visible, "清空地表同时移除云层")
 
 
 func _check_prediction(c: BattleController, cell: Vector2i) -> void:
