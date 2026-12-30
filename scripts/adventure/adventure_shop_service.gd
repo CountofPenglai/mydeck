@@ -16,15 +16,10 @@ static func initialize_map(run: PartyRunState) -> bool:
 	var generated := {}
 	var reserved := []
 	for room in shops:
-		var stock := AdventureShopStockFactory.initial_stock(run, rng)
+		var stock := AdventureShopStockFactory.initial_stock(run, rng, room, reserved)
 		if stock.is_empty():
 			push_error("AdventureShopService: initial shop stock has no valid candidates")
 			return false
-		var curios := AdventureCurios.select(run, rng, 1, -1, reserved)
-		for path in curios:
-			var item := load(path) as CurioData
-			stock.append({"kind": "relic", "path": path, "price": item.price, "name": item.caption(), "sold": false, "hero_id": ""})
-			reserved.append(path)
 		generated[room.room_id] = stock
 	for room in shops:
 		room.shop_stock = (generated[room.room_id] as Array).duplicate(true)
@@ -36,6 +31,19 @@ static func get_stock(room: AdventureRoomState) -> Array[Dictionary]:
 	if room == null:
 		return []
 	return room.shop_stock.duplicate(true)
+
+## 旧地图没有锁定的交易，读档和浏览时不补抽。
+static func bargain_curse(room: AdventureRoomState) -> CurseDefinition:
+	if room == null or not room.is_black_market() or not room.visited or not room.content_revealed \
+			or room.is_overrun() or room.runtime_data.get("market_bargain_used", false):
+		return null
+	var id := str(room.runtime_data.get("market_curse", ""))
+	return CurseCatalog.find(id) if not id.is_empty() else null
+
+
+static func half_price(price: int) -> int:
+	return ceili(price * 0.5)
+
 
 static func prepare_restock(run: PartyRunState, tile_id: String, operation_id: String) -> Dictionary:
 	if run == null or run.floor_state == null or operation_id.is_empty():
@@ -53,7 +61,7 @@ static func prepare_restock(run: PartyRunState, tile_id: String, operation_id: S
 		return _failure("当前不能补货。")
 	var random_after := RunRandomStreams.from_dict(run.random_streams.to_dict())
 	var rng := random_after.get_stream(&"shop")
-	var item := AdventureShopStockFactory.restock_item(run, rng)
+	var item := AdventureShopStockFactory.restock_item(run, rng, room.is_black_market())
 	if item.is_empty():
 		return _failure("没有可用商品。")
 	var after := AdventureFloorState.from_dict(run.floor_state.to_dict())

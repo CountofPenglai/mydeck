@@ -17,6 +17,7 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 	var actual_shops := 0
 	var hidden_shops := 0
 	var chest_count := 0
+	var public_chest: AdventureRoomState
 	for room in floor.rooms:
 		if room == null:
 			errors.append("null room")
@@ -36,6 +37,10 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 				hidden_shops += 1
 		if room.room_type == AdventureEnums.RoomType.CHEST:
 			chest_count += 1
+			if room.content_revealed:
+				if public_chest != null or room.scouted or room.visited or room.completed:
+					errors.append("expected one unopened public chest at generation")
+				public_chest = room
 		_validate_back_and_content(room, errors)
 	_validate_shape(floor, cells, errors)
 	var quotas := AdventureContentAllocator.back_quotas(floor.rooms.size())
@@ -44,12 +49,17 @@ static func validate(floor: AdventureFloorState) -> PackedStringArray:
 			errors.append("back-type quota mismatch")
 	if actual_shops != 2 or hidden_shops != 1:
 		errors.append("expected one visible and one hidden actual shop")
-	if chest_count != AdventureContentAllocator.CHEST_COUNT:
-		errors.append("expected exactly three hidden chests")
+	if chest_count != AdventureContentAllocator.CHEST_COUNT or public_chest == null:
+		errors.append("expected one public and two hidden chests")
 	var start := _single_room(floor, AdventureEnums.BackType.START)
 	var boss := _single_room(floor, AdventureEnums.BackType.BOSS)
 	var visible_shop := _single_room(floor, AdventureEnums.BackType.SHOP)
+	var altar := _single_room(floor, AdventureEnums.BackType.ALTAR)
 	_validate_role_positions(floor, start, boss, visible_shop, errors)
+	if visible_shop != null:
+		for site in [altar, public_chest]:
+			if site == null or not floor.are_connected(visible_shop.room_id, site.room_id):
+				errors.append("altar and public chest must be beside the visible shop")
 	if start != null and floor.current_room_id != start.room_id:
 		errors.append("current room must start at start")
 	return errors
@@ -117,15 +127,14 @@ static func _validate_role_positions(floor: AdventureFloorState, start: Adventur
 	var far_corner := Terrain.boss_anchor(floor)
 	if AdventureHexGeometry.distance(boss.cell, far_corner) > 1:
 		errors.append("boss must occupy the far-corner candidate area")
-	var center := Terrain.shop_anchor(floor)
-	if AdventureHexGeometry.distance(visible_shop.cell, center) > 1:
-		errors.append("visible shop must occupy the central candidate area")
+	if not visible_shop.content_revealed or visible_shop not in Terrain.market_sites(floor, steps, boss):
+		errors.append("visible shop must occupy a passage in the middle of the route")
 
 
 static func _validate_back_and_content(room: AdventureRoomState, errors: PackedStringArray) -> void:
 	match room.back_type:
 		AdventureEnums.BackType.ALTAR:
-			if room.room_type != AdventureEnums.RoomType.ALTAR or room.content_id != "altar":
+			if room.room_type != AdventureEnums.RoomType.ALTAR or room.content_id != "altar" or not room.content_revealed:
 				errors.append("altar must have a dedicated back and content")
 		AdventureEnums.BackType.START:
 			if room.room_type != AdventureEnums.RoomType.START or room.content_id != "start":
@@ -147,7 +156,7 @@ static func _validate_back_and_content(room: AdventureRoomState, errors: PackedS
 				errors.append("visible shop back must match visible shop content")
 		AdventureEnums.BackType.MYSTERY:
 			if room.room_type == AdventureEnums.RoomType.SHOP:
-				if room.content_id != "shop_hidden":
+				if room.content_id != "shop_hidden" or room.content_revealed:
 					errors.append("hidden shop must retain mystery back and hidden content")
 			elif room.room_type == AdventureEnums.RoomType.CHEST:
 				if room.content_id != "chest":

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="128" viewBox="0 0 1024 128">
+ <defs>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+   <stop stop-color="#668388"/><stop offset=".4" stop-color="#243637"/><stop offset="1" stop-color="#0a1620"/>
+  </linearGradient>
+  <linearGradient id="brass" x1="0" x2="1" y1="0" y2="0">
+   <stop stop-color="#894321"/><stop offset=".32" stop-color="#ffde89"/><stop offset=".8" stop-color="#c37638"/><stop offset="1" stop-color="#733619"/>
+  </linearGradient>
+  <g id="mouth" fill="url(#brass)" stroke="#3d251b" stroke-width="2">
+   <path fill="#b16937" d="M49 7Q64 1 79 7L76 20H52Z"/>
+   <ellipse fill="#f3b66a" cx="64" cy="7" rx="15" ry="3"/>
+   <path d="M44 16Q64 19 84 16L83 26Q64 30 45 26Z"/>
+   <path d="M48 29Q65 33 80 29L80 34Q63 38 48 34Z"/>
+  </g>
+  <g id="shine" fill="none" stroke="#fff9dc" stroke-width="5" stroke-linecap="round">
+   <path d="M36 63L32 75" opacity=".8"/><path d="M32 84V86" opacity=".65"/>
+  </g>
+ </defs>
+ <g stroke-linejoin="round" stroke-linecap="round">
+  <!-- Stone -->
+  <g transform="translate(0 0)">
+   <path fill="url(#glass)" stroke="#ddb475" stroke-width="3" d="M51 23H77V40L103 57V99L88 115H40L25 99V57L51 40Z"/>
+   <path fill="#3e7582" d="M31 60Q62 72 97 60V96L84 109H43L31 96Z"/>
+   <path fill="#a4cecc" d="M31 61L47 69H80L97 61Q70 52 31 61Z"/>
+   <path fill="#30505d" stroke="#f7da8c" stroke-width="4" d="M64 65L83 72L79 91L64 103L49 91L45 72Z"/>
+   <path fill="#e3c681" d="M64 71V96L74 89L77 76Z"/>
+   <use xlink:href="#mouth"/><use xlink:href="#shine"/>
+  </g>
+  <!-- Haste -->
+  <g transform="translate(128 0)">
+   <path fill="url(#glass)" stroke="#e4b568" stroke-width="3" d="M52 22H76V41L105 99Q112 116 92 116H36Q16 116 23 99L52 41Z"/>
+   <path fill="#d86a22" d="M46 66Q66 60 82 66L100 102Q102 110 91 110H37Q26 110 28 102Z"/>
+   <path fill="#ffbc41" d="M46 66Q64 76 82 66Q66 58 46 66Z"/>
+   <path fill="#fff8a3" stroke="#944325" stroke-width="2" d="M70 49L45 87H61L54 109L83 73H67Z"/>
+   <path fill="none" stroke="#fff4cd" stroke-width="5" d="M51 50L38 81"/>
+   <use xlink:href="#mouth"/>
+  </g>
+  <!-- Insight -->
+  <g transform="translate(256 0)">
+   <path fill="url(#glass)" stroke="#a3d7d2" stroke-width="3" d="M51 24H77V37A42 42 0 1 1 51 37Z"/>
+   <path fill="#068b80" d="M28 70Q63 74 101 64C113 124 20 128 28 70Z"/>
+   <path fill="#58f2db" d="M28 70Q66 82 101 64Q74 56 28 70Z"/>
+   <path fill="#fff4b8" stroke="#205d63" stroke-width="3" d="M65 47L72 69L91 77L72 84L65 106L57 84L42 77L57 69Z"/>
+   <path fill="#167974" d="M65 63L72 77L65 90L58 77Z"/>
+   <use xlink:href="#mouth"/><use xlink:href="#shine"/>
+  </g>
+  <!-- Shrink -->
+  <g transform="translate(384 0)">
+   <path fill="url(#glass)" stroke="#d5b3de" stroke-width="3" d="M51 23H77V43L100 65L83 105L64 119L45 105L28 65L51 43Z"/>
+   <path fill="#b457bb" d="M36 67Q64 77 92 67L78 101L64 112L50 101Z"/>
+   <path fill="#f3a7ec" d="M36 67Q64 81 92 67Q64 56 36 67Z"/>
+   <path fill="none" stroke="#fff3bb" stroke-width="6" d="M50 70L64 82L78 70M54 89L64 97L74 89"/>
+   <path fill="none" stroke="#ffebed" stroke-width="5" d="M51 52L40 63"/>
+   <use xlink:href="#mouth"/>
+  </g>
+  <!-- Giant -->
+  <g transform="translate(512 0)">
+   <path fill="url(#glass)" stroke="#e6ab75" stroke-width="3" d="M50 23H78V40L109 53L100 109L85 115H43L28 109L19 53L50 40Z"/>
+   <path fill="#a82628" d="M27 63Q68 74 101 61L94 104L83 109H46L34 104Z"/>
+   <path fill="#fc6850" d="M27 63Q65 79 101 61Q56 54 27 63Z"/>
+   <path fill="#ffdda0" d="M64 48L88 77H74V99H54V77H40Z"/>
+   <use xlink:href="#mouth"/><use xlink:href="#shine"/>
+  </g>
+  <!-- Invisibility -->
+  <g transform="translate(640 0)">
+   <path fill="url(#glass)" stroke="#bcaff0" stroke-width="3" d="M51 23H77V42C78 54 104 67 104 84Q104 114 64 119Q24 114 24 84C24 67 50 54 51 42Z"/>
+   <path fill="#6744af" d="M32 76Q58 66 96 76Q109 106 64 113Q19 106 32 76Z"/>
+   <path fill="#aa96ed" d="M32 76Q64 82 96 76Q68 63 32 76Z"/>
+   <path fill="#f3e7ff" d="M39 82Q64 57 89 82Q64 107 39 82Z"/>
+   <circle cx="64" cy="82" r="10" fill="#43256a"/>
+   <path fill="none" stroke="#ffcc74" stroke-width="6" d="M44 104L84 59"/>
+   <use xlink:href="#mouth"/>
+  </g>
+  <!-- Flight -->
+  <g transform="translate(768 0)">
+   <path fill="#f6dfa5" stroke="#bb8546" stroke-width="3" d="M40 61L4 38Q6 58 22 66L9 64Q18 85 42 87M88 61L124 38Q122 58 106 66L119 64Q110 85 86 87"/>
+   <path fill="url(#glass)" stroke="#e9ca88" stroke-width="3" d="M50 23H78V41L94 57L85 101L64 120L43 101L34 57L50 41Z"/>
+   <path fill="#358acc" d="M42 64Q66 74 86 64L80 98L64 112L48 98Z"/>
+   <path fill="#8fe5ff" d="M42 64Q64 78 86 64Q64 56 42 64Z"/>
+   <path fill="#fcf6cf" d="M64 49L74 78L64 103L54 78Z"/>
+   <use xlink:href="#mouth"/>
+  </g>
+  <!-- Dragon breath -->
+  <g transform="translate(896 0)">
+   <path fill="#ab4b2c" stroke="#d3a055" stroke-width="3" d="M43 61L22 34L20 54L7 57L21 79L11 89L37 101M85 61L106 34L108 54L121 57L107 79L117 89L91 101"/>
+   <path fill="url(#glass)" stroke="#e8ad61" stroke-width="3" d="M50 23H78V39L102 66L95 100L64 119L33 100L26 66L50 39Z"/>
+   <path fill="#a42322" d="M33 67Q72 81 95 67L90 96L64 112L38 96Z"/>
+   <path fill="#ff8826" d="M61 42Q85 54 76 76L86 65Q98 86 68 106Q39 104 43 66L55 79Q69 67 61 42Z"/>
+   <path fill="#fff591" d="M65 67Q82 87 65 103Q46 96 65 67Z"/>
+   <use xlink:href="#mouth"/>
+  </g>
+ </g>
+</svg>

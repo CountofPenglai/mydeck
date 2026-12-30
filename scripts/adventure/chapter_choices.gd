@@ -75,7 +75,7 @@ func _camp() -> void:
 	if not AdventureCamp.used(room, "tactics"):
 		_add("tactics", "战术推演", "下场战斗全队起始手牌 +1。", [], 0, not run.adventure_flags.get("tactical_rehearsal", false))
 	if not AdventureCamp.used(room, "scout"):
-		_add("scout", "侦查", "标出半径 2 格内的宝箱、隐藏商店和问号。已侦查问号避免随机战斗，危险超过 16 时除外。", [], 0, can_scout)
+		_add("scout", "侦查", "标出半径 2 格内的隐藏宝箱、黑市和问号。已侦查问号避免随机战斗，危险超过 16 时除外。", [], 0, can_scout)
 	if not AdventureCamp.used(room, "pack"):
 		_add("pack", "整理行装", "三选一，取得 1 件基础消耗品。", ["supplies"])
 

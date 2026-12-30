@@ -15,19 +15,12 @@ const EMBER := Color("ffa58a")
 const WIDTH := BattleTheme.DETAIL_WIDTH
 const MARGIN := 22
 const BAR := 10
-static var _reading_fonts: Dictionary[int, SystemFont] = {}
 var seam := 96.0
 var footer := 0.0
 
 
-## 正文与数值使用同一黑体家族，宋体留给专名和小标题。
 static func reading(weight := 400) -> Font:
-	if not _reading_fonts.has(weight):
-		var face := SystemFont.new()
-		face.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Hiragino Sans GB", "DejaVu Sans"])
-		face.font_weight = weight
-		_reading_fonts[weight] = face
-	return _reading_fonts[weight]
+	return MenuTheme.reading(weight)
 
 
 func _init() -> void:

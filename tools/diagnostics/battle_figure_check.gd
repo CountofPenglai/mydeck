@@ -3,6 +3,7 @@ extends Node
 ## 真实地图和出手入口。表现用自己的时钟，动画不可改变落点、触发顺序或战斗随机数。
 const Art = preload("res://scripts/battle/ui/battle_figure_art.gd")
 const Draw = preload("res://scripts/battle/ui/battle_figure_draw.gd")
+const Smoke = preload("res://scripts/battle/ui/battle_curse_smoke.gd")
 var checks := 0
 var failures := 0
 var scene: BattleScene
@@ -49,6 +50,7 @@ func _ready() -> void:
 	_check_picking(alan)
 	_check_steps(alan)
 	_check_enemy_walk(alan, target)
+	_check_smoke()
 	_check_combat(alan, target)
 	await _check_curse_figures(alan, c.enemy_units[1])
 	await get_tree().process_frame
@@ -279,6 +281,31 @@ func _check_combat(alan: BattleUnitState, target: BattleUnitState) -> void:
 	expect(fx.figures.tracks.is_empty() and fx._active.is_empty(), "scene reset releases poses")
 
 
+func _check_smoke() -> void:
+	var bearer := BattleUnitState.new()
+	bearer.setup_enemy(60, ChapterTwoEnemyCatalog.create_enemy(&"gray_shield_guard", 11), 24.0)
+	bearer.enemy_state.danger_bonus_percent = 25
+	expect(not Smoke.empowered(bearer), "danger stats alone have no smoke")
+	bearer.enemy_state.battle_curse_id = "blood"
+	expect(Smoke.empowered(bearer), "encounter curse has smoke")
+	bearer.enemy_state.danger_curses = PackedStringArray(["judgment", "possession"])
+	var layer := view.curse_smoke
+	layer.begin_frame(false)
+	layer.follow(bearer, Vector2.ZERO, 70)
+	expect(layer._plumes.size() == 2, "stacked curses share a single pair of wisps")
+	layer.begin_frame(false)
+	bearer.set_current_health(0)
+	layer.follow(bearer, Vector2.ZERO, 70)
+	expect(layer._plumes.is_empty(), "a defeated bearer leaves no smoke")
+	for id in [&"gray_bastion_paladin", &"military_god_remains"]:
+		var boss := BattleUnitState.new()
+		boss.setup_enemy(61, ChapterTwoEnemyCatalog.create_enemy(id, 12), 24.0)
+		AdventureBattleDangerService.transfer_form(bearer.enemy_state, boss.enemy_state)
+		expect(boss.is_alive() and not Smoke.empowered(boss), "boss has no smoke " + str(id))
+		layer.follow(boss, Vector2.ZERO, 70)
+	expect(layer._plumes.is_empty(), "neither boss form emits smoke")
+
+
 func _check_curse_figures(victim: BattleUnitState, source: BattleUnitState) -> void:
 	source.set_hex_cell(Vector2i(7, 4), c.map_data)
 	victim.set_hex_cell(Vector2i(6, 4), c.map_data)
@@ -286,6 +313,7 @@ func _check_curse_figures(victim: BattleUnitState, source: BattleUnitState) -> v
 	c.player_units[1].set_hex_cell(Vector2i(5, 4), c.map_data)
 	c.player_units[2].set_hex_cell(Vector2i(2, 4), c.map_data)
 	source.enemy_state.danger_curses = PackedStringArray(["judgment", "possession"])
+	expect(Smoke.empowered(source), "danger curses alone have smoke")
 	EnemyCurseRules.show_passive(source)
 	c.current_unit = source
 	view._zoom_at(view.map_to_screen(victim.position), 1.8)

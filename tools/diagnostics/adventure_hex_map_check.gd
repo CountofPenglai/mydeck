@@ -37,7 +37,11 @@ func _test_required_48_cell_contract() -> void:
 
 func _test_generated_maps_are_valid_for_all_sizes_and_chapters() -> void:
 	var seed_bounds := _seed_bounds()
-	for target_size in range(40, 56):
+	var sizes := range(40, 56)
+	if "--map-smoke" in OS.get_cmdline_user_args():
+		sizes = [40, 44, 48, 52, 55]
+		seed_bounds = Vector2i(0, 1)
+	for target_size in sizes:
 		for floor_index in [0, 1]:
 			for seed_offset in range(seed_bounds.x, seed_bounds.y):
 				var definition := AdventureDefinition.new()
@@ -49,7 +53,7 @@ func _test_generated_maps_are_valid_for_all_sizes_and_chapters() -> void:
 				_expect(_has_unique_ids_and_cells(floor), "%d-cell floor %d seed %d has unique IDs and cells" % [target_size, floor_index, seed_offset])
 				_expect(_valid_walks(floor), "%d-cell floor %d seed %d is connected and respects spawn limits" % [target_size, floor_index, seed_offset])
 				_expect(_count_actual_shops(floor) == 2, "%d-cell floor %d seed %d has two shops" % [target_size, floor_index, seed_offset])
-				_expect(_count_chests(floor) == 3, "%d-cell floor %d seed %d has three hidden chests" % [target_size, floor_index, seed_offset])
+				_check_public_sites(floor)
 
 
 func _test_validator_rejects_invalid_shape_positions_and_content() -> void:
@@ -80,6 +84,17 @@ func _test_validator_rejects_invalid_shape_positions_and_content() -> void:
 	_swap_cells(visible_shop, edge_room)
 	_expect(not AdventureMapValidator.validate(invalid_shop).is_empty(), "validator must reject a visible shop outside the central candidate area")
 
+	var invalid_altar := AdventureFloorState.from_dict(floor.to_dict())
+	_swap_cells(_room_with_back(invalid_altar, AdventureEnums.BackType.ALTAR), invalid_altar.get_room_at(Vector2i(0, 1)))
+	_expect(not AdventureMapValidator.validate(invalid_altar).is_empty(), "reject remote altar")
+
+	var invalid_chest := AdventureFloorState.from_dict(floor.to_dict())
+	var chest := invalid_chest.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.CHEST and r.content_revealed).front() as AdventureRoomState
+	_swap_cells(chest, invalid_chest.get_room_at(Vector2i(0, 1)))
+	_expect(not AdventureMapValidator.validate(invalid_chest).is_empty(), "reject remote public chest")
+	chest.content_revealed = false
+	_expect(not AdventureMapValidator.validate(invalid_chest).is_empty(), "reject all-hidden chests")
+
 	var invalid_content := AdventureFloorState.from_dict(floor.to_dict())
 	var hidden_shop := _hidden_shop(invalid_content)
 	hidden_shop.content_id = "shop_visible"
@@ -102,7 +117,7 @@ func _has_unique_ids_and_cells(floor: AdventureFloorState) -> bool:
 	return true
 
 
-## 从出生点逐层走到所有实际房间，独立检查分配完成（含织妇换位）后的结果。
+## 从出生点逐层走到所有实际房间，独立检查分配后的结果。
 func _valid_walks(floor: AdventureFloorState) -> bool:
 	var start := floor.get_current_room()
 	var boss := _room_with_back(floor, AdventureEnums.BackType.BOSS)
@@ -158,12 +173,24 @@ func _count_actual_shops(floor: AdventureFloorState) -> int:
 	return count
 
 
-func _count_chests(floor: AdventureFloorState) -> int:
-	var count := 0
+func _check_public_sites(floor: AdventureFloorState) -> void:
+	var shop := _room_with_back(floor, AdventureEnums.BackType.SHOP)
+	var altar := _room_with_back(floor, AdventureEnums.BackType.ALTAR)
+	var boss := _room_with_back(floor, AdventureEnums.BackType.BOSS)
+	var entry := floor.current_room_id
+	var to_shop := floor.graph_distance(entry, shop.room_id)
+	var remaining := floor.graph_distance(shop.room_id, boss.room_id)
+	_expect(to_shop + remaining == floor.graph_distance(entry, boss.room_id) and absi(to_shop - remaining) <= 2, "shop on a shortest route near its midpoint")
+	_expect(shop.content_revealed and altar.content_revealed and floor.are_connected(shop.room_id, altar.room_id), "public altar beside shop")
+	var visible := 0
 	for room in floor.rooms:
-		if room.room_type == AdventureEnums.RoomType.CHEST and room.back_type == AdventureEnums.BackType.MYSTERY and not room.content_revealed:
-			count += 1
-	return count
+		if room.room_type != AdventureEnums.RoomType.CHEST:
+			continue
+		_expect(not room.scouted and not room.visited and not room.completed, "fresh chest")
+		if room.content_revealed:
+			visible += 1
+			_expect(floor.are_connected(shop.room_id, room.room_id), "public chest beside shop")
+	_expect(visible == 1 and AdventureRevealService.chest_count(floor, true) == 2, "one visible and two hidden chests")
 
 
 func _room_with_back(floor: AdventureFloorState, back_type: int) -> AdventureRoomState:

@@ -1,6 +1,6 @@
 extends Node
 var failures := 0
-var OUTPUT := DiagnosticArtifacts.path("screenshots/hex-overworld")
+var OUTPUT := DiagnosticArtifacts.path("screenshots/adventure-market" if "--market-visual" in OS.get_cmdline_user_args() else "screenshots/hex-overworld")
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OUTPUT)
@@ -49,13 +49,14 @@ func _ready() -> void:
 	hidden.content_id = "shop_hidden"
 	scene._refresh()
 	await _capture("map_narrow.png", Vector2i(900, 720), scene)
+	await _check_markets(scene, session)
 	session.current_run.floor_index = 1
 	session.current_run.floor_state = AdventureMapGenerator.new().generate(777, 1)
 	AdventureShopService.initialize_map(session.current_run)
 	var floor := session.current_run.floor_state
 	AdventureDangerService.advance(floor, session.current_run.random_streams.get_stream(&"enemies"), 12)
 	for room in floor.rooms:
-		if room.room_type == AdventureEnums.RoomType.CHEST:
+		if room.room_type == AdventureEnums.RoomType.CHEST and not room.content_revealed:
 			floor.current_room_id = floor.get_adjacent_rooms(room.room_id)[0].room_id
 			scene.selected_room_id = room.room_id
 			_check(AdventureRevealService.scout(session.current_run).has(room.room_id), "nearby chest")
@@ -105,6 +106,98 @@ func _ready() -> void:
 	session.free()
 	print("HEX_VISUAL: %s" % ("PASS" if failures == 0 else "FAIL"))
 	get_tree().quit(0 if failures == 0 else 1)
+
+func _check_markets(scene: AdventureMapScene, session: AdventureSessionService) -> void:
+	var run := session.current_run
+	var floor := run.floor_state
+	var regions := {}
+	for curio: CurioData in AdventureCurios.ITEMS.values():
+		if curio.price <= 0:
+			continue
+		var icon := curio.icon as AtlasTexture
+		_check(icon != null and not regions.has(icon.region), "distinct market art for " + curio.item_name)
+		if icon:
+			regions[icon.region] = curio
+	run.gold = 156
+	for room in floor.rooms:
+		if room.room_type != AdventureEnums.RoomType.SHOP:
+			continue
+		var black := room.is_black_market()
+		if black:
+			floor.current_room_id = floor.get_adjacent_rooms(room.room_id)[0].room_id
+			_check(AdventureRevealService.scout(run).has(room.room_id), "nearby black market scouted")
+		floor.current_room_id = room.room_id
+		room.visited = true
+		scene.selected_room_id = room.room_id
+		scene._refresh()
+		_check(scene.detail_title.text == ("黑市" if black else "商店"), "revealed shop name")
+		_check(scene.action_list.get_child_count() == 3, "only browse, restock, remove on the map")
+		var before := run.random_streams.to_dict()
+		scene._open_market(0)
+		var shelf := scene.market
+		await get_tree().process_frame
+		_check(shelf.get_global_rect() == scene.get_global_rect(), "shop fills map")
+		_check(shelf._buttons.size() == room.shop_stock.size() and not shelf._buttons.has(null), "every item has a tile")
+		_check(not shelf._sheet.visible, "whole shelf without a persistent reading column")
+		if black:
+			var first := shelf._buttons[0]
+			_check(first._curse_name.text == shelf._curse.industry_card.card_name and first._smoke.visible, "actual curse on selected goods")
+			first.hover.emit(true)
+			shelf._read_hover()
+			_check(shelf._sheet.visible and not shelf._sheet.pinned and shelf._discount == null, "hover displays cost without accepting")
+			first._curse_face.pressed.emit()
+			_check(shelf._sheet.pinned and shelf._discount.disabled, "explicit choice of bearer")
+			shelf._choose_buyer(run.party[0].adventure_character_id)
+			shelf.back()
+			_check(not shelf._sheet.visible and shelf._buyer_id.is_empty(), "cancel leaves no recipient")
+			shelf._buttons[1].hover.emit(false)
+			_check(not first._smoke.visible and not first._curse_face.visible and shelf._buttons[1]._smoke.visible, "one highlighted bargain")
+			first._deal.pressed.emit()
+			_check(shelf._discount.disabled, "discount price also requires a fresh choice")
+			var member := shelf._sheet.actions.get_node("Buyers").get_child(1) as Button
+			member.set_pressed_no_signal(true)
+			member.pressed.emit()
+			_check(not shelf._discount.disabled and shelf._discount.text.contains("60 金") and shelf._discount.text.contains(run.party[1].get_character_name()), "recipient and cost visible")
+			shelf.back()
+		else:
+			_check(shelf._buttons[0]._deal == null, "no ordinary discount offer")
+			shelf._remove.pressed.emit()
+			_check(shelf._remove_confirm == null and not shelf._removal_buttons.is_empty(), "choose before removal")
+			shelf._removal_buttons[0].pressed.emit()
+			_check(shelf._sheet.pinned and not shelf._remove_confirm.disabled, "confirm permanent removal")
+			shelf.back()
+			shelf.back()
+			_check(not shelf._removing and shelf._index == 0, "cancel removal")
+			shelf._buttons[2].hover.emit(false)
+			shelf._bag.pressed.emit()
+			_check(scene.market == null and scene.modal_panel.visible, "bag opened from shop")
+			scene.modal_footer_button.pressed.emit()
+			shelf = scene.market
+			_check(shelf._index == 2 and shelf._buttons[2].chosen, "return to same offer")
+			shelf._select(0)
+		var label := "black_market" if black else "shop"
+		for width in [1280, 900]:
+			await _capture(label + (".png" if width == 1280 else "_narrow.png"), Vector2i(width, 720), scene)
+			if DisplayServer.get_name() != "headless":
+				var visible_rect: Rect2 = shelf._scroll.get_global_rect()
+				_check(visible_rect.size.x >= width - 42, "full-width shelf")
+				for tile in shelf._buttons:
+					_check(visible_rect.encloses(tile.get_global_rect()), "initial goods visible " + label + str(width))
+					if black:
+						_check(tile.get_global_rect().encloses(tile._deal.get_global_rect()), "sale price fits " + str(width))
+		_check(run.gold == 156 and before == run.random_streams.to_dict(), "browsing never spends or rerolls")
+		if black:
+			var who := run.party[1]
+			var curses := who.curse_instances.size()
+			shelf._buttons[2].pressed.emit()
+			_check(run.gold == 132 and who.curse_instances.size() == curses and room.shop_stock[2].sold, "clicking the goods buys at full price")
+			shelf._buttons[0]._deal.pressed.emit()
+			shelf._choose_buyer(who.adventure_character_id)
+			shelf._discount.pressed.emit()
+			_check(run.gold == 72 and not shelf._sheet.visible and room.shop_stock[0].sold, "single bargain purchase")
+			_check(shelf._buttons[1]._deal == null and shelf._buttons[1]._smoke == null, "other offers available for gold")
+		scene._hide_modal()
+
 
 func _capture(filename: String, window_size: Vector2i, scene: Control) -> void:
 	if DisplayServer.get_name() == "headless":

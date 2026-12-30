@@ -15,7 +15,9 @@ static func for_room(floor: AdventureFloorState, room: AdventureRoomState, selec
 	if overrun:
 		face_type = AdventureEnums.BackType.BATTLE
 	var symbol := _symbol_path(face_type)
-	if not overrun and revealed and room.room_type == AdventureEnums.RoomType.CHEST:
+	if not overrun and revealed and room.is_black_market():
+		symbol = "res://assets/art/adventure/hex_tiles/symbols/black_market.svg"
+	elif not overrun and revealed and room.room_type == AdventureEnums.RoomType.CHEST:
 		symbol = "res://assets/art/adventure/hex_tiles/symbols/chest.svg"
 	elif not overrun and revealed and room.room_type in [AdventureEnums.RoomType.EVENT, AdventureEnums.RoomType.MYSTERY]:
 		symbol = "res://assets/art/adventure/hex_tiles/symbols/event.svg"

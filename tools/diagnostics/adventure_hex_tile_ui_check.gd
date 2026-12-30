@@ -27,9 +27,13 @@ func _ready() -> void:
 	_check(hidden_tile != null and not bool(hidden_tile.presentation.get("revealed", true)), "unrevealed hidden shop must not expose a front presentation")
 	var chest: AdventureRoomState
 	for candidate in floor.rooms:
-		if candidate.room_type == AdventureEnums.RoomType.CHEST:
+		if candidate.room_type != AdventureEnums.RoomType.CHEST:
+			continue
+		if candidate.content_revealed:
+			var public_tile := view.room_nodes[candidate.room_id] as AdventureHexTile
+			_check(public_tile.presentation.title == "宝箱" and public_tile.presentation.symbol_path.ends_with("chest.svg") and not public_tile.presentation.scouted, "public chest visible before scouting")
+		else:
 			chest = candidate
-			break
 	var chest_tile := view.room_nodes[chest.room_id] as AdventureHexTile
 	_check(chest_tile.presentation.symbol_path == hidden_tile.presentation.symbol_path and chest_tile.presentation.title == "?", "no chest leak")
 	chest.content_revealed = true
@@ -42,7 +46,7 @@ func _ready() -> void:
 
 func _check_hover_exit_restores_selection() -> void:
 	var session := AdventureSessionService.new()
-	session.save_store = AdventureSaveStore.new("hex_review_hover_ui")
+	session.save_store = DiagnosticArtifacts.chapter_store("adventure_market_hover_ui")
 	session.start_new_demo(20260921)
 	var scene := (load("res://scenes/adventure_map_scene.tscn") as PackedScene).instantiate() as AdventureMapScene
 	scene.session = session

@@ -22,12 +22,19 @@ func generate(run_seed: int, floor_index: int, definition: AdventureDefinition =
 		room.cell = cell
 		floor.rooms.append(room)
 	var start := floor.get_room_at(Vector2i.ZERO)
-	var boss := _choose_boss(floor, start, rng)
-	var visible_shop := _choose_visible_shop(floor, start, boss, rng)
-	if start == null or boss == null or visible_shop == null:
+	if start == null:
+		push_error("Adventure map has no start tile")
+		return floor
+	var steps := floor.graph_distances(start.room_id)
+	var boss := _choose_boss(floor, steps, rng)
+	if boss == null:
+		return floor
+	var sites := Terrain.market_sites(floor, steps, boss)
+	if sites.is_empty():
 		push_error("Adventure map role candidates did not satisfy the hex-map constraints")
 		return floor
-	AdventureContentAllocator.assign_roles(floor, start, boss, visible_shop, rng)
+	var shop := sites[rng.randi_range(0, sites.size() - 1)]
+	AdventureContentAllocator.assign_roles(floor, start, boss, shop, rng, steps)
 	start.visited = true
 	start.completed = true
 	start.content_revealed = true
@@ -52,9 +59,8 @@ func _target_room_count(definition: AdventureDefinition, rng: RandomNumberGenera
 	return rng.randi_range(minimum, maximum)
 
 
-func _choose_boss(floor: AdventureFloorState, start: AdventureRoomState, rng: RandomNumberGenerator) -> AdventureRoomState:
+func _choose_boss(floor: AdventureFloorState, steps: Dictionary, rng: RandomNumberGenerator) -> AdventureRoomState:
 	var far_corner := Terrain.boss_anchor(floor)
-	var steps := floor.graph_distances(start.room_id)
 	var candidates: Array[AdventureRoomState] = []
 	for room in floor.rooms:
 		if AdventureHexGeometry.distance(room.cell, far_corner) > 1:
@@ -65,17 +71,5 @@ func _choose_boss(floor: AdventureFloorState, start: AdventureRoomState, rng: Ra
 			candidates.append(room)
 	if candidates.is_empty():
 		push_error("No boss candidate satisfies the far-corner and route constraints")
-		return null
-	return candidates[rng.randi_range(0, candidates.size() - 1)]
-
-
-func _choose_visible_shop(floor: AdventureFloorState, start: AdventureRoomState, boss: AdventureRoomState, rng: RandomNumberGenerator) -> AdventureRoomState:
-	var center := Terrain.shop_anchor(floor)
-	var candidates: Array[AdventureRoomState] = []
-	for room in floor.rooms:
-		if room != start and room != boss and AdventureHexGeometry.distance(room.cell, center) <= 1:
-			candidates.append(room)
-	if candidates.is_empty():
-		push_error("No visible-shop candidate satisfies the central-area constraint")
 		return null
 	return candidates[rng.randi_range(0, candidates.size() - 1)]

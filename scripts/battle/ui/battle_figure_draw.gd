@@ -57,6 +57,7 @@ static func _flipped(view: BattleMapView, unit: BattleUnitState, art: Art.Profil
 
 
 static func draw_all(view: BattleMapView) -> void:
+	view.curse_smoke.begin_frame(view.observing)
 	var motion := view.effect_player.figures if view.effect_player != null else null
 	var ordered: Array[BattleUnitState] = []
 	for unit in view.controller.units:
@@ -87,8 +88,10 @@ static func draw_all(view: BattleMapView) -> void:
 			var top := bounds(view, unit)
 			_judgment(view, top.position + Vector2(top.size.x * 0.84, 3), clampf(top.size.y * 0.18, 9, 15))
 		if art == null:
-			UnitPortraitToken.draw_token(view, unit, view.map_to_screen(unit.position),
-				view._display_token_radius(unit) * view.view_zoom, team, current, focused)
+			var radius := view._display_token_radius(unit) * view.view_zoom
+			var center := view.map_to_screen(unit.position)
+			view.curse_smoke.follow(unit, center + Vector2.DOWN * radius, radius * 2.4)
+			UnitPortraitToken.draw_token(view, unit, center, radius, team, current, focused)
 			continue
 		var track: Motion.Track = motion.tracks.get(unit) if motion != null else null
 		var extent := side(view, unit, art)
@@ -335,7 +338,9 @@ static func _body(view: BattleMapView, unit: BattleUnitState, art: Art.Profile, 
 		var pose := CathedralPose.airborne(view, ritual, extent, view.map_to_screen(unit.position))
 		foot = pose.origin
 		angle = pose.get_rotation()
-	paint(view, texture, dst, src, foot + offset * extent, extent, sign_x, tint, angle)
+	var origin := foot + offset * extent
+	view.curse_smoke.follow(unit, origin, extent, sign_x, tint.a)
+	paint(view, texture, dst, src, origin, extent, sign_x, tint, angle)
 
 
 static func paint(view: BattleMapView, texture: Texture2D, dst: Rect2, src: Rect2, origin: Vector2, extent: float, sign_x: float, tint: Color, angle := 0.0) -> void:

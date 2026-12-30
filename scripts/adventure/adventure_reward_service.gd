@@ -84,24 +84,31 @@ func create_battle_reward(run_state: PartyRunState, room: AdventureRoomState, en
 func get_shop_stock(run_state: PartyRunState, room: AdventureRoomState) -> Array[Dictionary]:
 	return room.shop_stock.duplicate(true) if room != null else []
 
-func generate_shop_stock(run_state: PartyRunState, rng: RandomNumberGenerator) -> Array[Dictionary]:
+## 货架只使用传入的商店序列，普通装备和黑市装备都不消耗战后奖励池。
+func generate_shop_stock(run_state: PartyRunState, rng: RandomNumberGenerator, black_market := false) -> Array[Dictionary]:
 	_ensure_catalog()
 	var stock: Array[Dictionary] = []
-	for hero in run_state.party:
-		if hero == null or hero.character_data == null:
-			continue
-		var candidates := _cards_for_class(hero.character_data.character_class)
-		_shuffle(candidates, rng)
-		for index in range(mini(2, candidates.size())):
-			var card := candidates[index]
-			stock.append(_stock_entry("card", str(card.card_id), card.card_name, _card_price(card.rarity), hero.adventure_character_id))
-	for equipment in _pick_shop_equipment(run_state, rng, 2):
+	if not black_market:
+		for hero in run_state.party:
+			if hero == null or hero.character_data == null:
+				continue
+			var candidates := _cards_for_class(hero.character_data.character_class)
+			_shuffle(candidates, rng)
+			for card in candidates.slice(0, 4):
+				stock.append(_stock_entry("card", str(card.card_id), card.card_name, _card_price(card.rarity), hero.adventure_character_id))
+	var rarity := CardEnums.Rarity.EPIC if black_market or run_state.floor_index > 0 else CardEnums.Rarity.RARE
+	for equipment in _pick_shop_equipment(run_state, rng, 1 if black_market else 2, rarity):
 		stock.append(_stock_entry("equipment", equipment.resource_path, equipment.item_name, _equipment_price(equipment.rarity)))
-	var consumables: Array[ConsumableData] = _consumable_pool.duplicate()
-	_shuffle(consumables, rng)
-	for index in range(mini(3, consumables.size())):
-		var consumable: ConsumableData = consumables[index]
-		stock.append(_stock_entry("consumable", consumable.resource_path, consumable.item_name, 12))
+	var potions: Array[ConsumableData] = []
+	if black_market:
+		potions.assign(AdventurePotionService.SECRET)
+	else:
+		for item in _consumable_pool:
+			if not item.is_thrown():
+				potions.append(item)
+	_shuffle(potions, rng)
+	for item in potions.slice(0, 2 if black_market else 3):
+		stock.append(_stock_entry("consumable", item.resource_path, item.item_name, 24 if black_market else 12))
 	return stock
 
 
@@ -392,10 +399,8 @@ func _pick_shop_equipment(
 	run_state: PartyRunState,
 	rng: RandomNumberGenerator,
 	count: int,
-	floor_override: int = -1
+	target_rarity: int
 ) -> Array[EquipmentData]:
-	var floor_index := run_state.floor_index if floor_override < 0 else floor_override
-	var target_rarity := CardEnums.Rarity.RARE if floor_index <= 0 else CardEnums.Rarity.EPIC
 	var candidates: Array[EquipmentData] = []
 	for equipment in _equipment_pool:
 		if equipment.rarity != target_rarity:

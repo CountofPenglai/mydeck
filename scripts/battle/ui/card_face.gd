@@ -23,6 +23,7 @@ var rarity := -1
 
 
 func _init(hand_paper: bool = false) -> void:
+	cost_label.add_theme_font_override("font", MenuTheme.numbers())
 	_hand_paper = hand_paper
 	if hand_paper:
 		_resting_edge = Color.TRANSPARENT

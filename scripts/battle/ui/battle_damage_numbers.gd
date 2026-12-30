@@ -62,7 +62,7 @@ func clear() -> void:
 func draw(view: BattleMapView, layout: BattleTokenLabels) -> void:
 	if active.is_empty():
 		return
-	var font := MenuTheme.titles()
+	var font := MenuTheme.numbers()
 	var safe := view._get_label_safe_rect().grow(-4)
 	var reserved: Array[Rect2] = []
 	for pop in active:

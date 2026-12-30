@@ -37,7 +37,7 @@ static func _glyph_width(threat: BattleThreat) -> float:
 static func movement_width(distance: int) -> float:
 	if distance < 0:
 		return 0
-	return 28 + ceilf(InspectionLeaf.reading(600).get_string_size(str(distance), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
+	return 28 + ceilf(MenuTheme.numbers().get_string_size(str(distance), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
 
 
 static func movement_color(distance: int) -> Color:
@@ -47,7 +47,7 @@ static func movement_color(distance: int) -> Color:
 static func draw_movement(view: Control, p: Vector2, distance: int) -> void:
 	var color := movement_color(distance)
 	Marks.footprints(view, p + Vector2(9, 0), color)
-	view.draw_string(InspectionLeaf.reading(600), p + Vector2(20, 6), str(distance), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, color)
+	view.draw_string(MenuTheme.numbers(), p + Vector2(20, 6), str(distance), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, color)
 
 
 static func extra_motion(row: Dictionary) -> bool:
@@ -63,7 +63,7 @@ static func damage_width(row: Dictionary) -> float:
 	var w := 0.0
 	var damage: Vector2i = row.damage
 	if damage.x > 0:
-		var font := MenuTheme.titles()
+		var font := MenuTheme.numbers()
 		w += 12 if row.estimate else 0
 		w += font.get_string_size(str(damage.x), HORIZONTAL_ALIGNMENT_LEFT, -1, DAMAGE_SIZE).x + 3
 		if damage.y > 0:
@@ -97,7 +97,7 @@ static func draw_damage(view: Control, baseline: Vector2, row: Dictionary) -> vo
 	var damage: Vector2i = row.damage
 	if damage.x <= 0:
 		return
-	var font := MenuTheme.titles()
+	var font := MenuTheme.numbers()
 	if row.estimate:
 		view.draw_string(view.get_theme_default_font(), baseline, "≈", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Marks.GOLD)
 		baseline.x += 12
@@ -114,7 +114,7 @@ static func compact_size(threat: BattleThreat, pitch: float) -> Vector2:
 	var width := 26.0
 	if not threat.steps.is_empty() and threat.steps[0].damage.x > 0:
 		var row := threat.steps[0]
-		width += MenuTheme.titles().get_string_size(str(row.damage.x), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 9 * int(row.estimate)
+		width += MenuTheme.numbers().get_string_size(str(row.damage.x), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 9 * int(row.estimate)
 	return Vector2(minf(ceilf(width), maxf(24, floorf(pitch) - 4)), 22)
 
 
@@ -129,7 +129,7 @@ static func draw_compact(view: Control, rect: Rect2, threat: BattleThreat, focus
 	else:
 		var row := threat.steps[0]
 		var value := ("≈" if row.estimate else "") + str(row.damage.x) if row.damage.x > 0 else ""
-		var font := MenuTheme.titles()
+		var font := MenuTheme.numbers()
 		var px := 15
 		while px > 11 and font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > rect.size.x - 21:
 			px -= 1

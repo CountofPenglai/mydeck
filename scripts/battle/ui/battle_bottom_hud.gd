@@ -82,6 +82,8 @@ func _ready() -> void:
 	%StatusRow.item_rect_changed.connect(queue_redraw)
 	$Columns/Dossier/VitalsRegion/PortraitMount.item_rect_changed.connect(queue_redraw)
 	health_label.add_theme_color_override("font_outline_color", Color("3a1a17"))
+	for label in [health_label, armor_label, ap_label]:
+		label.add_theme_font_override("font", MenuTheme.numbers())
 	health_label.add_theme_constant_override("outline_size", 3)
 	end_turn_button.add_theme_font_override("font", MenuTheme.titles())
 	character_resource_label.add_child(class_seal)

@@ -35,6 +35,9 @@ var _page_icon: TextureRect
 var modal_body: VBoxContainer
 const ACTION_LIST := preload("res://scripts/adventure/adventure_card_list.gd")
 const INVENTORY_VIEW := preload("res://scripts/adventure/adventure_inventory_view.gd")
+const MARKET := preload("res://scripts/adventure/adventure_shop_shelf.gd")
+var market: MARKET
+var _resume_offer := -1
 var inventory_hero_id: String = ""
 var _bag_offset := 0
 var _bag_filter := 0
@@ -459,11 +462,18 @@ func _refresh_detail(preview_room_id: String = "") -> void:
 		if room.scouted:
 			lines.append("已侦查。随机事件，跳过普通战斗判定。")
 		else:
-			lines.append("可能藏有宝箱或商店。否则遭遇事件或战斗。\n当前普通战斗概率 %d%%" % run_state.floor_state.battle_chance(run_state.corruption_band()))
+			lines.append("可能藏有宝箱或黑市。否则遭遇事件或战斗。\n当前普通战斗概率 %d%%" % run_state.floor_state.battle_chance(run_state.corruption_band()))
 	elif not room.content_revealed:
 		lines.append("\n抵达后揭示。")
 	elif room.is_combat_room():
 		_append_encounter_preview(lines, room)
+	elif room.room_type == AdventureEnums.RoomType.SHOP:
+		if room.is_black_market():
+			lines.append("奇物、史诗装备与秘传药剂。")
+			if AdventureShopService.bargain_curse(room):
+				lines.append("[color=#f7ac8a]受咒换半价 · 限一次[/color]")
+		else:
+			lines.append("队员卡牌、装备与药水。")
 	elif room.room_type == AdventureEnums.RoomType.CHEST:
 		var prize := "本章装备一件"
 		if AdventureRevealService.chest_count(run_state.floor_state) == 2:
@@ -568,13 +578,11 @@ func _open_altar(destroy: bool) -> void:
 func _build_shop_actions() -> void:
 	var stock := session.get_shop_stock()
 	if not stock.is_empty():
-		_add_action("浏览货架  ·  %d 件" % stock.size(), _open_market.bind(0))
-	for index in range(stock.size()):
-		var entry := stock[index]
-		var label := "%s  %d 金" % [str(entry.get("name", "物品")), int(entry.get("price", 0))]
-		if bool(entry.get("sold", false)):
-			label = "%s  [售罄]" % str(entry.get("name", "物品"))
-		_add_action(label, _open_market.bind(index), bool(entry.get("sold", false)), "查看详情后购买")
+		var remaining := stock.filter(func(entry: Dictionary) -> bool: return not entry.sold)
+		var first := stock.find_custom(func(entry: Dictionary) -> bool: return not entry.sold and entry.kind == "relic")
+		if first < 0:
+			first = stock.find(remaining[0]) if not remaining.is_empty() else 0
+		_add_action("浏览货架  ·  %d 件" % remaining.size(), _open_market.bind(first))
 	var room := run_state.floor_state.get_current_room()
 	var may_restock := room != null \
 		and room.shop_restock_count < 2 \
@@ -853,20 +861,8 @@ func _on_rewards_completed(battle_started: bool) -> void:
 
 
 func _show_card_removal() -> void:
-	_open_modal()
-	modal_title.text = "选择要移除的牌"
-	_clear_children(modal_body)
-	for hero in run_state.party:
-		if hero == null or hero.deck.size() <= 1:
-			continue
-		for stack in hero.deck:
-			if stack == null or stack.card_data == null or stack.card_data.is_curse_card():
-				continue
-			var button := Button.new()
-			button.text = "%s · %s" % [hero.get_character_name(), stack.card_data.card_name]
-			button.pressed.connect(_remove_shop_card.bind(hero.adventure_character_id, stack.stack_id))
-			modal_body.add_child(button)
-	_add_modal_close_button()
+	_open_market(0)
+	market._toggle_removal()
 
 
 func _show_infusion_cards() -> void:
@@ -1012,18 +1008,22 @@ func _begin_item_delivery(stack_id: String) -> void:
 
 
 func _open_market(index: int) -> void:
-	_open_modal(true, true)
-	modal_title.text = "商店"
+	_hide_modal()
 	_clear_children(modal_body)
-	var market := preload("res://scripts/adventure/adventure_shop_shelf.gd").new()
-	modal_body.add_child(market)
+	_modal_close_to_map = true
+	modal_layer.show()
+	modal_panel.hide()
+	market = MARKET.new()
+	modal_layer.add_child(market)
+	market.leave.connect(_close_browser)
+	market.open_bag.connect(_open_market_bag)
 	market.open(session, index)
 
 
-func _remove_shop_card(hero_id: String, stack_id: String) -> void:
-	if session.remove_shop_card(hero_id, stack_id):
-		_hide_modal()
-		_refresh()
+func _open_market_bag(index: int) -> void:
+	_resume_offer = index
+	_hide_modal()
+	_show_inventory(session.shared_bag().adventure_character_id)
 
 
 func _apply_infusion(druid_id: String, target_id: String, stack_id: String, element: int) -> void:
@@ -1266,12 +1266,20 @@ func _on_modal_footer_pressed() -> void:
 # Modal dismissal must run before GUI controls consume ui_cancel.
 func _input(event: InputEvent) -> void:
 	if modal_layer != null and modal_layer.visible and _modal_close_to_map and event.is_action_pressed("ui_cancel"):
-		_close_browser()
+		if market != null:
+			market.back()
+		else:
+			_close_browser()
 		get_viewport().set_input_as_handled()
 
 
 func _close_browser() -> void:
 	_hide_modal()
+	if _resume_offer >= 0:
+		var offer := _resume_offer
+		_resume_offer = -1
+		_open_market(offer)
+		return
 	if _resume_reward_gear:
 		_resume_reward_gear = false
 		if session.has_pending_reward() or session.has_pending_event_reward():
@@ -1282,6 +1290,11 @@ func _close_browser() -> void:
 
 func _hide_modal() -> void:
 	modal_layer.visible = false
+	if market != null:
+		market.hide()
+		market.queue_free()
+		market = null
+		modal_panel.show()
 
 
 func _show_status(message: String) -> void:
@@ -1322,6 +1335,7 @@ func _first_hero_id_for_class(card_class: int) -> String:
 
 func _top_label() -> Label:
 	var label := Label.new()
+	label.add_theme_font_override("font", MenuTheme.numbers())
 	label.add_theme_font_size_override("font_size", 17)
 	return label
 

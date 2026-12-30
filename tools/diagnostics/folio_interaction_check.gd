@@ -162,7 +162,7 @@ func _map() -> void:
 	map._hide_modal()
 	for kind in [AdventureEnums.RoomType.SHELTER, AdventureEnums.RoomType.ALTAR, AdventureEnums.RoomType.SHOP]:
 		for room in run.floor_state.rooms:
-			if room.room_type != kind:
+			if room.room_type != kind or room.is_black_market():
 				continue
 			room.content_revealed = true
 			room.visited = true
@@ -197,11 +197,12 @@ func _map() -> void:
 					var before := run.random_streams.to_dict()
 					var gold := run.gold
 					map._open_market(0)
-					var shelf = map.modal_body.get_child(0)
+					var shelf := map.market
 					_check(before == run.random_streams.to_dict() and run.gold == gold, "browsing is read-only")
 					for index in stock.size():
 						if stock[index].kind == "equipment":
-							shelf._select(index)
+							shelf._buttons[index].hover.emit(false)
+							shelf._read_hover()
 							await _capture("shop-gear")
 							break
 					_check(before == run.random_streams.to_dict() and run.gold == gold, "gear preview is read-only")
@@ -212,10 +213,11 @@ func _map() -> void:
 							break
 					_check(affordable >= 0, "shop fixture has an affordable card")
 					if affordable >= 0:
-						shelf._select(affordable)
+						shelf._buttons[affordable].hover.emit(false)
+						shelf._read_hover()
 						await _capture("shop")
-						_check(not shelf._purchase.disabled, "affordable offer can be bought")
-						shelf._purchase.pressed.emit()
+						_check(not shelf._sheet.pinned, "hover never blocks buying")
+						shelf._buttons[affordable].pressed.emit()
 						var bought := _session.save_store.load_run()
 						_check(bought != null and bought.gold == gold - stock[affordable].price and bought.floor_state.get_current_room().shop_stock[affordable].sold, "shop persists purchase")
 			map._hide_modal()

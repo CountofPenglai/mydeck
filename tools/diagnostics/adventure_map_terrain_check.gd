@@ -114,7 +114,7 @@ func _legacy_floor(run: PartyRunState) -> AdventureFloorState:
 		floor.rooms.append(room)
 	var start := floor.get_room_at(Vector2i.ZERO)
 	AdventureContentAllocator.assign_roles(floor, start, floor.get_room_at(Vector2i(7, 5)),
-		floor.get_room_at(Vector2i(4, 3)), run.random_streams.get_stream(&"map_events"))
+		floor.get_room_at(Vector2i(4, 3)), run.random_streams.get_stream(&"map_events"), floor.graph_distances(start.room_id))
 	floor.current_room_id = start.room_id
 	start.visited = true
 	start.completed = true

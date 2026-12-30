@@ -19,9 +19,9 @@ static func targets(floor: AdventureFloorState) -> Array[String]:
 			# 保留对已见过但未解决的钟楼和受咒事件补做侦查的机会。
 			if room.content_id == "bell" or AdventureEventCurses.OFFERS.has(room.content_id):
 				ids.append(room.room_id)
-		elif room.room_type in [AdventureEnums.RoomType.CHEST, AdventureEnums.RoomType.MYSTERY] or (
-			room.back_type == AdventureEnums.BackType.MYSTERY and room.room_type == AdventureEnums.RoomType.SHOP
-		):
+		elif room.content_revealed:
+			continue
+		elif room.room_type in [AdventureEnums.RoomType.CHEST, AdventureEnums.RoomType.MYSTERY] or room.is_black_market():
 			ids.append(room.room_id)
 	return ids
 

@@ -8,6 +8,7 @@ const KEEP_SKY := preload("res://assets/art/environment_3d/bastion_dusk.webp")
 const MovementContours = preload("res://scripts/battle/ui/movement_contours.gd")
 const TerrainRenderer = preload("res://scripts/battle/battle_terrain_renderer_3d.gd")
 const SurfaceLayer = preload("res://scripts/battle/ui/battle_surface_layer.gd")
+const CurseSmoke = preload("res://scripts/battle/ui/battle_curse_smoke.gd")
 const MOVE_BLUE := Color(0.48, 0.72, 0.9, 0.95)
 const MOVEMENT_STATE_POLL_INTERVAL := 0.15
 
@@ -67,6 +68,7 @@ var _backdrop_size := Vector2.ZERO
 var _backdrop_zoom := 0.0
 var _backdrop_theme: StringName
 var surface_layer: BattleSurfaceLayer
+var curse_smoke: CurseSmoke
 var effect_player: BattleEffectPlayer
 var warning_zones := BattleWarningZones.new()
 
@@ -85,6 +87,8 @@ func setup(scene: BattleScene, battle_controller: BattleController) -> void:
 		add_child(_backdrop)
 		surface_layer = SurfaceLayer.new()
 		_backdrop.add_child(surface_layer)
+		curse_smoke = CurseSmoke.new()
+		_backdrop.add_child(curse_smoke)
 		get_viewport().size_changed.connect(queue_redraw)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -1259,7 +1263,7 @@ func _draw_screen_space_unit_labels(layout: BattleTokenLabels, font: Font, focus
 		if entry.intent == null:
 			if entry.unit.enemy_state != null:
 				_health_rects[entry.unit] = entry.rect
-			_draw_unit_label(entry.unit, font, entry.rect)
+			_draw_unit_label(entry.unit, MenuTheme.numbers(), entry.rect)
 		else:
 			var intent := entry.intent as BattleThreat
 			_badge_rects[entry.unit] = entry.rect

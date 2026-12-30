@@ -162,7 +162,7 @@ func _links() -> void:
 	run.floor_state.current_room_id = id
 	_check(not market.completed and not s.resolve_current_event("carry").ok and s.resolve_current_event("vendor").ok, "reopen another stall")
 	_check(market.completed and not s.resolve_current_event("vendor").ok, "limit")
-	var shop := run.floor_state.rooms.filter(func(r): return r.room_type == AdventureEnums.RoomType.SHOP).front() as AdventureRoomState
+	var shop := run.floor_state.rooms.filter(func(r): return r.is_black_market()).front() as AdventureRoomState
 	run.floor_state.current_room_id = shop.room_id
 	shop.visited = true
 	shop.content_revealed = true
@@ -222,7 +222,7 @@ func _curio_supply() -> void:
 	var run := AdventureRunLifecycle.build_run(2756, AdventureDefinition.new())
 	s.current_run = run
 	var rng := run.random_streams.get_stream(&"map_events")
-	# 全局四家商店、钟楼、打捞、古物商若都拿走珍稀品，仍须给军饷和内库各留一件。
+	# 两章黑市的四件奇物、钟楼、打捞、古物商若都拿走珍稀品，仍须给军饷和内库各留一件。
 	for room in run.floor_state.rooms:
 		room.shop_stock.clear()
 		room.shop_initialized = false

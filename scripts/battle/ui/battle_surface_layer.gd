@@ -99,6 +99,8 @@ func _reset() -> void:
 
 
 func set_view(projection: Transform2D, observing: bool) -> void:
+	if projection.origin != transform.origin:
+		_paint.set_shader_parameter("view_origin", projection.origin)
 	transform = projection
 	if _observe != observing:
 		_observe = observing

@@ -46,17 +46,27 @@ static func back_quotas(room_count: int) -> Dictionary:
 	return quotas
 
 
-static func assign_roles(floor: AdventureFloorState, start: AdventureRoomState, boss: AdventureRoomState, visible_shop: AdventureRoomState, rng: RandomNumberGenerator) -> void:
+static func assign_roles(floor: AdventureFloorState, start: AdventureRoomState, boss: AdventureRoomState, visible_shop: AdventureRoomState, rng: RandomNumberGenerator, steps: Dictionary) -> void:
 	var quotas := back_quotas(floor.rooms.size())
 	_set_role(start, AdventureEnums.BackType.START)
 	_set_role(boss, AdventureEnums.BackType.BOSS)
+	# 商店位于最短路中段，至少有来路和去路两个邻格。预留公开地点再抽营地和战斗。
 	_set_role(visible_shop, AdventureEnums.BackType.SHOP)
+	var neighbors := floor.get_adjacent_rooms(visible_shop.room_id)
+	_shuffle(neighbors, rng)
+	var altar := neighbors[0]
+	var chest := neighbors[1]
+	_set_role(altar, AdventureEnums.BackType.ALTAR)
+	# 沿用宝箱原本的问号配额与存档格式。公开只翻面，不算侦查、访问或开启。
+	_set_role(chest, AdventureEnums.BackType.MYSTERY)
+	chest.room_type = AdventureEnums.RoomType.CHEST
+	for room in [visible_shop, altar, chest]:
+		room.content_revealed = true
 	var available: Array[AdventureRoomState] = []
 	for room in floor.rooms:
-		if room != start and room != boss and room != visible_shop:
+		if room not in [start, boss, visible_shop, altar, chest]:
 			available.append(room)
 	# 先从原配额中留出首领旁唯一的营地，再分配有路程限制的格子。
-	var steps := floor.graph_distances(start.room_id)
 	var beside_boss := floor.get_adjacent_rooms(boss.room_id)
 	var camp_sites := beside_boss.filter(func(room): return available.has(room))
 	var camp: AdventureRoomState = camp_sites[rng.randi_range(0, camp_sites.size() - 1)]
@@ -117,13 +127,14 @@ static func _set_role(room: AdventureRoomState, back_type: int) -> void:
 static func _assign_hidden_types(floor: AdventureFloorState, rng: RandomNumberGenerator) -> void:
 	var mysteries: Array[AdventureRoomState] = []
 	for room in floor.rooms:
-		if room.back_type == AdventureEnums.BackType.MYSTERY:
+		if room.room_type == AdventureEnums.RoomType.MYSTERY:
 			mysteries.append(room)
 	_shuffle(mysteries, rng)
 	var hidden_shop: AdventureRoomState = mysteries.pop_back()
 	hidden_shop.room_type = AdventureEnums.RoomType.SHOP
-	_set_role(mysteries.pop_back(), AdventureEnums.BackType.ALTAR)
-	for i in CHEST_COUNT:
+	# 受咒代价随地图锁定。查看商品、购买与重访均不重抽。
+	hidden_shop.runtime_data["market_curse"] = AdventureCursePool.draw(EnemyCatalogRouter.chapter_for_floor(floor.floor_index), rng)
+	for i in range(CHEST_COUNT - 1):
 		mysteries[i].room_type = AdventureEnums.RoomType.CHEST
 
 

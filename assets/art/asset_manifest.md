@@ -1,5 +1,17 @@
 # Art Asset Manifest
 
+## 行商与黑市 · 受咒交易和战场烟雾 · 2026-12-30
+
+[标题页](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/fonts-title.png) · [大地图](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/fonts-map.png) · [图鉴](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/fonts-catalog.png) · [战斗](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/battle-close.png) · [补货后的整页商店](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/shop-restocked-900.png) · [七件商品的黑市](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/restock-active-900.png)
+
+[共用字体](../../scripts/menu/menu_theme.gd)按用途选择系统字体。标题和品名优先宋体，正文和按钮共用黑体，数字优先 Avenir Next，再尝试 Bahnschrift 和 Noto Sans。控件按当前字形量宽，适配不同系统的字宽。商店悬停显示附近的说明，右键固定阅读。金色价签用于原价交易，红眼价签和叠牌打开受咒选择。
+
+[普通商店](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/final-regular-1280.png) · [黑市](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/final-curio-1280.png) · [业与报](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/final-terms-1280.png) · [黑市叠牌动图](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/cursed-deal.gif) · [战场云雾动图](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/battle-haze.gif) · [首领对照](../../../mydeck-artifacts/screenshots/2026-12-30-merchant/boss-near.png) · [原画与绘制记录](../../../art_source_archive/2026-12-30/merchant/绘制记录.md)
+
+[摊主横幅](ui/folio/market_traders.webp)（992 × 496）和[台面](ui/folio/market_counters.webp)（1152 × 576）均上半幅用于普通商店，下半幅用于黑市。[奇物图集](ui/folio/market_curios.webp)（880 × 880）含 25 件透明底奇物，每件 176 × 176，由奇物资源按格引用。[药瓶图集](ui/folio/market_elixirs.webp)（768 × 384）按配方对应 8 瓶药水，每件 192 × 192。装备沿用原图。[红眼诅咒牌](ui/folio/market_curse.webp)（192 × 256）由游戏填入当次牌名。五份新图共 765,282 字节。
+
+[墨烟](../../scripts/folio/curse_smoke.gdshader)用于黑市受咒商品和受诅咒强化的非首领敌人。多重强化仍只画一组，首领与首领换形均无烟。[风、蒸汽与沙暴](../../scripts/battle/ui/battle_surface.gdshader)复用[云雾纹理算法](../../scripts/folio/ink_cloud.gdshaderinc)，在地表同一批次中混合柔雾与细粒。关闭动画时保留静态轮廓。
+
 ## 新月河岸 · 远征队、天赋树与共享背包 · 2026-12-30
 
 [实机总览](../../../mydeck-artifacts/screenshots/2026-12-30-wayfarers-ui/overview.png) · [底栏前后对比](../../../mydeck-artifacts/screenshots/2026-12-30-wayfarers-ui/strip-comparison.png) · [天赋与重铸](../../../mydeck-artifacts/screenshots/2026-12-30-wayfarers-ui/extended-forge-1280.png) · [轮回仪式](../../../mydeck-artifacts/screenshots/2026-12-30-wayfarers-ui/extended-ritual-900.png) · [满背包](../../../mydeck-artifacts/screenshots/2026-12-30-wayfarers-ui/final-bag-1280.png) · [空栏与装入](../../../mydeck-artifacts/screenshots/2026-12-30-wayfarers-ui/extended-slots-1280.png) · [空背包](../../../mydeck-artifacts/screenshots/2026-12-30-wayfarers-ui/extended-empty-1280.png) · [原画与绘制记录](../../../art_source_archive/2026-12-30/wayfarers-ui/绘制记录.md)

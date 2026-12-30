@@ -21,6 +21,8 @@ const PLATES := [
 	preload("res://assets/art/ui/folio/bastion.webp"),
 ]
 static var _titles: SystemFont
+static var _body: Dictionary[int, SystemFont] = {}
+static var _numbers: SystemFont
 
 
 static func bust_for(hero: CharacterState) -> Texture2D:
@@ -41,11 +43,35 @@ static func titles() -> Font:
 		_titles = SystemFont.new()
 		_titles.font_names = PackedStringArray(["Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", "DejaVu Serif"])
 		_titles.font_weight = 700
+		_titles.fallbacks = [reading(600)]
 	return _titles
+
+
+## 界面正文和按钮共用黑体，较重的字重只用于短标签。
+static func reading(weight := 400) -> Font:
+	if not _body.has(weight):
+		var face := SystemFont.new()
+		face.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Hiragino Sans GB", "DejaVu Sans"])
+		face.font_weight = weight
+		_body[weight] = face
+	return _body[weight]
+
+
+## 用同一字面量取和绘制价格、伤害、步数与 AP。中文单位由正文字体补齐。
+static func numbers() -> Font:
+	if _numbers == null:
+		_numbers = SystemFont.new()
+		_numbers.font_names = PackedStringArray(["Avenir Next", "Bahnschrift", "Noto Sans", "DejaVu Sans"])
+		_numbers.font_weight = 700
+		_numbers.fallbacks = [reading(600)]
+	return _numbers
 
 
 static func create_theme(compact := false) -> Theme:
 	var result := Theme.new()
+	result.default_font = reading()
+	for type in ["Button", "CheckButton", "CheckBox", "OptionButton", "MenuButton", "TabBar"]:
+		result.set_font("font", type, reading(600))
 	result.default_font_size = 16 if compact else 18
 	for type in ["Label", "RichTextLabel", "Button", "OptionButton", "LineEdit", "CheckButton", "PopupMenu", "CheckBox"]:
 		result.set_color("font_color", type, INK)

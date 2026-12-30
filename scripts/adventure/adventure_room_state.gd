@@ -25,6 +25,11 @@ func is_overrun() -> bool:
 	return runtime_data.get("overrun", false)
 
 
+## 初始为问号的商店就是黑市。揭示或重访不改变货源。
+func is_black_market() -> bool:
+	return room_type == AdventureEnums.RoomType.SHOP and back_type == AdventureEnums.BackType.MYSTERY
+
+
 func is_combat_room() -> bool:
 	return is_overrun() or room_type in [
 		AdventureEnums.RoomType.NORMAL_BATTLE,
@@ -36,6 +41,8 @@ func is_combat_room() -> bool:
 func get_display_name() -> String:
 	if is_overrun():
 		return "强敌拦截"
+	if is_black_market() and content_revealed:
+		return "黑市"
 	return AdventureEnums.room_type_label(room_type)
 
 

@@ -34,17 +34,22 @@ func _thresholds() -> void:
 	var floor := run.floor_state
 	var rooms := _chests(floor)
 	var before := run.random_streams.to_dict()
-	var spot := _approach(floor, rooms[0])
+	var hidden := rooms.filter(func(r): return not r.content_revealed)
+	_check(hidden.size() == 2 and AdventureRevealService.chest_count(floor) == 0, "one revealed, none opened")
+	var public_chest := rooms.filter(func(r): return r.content_revealed).front() as AdventureRoomState
+	floor.current_room_id = _approach(floor, public_chest).room_id
+	_check(not AdventureRevealService.targets(floor).has(public_chest.room_id), "public chest never consumes a scout")
+	var spot := _approach(floor, hidden[0])
 	floor.current_room_id = spot.room_id
-	var expected := rooms.filter(func(r): return AdventureHexGeometry.distance(spot.cell, r.cell) <= 2)
+	var expected := hidden.filter(func(r): return AdventureHexGeometry.distance(spot.cell, r.cell) <= 2)
 	var found := AdventureRevealService.scout(run)
 	_check(not expected.is_empty() and floor.danger == 0, "local chests")
 	for room in rooms:
 		_check(found.has(room.room_id) == expected.has(room) and not room.visited and not room.completed, "only in radius")
-	_check(AdventureRevealService.chest_count(floor, true) == 3 - expected.size(), "all nearby hidden chests")
+	_check(AdventureRevealService.chest_count(floor, true) == 2 - expected.size(), "all nearby hidden chests")
 	_check(run.random_streams.to_dict() == before, "scout never rolls")
 	AdventureDangerService.advance(floor, run.random_streams.get_stream(&"enemies"), 12)
-	_check(AdventureRevealService.chest_count(floor, true) == 3 - expected.size(), "no automatic reveal")
+	_check(AdventureRevealService.chest_count(floor, true) == 2 - expected.size(), "no automatic reveal")
 	for key in before.streams:
 		_check((before.streams[key] != run.random_streams.to_dict().streams[key]) == (key == "enemies"), "only enemy stream advances")
 
@@ -67,7 +72,13 @@ func _open(index: int) -> void:
 		run.floor_index = index
 		run.floor_state = AdventureMapGenerator.new().generate(run.run_seed, index, AdventureDefinition.new(), run.random_streams)
 	var floor := run.floor_state
-	var chest := _chests(floor)[0]
+	# 河岸先开公开宝箱，灰垒留到第三箱，奖励随实际开启顺序。
+	var rooms := _chests(floor)
+	rooms.sort_custom(func(a, b): return a.content_revealed and not b.content_revealed)
+	if index == 1:
+		rooms.reverse()
+	var ids := rooms.map(func(room): return room.room_id)
+	var chest := floor.get_room(ids[0])
 	var neighbor := _approach(floor, chest)
 	neighbor.visited = true
 	neighbor.completed = true
@@ -103,7 +114,7 @@ func _open(index: int) -> void:
 	_check(session.request_move(neighbor.room_id).ok and session.request_move(chest.room_id).ok, "revisit")
 	_check(not session.has_pending_reward() and run.random_streams.to_dict() == after and run.gold == gold + 20, "no repeat loot")
 	for number in [2, 3]:
-		var target := _chests(run.floor_state)[number - 1]
+		var target := run.floor_state.get_room(ids[number - 1])
 		var start := _approach(run.floor_state, target)
 		start.visited = true
 		start.content_revealed = true

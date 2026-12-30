@@ -150,6 +150,14 @@ static func _is_valid_floor(value: Variant) -> bool:
 			return false
 		if room_value.scouted and not room_value.content_revealed:
 			return false
+		if room_value.runtime_data.has("market_curse") or room_value.runtime_data.has("market_bargain_used"):
+			var curse_id: Variant = room_value.runtime_data.get("market_curse")
+			if int(room_value.type) != AdventureEnums.RoomType.SHOP or int(room_value.back_type) != AdventureEnums.BackType.MYSTERY:
+				return false
+			if not curse_id is String or not AdventureCursePool.is_ordinary(EnemyCatalogRouter.chapter_for_floor(int(floor.floor_index)), curse_id):
+				return false
+			if room_value.runtime_data.has("market_bargain_used") and (not room_value.visited or room_value.runtime_data.market_bargain_used != true):
+				return false
 		if int(room_value.type) == AdventureEnums.RoomType.MYSTERY:
 			if int(room_value.back_type) != AdventureEnums.BackType.MYSTERY or room_value.content_id != "mystery":
 				return false

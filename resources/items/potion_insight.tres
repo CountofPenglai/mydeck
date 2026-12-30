@@ -1,13 +1,18 @@
-[gd_resource type="Resource" script_class="ConsumableData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="ConsumableData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/items/consumable_data.gd" id="1_consumable"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="2_icon"]
+[ext_resource type="Texture2D" path="res://assets/art/ui/folio/market_potions.svg" id="2_sheet"]
+
+[sub_resource type="AtlasTexture" id="Icon"]
+atlas = ExtResource("2_sheet")
+region = Rect2(256, 0, 128, 128)
+filter_clip = true
 
 [resource]
 script = ExtResource("1_consumable")
 item_name = "灵思药剂"
 description = "抽2张牌。"
-icon = ExtResource("2_icon")
+icon = SubResource("Icon")
 max_stack = 1
 recipe_id = &"insight"
 ingredients = Array[int]([2, 2])

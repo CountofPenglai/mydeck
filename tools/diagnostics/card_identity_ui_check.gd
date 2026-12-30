@@ -4,7 +4,7 @@ var failures := 0
 
 func _ready() -> void:
 	var session := AdventureSessionService.new()
-	session.save_store = AdventureSaveStore.new("card_id_menu_test", "card_id_menu_legacy_test")
+	session.save_store = DiagnosticArtifacts.chapter_store("card_id_menu_test", "card_id_menu_legacy_test")
 	session.save_store.delete_save()
 	var file := FileAccess.open(session.save_store.save_path, FileAccess.WRITE)
 	file.store_string('{"version":7}')
@@ -47,7 +47,7 @@ func _test_loaded_adventure_ui(session: AdventureSessionService) -> void:
 	var run := session.current_run
 	var shop: AdventureRoomState
 	for room in run.floor_state.rooms:
-		if room.room_type == AdventureEnums.RoomType.SHOP:
+		if room.room_type == AdventureEnums.RoomType.SHOP and not room.is_black_market():
 			shop = room
 			break
 	run.floor_state.current_room_id = shop.room_id
@@ -64,8 +64,14 @@ func _test_loaded_adventure_ui(session: AdventureSessionService) -> void:
 	scene.session = session
 	add_child(scene)
 	await get_tree().process_frame
-	scene._build_shop_actions()
-	_check(_find_card_button(scene.action_list, card.card_name) != null, "loaded ID stock appears in actual shop UI")
+	_check(_find_card_button(scene.action_list, card.card_name) == null, "no repeated stock rows on the map")
+	scene._open_market(0)
+	var shelf := scene.market
+	shelf._buttons[0].hover.emit(false)
+	shelf._read_hover()
+	var preview := shelf._sheet.reading.get_child(0) as CardInspectionContent
+	_check(shelf._buttons[0].accessibility_name.contains(card.card_name) and preview._card.card_id == card.card_id, "loaded ID stock has a named tile and preview")
+	scene._hide_modal()
 	session.current_run.adventure_flags["pending_reward"] = {"cards": [{"id": "ui_candidate", "card_id": str(card.card_id), "name": card.card_name, "hero_id": session.current_run.party[0].adventure_character_id}], "equipment": [], "claimed_cards": [], "max_cards": 1, "max_equipment": 0, "settled": false}
 	_check(session.save_store.save_run(session.current_run) == OK, "reward UI fixture persists")
 	session.current_run = session.save_store.load_run()

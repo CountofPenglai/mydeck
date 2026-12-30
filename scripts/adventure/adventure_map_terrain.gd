@@ -80,8 +80,32 @@ static func boss_anchor(floor: AdventureFloorState) -> Vector2i:
 	return floor.grid_size - Vector2i.ONE
 
 
-static func shop_anchor(floor: AdventureFloorState) -> Vector2i:
-	return floor.grid_size / 2
+## 不把图形中心的水面、断路算进来。所有最短路都要经过相同步数的截面，
+## 在路程中点前后一格内，优先选通路最少的一段。并列时靠近地图中心。
+static func market_sites(floor: AdventureFloorState, steps: Dictionary, boss: AdventureRoomState) -> Array[AdventureRoomState]:
+	var to_boss := floor.graph_distances(boss.room_id)
+	var length := int(steps[boss.room_id])
+	var middle: Array[AdventureRoomState] = []
+	var widths := {}
+	for room in floor.rooms:
+		var d := int(steps[room.room_id])
+		if absi(2 * d - length) > 2 or d + int(to_boss[room.room_id]) != length:
+			continue
+		middle.append(room)
+		widths[d] = int(widths.get(d, 0)) + 1
+	var sites: Array[AdventureRoomState] = []
+	var narrowest := floor.rooms.size()
+	var nearest := floor.rooms.size()
+	for room in middle:
+		var width := int(widths[steps[room.room_id]])
+		var distance := AdventureHexGeometry.distance(room.cell, floor.grid_size / 2)
+		if width < narrowest or (width == narrowest and distance < nearest):
+			sites.clear()
+			narrowest = width
+			nearest = distance
+		if width == narrowest and distance == nearest:
+			sites.append(room)
+	return sites
 
 
 static func region_at(floor: AdventureFloorState, cell: Vector2i) -> Region:

@@ -716,19 +716,28 @@ func _request_shop_restock(operation_id: String) -> Dictionary:
 	return result
 
 
-func buy_shop_entry(index: int) -> bool:
+func buy_shop_entry(index: int, curse_hero_id := "") -> bool:
 	if not random_command_active:
-		return bool(AdventureRunCommand.execute(self, buy_shop_entry.bind(index)))
+		return bool(AdventureRunCommand.execute(self, buy_shop_entry.bind(index, curse_hero_id)))
 	var room := _current_room_of_type(AdventureEnums.RoomType.SHOP)
-	if room == null or has_pending_reward() or has_pending_event_reward() or _loadout_change_is_blocked():
+	if room == null or _loadout_change_is_blocked():
 		return false
-	var stock := get_shop_stock()
+	var stock := AdventureShopService.get_stock(room)
 	if index < 0 or index >= stock.size():
 		return false
 	var entry := stock[index]
 	if str(entry.get("kind", "")) == "card" and CardRegistry.get_card(StringName(entry.get("card_id", ""))) == null:
 		return false
-	if bool(entry.get("sold", false)) or not current_run.spend_gold(int(entry.get("price", 0))):
+	var price := int(entry.price)
+	var recipient: CharacterState
+	var curse: CurseDefinition
+	if not curse_hero_id.is_empty():
+		recipient = _get_hero(curse_hero_id)
+		curse = AdventureShopService.bargain_curse(room)
+		if recipient == null or curse == null:
+			return false
+		price = AdventureShopService.half_price(price)
+	if bool(entry.get("sold", false)) or not current_run.spend_gold(price):
 		return false
 	var success := false
 	var entry_kind := str(entry.get("kind", ""))
@@ -746,12 +755,19 @@ func buy_shop_entry(index: int) -> bool:
 	else:
 		success = _store_reward_item(str(entry.get("path", ""))).ok
 	if not success:
-		current_run.add_gold(int(entry.get("price", 0)))
+		current_run.add_gold(price)
 		return false
+	# 扣款、入包、受咒和用掉本店机会都在同一份购买草稿中提交。
+	var message := "购买了 %s。" % entry.name
+	if recipient != null:
+		if recipient.acquire_curse(curse) == null:
+			return false
+		room.runtime_data["market_bargain_used"] = true
+		message += "%s 获得%s之业。" % [recipient.get_character_name(), curse.display_name]
 	entry["sold"] = true
 	stock[index] = entry
 	room.shop_stock = stock
-	_save_and_emit("购买了 %s。" % str(entry.get("name", "物品")))
+	_save_and_emit(message)
 	return true
 
 

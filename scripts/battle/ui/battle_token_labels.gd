@@ -47,7 +47,7 @@ func _init(view: BattleMapView, font: Font) -> void:
 			occupied.append(body.merge(Rect2(center - Vector2(width * 0.5, 0), Vector2(width, 20))).grow(3))
 	# 先固定所有血条。切换观察、预览攻击与移动路径都不会挪动它们。
 	for unit in actors:
-		var rect := view._unit_label_rect(unit, font)
+		var rect := view._unit_label_rect(unit, MenuTheme.numbers())
 		if detail_pinned and rect.end.x > safe.end.x:
 			continue
 		var origin := view.map_to_screen(unit.position)
